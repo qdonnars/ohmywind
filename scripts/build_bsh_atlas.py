@@ -45,6 +45,10 @@ Usage::
         --reference-atlas-dir build/marc
 
 ``--exclude-run 2026091900`` leaves one run out for validation.
+``--reference-point 53.8919,8.9648`` reads the inference ratios at a chosen
+point instead of the grid centre: ATLNE has no cell above Brunsbuettel, so
+the two upstream Elbe areas (``BruPag``, ``PagHam``) borrow the ratios of
+``CuxBru``.
 """
 
 from __future__ import annotations
@@ -230,12 +234,24 @@ def read_file(
 def reference_constants(
     reference_dir: Path | None, lat: float, lon: float
 ) -> tuple[dict, dict, str]:
-    """``(u_constants, v_constants, label)`` from the reference atlas nearest to (lat, lon)."""
+    """``(u_constants, v_constants, label)`` from the reference atlas nearest to (lat, lon).
+
+    The reference supplies ratios, not answers: its ``validity_bbox`` (ATLNE
+    is confined south of 53 N since 2026-10) says where the cascade may serve
+    it, not where its ratio S2/M2 is usable, so it is ignored here. Without
+    that, the German Bight areas lose their inference and fall back to four
+    constituents.
+    """
     if reference_dir is None:
         return {}, {}, "none"
+    from dataclasses import replace
+
     from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 
     registry = MarcAtlasRegistry.from_directory(reference_dir, withheld=frozenset())
+    registry = MarcAtlasRegistry(
+        atlases=tuple(replace(a, validity_bbox=None) for a in registry.atlases)
+    )
     cell = registry.cell_at(lat, lon)
     if cell is None:
         return {}, {}, "none"
@@ -255,6 +271,7 @@ def build(
     rayleigh: float,
     inference: bool,
     exclude_dates: set[str] = frozenset(),
+    reference_point: tuple[float, float] | None = None,
 ) -> dict:
     t0 = time.perf_counter()
     files = scan_archive(archive_dir, area, exclude_runs)
@@ -282,7 +299,8 @@ def build(
     n_cells = nj * ni
     centre_lat, centre_lon = float(grid.lats.mean()), float(grid.lons.mean())
 
-    ref_u, ref_v, ref_label = reference_constants(reference_dir, centre_lat, centre_lon)
+    ref_lat, ref_lon = reference_point or (centre_lat, centre_lon)
+    ref_u, ref_v, ref_label = reference_constants(reference_dir, ref_lat, ref_lon)
     inf_u: tuple[Inference, ...] = ()
     inf_v: tuple[Inference, ...] = ()
     if inference and ref_u and ref_v:
@@ -538,6 +556,15 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="YYYY-MM-DD (UTC) day to hold out",
     )
+    parser.add_argument(
+        "--reference-point",
+        type=_lat_lon,
+        default=None,
+        metavar="LAT,LON",
+        help="where to read the inference ratios (default: the grid centre); "
+        "for an area the reference atlas does not reach, e.g. the Elbe above "
+        "Brunsbuettel",
+    )
     parser.add_argument("--rayleigh", type=float, default=1.0)
     parser.add_argument("--no-inference", action="store_true")
     args = parser.parse_args(argv)
@@ -552,8 +579,14 @@ def main(argv: list[str] | None = None) -> int:
         args.rayleigh,
         not args.no_inference,
         set(args.exclude_date),
+        args.reference_point,
     )
     return 0
+
+
+def _lat_lon(text: str) -> tuple[float, float]:
+    lat, lon = (float(x) for x in text.split(","))
+    return lat, lon
 
 
 if __name__ == "__main__":
