@@ -4,6 +4,27 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.16.1 · 2026-11-30 · Le plan repensé sur téléphone, et une carte courte dans votre assistant
+
+### Nouveautés
+
+- Sur téléphone, « Comparer » et « Nouvel itinéraire » sont posés sur la carte, et la ligne du départ se résume à l'heure et à « Modifier » (#629).
+- Sur téléphone, ouvrir un tronçon agrandit le panneau jusqu'à son détail et cadre la carte dessus ; ses pas se feuillettent en glissant d'une carte à l'autre (#630, #635, #639).
+- Sur téléphone, comparer d'autres départs ou un autre itinéraire ne change plus votre plan : vous touchez une option pour la voir, puis « Retenir » pour l'adopter, et « Annuler » y revient (#631, #638).
+- Sur téléphone, dès que vous modifiez le tracé, le panneau se replie sur « La route a changé » et son bouton « Recalculer », pour laisser la carte au tracé (#636).
+- Dans votre assistant, le plan tient en une carte courte : le choix du départ ou de la route, le résumé, l'alerte la plus sérieuse et la carte. « Détail et carte » l'ouvre en plein écran, avec tous les tronçons (#633, #634).
+
+### Corrections
+
+- Dans l'application Android, les boutons du bas de l'écran ne passent plus sous les boutons du téléphone (#640, #641).
+- Sur téléphone, la route se cadre au-dessus des boutons de la carte (#637).
+- Dans votre assistant, la vue du plan dit quand le calcul a échoué au lieu de charger sans fin, et une durée de six heures ne s'affiche plus « 5h60 » (#632).
+
+### Coulisses
+
+- Les applications iPhone et iPad sont construites avec les outils d'iOS 27 (#626, #628).
+- Le flyer pour les écoles de voile porte le lien vers l'App Store, où l'application est disponible (#642).
+
 ## 1.16.0 · 2026-11-25 · La carte en plein écran, des Réglages refaits, et la route retracée en mer par l'application
 
 ### Nouveautés
