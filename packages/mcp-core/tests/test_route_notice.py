@@ -53,4 +53,5 @@ async def test_the_widget_shows_it_on_the_map() -> None:
     server = build_server(adapter=DeterministicMarineAdapter())
     contents = await server.read_resource("ui://openwind/plan-passage")
     html = "".join(getattr(c, "content", "") or getattr(c, "text", "") for c in contents)
-    assert "Tracé proposé par l'assistant, pas par OhMyWind" in html
+    # Under the map, always, with or without the map itself.
+    assert "Tracé proposé par l'assistant&nbsp;: à vérifier sur la carte." in html
