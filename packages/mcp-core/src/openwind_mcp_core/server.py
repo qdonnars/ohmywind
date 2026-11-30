@@ -388,6 +388,9 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     }
     [hidden]{display:none !important}
     *{box-sizing:border-box}
+    /* iOS enlarges the text it judges too small, paragraphs but not the
+       tables: the view sets its own sizes. */
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     html,body{margin:0;background:var(--bg);color:var(--fg0);
       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
     body{padding:1rem}
@@ -416,14 +419,12 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.7rem}
     .cta{display:inline-block;margin-top:1rem;padding:.55rem 1rem;background:var(--accent);
       color:#fff !important;text-decoration:none;border-radius:8px;font-weight:700;font-size:.85rem}
-    .cta:hover{filter:brightness(1.05)}
     .tablewrap{overflow-x:auto}
     .tablewrap td{white-space:nowrap}
     td sup{font-size:.62rem;color:var(--fg2);margin-left:1px}
     /* Departures list: the selected row drives everything below it. */
     tr.dep{cursor:pointer}
     tr.dep td{transition:background .12s}
-    tr.dep:hover td{background:var(--accent-soft)}
     tr.dep[aria-selected="true"] td{background:var(--accent-soft);color:var(--fg0);font-weight:700}
     tr.dep:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     .pick{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;border:2px solid var(--fg2);
@@ -444,7 +445,6 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     .cell{appearance:none;display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;
       background:none;border:1px solid transparent;border-radius:7px;padding:.2rem .45rem;
       font:inherit;color:var(--fg1)}
-    .cell:hover{background:var(--accent-soft)}
     .cell[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);
       color:var(--fg0);font-weight:700}
     .cell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -504,8 +504,19 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     .wheelhint.on{opacity:1}
     .has-map tr.leg{cursor:pointer}
     .has-map tr.leg td{transition:background .12s}
-    .has-map tr.leg:hover td,.has-map tr.leg.is-hl td{background:var(--accent-soft)}
+    .has-map tr.leg.is-hl td{background:var(--accent-soft)}
     .has-map tr.leg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+    /* Hover effects only where a pointer hovers: after a tap, a touch screen
+       keeps :hover on the row it touched, which then reads as selected. */
+    @media (hover:hover){
+      .cta:hover{filter:brightness(1.05)}
+      tr.dep:hover td,.cell:hover,.has-map tr.leg:hover td{background:var(--accent-soft)}
+    }
+    /* The tool failed, or the host sent no plan: say so, and leave a way out. */
+    .failed{padding:1rem 0}
+    .failed p{margin:0 0 .35rem;color:var(--fg1)}
+    .failed .errmsg{color:var(--fg2);font-size:.8rem;display:-webkit-box;-webkit-box-orient:vertical;
+      -webkit-line-clamp:2;overflow:hidden}
     @media (prefers-reduced-motion:reduce){
       .segnum,.wheelhint,tr.dep td,.has-map tr.leg td,details.detail summary::before{transition:none}
     }
@@ -541,7 +552,8 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     }
     function fmtDur(h){
       if(h==null) return "—";
-      const hh=Math.floor(h), mm=Math.round((h-hh)*60);
+      // Rounded on the minutes, so 5,995 h reads 6h, not 5h60.
+      const total=Math.round(h*60), hh=Math.floor(total/60), mm=total%60;
       return mm>0 ? `${hh}h${String(mm).padStart(2,"0")}` : `${hh}h`;
     }
     function cxLevel(tws){
@@ -838,6 +850,9 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     // the tiles the route is drawn on a plain sea background.
     const TILE_URL = "__TILE_URL__";
     const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Previews on hover only where a pointer hovers: a touch screen fires
+    // mouseenter on a tap and never the mouseleave that would undo it.
+    const HOVER = matchMedia("(hover: hover)").matches;
     // ``mapApi`` is what the list and the detail rows talk to: repaint the
     // legs for a departure, light one leg, zoom on one leg.
     let map = null, mapObserver = null, mapApi = null;
@@ -962,11 +977,35 @@ _PLAN_WIDGET_HTML = """<!doctype html>
           fillColor:end?ink:'#ffffff', fillOpacity:1, interactive:false}).addTo(map);
         if(end){
           m.bindTooltip(i === 0 ? "Départ" : "Arrivée", {permanent:true,
-            direction:i === 0 ? 'right' : 'bottom', offset:i === 0 ? [8,0] : [0,8], className:'ow-tip'});
+            direction:'right', offset:[8,0], className:'ow-tip'});
           ends.push(m);
         }
         return m;
       });
+
+      // The two labels stay inside the frame: each one points to the side of
+      // the map with more room, then slides back in if it still overflows.
+      // Run again whenever the view, the size or the label text changes.
+      function placeLabels(){
+        const size = map.getSize();
+        if(!size.x) return;
+        const frame = el.getBoundingClientRect();
+        ends.forEach(m=>{
+          const tip = m.getTooltip();
+          if(!tip) return;
+          const right = map.latLngToContainerPoint(m.getLatLng()).x < size.x / 2;
+          tip.options.direction = right ? 'right' : 'left';
+          tip.options.offset = L.point(right ? 8 : -8, 0);
+          tip.update();
+          const node = tip.getElement();
+          if(!node) return;
+          const box = node.getBoundingClientRect(), pad = 4;
+          const dx = Math.max(0, frame.left + pad - box.left) - Math.max(0, box.right - frame.right + pad);
+          const dy = Math.max(0, frame.top + pad - box.top) - Math.max(0, box.bottom - frame.bottom + pad);
+          if(dx || dy){ tip.options.offset = tip.options.offset.add([dx, dy]); tip.update(); }
+        });
+      }
+      map.on('zoomend moveend', placeLabels);
 
       // Colour the legs and label the ends for one departure: the selected
       // one, or the one under the pointer in the list.
@@ -980,6 +1019,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         const shift = dayShift(r.departure, r.arrival);
         ends[0].setTooltipContent("Départ " + fmtTime(r.departure));
         ends[1].setTooltipContent("Arrivée " + fmtTime(r.arrival) + (shift > 0 ? ` +${shift}` : ""));
+        placeLabels();
       }
       function highlight(i){
         segs.forEach((s,j)=>{
@@ -1005,8 +1045,10 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       }
       segs.forEach((s,i)=>{
         [s.line, s.bubble].forEach(l=>{
-          l.on('mouseover', ()=>highlight(i));
-          l.on('mouseout', ()=>highlight(null));
+          if(HOVER){
+            l.on('mouseover', ()=>highlight(i));
+            l.on('mouseout', ()=>highlight(null));
+          }
           l.on('click', ()=>highlight(i));
         });
       });
@@ -1021,6 +1063,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         map.invalidateSize();
         if(!moved) fit();
         declutter();
+        placeLabels();
       });
       mapObserver.observe(el);
 
@@ -1106,8 +1149,10 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       // row to zoom on its leg.
       root.querySelectorAll('tr.leg').forEach((row,i)=>{
         row.tabIndex = 0;
-        row.addEventListener('mouseenter', ()=>mapApi.highlight(i));
-        row.addEventListener('mouseleave', ()=>mapApi.highlight(null));
+        if(HOVER){
+          row.addEventListener('mouseenter', ()=>mapApi.highlight(i));
+          row.addEventListener('mouseleave', ()=>mapApi.highlight(null));
+        }
         row.addEventListener('focus', ()=>mapApi.highlight(i));
         row.addEventListener('blur', ()=>mapApi.highlight(null));
         row.addEventListener('click', ()=>mapApi.zoomTo(i));
@@ -1132,16 +1177,20 @@ _PLAN_WIDGET_HTML = """<!doctype html>
             if(next && !next.hidden){ next.focus(); select(Number(next.dataset.i)); }
           }
         });
-        tr.addEventListener('mouseenter', ()=>{ if(mapApi) mapApi.paint(lastRuns[i]); });
-        tr.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
+        if(HOVER){
+          tr.addEventListener('mouseenter', ()=>{ if(mapApi) mapApi.paint(lastRuns[i]); });
+          tr.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
+        }
       });
       // Variant cells: a click picks the route and the departure; hovering a
       // cell of the route on the map previews that departure's colours.
       root.querySelectorAll('button.cell').forEach(b=>{
         const rj = Number(b.dataset.r), i = Number(b.dataset.i);
         b.addEventListener('click', ()=>select(i, rj));
-        b.addEventListener('mouseenter', ()=>{ if(mapApi && rj === selRoute) mapApi.paint(lastRuns[i]); });
-        b.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
+        if(HOVER){
+          b.addEventListener('mouseenter', ()=>{ if(mapApi && rj === selRoute) mapApi.paint(lastRuns[i]); });
+          b.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
+        }
       });
       const more = root.querySelector('#ow-more');
       if(more) more.addEventListener('click', ()=>{
@@ -1158,16 +1207,59 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       });
     }
 
+    // The text the tool sent back, without the prefix the MCP server puts in
+    // front of an exception's message.
+    function toolText(result){
+      const blocks = (result && Array.isArray(result.content)) ? result.content : [];
+      return blocks.filter(b=>b && b.type === "text" && b.text).map(b=>b.text).join(" ")
+        .replace(/^Error executing tool [A-Za-z_]+: /, "").trim();
+    }
+
+    // The plan: structuredContent, or, from a host that forwards only the
+    // text block, the same JSON read back from it (the tool writes one as the
+    // other, see _tool_result).
+    function planOf(result){
+      if(!result || result.isError) return null;
+      let sc = result.structuredContent;
+      if(!sc){
+        try { sc = JSON.parse(toolText(result)); } catch(e) { sc = null; }
+      }
+      if(!sc || typeof sc !== "object") return null;
+      return (sc.mode === "multi_window" || sc.passage) ? sc : null;
+    }
+
+    // The tool failed, was cancelled, or the host sent nothing to draw: say
+    // so instead of waiting on "Chargement du plan…" for ever, and leave the
+    // way to the app. The message comes from the tool, written for the
+    // model: two lines at most, the rest in its title.
+    function renderFailure(lead, message){
+      teardownMap();
+      lastRuns = [];
+      lastRoutes = [];
+      const root = document.getElementById('root');
+      root.classList.remove('has-map');
+      root.innerHTML = `<div class="failed" role="status">
+          <h2>Plan indisponible</h2>
+          <p>${escapeHtml(lead)}</p>
+          ${message ? `<p class="errmsg" lang="en" title="${escapeHtml(message)}">${escapeHtml(message)}</p>` : ""}
+          <a class="cta" href="__WEB_BASE__/plan" rel="noopener">Ouvrir OhMyWind</a>
+        </div>`;
+      wireClicks();
+    }
+
     function render(result){
-      const sc = result && result.structuredContent;
-      if(!sc) return;
+      const sc = planOf(result);
+      if(!sc){
+        renderFailure("Le calcul n'a pas abouti. L'assistant peut réessayer en corrigeant sa demande.",
+          toolText(result));
+        return;
+      }
       lastSc = sc;
       const root = document.getElementById('root');
       teardownMap();
       root.classList.remove('has-map');
       try {
         const multi = sc.mode === "multi_window";
-        if(!multi && !sc.passage) return;
         lastRoutes = routesOf(sc, result._meta);
         selRoute = 0;
         lastRuns = lastRoutes[0].runs;
@@ -1201,6 +1293,11 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     }
 
     app.ontoolresult = render;
+    // A call that never completes (cancelled by the user, or a protocol
+    // error the host turns into a cancellation) sends this instead.
+    app.ontoolcancelled = ()=>{
+      if(!lastSc) renderFailure("Le calcul a été interrompu avant d'aboutir. L'assistant peut le relancer.", "");
+    };
     try { await app.connect(); }
     catch (e) { console.error('[ohmywind] MCP App connect failed', e); }
   </script>
