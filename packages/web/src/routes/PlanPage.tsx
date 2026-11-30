@@ -20,6 +20,7 @@ import { loadPlanDraft } from "../plan/draft";
 import { loadLastSimulation, waypointsEqual } from "../plan/lastSimulation";
 import { resolveInitialSession, type InitialSession } from "../plan/session/initial";
 import { usePlanSession, currentConfigFingerprint } from "../plan/session/usePlanSession";
+import { isRouteStale } from "../plan/session/reducer";
 import { framesOnResults } from "../plan/framing";
 import { PlanProvider } from "../plan/session/PlanProvider";
 import { computeLegSegmentRanges, focusedSegmentIndex } from "../plan/aggregateLegs";
@@ -55,17 +56,31 @@ const HANDLE_REACH_BELOW_PX = 16;
 
 export interface DrawerHandle {
   /** Scroll the drawer content back to the top — used when the route turns
-   *  stale so the Recalculer bar (hidden by the results fit below) is
-   *  visible next to the "Cliquez sur Recalculer" placeholder. */
+   *  stale so the banner that heads it is on screen. */
   scrollToTop: () => void;
-  /** Raise the drawer, when it sits too low, until `el` shows whole under
-   *  the top of its content: the « La route a changé » banner has to be
-   *  on screen at any height of the drawer. Never lowers it. */
-  reveal: (el: Element) => void;
+}
+
+/** Height of the bottom safe-area inset (the iPhone's home indicator), which
+    only CSS knows: the drawer runs under it. 0 outside the apps and in
+    jsdom. */
+function bottomInsetPx(): number {
+  if (typeof document === "undefined") return 0;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;height:env(safe-area-inset-bottom, 0px)";
+  document.body.appendChild(probe);
+  const px = probe.getBoundingClientRect().height;
+  probe.remove();
+  return px;
+}
+
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
 }
 
 /** Exported for its test only: the page around it needs a map to render. */
-export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, contentFitKey, head, children, ref }: {
+export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, contentFitKey, foldTo = null, head, children, ref }: {
   defaultVh: number;
   /** Optional auto-target height. When this value changes the drawer
    *  animates to it (CSS transition on ``height``). Manual drag still
@@ -86,6 +101,15 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
    *  contract as `resultsFitKey`: a new identity re-fits, null leaves the
    *  height alone. */
   contentFitKey?: object | null;
+  /** The route moved since the plan was computed (a phone, single mode):
+   *  a selector of the « La route a changé » banner at the top of the
+   *  content. When it turns non-null the drawer folds to that banner alone,
+   *  measured, with the bottom safe area, so the map takes the rest of the
+   *  screen; when it turns null again (recomputed, cleared, put back) the
+   *  drawer goes back to the height it had before. Once per episode: a drag
+   *  of the handle meanwhile leaves the drawer where the reader puts it,
+   *  then and after, and further edits of the route fold nothing. */
+  foldTo?: string | null;
   /** Rendered in the drawer chrome, between the grab handle and the
    *  scrolling content, so it never scrolls away: the totals band of a
    *  computed passage. Counted with the handle in the fit-to-results
@@ -220,23 +244,56 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
     return () => cancelAnimationFrame(raf);
   }, [contentFitKey]);
 
+  // Fold to the banner: see the ``foldTo`` prop doc. The episode holds the
+  // height to go back to, and whether the reader has since moved the drawer
+  // by hand. Started after the fits above, so a fit keyed by the same edit
+  // (the route's options dropped) does not undo the fold.
+  const foldRef = useRef<{ backVh: number; manual: boolean } | null>(null);
+  useEffect(() => {
+    if (foldTo == null || foldRef.current) return;
+    const outer = outerRef.current;
+    const shownVh = outer && outer.offsetHeight > 0 ? (outer.offsetHeight / window.innerHeight) * 100 : vh;
+    foldRef.current = { backVh: Math.min(vh, shownVh), manual: false };
+    const raf = requestAnimationFrame(() => {
+      const outer = outerRef.current;
+      const container = contentRef.current;
+      const target = container?.querySelector(foldTo);
+      if (!outer || !container || !target || outer.offsetHeight === 0) return;
+      container.scrollTop = 0;
+      const chromePx = outer.offsetHeight - container.clientHeight;
+      const bannerPx = target.getBoundingClientRect().bottom - container.getBoundingClientRect().top;
+      const px = chromePx + bannerPx + bottomInsetPx();
+      setIsAnimating(!reducedMotion());
+      setVh(Math.max(DRAWER_MIN_VH, Math.min(DRAWER_MAX_VH, (px / window.innerHeight) * 100)));
+    });
+    return () => cancelAnimationFrame(raf);
+    // The fold is taken once, on entering the episode: `vh` is read, not
+    // followed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foldTo]);
+  // Back to the height before the fold, at once and before the fit to the
+  // new results measures the drawer (a layout effect, without the height's
+  // transition): that fit only ever shrinks it.
+  useLayoutEffect(() => {
+    if (foldTo != null) return;
+    const episode = foldRef.current;
+    if (!episode) return;
+    foldRef.current = null;
+    if (episode.manual) return;
+    setIsAnimating(false);
+    setVh(episode.backVh);
+  }, [foldTo]);
+
   useImperativeHandle(ref, () => ({
     scrollToTop: () => {
       contentRef.current?.scrollTo({ top: 0 });
-    },
-    reveal: (el) => {
-      const outer = outerRef.current;
-      const container = contentRef.current;
-      if (!outer || !container || outer.offsetHeight === 0) return;
-      const hidden = el.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
-      if (hidden <= 0) return;
-      setIsAnimating(true);
-      setVh(Math.min(DRAWER_MAX_VH, ((outer.offsetHeight + hidden + 1) / window.innerHeight) * 100));
     },
   }), []);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
+    // Moved by hand during a fold: it stays where the reader puts it.
+    if (foldRef.current) foldRef.current.manual = true;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     // From the height on screen, not the one asked for: the column may have
     // shrunk the drawer (see `min-h-0` below), and a drag starting from the
@@ -633,7 +690,10 @@ export function PlanPage() {
           ? !drawing && !tracksPending && tracks.length > 0
           : !!windows && windows.length > 0;
     return filled ? {} : null;
-  }, [passage, windows, planMode, isLoading, compareAxis, drawing, tracksPending, tracks]);
+    // `tracks.length`, not `tracks`: a route edit empties the options with a
+    // new array, and refitting the drawer on every point moved would undo
+    // its fold to the « La route a changé » banner (see `foldTo`).
+  }, [passage, windows, planMode, isLoading, compareAxis, drawing, tracksPending, tracks.length]);
 
   // On a phone or a tablet, the screen stays on while a computed plan is on
   // screen (the settings can turn it off, and the plan follows at once); a
@@ -673,29 +733,17 @@ export function PlanPage() {
   // The step open in the panel, as an index into the passage's segments.
   const focusedSegmentIdx = focusedSegmentIndex(legRanges, selectedLegIdx, selectedStepIdx);
 
-  // Route edited after a result: the drawer content flips to the "Cliquez
-  // sur Recalculer" placeholders while the results fit above may have left
-  // the Recalculer bar scrolled out of view — bring it back.
-  //
-  // On a phone the banner that says so carries « Recalculer » itself, and it
-  // must show whole however low the drawer was: two frames later, after the
-  // drawer's own fit to its content (the route edit re-keys it), the drawer
-  // rises as far as the banner needs.
+  // Route edited after a result, on a phone: the « La route a changé »
+  // banner heads the drawer, which folds to it (`foldTo`) and goes back to
+  // its height once the route is computed again. Only for the route: a
+  // plan gone stale by its departure or its boat leaves the drawer as it is,
+  // under the finger that is moving the slider.
+  const routeStale = !isDesktop && planMode === "single" && !!passage && isRouteStale(state);
+
+  // Desktop: the panel scrolls back to its top, where Recalculer is, when
+  // the plan goes stale. A phone does it as it folds.
   useEffect(() => {
-    if (!isStale) return;
-    drawerRef.current?.scrollToTop();
-    if (isDesktop) return;
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        const banner = document.querySelector("[data-stale-banner]");
-        if (banner) drawerRef.current?.reveal(banner);
-      });
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
+    if (isStale && isDesktop) drawerRef.current?.scrollToTop();
   }, [isStale, isDesktop]);
 
   // Everything the resolved session could seed synchronously already is, in
@@ -993,6 +1041,7 @@ export function PlanPage() {
           targetVh={compactStep || drawing ? undefined : 65}
           resultsFitKey={resultsFitKey}
           contentFitKey={contentFitKey}
+          foldTo={routeStale ? "[data-stale-banner]" : null}
           head={passage && planMode === "single" && !isStale ? <StatBand passage={passage} /> : null}
         >
           <PlanSidebar />

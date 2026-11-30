@@ -368,6 +368,22 @@ describe("the plan on a phone", () => {
     expect(value.compute).toHaveBeenCalledTimes(1);
   });
 
+  it("heads the drawer with the banner when the route moved, the departure under it", () => {
+    mount({ ...computed, isStale: true, waypoints: [MARSEILLE, MID, PORQUEROLLES] });
+    const banner = screen.getByText("La route a changé");
+    const departure = screen.getByText("Départ");
+    expect(banner.compareDocumentPosition(departure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+  });
+
+  it("keeps the banner under the departure when the departure or the boat made the plan stale", () => {
+    mount({ ...computed, isStale: true });
+    const banner = screen.getByText("La route a changé");
+    const departure = screen.getByText("Départ");
+    expect(banner.compareDocumentPosition(departure) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+  });
+
   it("drops the banner once the plan is computed again", () => {
     const value = mount({ ...computed, isStale: true });
     expect(screen.getByText("La route a changé")).toBeTruthy();

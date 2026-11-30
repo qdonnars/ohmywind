@@ -7,6 +7,7 @@ import {
   createInitialState,
   isFetching,
   isLoadingForMode,
+  isRouteStale,
   type PlanAction,
   type PlanState,
 } from "./reducer";
@@ -822,6 +823,45 @@ describe("the option touched on a phone, before « Retenir »", () => {
   it("starts each opening on the plan's option", () => {
     const pending = run(withOptions(), { type: "TRACK_PENDING", id: "v1" }, { type: "COMPARE_CLOSED" });
     expect(planReducer(pending, { type: "COMPARE_OPENED", axis: "tracks" }).pendingTrackId).toBeNull();
+  });
+});
+
+describe("stale by the route, or by the departure or the boat", () => {
+  const computed = () =>
+    run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+
+  it("is the route's when a point moves, is added or goes", () => {
+    expect(isRouteStale(computed())).toBe(false);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_MOVED", index: 1, lat: 43.1, lon: 6.1 }))).toBe(true);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 }))).toBe(true);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: 43.1, lon: 5.8 }))).toBe(true);
+  });
+
+  it("is not the route's when the departure or the boat changes", () => {
+    const departed = planReducer(computed(), { type: "DEPARTURE_CHANGED", departure: "2026-09-10T12:00" });
+    expect(departed.isStale).toBe(true);
+    expect(isRouteStale(departed)).toBe(false);
+    const boat = planReducer(computed(), { type: "ARCHETYPE_CHANGED", archetype: "racer_40ft" });
+    expect(boat.isStale).toBe(true);
+    expect(isRouteStale(boat)).toBe(false);
+  });
+
+  it("ends with the computation, and when the route is put back point for point", () => {
+    const moved = run(
+      computed(),
+      { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: 43.1, lon: 5.8 },
+      { type: "FETCH_STARTED", requestId: 2, kind: "single" },
+    );
+    expect(isRouteStale(moved)).toBe(true);
+    expect(isRouteStale(planReducer(moved, succeedSingle(2)))).toBe(false);
+    // The undo of a removed point puts it back where it was.
+    const undone = run(
+      computed(),
+      { type: "WAYPOINT_DELETED", index: 1 },
+      { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: PORQUEROLLES[0], lon: PORQUEROLLES[1] },
+    );
+    expect(undone.isStale).toBe(true);
+    expect(isRouteStale(undone)).toBe(false);
   });
 });
 
