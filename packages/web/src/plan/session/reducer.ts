@@ -1060,6 +1060,17 @@ export function isFetching(state: PlanState, kind: FetchKind): boolean {
   return state.pending?.kind === kind;
 }
 
+/** The plan is stale because its route moved: the points on the map are no
+    longer the route last computed. A change of departure or of boat leaves
+    the route as computed, so the plan is stale without being this; a route
+    put back point for point (the undo of a removed point) is not this
+    either. No state of its own: the route last computed is
+    `originWaypoints` already. On a phone the drawer folds to the « La route
+    a changé » banner while this holds (`PlanPage`). */
+export function isRouteStale(state: PlanState): boolean {
+  return state.isStale && !waypointsEqual(state.waypoints, state.originWaypoints);
+}
+
 /** What the panel currently shows as loading: the computation that belongs to
     the mode on screen, never the other one. */
 export function isLoadingForMode(state: PlanState): boolean {

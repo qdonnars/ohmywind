@@ -19,6 +19,7 @@ import { RepairStats } from "./RepairStats";
 import { RouteRepairRow } from "./RouteRepairRow";
 import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StalePlaceholder } from "./parts";
 import { DepartureRow } from "./DepartureRow";
+import { isRouteStale } from "../session/reducer";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
 import { useT } from "../../i18n";
@@ -32,7 +33,10 @@ import { ForecastStaleNote } from "../../components/ForecastStamp";
     phone the map carries « Comparer » and « Nouvel itinéraire »
     (`PlanMapActions`): the row says the departure alone (`DepartureRow`),
     a route edited since the result gets a banner with « Recalculer » next
-    to its message, and the forecast line ends on « Actualiser ». */
+    to its message, at the head of the drawer when it is the route that
+    moved (above the departure, the drawer folded to it) and under the
+    departure when it is the departure or the boat, and the forecast line
+    ends on « Actualiser ». */
 export function SingleResults({
   passage,
   complexity,
@@ -45,6 +49,7 @@ export function SingleResults({
   const { t } = useT();
   const { state, actions, compute, isLoading } = usePlan();
   const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
+  const routeStale = !isDesktop && isRouteStale(state);
   const { departure, timeAnchor, isStale, forecastUpdatedAt, waypoints, selectedLegIdx, selectedStepIdx } = state;
   const [isEditingParams, setIsEditingParams] = useState(false);
 
@@ -119,7 +124,13 @@ export function SingleResults({
           )}
         </>
       ) : (
-        <DepartureRow boatLabel={boatLabel} />
+        <>
+          {/* The route moved: the banner heads the drawer, in the place of
+              the totals, and the drawer folds to it (PlanPage); the
+              departure comes under it, reached by pulling the drawer up. */}
+          {routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />}
+          <DepartureRow boatLabel={boatLabel} />
+        </>
       )}
 
       {/* The link's engine and efficiency, when this plan runs on them. */}
@@ -162,7 +173,9 @@ export function SingleResults({
         isDesktop ? (
           <StalePlaceholder>{t("panel.results.stale")}</StalePlaceholder>
         ) : (
-          <RouteChangedBanner onRecompute={compute} busy={isLoading} />
+          // Stale by the departure or the boat: under the departure, where
+          // the finger is, so nothing above it moves.
+          !routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />
         )
       ) : (
         <LegList passage={passage} />
