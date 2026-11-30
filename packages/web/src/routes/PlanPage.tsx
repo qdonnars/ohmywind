@@ -72,6 +72,25 @@ export interface DrawerHandle {
   restoreVh: (vh: number) => Promise<void>;
 }
 
+/** What the system draws over the bottom of the screen and the drawer does
+    not already keep clear with its own padding, in px. The drawer pads
+    itself with --ow-sheet-inset-bottom: the whole inset on Android, so this
+    is 0 there; nothing on an iPhone, where the content runs under the home
+    indicator, so this is the height of the indicator's zone. Only the fold
+    uses it: a drawer reduced to one banner and its button has nothing to
+    run under the indicator, the button has to stay above it. 0 outside the
+    apps and in jsdom. */
+function unpaddedBottomInsetPx(outer: HTMLElement): number {
+  if (typeof document === "undefined") return 0;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;height:env(safe-area-inset-bottom, 0px)";
+  document.body.appendChild(probe);
+  const insetPx = probe.getBoundingClientRect().height;
+  probe.remove();
+  const paddedPx = parseFloat(getComputedStyle(outer).paddingBottom) || 0;
+  return Math.max(0, insetPx - paddedPx);
+}
+
 function reducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -261,8 +280,9 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
       container.scrollTop = 0;
       const chromePx = outer.offsetHeight - container.clientHeight;
       const bannerPx = target.getBoundingClientRect().bottom - container.getBoundingClientRect().top;
-      // `chromePx` carries the bottom safe area: the drawer pads itself with it.
-      const px = chromePx + bannerPx;
+      // `chromePx` carries the part of the bottom safe area the drawer pads
+      // itself with; the rest (an iPhone's home indicator) is added here.
+      const px = chromePx + bannerPx + unpaddedBottomInsetPx(outer);
       setIsAnimating(!reducedMotion());
       setVh(Math.max(DRAWER_MIN_VH, Math.min(DRAWER_MAX_VH, (px / window.innerHeight) * 100)));
     });
@@ -380,15 +400,17 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
       className="min-h-0 border-t flex flex-col"
       style={{
         height: `${vh}vh`,
-        // The drawer ends above whatever the system draws over the bottom of
-        // the screen: the three buttons of an Android phone (48 px), its
-        // gesture bar, the iPhone's home indicator. Its own background fills
-        // the strip under them, and nothing to read or to press goes there:
-        // the feet of the comparisons (« Retenir », « Terminer et comparer »)
-        // sat under the buttons of the system. Every measure below reads the
-        // chrome as `outer.offsetHeight - container.clientHeight`, which
-        // counts this padding, so the fits and the fold need no term for it.
-        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        // On Android the drawer ends above what the system draws over the
+        // bottom of the screen, three buttons (48 px) or a gesture bar: its
+        // own background fills the strip under them, and nothing to read or
+        // to press goes there (the feet of the comparisons, « Retenir »,
+        // « Terminer et comparer », sat under the buttons of the system).
+        // On an iPhone it goes down to the edge of the screen, the content
+        // running under the home indicator (--ow-sheet-inset-bottom is 0
+        // there, see index.css). Every measure below reads the chrome as
+        // `outer.offsetHeight - container.clientHeight`, which counts this
+        // padding, so the fits need no term for it.
+        paddingBottom: "var(--ow-sheet-inset-bottom)",
         background: "var(--ow-bg-1)",
         borderColor: "var(--ow-line)",
         transition: isAnimating ? "height 280ms cubic-bezier(0.4, 0, 0.2, 1)" : undefined,
