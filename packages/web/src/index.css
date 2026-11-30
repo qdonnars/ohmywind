@@ -566,22 +566,36 @@ path.ow-spot-marker:focus-visible {
   box-shadow: var(--ow-shadow-2);
 }
 
+/* What a sheet anchored to the bottom of the screen keeps clear under it.
+   On Android the system draws its navigation over the page, three buttons
+   (48 px) or a gesture bar, and nothing can be read or pressed through it:
+   the sheets end above it, their surface filling the strip. On an iPhone or
+   an iPad the home indicator is a thin line the content is meant to run
+   under: a strip of 34 px kept empty above it read as a footer nobody asked
+   for (an iPhone, 2026-11-30), so the sheets go down to the edge of the
+   screen there. main.tsx writes data-ow-platform before the first render. */
+:root {
+  --ow-sheet-inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+:root[data-ow-platform="ios"] {
+  --ow-sheet-inset-bottom: 0px;
+}
+
 /* The explorer's sheet over the bottom of the map: the pills, then the table.
    It takes 44 % of the screen at most (46 % from md), counted above what the
-   system draws over the bottom of the screen: the three buttons of an Android
-   phone, its gesture bar, the iPhone's home indicator. The strip under them
-   is the panel's surface (.ow-safe-bottom-strip), so the last row of the
-   table is never read through the buttons. */
+   sheets keep clear (--ow-sheet-inset-bottom). The strip under the table is
+   the panel's surface (.ow-safe-bottom-strip), so the last row is never read
+   through the buttons of an Android phone. */
 .ow-explorer-sheet {
-  max-height: calc(44vh + env(safe-area-inset-bottom, 0px));
+  max-height: calc(44vh + var(--ow-sheet-inset-bottom));
 }
 @media (min-width: 768px) {
   .ow-explorer-sheet {
-    max-height: calc(46vh + env(safe-area-inset-bottom, 0px));
+    max-height: calc(46vh + var(--ow-sheet-inset-bottom));
   }
 }
 .ow-safe-bottom-strip {
-  height: env(safe-area-inset-bottom, 0px);
+  height: var(--ow-sheet-inset-bottom);
   background: var(--ow-bg-1);
 }
 

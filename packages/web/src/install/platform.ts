@@ -114,3 +114,16 @@ export function currentMobilePlatform(): MobilePlatform | null {
   if (typeof navigator === "undefined") return null;
   return mobilePlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0 });
 }
+
+/**
+ * Writes the phone's platform on the root element (`data-ow-platform`), for
+ * the few rules of the style sheet that differ between Android and iOS: what
+ * the sheets do with the bottom safe area (see --ow-sheet-inset-bottom in
+ * index.css). Nothing is written on a computer. Called before the first
+ * render, so no screen paints under one rule and repaints under the other.
+ */
+export function markMobilePlatform(): void {
+  if (typeof document === "undefined") return;
+  const platform = currentMobilePlatform();
+  if (platform) document.documentElement.dataset.owPlatform = platform;
+}

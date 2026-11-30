@@ -56,10 +56,11 @@ function EmptyState() {
     // Centred in the width the locate button leaves (12 or 18 px from the
     // edge, 48 px wide, see .ow-chrome-right): in German at 360 px the
     // bubble ran under it.
-    // Its foot clears what the system draws over the bottom of the screen.
+    // Its foot clears the navigation an Android phone draws over the bottom
+    // of the screen (--ow-sheet-inset-bottom, 0 on an iPhone).
     <div
       className="flex items-end justify-center pl-4 pr-[68px] lg:pr-[74px]"
-      style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}
+      style={{ paddingBottom: "calc(24px + var(--ow-sheet-inset-bottom))" }}
     >
       <div
         className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg"

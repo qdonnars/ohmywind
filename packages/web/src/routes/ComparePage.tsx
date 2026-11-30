@@ -458,11 +458,12 @@ export function ComparePage() {
               // Clear of the notch in landscape, as the bar is.
               paddingLeft: "env(safe-area-inset-left, 0px)",
               paddingRight: "env(safe-area-inset-right, 0px)",
-              // And of what the system draws over the bottom of the screen
-              // (the three buttons of an Android phone, the iPhone's home
-              // indicator): the sheet's surface goes under it, the last
-              // row of the table stays above.
-              paddingBottom: "env(safe-area-inset-bottom, 0px)",
+              // And of what an Android phone draws over the bottom of the
+              // screen (three buttons or a gesture bar): the sheet's
+              // surface goes under it, the last row of the table stays
+              // above. On an iPhone the table runs under the home
+              // indicator (--ow-sheet-inset-bottom is 0 there).
+              paddingBottom: "var(--ow-sheet-inset-bottom)",
             }}
           >
             {/* At the bottom of the column of controls, 16 px above the
