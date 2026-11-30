@@ -83,6 +83,16 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.retain": "Elegir la opción {n}",
   "plan.toast.optionKept": "Opción {n} elegida",
   "plan.toast.optionRestored": "Ruta anterior restablecida",
+  // ── Otras salidas (teléfono) ──────────────────────────────────────────────
+  "plan.departures.frozenRoute": "Ruta fija",
+  "plan.departures.legs.one": "{count} tramo",
+  "plan.departures.legs.other": "{count} tramos",
+  "plan.departures.pending": "seleccionada",
+  "plan.departures.shorter": "{time} menos",
+  "plan.departures.longer": "{time} más",
+  "plan.departures.retain": "Elegir las {time}",
+  "plan.toast.departureKept": "Salida de las {time} elegida",
+  "plan.toast.departureRestored": "Salida anterior restablecida",
 
   // ── Comparison window validation ──────────────────────────────────────────
   "plan.sweep.errors.missingWindow": "Indique una ventana de salida.",

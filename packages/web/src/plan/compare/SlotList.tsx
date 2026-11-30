@@ -14,9 +14,18 @@
  *
  * Tapping a line opens that slot in the plan; that is the way back, there is
  * no separate link.
+ *
+ * On a phone (below lg) a tap no longer opens the slot: it selects it, the
+ * same gesture as the route axis. A radio button says which slot is
+ * selected, « dans le plan » marks the plan's own departure, and the slot
+ * touched says « sélectionné » and how much shorter or longer it sails. The
+ * foot (`SlotFoot`) holds « Retour au plan » and « Retenir 12:00 », which
+ * makes that departure the plan's and goes back to the plan with « Annuler »
+ * in the note. What goes: reading a slot's legs in the plan before keeping
+ * it, which the return banner over the map allowed.
  */
 
-import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { PassageWindow } from "../types";
 import { usePlan } from "../session/planContext";
 import { AlertChip } from "../../components/AlertChip";
@@ -24,8 +33,12 @@ import { noticeText } from "../notices";
 import { StalePlaceholder } from "../sidebar/parts";
 import { fmtSpanSafe, numFixed } from "../format";
 import { fmtClock, fmtDay } from "../../domain/datetime";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
+import { ChoiceFoot, ChoiceRadio, RADIO_PX } from "./choice";
+import { deltaTime } from "./delta";
+import { RouteIcon } from "./icons";
 import { beaufortLevel, windSoftVar } from "../../domain/thresholds";
-import { useT, type Key } from "../../i18n";
+import { t, useT, type Key } from "../../i18n";
 import {
   alertCount,
   groupByDay,
@@ -50,6 +63,17 @@ const SLOT_GRID: CSSProperties = {
 
 /** The sub-line starts under the arrival: the departure column and its gap. */
 const SUB_LINE_INDENT = 42 + 5;
+
+/** On a phone the radio button takes the chevron's place, on the left: the
+    columns tighten a little to leave the point of sail some width. */
+const PHONE_SLOT_GRID: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "42px 48px 60px minmax(0,1fr) 44px 44px",
+  columnGap: 4,
+};
+const PHONE_RADIO_GAP = 8;
+/** Phone: the sub-line starts past the radio button, under the departure. */
+const PHONE_SUB_INDENT = RADIO_PX + PHONE_RADIO_GAP;
 
 /** The plan's own departure: the app's one mark for "selected", a 3 px
     accent rule on the left over the soft accent fill. */
@@ -146,17 +170,21 @@ function DayHeader({ label, right }: { label: string; right: string }) {
 }
 
 /** The column header over every day: the units live here, not in the cells. */
-function SlotColumns() {
+function SlotColumns({ phone = false }: { phone?: boolean }) {
   const { t } = useT();
   return (
-    <ColumnHeader grid={SLOT_GRID} className="px-4 pt-2.5 pb-1.5">
+    <ColumnHeader
+      grid={phone ? PHONE_SLOT_GRID : SLOT_GRID}
+      // Phone: past the row's padding and its radio button (12 + 22 + 8).
+      className={phone ? "pl-[42px] pr-3 pt-2.5 pb-1.5" : "px-4 pt-2.5 pb-1.5"}
+    >
       <ColumnLabel>{t("panel.compare.col.departure")}</ColumnLabel>
       <ColumnLabel>{t("panel.compare.col.arrival")}</ColumnLabel>
       <ColumnLabel>{t("panel.compare.col.duration")}</ColumnLabel>
       <ColumnLabel>{t("panel.compare.col.sail")}</ColumnLabel>
       <ColumnLabel unit="kn">{t("panel.compare.col.wind")}</ColumnLabel>
       <ColumnLabel unit="m">{t("panel.compare.col.sea")}</ColumnLabel>
-      <span />
+      {!phone && <span />}
     </ColumnHeader>
   );
 }
@@ -165,11 +193,20 @@ function SlotRow({
   w,
   active,
   onOpen,
+  phone = false,
+  checked = false,
+  status = null,
 }: {
   w: PassageWindow;
   /** The plan's own departure, already on screen. */
   active: boolean;
   onOpen: () => void;
+  /** Below lg: a radio button, and a tap selects without opening. */
+  phone?: boolean;
+  /** Phone: the slot selected, the plan's own until another is touched. */
+  checked?: boolean;
+  /** Phone: « dans le plan », or « sélectionné · 23 mn de moins ». */
+  status?: { text: string; tone: "plan" | "pending" } | null;
 }) {
   const { t, tn } = useT();
   // Defensive reads: an older deployment may omit fields newer types declare.
@@ -200,6 +237,76 @@ function SlotRow({
   ]
     .filter(Boolean)
     .join(", ");
+  const figures: ReactNode = (
+    <>
+      <span className="text-[13.5px] font-bold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
+        {time}
+      </span>
+      <span className="text-xs tabular-nums whitespace-nowrap overflow-hidden" style={{ color: "var(--ow-fg-1)" }}>
+        <span className="mr-0.5" style={{ color: "var(--ow-fg-2)" }}>→</span>
+        {arrival}
+      </span>
+      <DurationPill>{duration}</DurationPill>
+      <span className="min-w-0 text-xs leading-tight break-words hyphens-auto" style={{ color: "var(--ow-fg-1)" }}>
+        {sailText}
+      </span>
+      <span className="flex items-center gap-[5px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
+        {cs.tws_max_kn != null && (
+          <span
+            aria-hidden="true"
+            className="shrink-0 rounded-full"
+            style={{ width: 6, height: 6, background: windSoftVar(beaufortLevel(cs.tws_max_kn)) }}
+          />
+        )}
+        {wind}
+      </span>
+      <span className="text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
+        {sea}
+      </span>
+    </>
+  );
+  const subLine = (alertsText || motorText || status) && (
+    <span
+      className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1"
+      style={{ paddingLeft: phone ? PHONE_SUB_INDENT : SUB_LINE_INDENT }}
+    >
+      {alertsText && <AlertChip size="s">{alertsText}</AlertChip>}
+      {motorText && (
+        <span className="text-[10.5px] tabular-nums" style={{ color: "var(--ow-fg-2)" }}>{motorText}</span>
+      )}
+      {status && (
+        <span
+          className="text-[11.5px] font-semibold"
+          style={{ color: status.tone === "plan" ? "var(--ow-accent)" : "var(--ow-warn-ink)" }}
+        >
+          {status.text}
+        </span>
+      )}
+    </span>
+  );
+
+  if (phone) {
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={checked}
+        onClick={onOpen}
+        aria-label={status ? `${label}, ${status.text}` : label}
+        className="block w-full text-left pl-3 pr-3 py-[9px]"
+        style={{ borderTop: "1px solid var(--ow-line)", ...(checked ? PLAN_ROW : null) }}
+      >
+        <span className="flex items-center" style={{ gap: PHONE_RADIO_GAP }}>
+          <ChoiceRadio checked={checked} />
+          <span className="flex-1 min-w-0 items-center" style={PHONE_SLOT_GRID}>
+            {figures}
+          </span>
+        </span>
+        {subLine}
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -211,45 +318,12 @@ function SlotRow({
       style={{ borderTop: "1px solid var(--ow-line)", ...(active ? PLAN_ROW : null) }}
     >
       <span className="items-center" style={SLOT_GRID}>
-        <span className="text-[13.5px] font-bold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
-          {time}
-        </span>
-        <span className="text-xs tabular-nums whitespace-nowrap overflow-hidden" style={{ color: "var(--ow-fg-1)" }}>
-          <span className="mr-0.5" style={{ color: "var(--ow-fg-2)" }}>→</span>
-          {arrival}
-        </span>
-        <DurationPill>{duration}</DurationPill>
-        <span className="min-w-0 text-xs leading-tight break-words hyphens-auto" style={{ color: "var(--ow-fg-1)" }}>
-          {sailText}
-        </span>
-        <span className="flex items-center gap-[5px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
-          {cs.tws_max_kn != null && (
-            <span
-              aria-hidden="true"
-              className="shrink-0 rounded-full"
-              style={{ width: 6, height: 6, background: windSoftVar(beaufortLevel(cs.tws_max_kn)) }}
-            />
-          )}
-          {wind}
-        </span>
-        <span className="text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
-          {sea}
-        </span>
+        {figures}
         <span className="justify-self-end flex" style={{ color: "var(--ow-fg-3)" }}>
           <ChevronIcon direction="right" size={12} />
         </span>
       </span>
-      {(alertsText || motorText) && (
-        <span
-          className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1"
-          style={{ paddingLeft: SUB_LINE_INDENT }}
-        >
-          {alertsText && <AlertChip size="s">{alertsText}</AlertChip>}
-          {motorText && (
-            <span className="text-[10.5px] tabular-nums" style={{ color: "var(--ow-fg-2)" }}>{motorText}</span>
-          )}
-        </span>
-      )}
+      {subLine}
     </button>
   );
 }
@@ -275,10 +349,50 @@ function RecomputeRow({ children, onClick }: { children: string; onClick: () => 
   );
 }
 
+/** How a slot differs from the plan's departure, in the time it sails:
+    « 23 mn de moins », « 1h05 de plus », nothing when the same. */
+function durationDelta(w: PassageWindow, planMinutes: number | null): string | null {
+  if (planMinutes === null) return null;
+  const minutes = Math.round((Date.parse(w.arrival) - Date.parse(w.departure)) / 60_000);
+  if (!Number.isFinite(minutes)) return null;
+  const d = minutes - planMinutes;
+  if (d === 0) return null;
+  return t(d < 0 ? "plan.departures.shorter" : "plan.departures.longer", { time: deltaTime(Math.abs(d)) });
+}
+
+/** Phone: what the departure axis keeps frozen, « Itinéraire figé · 22,8 nm
+    · 1 tronçon », right under the head (`CompareScreen`), in the shape of
+    the route axis's frozen departure, with nothing to do about it here. */
+export function FrozenRoute() {
+  const { t, tn } = useT();
+  const { state } = usePlan();
+  const { windows, passage, waypoints } = state;
+  const nm = windows?.[0]?.distance_nm ?? passage?.distance_nm ?? null;
+  const legs = Math.max(1, waypoints.length - 1);
+  const value = [nm !== null ? `${numFixed(nm, 1)} nm` : null, tn("plan.departures.legs", legs)]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div
+      className="flex items-center gap-2 px-4 min-h-10 py-2"
+      style={{ background: "var(--ow-bg-2)", borderTop: "1px solid var(--ow-line)" }}
+    >
+      <span className="shrink-0 flex" style={{ color: "var(--ow-accent)" }}><RouteIcon size={14} /></span>
+      <span className="min-w-0 flex-1 flex items-baseline gap-1.5 text-[11.5px]">
+        <span className="shrink-0" style={{ color: "var(--ow-fg-2)" }}>{t("plan.departures.frozenRoute")}</span>
+        <span className="truncate font-semibold tabular-nums" style={{ color: "var(--ow-fg-0)", ...MONO }}>
+          {value}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export function SlotList() {
   const { t, tn } = useT();
   const { state, actions, computeWindows } = usePlan();
-  const { windows, isStale, metaWarnings, departure } = state;
+  const { windows, isStale, metaWarnings, departure, passage, pendingWindowAt } = state;
+  const phone = !useMediaQuery(LG_MEDIA_QUERY);
   const [sort, setSort] = useState<SlotSort>("departure");
 
   const sorted = useMemo(() => (windows ? sortWindows(windows, sort) : []), [windows, sort]);
@@ -307,6 +421,12 @@ export function SlotList() {
     return <RecomputeRow onClick={computeWindows}>{t("panel.compare.empty")}</RecomputeRow>;
   }
 
+  // Phone: the plan's sailing time, which a selected slot is told against.
+  const planMinutes =
+    passage !== null
+      ? Math.round((Date.parse(passage.arrival_time) - Date.parse(passage.departure_time)) / 60_000)
+      : null;
+
   return (
     <div>
       <SortRow value={sort} onChange={setSort} count={tn("panel.compare.slots", windows.length)} />
@@ -315,25 +435,73 @@ export function SlotList() {
           {metaWarnings.map((n, i) => <AlertChip key={i}>{noticeText(n)}</AlertChip>)}
         </div>
       )}
-      <SlotColumns />
-      <div>
+      <SlotColumns phone={phone} />
+      <div role={phone ? "radiogroup" : undefined} aria-label={phone ? t("panel.door.slots") : undefined}>
         {groups.map((g, i) => (
           <Fragment key={`${g.key}-${i}`}>
             <DayHeader
               label={fmtDay(g.sample)}
               right={tn("panel.compare.slots", perDay.get(g.key) ?? g.windows.length)}
             />
-            {g.windows.map((w) => (
-              <SlotRow
-                key={w.departure}
-                w={w}
-                active={isPlanDeparture(w, departure)}
-                onOpen={() => actions.selectWindow(w)}
-              />
-            ))}
+            {g.windows.map((w) => {
+              const inPlan = isPlanDeparture(w, departure);
+              const checked = pendingWindowAt !== null ? w.departure === pendingWindowAt : inPlan;
+              let status: { text: string; tone: "plan" | "pending" } | null = null;
+              if (phone && inPlan) status = { text: t("panel.tracks.row.inPlan"), tone: "plan" };
+              else if (phone && checked) {
+                const delta = durationDelta(w, planMinutes);
+                status = {
+                  text: delta ? `${t("plan.departures.pending")} · ${delta}` : t("plan.departures.pending"),
+                  tone: "pending",
+                };
+              }
+              return (
+                <SlotRow
+                  key={w.departure}
+                  w={w}
+                  active={inPlan}
+                  onOpen={() => (phone ? actions.pickWindow(w.departure) : actions.selectWindow(w))}
+                  phone={phone}
+                  checked={checked}
+                  status={status}
+                />
+              );
+            })}
           </Fragment>
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * The foot of the departure axis on a phone (`ChoiceFoot`). « Retenir 12:00 »
+ * opens the slot selected in the plan and keeps it there (`WINDOW_SELECTED`
+ * then `PLAN_KEPT`), which closes the comparison; the note that says so
+ * offers the plan as it was, departure, passage and all.
+ */
+export function SlotFoot() {
+  const { t } = useT();
+  const { state, actions, notify } = usePlan();
+  const { windows, pendingWindowAt, isStale } = state;
+  const pending =
+    pendingWindowAt === null || isStale ? null : (windows ?? []).find((w) => w.departure === pendingWindowAt) ?? null;
+  const retain = () => {
+    if (!pending) return;
+    // The plan as it stands, read before it changes, back in the plan view.
+    const before = { ...state, mode: "single" as const, pendingWindowAt: null, returnTo: null };
+    actions.selectWindow(pending);
+    actions.keepPlan();
+    notify(t("plan.toast.departureKept", { time: fmtClock(pending.departure) }), () => {
+      actions.restorePlan(before);
+      notify(t("plan.toast.departureRestored"));
+    });
+  };
+  return (
+    <ChoiceFoot
+      retain={
+        pending ? { label: t("plan.departures.retain", { time: fmtClock(pending.departure) }), onClick: retain } : null
+      }
+    />
   );
 }

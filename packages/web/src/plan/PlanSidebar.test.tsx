@@ -167,6 +167,7 @@ function stubActions(): PlanActions {
     reset: vi.fn(),
     restorePlan: vi.fn(),
     pickTrack: vi.fn(),
+    pickWindow: vi.fn(),
   };
 }
 
@@ -404,7 +405,8 @@ describe("the plan on a phone", () => {
 // ── « Comparer ce trajet » ───────────────────────────────────────────────────
 
 describe("the comparison", () => {
-  it("lists the slots by day and opens one in the plan", async () => {
+  it("lists the slots by day and opens one in the plan, from lg up", async () => {
+    asDesktop();
     const value = mount({ mode: "compare", windows: [aWindow()] });
     // The head names the axis entered from the plan; there is no switch.
     expect(screen.getByText("D'autres départs")).toBeTruthy();
@@ -435,7 +437,8 @@ describe("the comparison", () => {
     expect(value.actions.selectWindow).toHaveBeenCalled();
   });
 
-  it("marks the plan's own departure with the accent rule, not a label", () => {
+  it("marks the plan's own departure with the accent rule, not a label, from lg up", () => {
+    asDesktop();
     // The slot is an instant, the plan's departure a naive local time: built
     // from the same local value so the match holds on a UTC runner too.
     const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00") };
@@ -450,7 +453,8 @@ describe("the comparison", () => {
     expect(screen.queryByText("sélectionné")).toBeNull();
   });
 
-  it("counts the alerts and the engine share on the sub-line", () => {
+  it("counts the alerts and the engine share on the sub-line, from lg up", () => {
+    asDesktop();
     const motorPassage = passage();
     motorPassage.segments = [
       { ...motorPassage.segments[0], distance_nm: 46, motor_used: false },
@@ -472,10 +476,71 @@ describe("the comparison", () => {
     expect(screen.queryByText(/moteur/)).toBeNull();
   });
 
-  it("goes back to the plan from the head", async () => {
+  it("goes back to the plan from the head, from lg up", async () => {
+    asDesktop();
     const value = mount({ mode: "compare", windows: [aWindow()] });
     await userEvent.click(screen.getByRole("button", { name: "Revenir au plan" }));
     expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a phone, selects a slot without changing the plan, and retains it from the foot", async () => {
+    const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00"), arrival: toTzAware("2026-09-11T16:00") };
+    const other = { ...aWindow(), departure: toTzAware("2026-09-11T09:00"), arrival: toTzAware("2026-09-11T18:37") };
+    const planPassage = { ...passage(), departure_time: mine.departure, arrival_time: mine.arrival };
+    const value = mount({ mode: "compare", windows: [mine, other], departure: "2026-09-11T06:00", passage: planPassage, complexity: complexity() });
+    // The head says where one is, the way back is the foot's, and the
+    // route the slots share is said frozen.
+    expect(screen.getByRole("heading", { name: "D'autres départs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revenir au plan" })).toBeNull();
+    expect(screen.getByText("Itinéraire figé")).toBeTruthy();
+    expect(screen.getByText("55,0 nm · 1 tronçon")).toBeTruthy();
+    const radios = within(screen.getByRole("radiogroup", { name: "D'autres départs" })).getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(radios[0].getAttribute("aria-label")).toMatch(/^Départ .*, dans le plan$/);
+    expect(screen.getByText("dans le plan").style.color).toBe("var(--ow-accent)");
+    // Alone, « Retour au plan ».
+    expect(screen.queryByRole("button", { name: /Retenir/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retour au plan" }));
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    // A tap selects; the plan stays as it is.
+    await userEvent.click(radios[1]);
+    expect(value.actions.pickWindow).toHaveBeenCalledWith(other.departure);
+    expect(value.actions.selectWindow).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, says the slot touched and how long it sails, and « Retenir » makes it the plan's, with « Annuler »", async () => {
+    const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00"), arrival: toTzAware("2026-09-11T16:00") };
+    const other = { ...aWindow(), departure: toTzAware("2026-09-11T09:00"), arrival: toTzAware("2026-09-11T18:37") };
+    const planPassage = { ...passage(), departure_time: mine.departure, arrival_time: mine.arrival };
+    const value = mount({
+      mode: "compare",
+      windows: [mine, other],
+      departure: "2026-09-11T06:00",
+      passage: planPassage,
+      complexity: complexity(),
+      pendingWindowAt: other.departure,
+    });
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    const status = screen.getByText("sélectionné · 23 mn de moins");
+    expect(status.style.color).toBe("var(--ow-warn-ink)");
+    const time = fmtClock(other.departure);
+    await userEvent.click(screen.getByRole("button", { name: `Retenir ${time}` }));
+    expect(value.actions.selectWindow).toHaveBeenCalledWith(other);
+    expect(value.actions.keepPlan).toHaveBeenCalledTimes(1);
+    expect(value.notify).toHaveBeenCalledWith(`Départ ${time} retenu`, expect.any(Function));
+    vi.mocked(value.notify).mock.calls[0][1]!();
+    const restored = vi.mocked(value.actions.restorePlan).mock.calls[0][0];
+    expect(restored.departure).toBe("2026-09-11T06:00");
+    expect(restored.mode).toBe("single");
+    expect(restored.passage).toBe(planPassage);
+    expect(value.notify).toHaveBeenLastCalledWith("Départ précédent rétabli");
+  });
+
+  it("on a phone, keeps no way back to the comparison over the map", () => {
+    mountWith(<ReturnBanner />, { returnTo: "slots", windows: [aWindow()], passage: passage(), complexity: complexity() });
+    expect(screen.queryByRole("button", { name: "Garder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revenir à la comparaison" })).toBeNull();
   });
 
   it("hides the list behind a recompute prompt once the route moved", async () => {
@@ -700,7 +765,8 @@ describe("the comparison", () => {
     expect(screen.queryByRole("button", { name: "Retour au plan" })).toBeNull();
   });
 
-  it("keeps a way back over the map while a slot is open in the plan", async () => {
+  it("keeps a way back over the map while a slot is open in the plan, from lg up", async () => {
+    asDesktop();
     const value = mountWith(<ReturnBanner />, { returnTo: "slots", windows: [aWindow()], passage: passage(), complexity: complexity() });
     await userEvent.click(screen.getByRole("button", { name: "Revenir à la comparaison" }));
     expect(value.actions.openCompare).toHaveBeenCalledWith("slots");

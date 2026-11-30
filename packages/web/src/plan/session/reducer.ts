@@ -44,7 +44,7 @@ import type {
   RepairedRoute,
 } from "../types";
 import type { PlanMode, TimeAnchor } from "../ModeToggle";
-import type { CompareAxis, SweepParams } from "../compare/slots";
+import { isPlanDeparture, type CompareAxis, type SweepParams } from "../compare/slots";
 import {
   addVariantPoint,
   isVariantComplete,
@@ -176,6 +176,10 @@ export interface PlanState {
       on the map, the plan unchanged until « Retenir ». Null when the
       selection is the plan's own option. */
   pendingTrackId: string | null;
+  /** The same on the departure axis: the departure (`PassageWindow.departure`)
+      of the slot touched in the list and not retained yet. Null when the
+      selection is the plan's own departure. */
+  pendingWindowAt: string | null;
   /** In flight, per track. Same two guards as `pending`. */
   trackRequests: Record<string, { id: number; editSeq: number }>;
   /** Edits not yet computed. */
@@ -250,6 +254,9 @@ export type PlanAction =
   /** On a phone, an option touched in the list: shown, not yet retained.
       Null, or the plan's own option, goes back to the plan's. */
   | { type: "TRACK_PENDING"; id: string | null }
+  /** On a phone, a slot touched in the list, by its departure: shown, not
+      yet retained. Null, or the plan's own departure, goes back to it. */
+  | { type: "WINDOW_PENDING"; at: string | null }
   | { type: "TRACK_HIGHLIGHTED"; id: string | null }
   | { type: "SWEEP_CHANGED"; earliest?: string; latest?: string; intervalHours?: number }
   | { type: "LEG_SELECTED"; index: number | null }
@@ -348,6 +355,7 @@ export function createInitialState(initial: InitialSession): PlanState {
     openedTrackId: null,
     highlightedTrackId: null,
     pendingTrackId: null,
+    pendingWindowAt: null,
     trackRequests: {},
     isStale: initial.isStale,
     apiError: null, retry: null,
@@ -398,6 +406,8 @@ function routeEdited(state: PlanState, waypoints: [number, number][]): PlanState
     ...NO_TRACKS,
     // The reader's own route now: the next computation may repair it again.
     routeRepair: null,
+    // The slots were swept on the route as it was.
+    pendingWindowAt: null,
     repairDeclined: false,
     // Dropping back under two waypoints rewinds the mobile panel to its
     // compact step, so reaching two again offers the choice again. Going
@@ -482,8 +492,9 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         variant: null,
         actionTaken: true,
         returnTo: null,
-        // Each opening starts on the plan's own option.
+        // Each opening starts on the plan's own option and departure.
         pendingTrackId: null,
+        pendingWindowAt: null,
         apiError: null,
         retry: null,
         ...(action.sweep
@@ -507,6 +518,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         variant: null,
         returnTo: null,
         pendingTrackId: null,
+        pendingWindowAt: null,
         highlightedTrackId:
           state.pendingTrackId !== null && state.highlightedTrackId === state.pendingTrackId
             ? null
@@ -771,6 +783,12 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       return { ...state, pendingTrackId: pending, highlightedTrackId: pending ?? planId };
     }
 
+    case "WINDOW_PENDING": {
+      const touched = action.at === null ? undefined : (state.windows ?? []).find((w) => w.departure === action.at);
+      const at = touched && !isPlanDeparture(touched, state.departure) ? touched.departure : null;
+      return at === state.pendingWindowAt ? state : { ...state, pendingWindowAt: at };
+    }
+
     case "TRACK_HIGHLIGHTED":
       return state.highlightedTrackId === action.id ? state : { ...state, highlightedTrackId: action.id };
 
@@ -865,6 +883,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           originWaypoints: swept.waypoints,
           ...(action.repairedRoute ? { passage: null, complexity: null } : {}),
           windows: action.windows,
+          // New slots: the one touched among the old ones is gone.
+          pendingWindowAt: null,
           metaWarnings: action.metaWarnings,
           forecastUpdatedAt: action.forecastUpdatedAt,
         },
@@ -933,6 +953,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         mode: "single",
         variant: null,
         departure: action.departure,
+        // The slot is the plan's now: nothing waits any more.
+        pendingWindowAt: null,
         // The comparison stays open behind the plan: the map offers the way
         // back to it until this slot is kept or the route edited.
         returnTo: "slots",
@@ -1005,6 +1027,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           selectedStepIdx: null,
           actionTaken: false,
           returnTo: null,
+          pendingWindowAt: null,
           ...NO_TRACKS,
           isStale: false,
           apiError: null, retry: null,

@@ -5,18 +5,25 @@ import { usePlan } from "./session/planContext";
 import { ChevronIcon } from "./compare/icons";
 import { trackColorToken } from "./compare/tracks";
 import { useT } from "../i18n";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 
 /**
  * Over the map while a comparison is open behind the plan: on the left the
  * way back up to it, on the right « Garder », which keeps the option on
  * screen as the plan and closes the comparison. The only thing that tells
  * this plan from an ordinary one.
+ *
+ * From lg up only. On a phone neither comparison opens its choice in the
+ * plan any more: a slot or an option is selected in the list and retained
+ * from the comparison's own foot (`ChoiceFoot`), so there is nothing to go
+ * back up to.
  */
 export function ReturnBanner() {
   const { t, tn } = useT();
   const { state, actions } = usePlan();
+  const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
   const { mode, returnTo, windows, tracks, openedTrackId } = state;
-  if (mode !== "single" || returnTo === null) return null;
+  if (!isDesktop || mode !== "single" || returnTo === null) return null;
   const label =
     returnTo === "slots"
       ? t("panel.return.slots", { slots: tn("panel.compare.slots", windows?.length ?? 0) })
