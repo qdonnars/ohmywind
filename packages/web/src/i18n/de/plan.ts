@@ -73,6 +73,16 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.results.refresh": "Aktualisieren",
   "plan.toast.routeCleared": "Route gelöscht",
   "plan.toast.routeRestored": "Route wiederhergestellt",
+  // ── Eine andere Route (Telefon) ───────────────────────────────────────────
+  "plan.tracks.intro": "Tippen Sie auf eine Option, um sie auf der Karte zu sehen, und <b>übernehmen Sie dann die passende</b>.",
+  "plan.tracks.pending": "ausgewählt",
+  "plan.tracks.vsPlan": "Im Vergleich zum Plan:",
+  "plan.tracks.earlier": "{time} früher",
+  "plan.tracks.later": "{time} später",
+  "plan.tracks.back": "Zurück zum Plan",
+  "plan.tracks.retain": "Option {n} übernehmen",
+  "plan.toast.optionKept": "Option {n} übernommen",
+  "plan.toast.optionRestored": "Vorherige Route wiederhergestellt",
 
   // ── Comparison window validation ──────────────────────────────────────────
   "plan.sweep.errors.missingWindow": "Geben Sie ein Abfahrtsfenster an.",

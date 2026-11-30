@@ -77,6 +77,16 @@ export const plan = {
   "plan.results.refresh": "Actualiser",
   "plan.toast.routeCleared": "Tracé effacé",
   "plan.toast.routeRestored": "Tracé rétabli",
+  // ── Un autre itinéraire (téléphone) ───────────────────────────────────────
+  "plan.tracks.intro": "Touchez une option pour la voir sur la carte, puis <b>retenez celle qui vous convient</b>.",
+  "plan.tracks.pending": "sélectionnée",
+  "plan.tracks.vsPlan": "Par rapport au plan :",
+  "plan.tracks.earlier": "{time} plus tôt",
+  "plan.tracks.later": "{time} plus tard",
+  "plan.tracks.back": "Retour au plan",
+  "plan.tracks.retain": "Retenir l'option {n}",
+  "plan.toast.optionKept": "Option {n} retenue",
+  "plan.toast.optionRestored": "Itinéraire précédent rétabli",
 
   // ── Validation de la fenêtre de comparaison ───────────────────────────────
   "plan.sweep.errors.missingWindow": "Renseignez une fenêtre de départ.",

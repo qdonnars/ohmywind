@@ -16,7 +16,7 @@
 import { usePlan } from "../session/planContext";
 import { ResultsAnchor } from "../sidebar/parts";
 import { SlotList } from "./SlotList";
-import { TrackList } from "./TrackList";
+import { TrackFoot, TrackList } from "./TrackList";
 import { CompareSettings } from "./CompareSettings";
 import { spanHours, windowCount } from "./slots";
 import { ChevronIcon } from "./icons";
@@ -24,12 +24,15 @@ import { useT } from "../../i18n";
 import { RouteRepairRow } from "../sidebar/RouteRepairRow";
 import { formatForecastWhen } from "../../offline/freshness";
 import { ForecastStaleNote } from "../../components/ForecastStamp";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 
 const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
 
-/** « ‹ Plan · D'autres départs · 17 créneaux ». The way back is here and
-    on every line; there is no other. */
-export function CompareHead() {
+/** « ‹ Plan · D'autres départs · 17 créneaux ». The way back is here,
+    except where the screen has its own at the bottom (`withBack` false: the
+    route axis on a phone, whose foot carries « Retour au plan »); the head
+    is then the title and the count. */
+export function CompareHead({ withBack = true }: { withBack?: boolean }) {
   const { t, tn } = useT();
   const { state, actions } = usePlan();
   const { compareAxis, windows, isStale, sweepEarliest, sweepLatest, sweepIntervalHours, tracks } = state;
@@ -40,6 +43,18 @@ export function CompareHead() {
           !isStale && windows ? windows.length : windowCount(spanHours(sweepEarliest, sweepLatest), sweepIntervalHours),
         )
       : tn("panel.compare.tracks", Math.max(1, tracks.length));
+  if (!withBack) {
+    return (
+      <div className="flex items-baseline gap-2 px-4 pt-2.5 pb-2.5">
+        <h2 className="text-[17px] font-bold" style={{ color: "var(--ow-fg-0)" }}>
+          {t(compareAxis === "slots" ? "panel.door.slots" : "panel.door.tracks")}
+        </h2>
+        <span className="ml-auto text-[11px] tabular-nums" style={{ ...MONO, color: "var(--ow-fg-2)" }}>
+          {count}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2 px-4 pt-3 pb-1">
       <button
@@ -65,10 +80,14 @@ export function CompareHead() {
 export function CompareScreen() {
   const { state } = usePlan();
   const { t } = useT();
+  const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
+  // The route axis on a phone ends on a foot of its own, « Retour au plan »
+  // (see TrackList), except while a variant is drawn.
+  const footed = !isDesktop && state.compareAxis === "tracks" && state.variant === null;
   return (
     <div className="animate-fade-in">
       <ResultsAnchor />
-      <CompareHead />
+      <CompareHead withBack={!footed} />
       {/* No settings while a variant is being drawn: the map is the form. */}
       {state.variant === null && <CompareSettings />}
       {state.compareAxis === "slots" && <RouteRepairRow />}
@@ -83,6 +102,7 @@ export function CompareScreen() {
           <ForecastStaleNote fetchedAt={state.forecastUpdatedAt} className="mt-1" />
         </div>
       )}
+      {footed && <TrackFoot />}
     </div>
   );
 }

@@ -172,6 +172,10 @@ export interface PlanState {
   openedTrackId: string | null;
   /** The option the list points at, drawn full while the others dim. */
   highlightedTrackId: string | null;
+  /** On a phone, the option touched in the list and not retained yet: shown
+      on the map, the plan unchanged until « Retenir ». Null when the
+      selection is the plan's own option. */
+  pendingTrackId: string | null;
   /** In flight, per track. Same two guards as `pending`. */
   trackRequests: Record<string, { id: number; editSeq: number }>;
   /** Edits not yet computed. */
@@ -243,6 +247,9 @@ export type PlanAction =
   | { type: "TRACK_SELECTED"; id: string; configFingerprint: string }
   /** An option goes; the one the plan is on cannot. */
   | { type: "TRACK_REMOVED"; id: string }
+  /** On a phone, an option touched in the list: shown, not yet retained.
+      Null, or the plan's own option, goes back to the plan's. */
+  | { type: "TRACK_PENDING"; id: string | null }
   | { type: "TRACK_HIGHLIGHTED"; id: string | null }
   | { type: "SWEEP_CHANGED"; earliest?: string; latest?: string; intervalHours?: number }
   | { type: "LEG_SELECTED"; index: number | null }
@@ -340,6 +347,7 @@ export function createInitialState(initial: InitialSession): PlanState {
     tracksStale: false,
     openedTrackId: null,
     highlightedTrackId: null,
+    pendingTrackId: null,
     trackRequests: {},
     isStale: initial.isStale,
     apiError: null, retry: null,
@@ -373,6 +381,7 @@ const NO_TRACKS = {
   tracksStale: false,
   openedTrackId: null,
   highlightedTrackId: null,
+  pendingTrackId: null,
   trackRequests: {} as Record<string, { id: number; editSeq: number }>,
 };
 
@@ -473,6 +482,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         variant: null,
         actionTaken: true,
         returnTo: null,
+        // Each opening starts on the plan's own option.
+        pendingTrackId: null,
         apiError: null,
         retry: null,
         ...(action.sweep
@@ -488,7 +499,21 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       if (state.mode === "single") return state;
       // A variant half drawn goes with the screen it was drawn on: kept, it
       // held the map in drawing mode and hid the settings of the other axis.
-      return { ...state, mode: "single", variant: null, returnTo: null, apiError: null, retry: null };
+      // An option touched and not retained stays out of the plan, and off
+      // the map.
+      return {
+        ...state,
+        mode: "single",
+        variant: null,
+        returnTo: null,
+        pendingTrackId: null,
+        highlightedTrackId:
+          state.pendingTrackId !== null && state.highlightedTrackId === state.pendingTrackId
+            ? null
+            : state.highlightedTrackId,
+        apiError: null,
+        retry: null,
+      };
 
     case "PLAN_KEPT":
       if (state.returnTo === null) return state;
@@ -689,6 +714,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           isStale: false,
           selectedLegIdx: null,
           selectedStepIdx: null,
+          // Retained: nothing is waiting any more.
+          pendingTrackId: null,
           // The sweep was run on the route just left: the departure axis
           // computes again on this one when it is next shown.
           windows: null,
@@ -727,9 +754,21 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         tracks: rest.length > 1 ? rest : [],
         trackRequests: requests,
         highlightedTrackId: state.highlightedTrackId === action.id ? null : state.highlightedTrackId,
+        pendingTrackId: state.pendingTrackId === action.id ? null : state.pendingTrackId,
         openedTrackId: state.openedTrackId === action.id ? null : state.openedTrackId,
         returnTo: state.openedTrackId === action.id ? null : state.returnTo,
       };
+    }
+
+    case "TRACK_PENDING": {
+      // The plan's own option is no pending choice: touching it again goes
+      // back to the plan as it is.
+      const planId = state.tracks.find((t) => waypointsEqual(t.waypoints, state.waypoints))?.id ?? null;
+      const touched = action.id !== null && state.tracks.some((t) => t.id === action.id) ? action.id : null;
+      const pending = touched === planId ? null : touched;
+      // Drawn full on the map, the others thin: the touched option, or the
+      // plan's when nothing waits.
+      return { ...state, pendingTrackId: pending, highlightedTrackId: pending ?? planId };
     }
 
     case "TRACK_HIGHLIGHTED":

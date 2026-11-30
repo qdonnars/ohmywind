@@ -781,6 +781,50 @@ describe("« Annuler » after « Nouvel itinéraire »", () => {
   });
 });
 
+describe("the option touched on a phone, before « Retenir »", () => {
+  const VARIANT: [number, number][] = [MARSEILLE, [43.15, 5.8], PORQUEROLLES];
+  const withOptions = () => {
+    const computed = run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+    const plan = { id: "plan", waypoints: computed.waypoints, createdAt: "", passage: computed.passage, complexity: computed.complexity, error: null };
+    const v1 = { id: "v1", waypoints: VARIANT, createdAt: "", passage: passage({ distance_nm: 57 }), complexity: complexity(), error: null };
+    return planReducer({ ...computed, tracks: [plan, v1] }, { type: "COMPARE_OPENED", axis: "tracks" });
+  };
+
+  it("shows the option on the map and leaves the plan as it is", () => {
+    const before = withOptions();
+    const s = planReducer(before, { type: "TRACK_PENDING", id: "v1" });
+    expect(s.pendingTrackId).toBe("v1");
+    expect(s.highlightedTrackId).toBe("v1");
+    expect(s.waypoints).toBe(before.waypoints);
+    expect(s.passage).toBe(before.passage);
+    expect(s.persist).toBe(before.persist);
+  });
+
+  it("goes back to the plan's own option when that one is touched", () => {
+    const s = run(withOptions(), { type: "TRACK_PENDING", id: "v1" }, { type: "TRACK_PENDING", id: "plan" });
+    expect(s.pendingTrackId).toBeNull();
+    expect(s.highlightedTrackId).toBe("plan");
+  });
+
+  it("is dropped by « Retenir » (the option is the plan's then), by « Retour au plan » and by the removal", () => {
+    const pending = planReducer(withOptions(), { type: "TRACK_PENDING", id: "v1" });
+    const kept = planReducer(pending, { type: "TRACK_SELECTED", id: "v1", configFingerprint: "fp" });
+    expect(kept.pendingTrackId).toBeNull();
+    expect(kept.waypoints).toEqual(VARIANT);
+    expect(kept.passage?.distance_nm).toBe(57);
+    const back = planReducer(pending, { type: "COMPARE_CLOSED" });
+    expect(back.pendingTrackId).toBeNull();
+    expect(back.highlightedTrackId).toBeNull();
+    expect(back.waypoints).toEqual(pending.waypoints);
+    expect(planReducer(pending, { type: "TRACK_REMOVED", id: "v1" }).pendingTrackId).toBeNull();
+  });
+
+  it("starts each opening on the plan's option", () => {
+    const pending = run(withOptions(), { type: "TRACK_PENDING", id: "v1" }, { type: "COMPARE_CLOSED" });
+    expect(planReducer(pending, { type: "COMPARE_OPENED", axis: "tracks" }).pendingTrackId).toBeNull();
+  });
+});
+
 describe("persist commands", () => {
   it("syncs the address bar at mount when the cache supplied the route", () => {
     // The first command of the session, so it is applied in the layout phase

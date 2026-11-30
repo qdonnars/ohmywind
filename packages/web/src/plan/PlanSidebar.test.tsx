@@ -166,6 +166,7 @@ function stubActions(): PlanActions {
     selectWindow: vi.fn(),
     reset: vi.fn(),
     restorePlan: vi.fn(),
+    pickTrack: vi.fn(),
   };
 }
 
@@ -518,7 +519,8 @@ describe("the comparison", () => {
     expect(screen.queryByRole("button", { name: /Ouvrir ce créneau/ })).toBeNull();
   });
 
-  it("lists the plan's route as option 1, in the plan, with its alerts said in full", async () => {
+  it("lists the plan's route as option 1, in the plan, with its alerts said in full, from lg up", async () => {
+    asDesktop();
     const scored: ComplexityScore = {
       ...complexity(),
       warnings: [
@@ -564,7 +566,8 @@ describe("the comparison", () => {
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
   });
 
-  it("chooses, removes, points at and opens a variant from its row", async () => {
+  it("chooses, removes, points at and opens a variant from its row, from lg up", async () => {
+    asDesktop();
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const tracks = [
       { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
@@ -586,7 +589,8 @@ describe("the comparison", () => {
     expect(value.actions.removeTrack).toHaveBeenCalledWith("v1");
   });
 
-  it("keeps the computing and the failed states of an option on its sub-row", async () => {
+  it("keeps the computing and the failed states of an option on its sub-row, from lg up", async () => {
+    asDesktop();
     const tracks = [
       { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
       { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: null },
@@ -612,6 +616,72 @@ describe("the comparison", () => {
     // Three options: the door to a fourth is closed, and says why.
     expect((screen.getByRole("button", { name: "+ Tracer une variante" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Trois options au plus.")).toBeTruthy();
+  });
+
+  it("on a phone, selects an option without changing the plan, and retains it from the foot", async () => {
+    const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
+    const later = { ...passage(), arrival_time: "2026-09-10T17:51:00+02:00", distance_nm: 55.5, warnings: [] };
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), error: null },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
+    // The head says where one is; the way back is the foot's.
+    expect(screen.getByRole("heading", { name: "Un autre itinéraire" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revenir au plan" })).toBeNull();
+    expect(screen.getByText(/Touchez une option pour la voir sur la carte/)).toBeTruthy();
+    const group = screen.getByRole("radiogroup", { name: "Un autre itinéraire" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(radios[0].getAttribute("aria-label")).toContain("Option 1, dans le plan, arrivée");
+    // How option 2 differs from the plan, before anything is touched.
+    expect(screen.getByText(/Par rapport au plan/).textContent).toBe("Par rapport au plan : 9 mn plus tôt · +0,5 nm");
+    expect(screen.getByText("9 mn plus tôt").style.color).toBe("var(--ow-accent)");
+    // Alone, « Retour au plan », and no « Retenir ».
+    expect(screen.queryByRole("button", { name: /Retenir/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retour au plan" }));
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    // A tap shows the option; the plan stays as it is.
+    await userEvent.click(radios[1]);
+    expect(value.actions.pickTrack).toHaveBeenCalledWith("v1");
+    expect(value.actions.selectTrack).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, says the option touched, keeps it from removal, and « Retenir » makes it the plan's, with « Annuler »", async () => {
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "v1" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(screen.getByText("sélectionnée").style.color).toBe("var(--ow-warn-ink)");
+    expect(screen.getByText("dans le plan")).toBeTruthy();
+    // Neither the plan's option nor the one selected can go.
+    expect(screen.queryByRole("button", { name: /Supprimer/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retenir l'option 2" }));
+    expect(value.actions.selectTrack).toHaveBeenCalledWith("v1");
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    expect(value.notify).toHaveBeenCalledWith("Option 2 retenue", expect.any(Function));
+    vi.mocked(value.notify).mock.calls[0][1]!();
+    expect(value.actions.selectTrack).toHaveBeenLastCalledWith("plan");
+    expect(value.notify).toHaveBeenLastCalledWith("Itinéraire précédent rétabli");
+  });
+
+  it("on a phone, says a later arrival in hours past the hour, out of the accent", () => {
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), error: null },
+    ];
+    mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
+    const later = screen.getByText("2h05 plus tard");
+    expect(later.style.color).toBe("var(--ow-fg-1)");
+  });
+
+  it("on a phone, keeps the way back in the head while a variant is drawn", () => {
+    mount({ mode: "compare", compareAxis: "tracks", passage: passage(), complexity: complexity(), variant: [MARSEILLE, PORQUEROLLES] });
+    expect(screen.getByRole("button", { name: "Revenir au plan" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retour au plan" })).toBeNull();
   });
 
   it("keeps a way back over the map while a slot is open in the plan", async () => {
