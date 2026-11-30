@@ -92,6 +92,17 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
   de l'éditeur, repris des boutons de cette page. Mêmes adresses que
   les boutons de cette page ; à refaire si l'une change. Imprimés à 16 mm,
   trop fins pour l'aperçu PNG à 2× : les vérifier sur un rendu à 4×.
+- `assets/qr-app-store.svg` : QR code vers la fiche App Store
+  (`https://apps.apple.com/app/id6838474525`, l'adresse sans pays, qu'Apple
+  renvoie vers la boutique du lecteur), version 3, correction M. Imprimé à
+  16 mm comme celui de Google Play depuis le 30 novembre 2026 ; les deux sont
+  vérifiés décodables sur un rendu à 4×.
+- `assets/app-store-badge-fr.svg` : badge officiel « Télécharger dans l'App
+  Store », en français, tel que fourni par Apple
+  (`tools.applemediaservices.com`). Ne pas le modifier. Apple demande 10 mm
+  de haut au moins à l'impression, un quart de sa hauteur en zone de
+  dégagement, et de le placer avant les badges des autres boutiques : il est
+  à gauche de celui de Google Play, à la même hauteur.
 - `assets/google-play-badge-fr.png` : badge officiel « Disponible sur Google
   Play », en français, tel que fourni par Google. Ne pas le modifier, garder
   sa zone de dégagement, et la mention « Google Play est une marque de Google
@@ -99,8 +110,8 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
 
 ### Liens cliquables
 
-Dans le PDF, chaque QR code, l'adresse ohmywind.fr et le badge Google Play
-sont des liens vers la même adresse que le code. Chrome les garde à l'export
+Dans le PDF, chaque QR code, l'adresse ohmywind.fr et les badges de l'App
+Store et de Google Play sont des liens vers la même adresse que le code. Chrome les garde à l'export
 (`/URI` dans le PDF) ; ils ne changent rien à l'imprimé.
 
 ### Mentions obligatoires
@@ -110,6 +121,10 @@ Le pied du flyer porte la licence (AGPL-3.0), l'association porteuse
 d'OpenStreetMap et de Google Play en ont été retirées le 21 novembre 2026 à la
 demande du porteur du projet ; la licence ODbL (fond de carte des captures) et
 les règles d'usage du badge Google Play demandent pourtant chacune une mention.
+Le badge de l'App Store, ajouté le 30 novembre 2026, en demande une aussi
+(« Apple, le logo Apple et App Store sont des marques d'Apple Inc. ») : elle
+n'est pas sur le flyer non plus, le pied n'ayant pas été rouvert. À trancher
+avec le porteur du projet.
 
 Le nom et le logo restent couverts par la [politique de marque](../TRADEMARK.md).
 
@@ -119,8 +134,10 @@ Le nom et le logo restent couverts par la [politique de marque](../TRADEMARK.md)
   mettre, il ne s'y engage pas. Les pastilles se limitent à gratuit, sans
   compte, sans traqueur, open source.
 - Sous ohmywind.fr, une seule ligne en gris : « Le site, tout simplement,
-  que vous pouvez ajouter à votre écran d'accueil ». À droite, « Sur Apple ?
-  L'app arrive sur l'App Store », sans date. Pas de ligne de gratuité dans
+  que vous pouvez ajouter à votre écran d'accueil ». À droite, les deux
+  boutiques, chacune avec son QR et son badge dessous, sans texte : l'app est
+  sur l'App Store depuis le 29 novembre 2026, et la phrase « Sur Apple ?
+  L'app arrive sur l'App Store » a disparu. Pas de ligne de gratuité dans
   l'appel : le titre et le chapeau la disent déjà (choix du 21 novembre 2026).
 - Le flyer parle aux gens qui paient une app météo : titre « Vous aimez payer
   votre météo ? », données publiques gratuites, association à but non
