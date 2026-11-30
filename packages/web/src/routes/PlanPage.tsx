@@ -17,7 +17,7 @@ import { ReturnBanner } from "../plan/ReturnBanner";
 import { PlanMapActions } from "../plan/PlanMapActions";
 import { planAsTrack, routeOverlays } from "../plan/compare/tracks";
 import { loadPlanDraft } from "../plan/draft";
-import { loadLastSimulation } from "../plan/lastSimulation";
+import { loadLastSimulation, waypointsEqual } from "../plan/lastSimulation";
 import { resolveInitialSession, type InitialSession } from "../plan/session/initial";
 import { usePlanSession, currentConfigFingerprint } from "../plan/session/usePlanSession";
 import { framesOnResults } from "../plan/framing";
@@ -549,10 +549,15 @@ export function PlanPage() {
         drawing,
         tracksAxis,
         openedInPlan: planMode === "single" && returnTo === "tracks",
-        highlightedTrackId,
+        // On a phone the list marks the plan's option until another is
+        // touched: the map draws that one full too, wherever it sits in the
+        // list, rather than the first.
+        highlightedTrackId:
+          highlightedTrackId ??
+          (isDesktop ? null : tracks.find((t) => waypointsEqual(t.waypoints, waypoints))?.id ?? null),
         openedTrackId,
       }),
-    [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId],
+    [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId, isDesktop],
   );
 
   const waypointDepths = useWaypointDepths(mapWaypoints);
