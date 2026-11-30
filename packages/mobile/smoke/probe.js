@@ -60,21 +60,45 @@
       var scroller = document.scrollingElement || document.documentElement;
       var startY = window.scrollY;
       var done = false;
-      function finish() {
+      var t0 = Date.now();
+      var frames = 0;
+      var debug = { visibility: document.visibilityState, focus: document.hasFocus(), target: scroller.scrollHeight };
+      (function count() { frames++; if (!done) window.requestAnimationFrame(count); })();
+      function finish(via) {
         if (done) return;
-        done = true;
         var y = window.scrollY;
-        window.scrollTo(0, startY);
-        resolve({ y: y });
+        debug.via = via; debug.ms = Date.now() - t0; debug.frames = frames; debug.y = y;
+        debug.vvPageTop = window.visualViewport ? window.visualViewport.pageTop : null;
+        debug.rootTop = document.documentElement.getBoundingClientRect().top;
+        var screenEl = document.querySelector("#root .ow-app-screen");
+        debug.screenTop = screenEl ? screenEl.getBoundingClientRect().top : null;
+        debug.active = document.activeElement ? document.activeElement.tagName + "." + String(document.activeElement.className).slice(0, 40) : null;
+        // A longer wait, then a small scroll: does the page still answer the asked position?
+        window.setTimeout(function () {
+          debug.yAfter600 = window.scrollY;
+          debug.framesAfter600 = frames;
+          window.scrollTo(0, 100);
+          window.setTimeout(function () {
+            debug.y100 = window.scrollY;
+            done = true;
+            window.scrollTo(0, startY);
+            window.setTimeout(function () {
+              debug.yBack = window.scrollY;
+              resolve({ y: y, debug: debug });
+            }, 300);
+          }, 600);
+        }, 600);
+        finish = function () {};
       }
       window.scrollTo(0, scroller.scrollHeight);
+      debug.yAtOnce = window.scrollY;
       window.requestAnimationFrame(function () {
         window.requestAnimationFrame(function () {
-          window.setTimeout(finish, 120);
+          window.setTimeout(function () { finish("raf"); }, 120);
         });
       });
       // A page in the background gets no frame: never hold the report.
-      window.setTimeout(finish, 1000);
+      window.setTimeout(function () { finish("timeout"); }, 1000);
     });
   }
 
@@ -131,6 +155,7 @@
       // document without overflowing the column (QA of 2026-11-24).
       documentOverflow: scroller.scrollHeight - window.innerHeight,
       documentScrollSettled: settled ? settled.y : null,
+      scrollDebug: settled ? settled.debug : null,
       documentScrolls: scroller.scrollHeight - window.innerHeight > 1 || (!!settled && settled.y > 0),
       column: column
         ? { clientHeight: column.clientHeight, scrollHeight: column.scrollHeight, scrollTop: column.scrollTop }
