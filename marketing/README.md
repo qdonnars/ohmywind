@@ -10,7 +10,7 @@ Les brouillons d'audit et de wording plus anciens restent dans
 | Support | Source | Sorties | Usage |
 |---|---|---|---|
 | [Flyer A5 écoles de voile](flyer-ecoles-de-voile/) | `flyer.html` | `pdf/flyer-a4-2-par-page.pdf`, `pdf/flyer-a5.pdf` | À déposer à l'accueil des écoles de voile, clubs et capitaineries |
-| [Visuels des stores](store-screenshots/) | `panels.html` | `out/<langue>/play/`, `out/<langue>/ios/` (non versionnés), `preview/` | Captures des fiches Google Play et App Store. **Brouillon, rien n'est publié** |
+| [Visuels des stores](store-screenshots/) | `panels.html` | `out/<langue>/play/`, `out/<langue>/ios/` (non versionnés), `preview/` | Captures des fiches Google Play et App Store, en cinq langues. Sur Google Play depuis le 1er décembre 2026 ; pas encore sur l'App Store |
 
 ## Flyer A5 écoles de voile
 
@@ -142,8 +142,15 @@ Le nom et le logo restent couverts par la [politique de marque](../TRADEMARK.md)
 Sept panneaux pour les fiches Google Play et App Store : un titre, une capture
 de l'application dans un téléphone, et une carte isobarique en fond qui court
 d'un panneau à l'autre. Le dernier panneau dit ce qu'est l'application, sans
-téléphone. État : **brouillon en français**, à valider avant de décliner dans
-les autres langues ; rien n'a été envoyé aux stores.
+téléphone. Cinq langues : français, anglais, allemand, italien, espagnol.
+
+État au 1er décembre 2026 : les sept panneaux remplacent les quatre captures
+brutes de la fiche **Google Play** de l'application de production, dans les
+cinq langues (envoi par l'API Android Publisher, anciennes captures gardées
+hors dépôt). L'**App Store** garde ses captures d'origine : chez Apple elles
+sont attachées à une version, les remplacer demande une nouvelle version
+soumise à validation. Les panneaux `plan`, `departs` et `troncon` montrent le
+plan sur téléphone de la 1.16.1.
 
 ### Modifier
 
@@ -157,8 +164,8 @@ Pour relire dans un navigateur : `panels.html?sheet=1` (toute la suite) ou
 
 ```sh
 cd marketing/store-screenshots
-./build.sh                 # français : out/fr/play (1080 × 1920), out/fr/ios (1290 × 2796)
-LANGS="fr en" ./build.sh
+./build.sh                          # français : out/fr/play (1080 × 1920), out/fr/ios (1290 × 2796)
+LANGS="fr en de it es" ./build.sh   # les cinq langues
 ```
 
 `out/` n'est pas versionné, `preview/<langue>-play.png` l'est pour relire la
@@ -166,8 +173,11 @@ suite sans rien construire.
 
 ### Captures
 
-`captures/<langue>/*.png`, prises le 30 novembre 2026 sur le build de dev, à
-390 × 844 points en ×3, thème clair. Même recette que le flyer (Playwright,
+`captures/<langue>/*.png`, prises le 1er décembre 2026 sur le build de dev, à
+390 × 844 points en ×3, thème clair, par `tools/capture.cjs` : la première
+langue enregistre les prévisions, les autres les rejouent, pour que les cinq
+jeux montrent les mêmes chiffres sans redemander la météo (mode d'emploi en
+tête du script). Même recette que le flyer (Playwright,
 `channel: 'chromium'`, localStorage posé avant la navigation, police emoji
 injectée), avec une précision : la marge de la barre d'état est simulée par
 `Emulation.setSafeAreaInsetsOverride({ insets: { top: 50 } })` en CDP, pour que
@@ -178,6 +188,7 @@ dessine l'heure et les icônes par-dessus.
 - `modeles` : Explorer sur Groix ; `courants` : Port-Navalo.
 - `spots` : huit spots entre Groix et Hoëdic.
 
-À refaire avant publication : une fenêtre météo plus clémente (le plan porte
-deux alertes, vent et mer), et la liste « D'autres départs », dont les
-colonnes vent et mer se touchent à 390 points de large.
+À reprendre à la prochaine série : une fenêtre météo plus clémente (le plan
+porte deux alertes, vent et mer), la liste « D'autres départs », dont les
+colonnes vent et mer se touchent à 390 points de large, et des captures de
+tablette (la fiche Google Play n'en a aucune).
