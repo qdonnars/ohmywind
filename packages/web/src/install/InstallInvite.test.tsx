@@ -120,11 +120,19 @@ describe("InstallInvite", () => {
     expect(sheet()).toBeNull();
   });
 
-  it.each([
-    ["on an iPhone, while the App Store link is empty", IPHONE],
-    ["on a computer", DESKTOP],
-  ])("never shows %s", (_where, ua) => {
-    setUserAgent(ua);
+  it("invites an iPhone's browser to the App Store", () => {
+    setUserAgent(IPHONE);
+    render(<InstallInvite />);
+    waitForInvite();
+    expect(sheet()).not.toBeNull();
+    const link = screen.getByRole("link", { name: "Ouvrir l'App Store" });
+    expect(link.getAttribute("href")).toBe(STORE_URLS.ios);
+    // One platform per phone: an iPhone never reads the name of the other store.
+    expect(screen.queryByRole("link", { name: "Ouvrir Google Play" })).toBeNull();
+  });
+
+  it("never shows on a computer", () => {
+    setUserAgent(DESKTOP);
     render(<InstallInvite />);
     waitForInvite();
     expect(sheet()).toBeNull();
