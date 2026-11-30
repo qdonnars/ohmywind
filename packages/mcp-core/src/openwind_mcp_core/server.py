@@ -589,7 +589,71 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       .actions{grid-column:1 / span 2;justify-content:flex-end}
       .actions .btn{flex:0 0 204px}
     }
+    /* Fullscreen (a side panel on a computer): the map fixed on top and
+       live, the detail scrolling under it, the way to the app at the
+       bottom. The panel is the only thing that scrolls. */
+    html.full,html.full body{height:100%}
+    html.full body{padding:0;background:var(--c-bg)}
+    .fs{display:flex;flex-direction:column;height:100vh;
+      padding:var(--sa-t,0px) var(--sa-r,0px) 0 var(--sa-l,0px)}
+    .fs.kind-A .sum{padding-top:0;border-top:0}
+    .fsmap{flex:none;position:relative;height:min(40vh,280px)}
+    .fsmap .map{height:100%;pointer-events:auto}
+    .legback{position:absolute;left:8px;bottom:8px;z-index:800;height:44px;padding:0 14px;border-radius:22px;
+      border:1px solid var(--c-line);background:var(--c-bg);font-size:13px;font-weight:600;white-space:nowrap}
+    .fspanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 20px;
+      border-top:1px solid var(--c-line);display:flex;flex-direction:column;gap:12px}
+    .fsbar{flex:none;padding:10px 16px calc(10px + var(--sa-b,0px));border-top:1px solid var(--c-line)}
+    .fsbar .btn{width:100%;height:48px;border-radius:12px;font-size:15px}
+    .sec{margin:8px 0 -4px;font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--c-fg2)}
+    .sail{margin:8px 0 0;font-size:13px;color:var(--c-fg2)}
+    .alerts{padding:2px 10px;border-radius:10px;background:var(--ow-warn-bg);color:var(--ow-warn-fg);
+      font-size:13.5px;line-height:1.4}
+    .alerts.red{background:var(--ow-red-bg);color:var(--ow-red-fg)}
+    .alerts div{display:flex;gap:8px;padding:8px 0}
+    .alerts svg,.notice svg{margin-top:1px}
+    .notice{display:flex;gap:8px;padding:10px;border-radius:10px;font-size:13.5px;line-height:1.4;
+      border:1px solid color-mix(in srgb,var(--ow-warn-fg) 40%,transparent)}
+    .notice > svg{color:var(--ow-warn-fg)}
+    .legs{--cols:24px 46px minmax(0,1fr) 44px 44px 48px}
+    .legs.cur{--cols:24px 46px minmax(0,1fr) 40px 40px 44px 56px}
+    .lhead,.lrow{display:grid;grid-template-columns:var(--cols);gap:0 6px;align-items:center;padding:0 2px}
+    .lhead span{white-space:nowrap}
+    .lhead{padding-bottom:6px;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--c-fg2)}
+    .lrow{width:100%;min-height:44px;border:0;border-top:1px solid var(--c-line);background:transparent;
+      text-align:left;font-size:14px}
+    .lrow[aria-pressed="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
+    .lrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .num{width:20px;height:20px;border-radius:10px;color:#10261a;font-size:11px;font-weight:700;
+      display:flex;align-items:center;justify-content:center}
+    .ra{text-align:right}
+    .curarr{display:inline-block;margin-left:2px}
+    .dayh{padding:12px 2px 6px;font-size:12px;font-weight:600;color:var(--c-fg2)}
+    .drow{width:100%;min-height:56px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:0;
+      border-top:1px solid var(--c-line);background:transparent;text-align:left}
+    .drow[aria-checked="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
+    .radio{flex:none;width:16px;height:16px;border-radius:8px;border:2px solid var(--c-fg2);
+      display:flex;align-items:center;justify-content:center}
+    [aria-checked="true"] > .radio{border-color:var(--c-accent)}
+    [aria-checked="true"] > .radio::after{content:"";width:6px;height:6px;border-radius:3px;background:var(--c-accent)}
+    .dtxt{flex:1;min-width:0}
+    .dtxt b{display:block;font-size:15px;font-weight:600}
+    .dtxt small{display:block;margin-top:1px;font-size:12.5px;color:var(--c-fg2);white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis}
+    .mx{display:grid;gap:6px;align-items:center}
+    .mx .mh{font-size:11px;color:var(--c-fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mx .dayh{grid-column:1 / -1;padding:6px 0 0}
+    .mx .mt{font-size:14px}
+    .cell{height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;
+      border-radius:10px;border:1.5px solid transparent;background:var(--ow-neutral);font-size:14px;min-width:0}
+    .cell[aria-checked="true"]{border-color:var(--c-accent);background:var(--ow-soft)}
+    .mapnum{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;
+      color:#10261a;font-weight:700;font-size:11px;border:2px solid var(--ow-casing);
+      box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer;transition:transform .12s,opacity .12s}
+    .mapnum.dim{opacity:.35}
+    .mapnum.hl{transform:scale(1.3)}
     @media (hover:hover){
+      .lrow:hover,.drow:hover,.cell:hover{background:var(--ow-soft)}
       .btn:hover{filter:brightness(1.06)}
       .col:hover .bar,.rrow:hover,.seg:hover{filter:brightness(1.06)}
     }
@@ -775,18 +839,25 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     // Nothing is picked as the best: the first departure and the first
     // route are selected to start with.
     let SC = null, ROUTES = [], KIND = "A", sel = 0, selRoute = 0, alertsOpen = false;
-    let hostCtx = {};
+    // The leg zoomed on in fullscreen, and the display mode drawn.
+    let legSel = null, mode = "inline";
     const root = document.getElementById("root");
-    const app = new App({ name: "OhMyWind Plan", version: "1.0.0" });
+    // The view declares the modes it can draw; the host offers fullscreen
+    // only to a view that declares it (MCP Apps, "Display Modes").
+    const app = new App({ name: "OhMyWind Plan", version: "1.0.0" },
+      { availableDisplayModes: ["inline", "fullscreen"] });
+    // The SDK keeps the host context up to date (initialisation, then every
+    // host-context-changed): read it there, never from a copy.
+    const host = () => app.getHostContext() || {};
 
     const runs = () => (ROUTES[selRoute] && ROUTES[selRoute].runs) || [];
     const cur = () => runs()[sel];
     const multiRoute = () => ROUTES.length > 1;
-    // The host's fullscreen: offered from lot 3 on.
-    const canFullscreen = () => false;
+    const canFullscreen = () => (host().availableDisplayModes || []).includes("fullscreen");
+    const isFull = () => mode === "fullscreen";
 
     function maxHeight(){
-      const d = hostCtx.containerDimensions || {};
+      const d = host().containerDimensions || {};
       return typeof d.maxHeight === "number" && d.maxHeight > 0 ? d.maxHeight : null;
     }
 
@@ -990,9 +1061,152 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       keepSelectedInView(false);
     }
 
+    // ---- Fullscreen blocks ----
+    const SAIL = {pres:"Près",travers:"Travers",largue:"Largue",portant:"Portant"};
+    function pointOfSail(twa){
+      const a = Math.abs(twa); // already 0..180 from server
+      if(a<60)return "Près"; if(a<100)return "Travers";
+      if(a<150)return "Largue"; return "Portant";
+    }
+    // The sweep says which point of sail dominates; a pinned departure has
+    // only its legs, so the most frequent one among them.
+    function sailOf(r){
+      const k = r.summary && r.summary.predominant_sail_angle;
+      if(k) return SAIL[k] || k;
+      const n = {};
+      (r.legs || []).forEach(l=>{ if(l.twa != null){ const p = pointOfSail(l.twa); n[p] = (n[p] || 0) + 1; } });
+      const best = Object.keys(n).sort((a,b)=>n[b] - n[a])[0];
+      return best || "";
+    }
+
+    function alertsFull(){
+      const r = cur();
+      const list = r.warnings || [];
+      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
+      return `<h3 class="sec">${list.length} alerte${list.length > 1 ? "s" : ""}</h3>
+        <div class="alerts${lvlOf(r) >= 5 ? " red" : ""}" role="note">${list.map(w=>
+          `<div>${ICON.warn(16)}<span>${escapeHtml(w)}</span></div>`).join("")}</div>`;
+    }
+
+    function noticeFull(){
+      return `<div class="notice" role="note">${ICON.warn(16)}<span><strong>Tracé proposé par l'assistant, pas par OhMyWind.</strong>
+        Vérifiez caps, îles, hauts-fonds et détours sur la carte.</span></div>`;
+    }
+
+    // One row per leg; a row or its number on the map zooms on the leg.
+    // The current gets a column only where it matters (0,3 kn, as
+    // everywhere in OhMyWind): most Mediterranean legs never show it.
+    function legsFull(){
+      const legs = cur().legs;
+      if(!legs || !legs.length) return "";
+      const showCur = legs.some(l=>l.cur != null && l.cur >= 0.3);
+      const n = legs.length;
+      const rows = legs.map((l,k)=>{
+        const c = CX_COLORS[cxLevel(l.tws||0)];
+        const tws = l.tws != null ? Math.round(l.tws) : "?";
+        return `<button type="button" class="lrow" data-act="leg" data-k="${k}" aria-pressed="${legSel === k}"
+            aria-label="Tronçon ${k + 1}, ${tws} nœuds, voir sur la carte">
+          <span class="num" aria-hidden="true" style="background:${c}">${k + 1}</span>
+          <span>${fmtTime(l.end_time)}</span>
+          <span>${l.twa != null ? pointOfSail(l.twa) : "?"}</span>
+          <span class="ra">${tws}</span>
+          <span class="ra">${l.hs != null ? comma(l.hs, 1) : "?"}</span>
+          <span class="ra">${l.bs != null ? comma(l.bs, 1) : "?"}</span>
+          ${showCur ? `<span class="ra">${l.cur != null ? comma(l.cur, 1) : "?"}${l.cur != null && l.curTo != null
+            ? `<span class="curarr" style="transform:rotate(${l.curTo}deg)" aria-label="vers ${Math.round(l.curTo)}°">↑</span>` : ""}</span>` : ""}
+        </button>`;
+      }).join("");
+      return `<h3 class="sec">${n} tronçon${n > 1 ? "s" : ""} · touchez une ligne pour la voir sur la carte</h3>
+        ${showCur ? `<p class="sail" style="margin:0">Vent, vitesse et courant en kn, mer en m.</p>` : ""}
+        <div class="legs${showCur ? " cur" : ""}">
+          <div class="lhead" aria-hidden="true"><span></span><span>Fin</span><span>Allure</span>${showCur
+            ? `<span class="ra">Vent</span><span class="ra">Mer</span><span class="ra">Vit.</span><span class="ra">Cour.</span>`
+            : `<span class="ra">Vent kn</span><span class="ra">Mer m</span><span class="ra">Vit. kn</span>`}</div>
+          ${rows}
+        </div>`;
+    }
+
+    // Every departure, two lines each, a heading per day. With several
+    // routes, a table: a column per route, the duration and difficulty in
+    // each cell, the cell picks route and departure at once.
+    function departuresFull(){
+      if(KIND === "D") return matrixFull();
+      if(KIND !== "B" || runs().length < 2) return "";
+      let lastDay = null;
+      const rows = runs().map((r,i)=>{
+        const day = fmtDayLong(r.departure);
+        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
+        lastDay = day;
+        const env = envelope(r), plus = plusDays(r), on = i === sel;
+        const sail = sailOf(r);
+        return `${head}<button type="button" class="drow" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="dep" data-i="${i}" data-top="1" aria-label="${escapeHtml(ariaRun(r, ""))}">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="dtxt" aria-hidden="true"><b>${fmtTime(r.departure)} → ${fmtTime(r.arrival)}${plus ? " " + plus : ""}</b>
+            <small>${fmtDur(r.duration_h)}${sail ? " · " + escapeHtml(sail) : ""} · ${range(env.tws[0], env.tws[1], x=>String(Math.round(x)))} kn · ${range(env.hs[0], env.hs[1], x=>comma(x,1))} m</small></span>
+          <span class="lvl" aria-hidden="true" style="width:24px;height:24px;border-radius:12px;background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>
+        </button>`;
+      }).join("");
+      return `<h3 class="sec">Tous les départs</h3><div role="radiogroup" aria-label="Tous les départs">${rows}</div>`;
+    }
+
+    function matrixFull(){
+      const deps = [...new Set(ROUTES.flatMap(route=>route.runs.map(x=>x.departure)))].sort();
+      const cols = `52px repeat(${ROUTES.length}, minmax(0,1fr))`;
+      let lastDay = null;
+      const body = deps.map(d=>{
+        const day = fmtDayLong(d);
+        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
+        lastDay = day;
+        const cells = ROUTES.map((route,j)=>{
+          const i = route.runs.findIndex(x=>x.departure === d);
+          if(i < 0) return `<span></span>`;
+          const r = route.runs[i], on = j === selRoute && i === sel;
+          return `<button type="button" class="cell" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+              data-act="cell" data-j="${j}" data-i="${i}" data-top="1"
+              aria-label="${escapeHtml(ariaRun(r, `Route ${LETTERS[j]}, `))}">
+            <span>${fmtDur(r.duration_h)}</span><span class="lvl sm" style="background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span></button>`;
+        }).join("");
+        return `${head}<span class="mt">${fmtTime(d)}</span>${cells}`;
+      }).join("");
+      return `<h3 class="sec">Tous les départs, par route</h3>
+        <div class="mx" role="radiogroup" aria-label="Départs par route" style="grid-template-columns:${cols}">
+          <span></span>${ROUTES.map((route,j)=>`<span class="mh">${LETTERS[j]} · ${escapeHtml(route.label)}</span>`).join("")}
+          ${body}
+        </div>`;
+    }
+
+    function panelFull(){
+      const r = cur();
+      if(!r) return `${choiceBlock()}<p class="empty">Aucun départ à comparer pour ces dates.</p>`;
+      const sail = sailOf(r);
+      return `${KIND === "A" ? "" : `<div id="ow-choice">${choiceBlock()}</div>`}
+        <section class="sum" aria-live="polite">${summaryBlock()}${sail ? `<p class="sail">Allure dominante&nbsp;: ${escapeHtml(sail)}</p>` : ""}${compareBlock()}</section>
+        ${alertsFull()}
+        ${noticeFull()}
+        ${legsFull()}
+        ${departuresFull()}`;
+    }
+
+    function legBackLabel(){
+      return legSel == null ? "" : `Tronçon ${legSel + 1} · voir tout le tracé`;
+    }
+
+    function renderFull(){
+      const label = multiRoute() ? `Carte des ${ROUTES.length} routes proposées` : "Carte du tracé proposé";
+      root.innerHTML = `<div class="fs kind-${KIND}" aria-label="Plan de passage OhMyWind, détail">
+        <div class="fsmap">${typeof L !== "undefined" ? `<div class="map" id="ow-map" role="img" aria-label="${label}"></div>` : ""}
+          <button type="button" class="legback" data-act="legall" hidden></button></div>
+        <div class="fspanel" id="ow-panel">${panelFull()}</div>
+        <div class="fsbar"><button type="button" class="btn primary" data-act="open">Modifier dans OhMyWind${ICON.ext(14)}</button></div>
+      </div>`;
+      keepSelectedInView(false);
+    }
+
     // After a pick: rewrite what depends on it, keep the map and its tiles,
     // the strip's scroll position and the keyboard focus.
-    function update(){
+    function update(toTop){
+      if(isFull()) return updateFull(toTop);
       const card = root.querySelector(".card");
       if(!card) return;
       const focusAct = document.activeElement && document.activeElement.dataset
@@ -1023,6 +1237,29 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       fitHeight();
     }
 
+    function updateFull(toTop){
+      const panel = document.getElementById("ow-panel");
+      if(!panel) return;
+      const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
+      const top = panel.scrollTop;
+      const strip = panel.querySelector(".strip");
+      const left = strip ? strip.scrollLeft : 0;
+      panel.innerHTML = panelFull();
+      const s2 = panel.querySelector(".strip");
+      if(s2) s2.scrollLeft = left;
+      panel.scrollTop = toTop ? 0 : top;
+      if(mapApi) mapApi.show();
+      const back = root.querySelector(".legback");
+      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
+      if(focus.act && !toTop){
+        const q = focus.act === "leg" ? `[data-act="leg"][data-k="${focus.k}"]`
+          : `[data-act="${focus.act}"][aria-checked="true"]`;
+        const next = panel.querySelector(q);
+        if(next) next.focus({preventScroll:true});
+      }
+      keepSelectedInView(true);
+    }
+
     // Columns are 36 px at least: beyond what the width holds (nine at
     // 390 px) the strip scrolls sideways, faded on the right until its end.
     // Bring the chosen departure into view, without scrolling anything else.
@@ -1045,7 +1282,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     // goes first (its reminder stays), then the strip shrinks.
     function fitHeight(){
       const card = root.querySelector(".card");
-      if(!card) return;
+      if(!card || isFull()) return;
       card.classList.remove("nomap", "shortbars");
       const max = maxHeight();
       if(!max) return;
@@ -1067,20 +1304,43 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     });
 
     // ---- Picks ----
-    function pickDeparture(i){
+    // A new pick in fullscreen leaves the zoomed leg: back to the whole route.
+    function unzoom(had){ if(had != null && mapApi && mapApi.focusLeg) mapApi.focusLeg(null); }
+    function pickDeparture(i, toTop){
       if(i === sel || !runs()[i]) return;
-      sel = i; alertsOpen = false;
-      update();
+      const had = legSel;
+      sel = i; alertsOpen = false; legSel = null;
+      update(toTop);
+      unzoom(had);
     }
     // Another route keeps the departure time when that route has it.
-    function pickRoute(j){
+    function pickRoute(j, toTop){
       if(j === selRoute || !ROUTES[j]) return;
       const dep = cur() && cur().departure;
       selRoute = j;
       const k = runs().findIndex(r=>r.departure === dep);
       sel = k >= 0 ? k : Math.min(sel, Math.max(runs().length - 1, 0));
-      alertsOpen = false;
-      update();
+      const had = legSel;
+      alertsOpen = false; legSel = null;
+      update(toTop);
+      unzoom(had);
+    }
+    // A table cell: its route and its departure at once.
+    function pickCell(j, i){
+      if(!ROUTES[j] || !ROUTES[j].runs[i] || (j === selRoute && i === sel)) return;
+      const had = legSel;
+      selRoute = j; sel = i; alertsOpen = false; legSel = null;
+      update(true);
+      unzoom(had);
+    }
+    // A leg in fullscreen: zoom on it, light its row; again, or "voir tout
+    // le tracé", back to the whole route.
+    function pickLeg(k){
+      legSel = legSel === k ? null : k;
+      if(mapApi && mapApi.focusLeg) mapApi.focusLeg(legSel);
+      root.querySelectorAll('[data-act="leg"]').forEach(b=>b.setAttribute("aria-pressed", String(Number(b.dataset.k) === legSel)));
+      const back = root.querySelector(".legback");
+      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
     }
 
     function openUrl(url){
@@ -1098,8 +1358,11 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       const t = e.target.closest && e.target.closest("[data-act]");
       if(!t) return;
       const act = t.dataset.act;
-      if(act === "dep") pickDeparture(Number(t.dataset.i));
+      if(act === "dep") pickDeparture(Number(t.dataset.i), !!t.dataset.top);
       else if(act === "route") pickRoute(Number(t.dataset.j));
+      else if(act === "cell") pickCell(Number(t.dataset.j), Number(t.dataset.i));
+      else if(act === "leg") pickLeg(Number(t.dataset.k));
+      else if(act === "legall") pickLeg(legSel);
       else if(act === "alerts"){ alertsOpen = !alertsOpen; update(); }
       else if(act === "open"){ const r = cur(); openUrl((r && r.url) || SC && SC.openwind_url || WEB_PLAN); }
       else if(act === "home") openUrl(WEB_PLAN);
@@ -1124,7 +1387,23 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       group[n].click();
     });
 
-    function openFullscreen(){}
+    // Asked from inside the click, as the host wants a user gesture. A
+    // host that declines answers with the mode it keeps: nothing changes.
+    function openFullscreen(){
+      if(!canFullscreen()) return;
+      app.requestDisplayMode({ mode: "fullscreen" })
+        .then(r=>{ if(r && r.mode) setMode(r.mode); })
+        .catch(e=>console.error('[ohmywind] fullscreen refused', e));
+    }
+
+    // Draw the view for a display mode, keeping every pick. The host's bar
+    // closes the fullscreen; the choice made there stays in the chat.
+    function setMode(m){
+      if(!m || m === mode) return;
+      mode = m;
+      legSel = null;
+      if(SC && ROUTES.length) renderView();
+    }
 
     // ---- Route map ----
     // Draws the polylines the model sent, so the user sees what the figures
@@ -1133,6 +1412,8 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     // host drops Leaflet the plan renders without a map, if it drops only
     // the tiles the route is drawn on a plain sea background. In the chat
     // the map is inert: no drag, no zoom, no buttons, no pointer events.
+    // In fullscreen it is live: one finger drags, two pinch, each leg has
+    // its number, and a leg can be zoomed on.
     let map = null, mapObserver = null, mapApi = null;
 
     function teardownMap(){
@@ -1141,7 +1422,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       mapApi = null;
     }
 
-    function buildMap(el){
+    function buildMap(el, live){
       const all = ROUTES.filter(route=>route.pts);
       if(!el || !all.length) return;
       const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -1150,19 +1431,22 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       // Room for the departure and arrival labels: the computer layout's
       // map, not the phone's strip of map.
       const wide = () => el.clientWidth >= 280 && el.clientHeight >= 180;
-      map = L.map(el, {zoomControl:false, dragging:false, touchZoom:false, doubleClickZoom:false,
-        scrollWheelZoom:false, boxZoom:false, keyboard:false, inertia:false, zoomSnap:.25,
-        maxZoom:16, fadeAnimation:!REDUCED, zoomAnimation:false});
+      map = L.map(el, live
+        ? {zoomControl:false, zoomSnap:.25, maxZoom:16, maxBounds:bounds.pad(1),
+           fadeAnimation:!REDUCED, zoomAnimation:!REDUCED}
+        : {zoomControl:false, dragging:false, touchZoom:false, doubleClickZoom:false,
+           scrollWheelZoom:false, boxZoom:false, keyboard:false, inertia:false, zoomSnap:.25,
+           maxZoom:16, fadeAnimation:!REDUCED, zoomAnimation:false});
       map.attributionControl.setPrefix(false);
       L.tileLayer(TILE_URL, {maxZoom:16,
         attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
       const layer = L.layerGroup().addTo(map);
-      let ends = [];
+      let ends = [], segs = [];
 
-      function fit(){
+      function fit(animate){
         if(!el.clientWidth) return;
         const p = wide() ? 28 : 12;
-        map.fitBounds(bounds, {padding:[p, p], animate:false});
+        map.fitBounds(bounds, {padding:[p, p], animate:!!animate && !REDUCED});
       }
       const chip = (latlng, text, on) => L.marker(latlng, {keyboard:false, interactive:false,
         icon:L.divIcon({className:'ow-icon', iconSize:[18,18], iconAnchor:[9,9],
@@ -1182,14 +1466,27 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         const route = ROUTES[selRoute];
         if(route && route.pts){
           const legs = run && run.legs;
+          segs = [];
           if(legs && legs.length){
-            legs.forEach(l=>L.polyline(l.ll, {color:casing, weight:7, opacity:.95, lineCap:'round', interactive:false}).addTo(layer));
-            legs.forEach(l=>L.polyline(l.ll, {color:CX_COLORS[cxLevel(l.tws||0)], weight:4, lineCap:'round', interactive:false}).addTo(layer));
+            const halos = legs.map(l=>L.polyline(l.ll, {color:casing, weight:7, opacity:.95, lineCap:'round', interactive:false}).addTo(layer));
+            segs = legs.map((l,i)=>({ll:l.ll, halo:halos[i],
+              line:L.polyline(l.ll, {color:CX_COLORS[cxLevel(l.tws||0)], weight:4, lineCap:'round', interactive:live}).addTo(layer)}));
           } else {
             L.polyline(route.pts, {color:casing, weight:7, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
             L.polyline(route.pts, {color:accent, weight:4, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
           }
         }
+        // Fullscreen: the waypoints as sent, and a number per leg, the
+        // same as its row in the table.
+        if(live && route && route.pts) route.pts.slice(1, -1).forEach(p=>
+          L.circleMarker(p, {radius:3.5, color:ink, weight:1.5, fillColor:'#ffffff', fillOpacity:1, interactive:false}).addTo(layer));
+        if(live) segs.forEach((s,i)=>{
+          const c = CX_COLORS[cxLevel((run.legs[i] && run.legs[i].tws) || 0)];
+          const mid = [(s.ll[0][0]+s.ll[1][0])/2, (s.ll[0][1]+s.ll[1][1])/2];
+          s.bubble = L.marker(mid, {keyboard:false, icon:L.divIcon({className:'ow-icon', iconSize:[20,20],
+            iconAnchor:[10,10], html:`<div class="mapnum" style="background:${c}">${i+1}</div>`})}).addTo(layer);
+          [s.line, s.bubble].forEach(l=>l.on('click', ()=>pickLeg(i)));
+        });
         if(multiRoute()) ROUTES.forEach((route,k)=>{
           if(!route.pts) return;
           chip(route.pts[Math.floor((route.pts.length - 1) / 2)], LETTERS[k], k === selRoute).addTo(layer);
@@ -1208,6 +1505,41 @@ _PLAN_WIDGET_HTML = """<!doctype html>
             placeLabels();
           }
         }
+        if(live){ highlight(legSel); declutter(); }
+      }
+
+      // Short legs crowd their numbers together at the overview zoom: show a
+      // number only when it clears the last one shown. Zooming in brings the
+      // others back.
+      function declutter(){
+        let last = null;
+        segs.forEach((s,i)=>{
+          const node = s.bubble && s.bubble.getElement();
+          if(!node) return;
+          const pt = map.latLngToContainerPoint(s.bubble.getLatLng());
+          const show = i === legSel || !last || pt.distanceTo(last) >= 24;
+          node.style.visibility = show ? '' : 'hidden';
+          if(show) last = pt;
+        });
+      }
+      // One leg lit, the others faded; none: all as drawn.
+      function highlight(i){
+        segs.forEach((s,j)=>{
+          const on = i == null || i === j;
+          s.line.setStyle({opacity:on ? 1 : .3, weight:i === j ? 7 : 4});
+          s.halo.setStyle({opacity:on ? .95 : .3, weight:i === j ? 11 : 7});
+          const b = s.bubble && s.bubble.getElement() && s.bubble.getElement().querySelector('.mapnum');
+          if(b){ b.classList.toggle('dim', !on); b.classList.toggle('hl', i === j); }
+          if(i === j){ s.halo.bringToFront(); s.line.bringToFront(); }
+          if(s.bubble) s.bubble.setZIndexOffset(i === j ? 1000 : 0);
+        });
+        ends.forEach(m=>m.bringToFront());
+      }
+      function focusLeg(i){
+        highlight(i);
+        if(i == null || !segs[i]){ fit(true); return; }
+        map.flyToBounds(L.latLngBounds(segs[i].ll), {padding:[48,48], maxZoom:13,
+          animate:!REDUCED, duration:.6});
       }
 
       // The two labels stay inside the frame: each one points to the side of
@@ -1216,9 +1548,14 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         const size = map.getSize();
         if(!size.x) return;
         const frame = el.getBoundingClientRect();
+        const view = map.getBounds();
         ends.forEach(m=>{
           const tip = m.getTooltip();
           if(!tip) return;
+          // An end out of view (zoomed on a leg) keeps no label at the edge.
+          const out = !view.contains(m.getLatLng());
+          if(tip.getElement()) tip.getElement().style.visibility = out ? 'hidden' : '';
+          if(out) return;
           const right = map.latLngToContainerPoint(m.getLatLng()).x < size.x / 2;
           tip.options.direction = right ? 'right' : 'left';
           tip.options.offset = L.point(right ? 8 : -8, 0);
@@ -1239,9 +1576,11 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       mapObserver = new ResizeObserver(()=>{
         if(!map || !el.clientWidth) return;
         map.invalidateSize();
-        fit();
+        if(live && legSel != null && segs[legSel]) map.fitBounds(L.latLngBounds(segs[legSel].ll), {padding:[48,48], maxZoom:13});
+        else fit();
         show();
       });
+      if(live) map.on('zoomend moveend', ()=>{ declutter(); placeLabels(); });
       mapObserver.observe(el);
       // Leaflet stops click propagation on its controls, so catch the
       // attribution link on the way down and open it through the host.
@@ -1250,7 +1589,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         if(a){ e.preventDefault(); openUrl(a.href); }
       }, true);
 
-      mapApi = {show, refit: ()=>{ map.invalidateSize(); fit(); }};
+      mapApi = {show, focusLeg, refit: ()=>{ map.invalidateSize(); fit(); }};
     }
 
     // ---- Results ----
@@ -1297,31 +1636,49 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         return;
       }
       SC = sc;
-      if(!hostCtx.containerDimensions) applyContext(app.getHostContext());
-      teardownMap();
       try {
         ROUTES = routesOf(sc, result._meta);
         const multi = sc.mode === "multi_window";
         KIND = ROUTES.length > 1 ? (multi ? "D" : "C") : (multi ? "B" : "A");
-        sel = 0; selRoute = 0; alertsOpen = false;
-        renderInline();
+        sel = 0; selRoute = 0; alertsOpen = false; legSel = null;
+        mode = host().displayMode === "fullscreen" ? "fullscreen" : "inline";
       } catch(e) {
         console.error('[ohmywind] render failed', e);
-        ROUTES = [];
-        root.innerHTML = `<div class="failed" role="status">
-          <h2>Plan de passage</h2>
-          <p>Impossible d'afficher le plan ici.</p>
-          <button type="button" class="btn primary" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>
-        </div>`;
+        renderBroken();
+        return;
+      }
+      renderView();
+    }
+
+    function renderBroken(){
+      teardownMap();
+      ROUTES = [];
+      document.documentElement.classList.remove("full");
+      root.innerHTML = `<div class="failed" role="status">
+        <h2>Plan de passage</h2>
+        <p>Impossible d'afficher le plan ici.</p>
+        <button type="button" class="btn primary" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>
+      </div>`;
+    }
+
+    // The same picks, drawn for the mode the host shows the view in.
+    function renderView(){
+      teardownMap();
+      document.documentElement.classList.toggle("full", isFull());
+      try {
+        if(isFull()) renderFull(); else renderInline();
+      } catch(e) {
+        console.error('[ohmywind] render failed', e);
+        renderBroken();
         return;
       }
       // The map sits on top of a plan that stands without it: if it fails,
       // drop it and keep the rest, the reminder included.
-      try { if(typeof L !== "undefined") buildMap(document.getElementById('ow-map')); }
+      try { if(typeof L !== "undefined") buildMap(document.getElementById('ow-map'), isFull()); }
       catch(e) {
         console.error('[ohmywind] route map failed', e);
         teardownMap();
-        const slot = root.querySelector('.mapslot');
+        const slot = root.querySelector('.mapslot, .fsmap');
         if(slot) slot.innerHTML = "";
       }
       fitHeight();
@@ -1330,9 +1687,12 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     // ---- Host ----
     function applyContext(ctx){
       if(!ctx) return;
-      hostCtx = Object.assign({}, hostCtx, ctx);
       if(ctx.theme) applyDocumentTheme(ctx.theme);
       if(ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+      // The phone's notch and home bar, for the fullscreen's edges.
+      const sa = ctx.safeAreaInsets;
+      if(sa) ["top","right","bottom","left"].forEach(k=>
+        document.documentElement.style.setProperty(`--sa-${k[0]}`, `${Number(sa[k]) || 0}px`));
     }
 
     // While the tool runs, the waiting frame takes about the height the
@@ -1352,8 +1712,13 @@ _PLAN_WIDGET_HTML = """<!doctype html>
     };
     app.onhostcontextchanged = ctx=>{
       applyContext(ctx);
-      if(SC && ctx.containerDimensions) fitHeight();
-      if(SC && (ctx.theme || ctx.styles) && mapApi) mapApi.show();
+      if(!SC || !ROUTES.length) return;
+      if(ctx.displayMode && ctx.displayMode !== mode) setMode(ctx.displayMode);
+      else if(ctx.availableDisplayModes && !isFull()) renderView();
+      else {
+        if(ctx.containerDimensions) fitHeight();
+        if((ctx.theme || ctx.styles) && mapApi) mapApi.show();
+      }
     };
     try {
       await app.connect();

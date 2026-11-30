@@ -224,6 +224,17 @@ class TestPlanPassage:
         assert "result.isError" in html
         assert "app.ontoolcancelled" in html
 
+    async def test_widget_declares_fullscreen_before_asking_for_it(self) -> None:
+        # MCP Apps: a host may refuse a display mode the view did not declare
+        # at initialisation, and the view must check the host offers it.
+        from openwind_mcp_core.server import PLAN_UI_RESOURCE_URI
+
+        server = build_server(adapter=StubAdapter())
+        html = next(iter(await server.read_resource(PLAN_UI_RESOURCE_URI))).content
+        assert 'availableDisplayModes: ["inline", "fullscreen"]' in html
+        assert 'requestDisplayMode({ mode: "fullscreen" })' in html
+        assert '.includes("fullscreen")' in html
+
     async def test_still_declares_an_output_schema(self) -> None:
         # plan_passage returns a CallToolResult to carry its _meta; clients
         # must still get the schema they validate structuredContent against.
