@@ -212,6 +212,18 @@ class TestPlanPassage:
         assert re.search(r"__[A-Z_]+__", html) is None
         assert f'"{PLAN_UI_LEGS_META_KEY}"' in html
 
+    async def test_widget_says_when_the_plan_is_unavailable(self) -> None:
+        # A failed call reaches the view as a result with isError and no
+        # structuredContent, a cancelled one as tool-cancelled: both used to
+        # leave "Chargement du plan…" on screen for ever.
+        from openwind_mcp_core.server import PLAN_UI_RESOURCE_URI
+
+        server = build_server(adapter=StubAdapter())
+        html = next(iter(await server.read_resource(PLAN_UI_RESOURCE_URI))).content
+        assert "Plan indisponible" in html
+        assert "result.isError" in html
+        assert "app.ontoolcancelled" in html
+
     async def test_still_declares_an_output_schema(self) -> None:
         # plan_passage returns a CallToolResult to carry its _meta; clients
         # must still get the schema they validate structuredContent against.
