@@ -63,12 +63,33 @@
       var t0 = Date.now();
       var frames = 0;
       var debug = { visibility: document.visibilityState, focus: document.hasFocus(), target: scroller.scrollHeight };
+      function describe(el) {
+        var r = el.getBoundingClientRect(); var cs = window.getComputedStyle(el);
+        return el.tagName + (el.id ? "#" + el.id : "") + "." + String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).slice(0, 70) +
+          " [" + Math.round(r.left) + "," + Math.round(r.top) + " " + Math.round(r.width) + "x" + Math.round(r.height) + "] " + cs.position + " ov:" + cs.overflowY + (cs.transform !== "none" ? " tf" : "");
+      }
+      try {
+        var below = [];
+        var all = document.querySelectorAll("body *");
+        for (var i = 0; i < all.length && below.length < 14; i++) {
+          var rr = all[i].getBoundingClientRect();
+          if (rr.height > 0 && rr.width > 0 && rr.bottom > window.innerHeight + 2) below.push(describe(all[i]));
+        }
+        debug.below = below;
+        debug.count = all.length;
+        var he = window.getComputedStyle(document.documentElement), be = window.getComputedStyle(document.body);
+        debug.html = { ov: he.overflowY, h: document.documentElement.offsetHeight, sh: document.documentElement.scrollHeight, pos: he.position };
+        debug.body = { ov: be.overflowY, h: document.body.offsetHeight, sh: document.body.scrollHeight, pos: be.position, children: Array.prototype.map.call(document.body.children, function (c) { return describe(c); }).slice(0, 12) };
+      } catch (e) { debug.err = String(e); }
       (function count() { frames++; if (!done) window.requestAnimationFrame(count); })();
       function finish(via) {
         if (done) return;
         var y = window.scrollY;
         debug.via = via; debug.ms = Date.now() - t0; debug.frames = frames; debug.y = y;
         debug.vvPageTop = window.visualViewport ? window.visualViewport.pageTop : null;
+        try {
+          debug.atPoint = [100, 400, 800].map(function (py) { var e = document.elementFromPoint(200, py); return py + ":" + (e ? describe(e) : "none"); });
+        } catch (e) { debug.err2 = String(e); }
         debug.rootTop = document.documentElement.getBoundingClientRect().top;
         var screenEl = document.querySelector("#root .ow-app-screen");
         debug.screenTop = screenEl ? screenEl.getBoundingClientRect().top : null;
