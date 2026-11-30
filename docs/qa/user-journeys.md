@@ -117,7 +117,7 @@ Prompt type: « Exécute les parcours J2, J3, J5 de docs/qa/user-journeys.md con
 ### J17. Invitation à installer l'app (web)
 - Précondition: stockage vierge, `ow_install_invite_v1` absent.
 - Étapes: ouvrir / sur un navigateur de téléphone Android (UA Android), ne plus toucher l'écran pendant 25 s. Taper « Plus tard ». Recharger et attendre 25 s. Recommencer avec un UA iPhone, sur ordinateur, en PWA installée (`display-mode: standalone`), dans l'app, et sur /plan en traçant une route.
-- Attendu: rien avant 20 s ni pendant une saisie, un tracé ou un panneau ouvert ; puis une feuille basse « OhMyWind en application », boutons « Plus tard » et « Ouvrir Google Play », traduite dans les cinq langues, claire et sombre. « Plus tard », Échap ou retour la ferment et écrivent `ow_install_invite_v1` : plus rien pendant 30 jours. Jamais sur iPhone, ordinateur, PWA installée, TWA, coquille ni /transfert.
+- Attendu: rien avant 20 s ni pendant une saisie, un tracé ou un panneau ouvert ; puis une feuille basse « OhMyWind en application », boutons « Plus tard » et « Ouvrir Google Play » sur Android, « Ouvrir l'App Store » sur iPhone et iPad (depuis le 2026-11-30, l'app étant sur l'App Store), jamais le nom de l'autre boutique, traduite dans les cinq langues, claire et sombre. « Plus tard », Échap ou retour la ferment et écrivent `ow_install_invite_v1` : plus rien pendant 30 jours. Jamais sur ordinateur, PWA installée, TWA, coquille ni /transfert.
 
 ### J18. Fonctions natives de l'app (Android, iOS)
 - Précondition: app `fr.ohmywind.app.dev` installée, inspectable par CDP (`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`).
