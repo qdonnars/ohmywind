@@ -548,6 +548,12 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--c-line);
       background:transparent;color:var(--c-fg)}
     .btn.primary{border-color:var(--c-accent);background:var(--c-accent);color:var(--c-on-accent)}
+    /* Under 380 px two labelled buttons do not fit at equal widths: each takes
+       the width of its label and the text shrinks a notch. */
+    @media (max-width:379px){
+      .actions{gap:6px}
+      .actions .btn{flex:1 1 auto;font-size:13px;gap:5px;padding:0 6px}
+    }
     .empty{font-size:13px;color:var(--c-fg2);margin:0}
 
     /* Waiting, failure. */
