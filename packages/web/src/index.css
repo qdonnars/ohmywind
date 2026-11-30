@@ -505,6 +505,35 @@ path.ow-spot-marker:focus-visible {
     animation: none;
   }
 }
+/* The carousel of an open leg on a phone (plan/sidebar/StepCarousel.tsx):
+   no scrollbar, and until the reader's first gesture the track sways to the
+   left twice while an arrow beats beside « Glissez vers la gauche ». */
+.ow-noscroll {
+  scrollbar-width: none;
+}
+.ow-noscroll::-webkit-scrollbar {
+  display: none;
+}
+.ow-nudge {
+  animation: owNudge 1.5s ease-in-out 0.9s 2;
+}
+@keyframes owNudge {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(-26px); }
+}
+.ow-hint-arrow {
+  animation: owHintArrow 1.6s ease-in-out infinite;
+}
+@keyframes owHintArrow {
+  0%, 100% { transform: translateX(0); opacity: 0.55; }
+  50% { transform: translateX(-6px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-nudge,
+  .ow-hint-arrow {
+    animation: none;
+  }
+}
 /* The least height of a map with the bar over it: the bar, the first slot of
    the column under it (one 48 px control and its air) and the locate button
    at the bottom, one above the other without touching (16 px from the bottom

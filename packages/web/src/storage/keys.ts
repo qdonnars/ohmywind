@@ -78,6 +78,10 @@ export const LOCAL_STORAGE_KEYS = {
       writes the key any more; it stays listed so the transfer and the
       backup of a storage that still holds it keep treating it as known. */
   compareHint: "ow_compare_hint_v1",
+  /** `"done"` once the reader has moved through the steps of a leg (swiped
+      the cards, an arrow, a column): the nudge of the carousel and its
+      « Glissez vers la gauche » line stop for good. Bare scalar. */
+  stepsSwipeHint: "ow_steps_swipe_hint_v1",
   /** Comparison page settings: step, hour window, sea band, unticked spots. */
   compare: "ow_compare_v1",
   /** Last app version (x.y.z) whose "Quoi de neuf" this browser has seen.

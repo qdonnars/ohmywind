@@ -64,6 +64,7 @@ export const BACKUP_POLICY: Readonly<Record<LocalStorageKeyName, boolean>> = {
   keepAwake: true,
   onboarding: true,
   compareHint: true,
+  stepsSwipeHint: true,
   whatsNewSeen: true,
   drawerHeight: true,
   sidebarWidth: true,

@@ -700,7 +700,8 @@ describe("leg alerts", () => {
 });
 
 describe("open leg", () => {
-  it("opens on the whole leg: every step in the table, the average in the card", async () => {
+  it("opens on the whole leg from lg up: every step in the table, the average in the card", async () => {
+    asDesktop();
     const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
     expect(screen.getByText(/^Tout le tronçon · /)).toBeTruthy();
     expect(screen.getByText(/moyenne de 2 pas/)).toBeTruthy();
@@ -734,7 +735,8 @@ describe("open leg", () => {
     expect(value.actions.selectStep).toHaveBeenCalledWith(1);
   });
 
-  it("opens the step picked in the table, and returns to the whole leg", async () => {
+  it("opens the step picked in the table from lg up, and returns to the whole leg", async () => {
+    asDesktop();
     const value = mount({
       passage: twoStepPassage(),
       complexity: complexity(),
@@ -802,6 +804,73 @@ describe("open leg", () => {
     await userEvent.click(ringed);
     expect(open.actions.selectStep).toHaveBeenCalledWith(null);
     expect(open.actions.selectLeg).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, lays the whole leg and each step out as cards to swipe, under a pointer from the table", async () => {
+    const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    const carousel = screen.getByRole("region", { name: "Détail du tronçon, pas par pas" });
+    expect(carousel.getAttribute("aria-roledescription")).toBe("carrousel");
+    const cards = within(carousel).getAllByRole("article");
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/^Tout le tronçon · /),
+      `Pas 1 sur 2, ${fmtClock("2026-09-10T08:00:00+02:00")}`,
+      `Pas 2 sur 2, ${fmtClock("2026-09-10T13:00:00+02:00")}`,
+    ]);
+    // The page on screen, said as it changes; the first arrow is spent.
+    expect(screen.getByText("Tout le tronçon", { selector: "[aria-live]" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Pas précédent" }) as HTMLButtonElement).disabled).toBe(true);
+    // The pointer runs under every column for the whole leg.
+    expect(document.querySelectorAll('[data-step-pointer="all"]')).toHaveLength(2);
+    // The first time, a line says the cards can be swiped.
+    expect(screen.getByText("Glissez vers la gauche pour voir chaque pas")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Pas suivant" }));
+    expect(value.actions.selectStep).toHaveBeenCalledWith(0);
+    // A first gesture: the line goes, for good.
+    expect(screen.queryByText("Glissez vers la gauche pour voir chaque pas")).toBeNull();
+    expect(localStorage.getItem("ow_steps_swipe_hint_v1")).toBe("done");
+  });
+
+  it("on a phone, points at the step on screen and walks the steps with the arrows", async () => {
+    const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0, selectedStepIdx: 1 });
+    expect(screen.getByText(`Pas 2 sur 2, ${fmtClock("2026-09-10T13:00:00+02:00")}`, { selector: "[aria-live]" })).toBeTruthy();
+    expect(document.querySelectorAll('[data-step-pointer="on"]')).toHaveLength(1);
+    expect((screen.getByRole("button", { name: "Pas suivant" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Pas précédent" }));
+    expect(value.actions.selectStep).toHaveBeenLastCalledWith(0);
+    // A column of the table picks its step as before; a second tap lets go.
+    const table = screen.getByRole("table", { name: "Pas du tronçon, heure par heure" });
+    await userEvent.click(within(table).getAllByRole("button", { name: /^Pas \d sur 2/ })[1]);
+    expect(value.actions.selectStep).toHaveBeenLastCalledWith(null);
+  });
+
+  it("on a phone, fades a table wider than the panel on its right, with a « › » that scrolls it by three columns", async () => {
+    // jsdom lays nothing out: the table's scroller is given its widths.
+    const widths = { scrollWidth: 620, clientWidth: 358 };
+    for (const [k, v] of Object.entries(widths)) {
+      vi.spyOn(HTMLElement.prototype, k as "scrollWidth" | "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.style.contain === "inline-size" ? v : 0;
+      });
+    }
+    const scrollBy = vi.fn();
+    HTMLElement.prototype.scrollBy = scrollBy;
+    mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    const more = screen.getByRole("button", { name: "Voir les pas suivants" });
+    await userEvent.click(more);
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 168 }));
+    // At the end of its run, the fade and the button go.
+    const scroller = document.querySelector<HTMLElement>('[style*="inline-size"]')!;
+    scroller.scrollLeft = 262;
+    fireEvent.scroll(scroller);
+    expect(screen.queryByRole("button", { name: "Voir les pas suivants" })).toBeNull();
+    vi.restoreAllMocks();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollBy;
+  });
+
+  it("on a phone, says nothing of swiping once the reader has moved through the steps before", () => {
+    localStorage.setItem("ow_steps_swipe_hint_v1", "done");
+    mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    expect(screen.queryByText("Glissez vers la gauche pour voir chaque pas")).toBeNull();
   });
 
   it("shows a single-step leg as the step itself: no average, no table, no arrows", () => {
