@@ -55,10 +55,11 @@ describe("inviteStoreUrl", () => {
     expect(inviteStoreUrl(env({ answeredAt: NOW - INVITE_SNOOZE_DAYS * DAY }))).toBe(PLAY);
   });
 
-  it("ships with the Play link and no App Store link yet", () => {
+  it("ships with the Play link and the App Store link, each for its own platform", () => {
     expect(STORE_URLS.android).toBe(PLAY);
+    expect(STORE_URLS.ios).toBe("https://apps.apple.com/app/id6838474525");
     expect(inviteStoreUrl(env({ storeUrls: STORE_URLS }))).toBe(PLAY);
-    expect(inviteStoreUrl(env({ platform: "ios", storeUrls: STORE_URLS }))).toBeNull();
+    expect(inviteStoreUrl(env({ platform: "ios", storeUrls: STORE_URLS }))).toBe(STORE_URLS.ios);
   });
 });
 
