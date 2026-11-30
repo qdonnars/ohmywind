@@ -10,6 +10,7 @@ Les brouillons d'audit et de wording plus anciens restent dans
 | Support | Source | Sorties | Usage |
 |---|---|---|---|
 | [Flyer A5 écoles de voile](flyer-ecoles-de-voile/) | `flyer.html` | `pdf/flyer-a4-2-par-page.pdf`, `pdf/flyer-a5.pdf` | À déposer à l'accueil des écoles de voile, clubs et capitaineries |
+| [Visuels des stores](store-screenshots/) | `panels.html` | `out/<langue>/play/`, `out/<langue>/ios/` (non versionnés), `preview/` | Captures des fiches Google Play et App Store. **Brouillon, rien n'est publié** |
 
 ## Flyer A5 écoles de voile
 
@@ -135,3 +136,48 @@ Le nom et le logo restent couverts par la [politique de marque](../TRADEMARK.md)
 
 - Décliner en anglais si un club accueille beaucoup d'étrangers (l'app est
   déjà traduite en cinq langues).
+
+## Visuels des stores
+
+Sept panneaux pour les fiches Google Play et App Store : un titre, une capture
+de l'application dans un téléphone, et une carte isobarique en fond qui court
+d'un panneau à l'autre. Le dernier panneau dit ce qu'est l'application, sans
+téléphone. État : **brouillon en français**, à valider avant de décliner dans
+les autres langues ; rien n'a été envoyé aux stores.
+
+### Modifier
+
+Les titres et l'ordre sont dans la table `PANELS` de
+`store-screenshots/panels.html`, une entrée par panneau et une clé par langue.
+Mêmes règles de copy que le reste : vouvoiement, pas de tiret cadratin, aucune
+promesse « sans pub » (gratuit, sans compte, sans traqueur, open source).
+
+Pour relire dans un navigateur : `panels.html?sheet=1` (toute la suite) ou
+`panels.html?panel=3&format=ios` (un panneau).
+
+```sh
+cd marketing/store-screenshots
+./build.sh                 # français : out/fr/play (1080 × 1920), out/fr/ios (1290 × 2796)
+LANGS="fr en" ./build.sh
+```
+
+`out/` n'est pas versionné, `preview/<langue>-play.png` l'est pour relire la
+suite sans rien construire.
+
+### Captures
+
+`captures/<langue>/*.png`, prises le 30 novembre 2026 sur le build de dev, à
+390 × 844 points en ×3, thème clair. Même recette que le flyer (Playwright,
+`channel: 'chromium'`, localStorage posé avant la navigation, police emoji
+injectée), avec une précision : la marge de la barre d'état est simulée par
+`Emulation.setSafeAreaInsetsOverride({ insets: { top: 50 } })` en CDP, pour que
+l'en-tête de l'application descende comme sur un vrai téléphone. Le panneau
+dessine l'heure et les icônes par-dessus.
+
+- `plan`, `troncon`, `departs` : Lorient vers Le Palais, mercredi 2 décembre 7 h.
+- `modeles` : Explorer sur Groix ; `courants` : Port-Navalo.
+- `spots` : huit spots entre Groix et Hoëdic.
+
+À refaire avant publication : une fenêtre météo plus clémente (le plan porte
+deux alertes, vent et mer), et la liste « D'autres départs », dont les
+colonnes vent et mer se touchent à 390 points de large.
