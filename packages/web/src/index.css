@@ -566,6 +566,32 @@ path.ow-spot-marker:focus-visible {
   box-shadow: var(--ow-shadow-2);
 }
 
+/* The explorer's sheet over the bottom of the map: the pills, then the table.
+   It takes 44 % of the screen at most (46 % from md), counted above what the
+   system draws over the bottom of the screen: the three buttons of an Android
+   phone, its gesture bar, the iPhone's home indicator. The strip under them
+   is the panel's surface (.ow-safe-bottom-strip), so the last row of the
+   table is never read through the buttons. */
+.ow-explorer-sheet {
+  max-height: calc(44vh + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .ow-explorer-sheet {
+    max-height: calc(46vh + env(safe-area-inset-bottom, 0px));
+  }
+}
+.ow-safe-bottom-strip {
+  height: env(safe-area-inset-bottom, 0px);
+  background: var(--ow-bg-1);
+}
+
+/* The pages to read (about, methodology, privacy, what's new, press): the
+   end of the text scrolls clear of what the system draws over the bottom of
+   the screen. */
+.ow-page-end {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Scroll fade indicator */
 .scroll-container {
   position: relative;

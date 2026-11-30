@@ -19,7 +19,7 @@ export function AboutPage() {
   const [back] = useState(aboutReturnPath);
   const whatsNewDot = useWhatsNewDot();
   return (
-    <div className="min-h-screen" style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}>
+    <div className="min-h-screen ow-page-end" style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}>
       <header
         className="sticky top-0 z-10 border-b backdrop-blur"
         style={{

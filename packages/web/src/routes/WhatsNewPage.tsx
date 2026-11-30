@@ -115,7 +115,7 @@ export function WhatsNewPage() {
   }, []);
 
   return (
-    <div className="wn-root min-h-screen">
+    <div className="wn-root min-h-screen ow-page-end">
       <header className="wn-header sticky top-0 z-10 border-b backdrop-blur">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           {/* A sub-page of « À propos », where the « i » leads: the way back
