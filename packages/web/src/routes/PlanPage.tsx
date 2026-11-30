@@ -15,6 +15,7 @@ import { LOCAL_STORAGE_KEYS } from "../storage/keys";
 import { StatBand } from "../plan/PlanStates";
 import { ReturnBanner } from "../plan/ReturnBanner";
 import { PlanMapActions } from "../plan/PlanMapActions";
+import { useOpenLegFrame } from "../plan/useOpenLegFrame";
 import { planAsTrack, routeOverlays } from "../plan/compare/tracks";
 import { loadPlanDraft } from "../plan/draft";
 import { loadLastSimulation, waypointsEqual } from "../plan/lastSimulation";
@@ -58,6 +59,17 @@ export interface DrawerHandle {
   /** Scroll the drawer content back to the top — used when the route turns
    *  stale so the banner that heads it is on screen. */
   scrollToTop: () => void;
+  /** The drawer's height on screen, in vh: what to go back to later. */
+  shownVh: () => number;
+  /** How many times the reader has taken the handle so far: compared
+   *  before and after, it says whether the drawer was moved by hand. */
+  dragCount: () => number;
+  /** Raise the drawer, never lower it, until the content from `top` to
+   *  `bottom` shows whole, as far as `maxPx` of height allows, then scroll
+   *  that content into view. Resolves once the height has settled. */
+  reveal: (top: Element, bottom: Element, maxPx: number) => Promise<void>;
+  /** Go back to a height taken earlier (`shownVh`). Resolves once settled. */
+  restoreVh: (vh: number) => Promise<void>;
 }
 
 /** Height of the bottom safe-area inset (the iPhone's home indicator), which
@@ -284,14 +296,62 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
     setVh(episode.backVh);
   }, [foldTo]);
 
+  // Taken by hand: counted, so a caller can tell whether the reader moved
+  // the drawer since it last looked (the open leg's episode in PlanPage).
+  const dragCountRef = useRef(0);
+  // An animated change of height settles with its transition (280 ms); the
+  // callers measure the map only then.
+  const settle = (animated: boolean) =>
+    new Promise<void>((resolve) => {
+      if (animated) setTimeout(resolve, 320);
+      else requestAnimationFrame(() => resolve());
+    });
+
   useImperativeHandle(ref, () => ({
     scrollToTop: () => {
       contentRef.current?.scrollTo({ top: 0 });
     },
-  }), []);
+    shownVh: () => {
+      const outer = outerRef.current;
+      return outer && outer.offsetHeight > 0 ? (outer.offsetHeight / window.innerHeight) * 100 : vh;
+    },
+    dragCount: () => dragCountRef.current,
+    reveal: async (top, bottom, maxPx) => {
+      const outer = outerRef.current;
+      const container = contentRef.current;
+      if (!outer || !container || outer.offsetHeight === 0) return;
+      const box = container.getBoundingClientRect();
+      const from = top.getBoundingClientRect().top - box.top + container.scrollTop;
+      const to = bottom.getBoundingClientRect().bottom - box.top + container.scrollTop;
+      const chromePx = outer.offsetHeight - container.clientHeight;
+      const ceiling = Math.min(maxPx, (DRAWER_MAX_VH / 100) * window.innerHeight);
+      const nextPx = Math.max(outer.offsetHeight, Math.min(ceiling, chromePx + (to - from) + 1));
+      const animated = nextPx > outer.offsetHeight + 0.5 && !reducedMotion();
+      if (nextPx > outer.offsetHeight + 0.5) {
+        setIsAnimating(animated);
+        setVh((nextPx / window.innerHeight) * 100);
+      }
+      await settle(animated);
+      // In view: from the top of the leg, or as much of its end as fits.
+      const view = container.clientHeight;
+      if (to - from <= view) {
+        if (from < container.scrollTop) container.scrollTop = from;
+        else if (to > container.scrollTop + view) container.scrollTop = to - view;
+      } else {
+        container.scrollTop = from;
+      }
+    },
+    restoreVh: async (next) => {
+      const animated = !reducedMotion();
+      setIsAnimating(animated);
+      setVh(Math.max(DRAWER_MIN_VH, Math.min(DRAWER_MAX_VH, next)));
+      await settle(animated);
+    },
+  }), [vh]);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
+    dragCountRef.current += 1;
     // Moved by hand during a fold: it stays where the reader puts it.
     if (foldRef.current) foldRef.current.manual = true;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
@@ -735,6 +795,34 @@ export function PlanPage() {
   );
   // The step open in the panel, as an index into the passage's segments.
   const focusedSegmentIdx = focusedSegmentIndex(legRanges, selectedLegIdx, selectedStepIdx);
+
+  // A leg opened on a phone: the drawer rises to its detail and the map
+  // frames it; closed, both go back (`useOpenLegFrame`). The leg's points
+  // are its steps' ends, which follow a route the server retraced as well.
+  const openLegPoints = useMemo((): [number, number][] | null => {
+    if (selectedLegIdx === null || !passage) return null;
+    const range = legRanges[selectedLegIdx];
+    const steps = range ? passage.segments.slice(range[0], range[1]) : [];
+    if (steps.length === 0) {
+      const a = waypoints[selectedLegIdx];
+      const b = waypoints[selectedLegIdx + 1];
+      return a && b ? [a, b] : null;
+    }
+    return [
+      [steps[0].start.lat, steps[0].start.lon],
+      ...steps.map((seg): [number, number] => [seg.end.lat, seg.end.lon]),
+    ];
+  }, [selectedLegIdx, passage, legRanges, waypoints]);
+  useOpenLegFrame({
+    active: !isDesktop && planMode === "single" && !!passage && !isStale && !drawing,
+    legIdx: selectedLegIdx,
+    legPoints: openLegPoints,
+    routePoints: waypoints,
+    planKey: passage,
+    drawerRef,
+    mapRef,
+    topBarRef,
+  });
 
   // Route edited after a result, on a phone: the « La route a changé »
   // banner heads the drawer, which folds to it (`foldTo`) and goes back to

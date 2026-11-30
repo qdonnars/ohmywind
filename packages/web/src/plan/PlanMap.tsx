@@ -89,6 +89,15 @@ export interface PlanMapHandle {
       (Calculer / Comparer, a finished variant) lands — never automatically on
       waypoint placement, so the map stays where the user left it. */
   fitToWaypoints: (extra?: [number, number][][]) => void;
+  /** Frame these points with the route's margins (the bar, the pills, the
+      column of controls), no closer than `maxZoom`: the leg open in the
+      panel on a phone, or the whole route again when it closes. Without
+      animation under reduced motion. */
+  fitPoints: (points: [number, number][], options?: { maxZoom?: number; animate?: boolean }) => void;
+  /** How many times the reader has moved or zoomed the map by hand (a drag,
+      the wheel, a pinch): compared before and after, it says whether the
+      reader took the camera meanwhile. */
+  gestureCount: () => number;
 }
 
 interface PlanMapProps {
@@ -200,6 +209,8 @@ export function PlanMap(
   // One guard per map: every click the map or a segment hands us is checked
   // against the pointer gesture that produced it (see plan/mapGestures.ts).
   const tapGuardRef = useRef<TapGuard | null>(null);
+  // See `gestureCount` on the handle.
+  const gestureCountRef = useRef(0);
   const onWptAddRef = useRef(onWptAdd);
   const onWptDeleteRef = useRef(onWptDelete);
   const onMapClickRef = useRef(onMapClick);
@@ -264,6 +275,18 @@ export function PlanMap(
         map.setView([waypoints[0][0], waypoints[0][1]], 10);
       }
     },
+    fitPoints(points, { maxZoom, animate = true } = {}) {
+      const map = mapRef.current;
+      if (!map || points.length === 0) return;
+      // Same as above: the drawer may have just changed the map's height.
+      map.invalidateSize({ animate: false });
+      map.fitBounds(L.latLngBounds(points.map(([lat, lon]) => L.latLng(lat, lon))), {
+        ...padding(map),
+        ...(maxZoom !== undefined ? { maxZoom } : {}),
+        animate,
+      });
+    },
+    gestureCount: () => gestureCountRef.current,
   }));
 
   useEffect(() => {
@@ -435,6 +458,18 @@ export function PlanMap(
       onViewChangeRef.current?.({ lat: c.lat, lon: c.lng, zoom: map.getZoom() });
     });
 
+    // The reader taking the camera: a drag, the wheel, two fingers. The
+    // page reads the count around the open leg's frame (`gestureCount`).
+    const countGesture = () => {
+      gestureCountRef.current += 1;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) countGesture();
+    };
+    map.on("dragstart", countGesture);
+    container.addEventListener("wheel", countGesture, { passive: true });
+    container.addEventListener("touchstart", onTouchStart, { passive: true });
+
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(container);
     setTimeout(() => map.invalidateSize(), 100);
@@ -442,6 +477,8 @@ export function PlanMap(
     return () => {
       if (flyTimerRef.current) clearTimeout(flyTimerRef.current);
       ro.disconnect();
+      container.removeEventListener("wheel", countGesture);
+      container.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", onPointerUp, true);
