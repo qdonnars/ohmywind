@@ -107,7 +107,7 @@ function mount(
   render(
     <PlanProvider value={value}>
       <div data-map-box="">
-        <PlanMapActions topBarRef={barRef} />
+        <PlanMapActions topBarRef={barRef} rootRef={createRef<HTMLDivElement>()} />
       </div>
     </PlanProvider>,
   );
@@ -144,8 +144,8 @@ describe("PlanMapActions", () => {
     expect(screen.queryByRole("button", { name: "Comparer ce trajet" })).toBeNull();
   });
 
-  it("folds to icons when the map is shorter than the threshold, keeping each name", () => {
-    mount({}, { height: PILLS_COMPACT_BELOW_PX - 1 });
+  it("folds to icons when the map visible under the bar is shorter than the threshold, keeping each name", () => {
+    mount({}, { height: 70 + PILLS_COMPACT_BELOW_PX - 1, barBottom: 70 });
     const group = document.querySelector("[data-plan-actions]")!;
     expect(group.hasAttribute("data-compact")).toBe(true);
     expect(comparePill().getAttribute("title")).toBe("Comparer ce trajet");
@@ -153,8 +153,14 @@ describe("PlanMapActions", () => {
   });
 
   it("keeps the labels from the threshold up", () => {
-    mount({}, { height: PILLS_COMPACT_BELOW_PX });
+    mount({}, { height: 70 + PILLS_COMPACT_BELOW_PX, barBottom: 70 });
     expect(document.querySelector("[data-plan-actions]")!.hasAttribute("data-compact")).toBe(false);
+  });
+
+  it("counts what the bar hides: a box of 330 px under an iPhone's bar is a strip of map", () => {
+    // Status bar and search bar end 115 px down: 215 px of map are left.
+    mount({}, { height: 330, barBottom: 115 });
+    expect(document.querySelector("[data-plan-actions]")!.hasAttribute("data-compact")).toBe(true);
   });
 
   it("opens a menu of the two comparisons, over the pill when the map has room", async () => {
