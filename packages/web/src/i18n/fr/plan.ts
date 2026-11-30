@@ -61,6 +61,17 @@ export const plan = {
   "plan.map.waypoint.undo": "Annuler",
   "plan.map.windScale": "Échelle du vent du tracé, en nœuds : {bounds}",
 
+  // ── Actions du plan sur la carte (téléphone) ──────────────────────────────
+  "plan.actions.compare": "Comparer",
+  "plan.actions.newRoute": "Nouvel itinéraire",
+  "plan.actions.slotsSub": "Même tracé, d'autres heures",
+  "plan.actions.tracksSub": "Même heure, un autre tracé",
+  "plan.stale.title": "La route a changé",
+  "plan.stale.body": "Durées et conditions à mettre à jour.",
+  "plan.results.refresh": "Actualiser",
+  "plan.toast.routeCleared": "Tracé effacé",
+  "plan.toast.routeRestored": "Tracé rétabli",
+
   // ── Validation de la fenêtre de comparaison ───────────────────────────────
   "plan.sweep.errors.missingWindow": "Renseignez une fenêtre de départ.",
   "plan.sweep.errors.invalidDates": "Dates invalides.",

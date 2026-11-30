@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { useSyncExternalStore } from "react";
+import type { SettingsViewId } from "./registry";
 
 /**
  * Whether the settings are open, outside React.
@@ -14,6 +15,9 @@ import { useSyncExternalStore } from "react";
  */
 
 let open = false;
+/** The view the settings open on, over the root: « Réglages › » of the
+    plan's boat row opens them on « Bateau ». Null for the root itself. */
+let openOn: SettingsViewId | null = null;
 /** The control that had the focus when the settings opened, given back the
     focus when they close (WAI-ARIA dialog pattern). */
 let opener: HTMLElement | null = null;
@@ -23,8 +27,9 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
-export function showSettings(): void {
+export function showSettings(view: SettingsViewId | null = null): void {
   if (open) return;
+  openOn = view;
   const active = typeof document === "undefined" ? null : document.activeElement;
   opener = active instanceof HTMLElement && active !== document.body ? active : null;
   open = true;
@@ -35,6 +40,12 @@ export function hideSettings(): void {
   if (!open) return;
   open = false;
   notify();
+}
+
+/** The stack of views the settings open with: the root, and the view asked
+    for over it, so its « ‹ » leads back to the root. */
+export function initialStack(): SettingsViewId[] {
+  return openOn && openOn !== "root" ? ["root", openOn] : ["root"];
 }
 
 /** The control to give the focus back to on closing. Null when there is

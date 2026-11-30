@@ -205,8 +205,4 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.other": "altro",
   "panel.window.every": "Ogni",
   "panel.window.adjustDates": "Regolare le date",
-  "panel.hint.title": "L'interfaccia si evolve",
-  "panel.hint.body": "Può confrontare le partenze, come prima, e ora anche le rotte: per capire se conviene passare da un lato o dall'altro, ad esempio in base alla corrente. I due pulsanti sono in fondo ai risultati.",
-  "panel.hint.go": "Andiamo",
-  "panel.hint.dismiss": "Capito",
 };

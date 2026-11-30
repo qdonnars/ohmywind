@@ -26,6 +26,9 @@ import { resetPolarConfigSnapshot } from "../config/usePolarConfig";
 import { capitalise, fmtClock, fmtDay, toNaiveLocal, toTzAware } from "../domain/datetime";
 import { presetLatest } from "./compare/slots";
 import type { ReactNode } from "react";
+import { LG_MEDIA_QUERY } from "../hooks/useMediaQuery";
+import { RouteChangedBanner } from "./sidebar/parts";
+import { initialStack, hideSettings, isSettingsOpen } from "../settings/settingsStore";
 
 const MARSEILLE: [number, number] = [43.29, 5.37];
 const PORQUEROLLES: [number, number] = [43.0, 6.2];
@@ -162,6 +165,7 @@ function stubActions(): PlanActions {
     computeWindows: vi.fn(),
     selectWindow: vi.fn(),
     reset: vi.fn(),
+    restorePlan: vi.fn(),
   };
 }
 
@@ -177,6 +181,7 @@ function mountWith(
     isLoading: false,
     compute: vi.fn(),
     computeWindows: vi.fn(),
+    notify: vi.fn(),
     ...extra,
   };
   render(<PlanProvider value={value}>{children}</PlanProvider>);
@@ -191,6 +196,20 @@ beforeEach(() => {
   localStorage.clear();
   resetPolarConfigSnapshot();
 });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** From lg up: jsdom has no matchMedia, and without one the panel lays
+    itself out for a phone. */
+function asDesktop() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === LG_MEDIA_QUERY,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
 
 describe("PlanSidebar views", () => {
   it("shows a skeleton while computing, and no result", () => {
@@ -241,7 +260,8 @@ describe("PlanSidebar views", () => {
     expect(value.compute).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the passage, its alerts folded with their kinds, its legs, and the doors last", async () => {
+  it("shows the passage from lg up, its alerts folded with their kinds, its legs, and the doors last", async () => {
+    asDesktop();
     const value = mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
     // Folded: one line saying how many and about what, unfolded on a tap.
     expect(screen.queryByText("vent faible : passage très lent")).toBeNull();
@@ -266,7 +286,8 @@ describe("PlanSidebar views", () => {
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the legs, the alerts and the doors behind a recompute prompt once the route moved", () => {
+  it("hides the legs, the alerts and the doors behind a recompute prompt from lg up once the route moved", () => {
+    asDesktop();
     mount({ passage: passage(), complexity: complexity(), isStale: true });
     expect(screen.getByText(/Itinéraire modifié/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^1 → 2/ })).toBeNull();
@@ -284,6 +305,82 @@ describe("PlanSidebar views", () => {
     const withRoute = mount();
     expect(screen.getByRole("button", { name: "Nouveau plan" })).toBeTruthy();
     expect(withRoute.actions.reset).not.toHaveBeenCalled();
+  });
+});
+
+// ── On a phone: the departure line, the banner, « Actualiser » ─────────────
+
+describe("the plan on a phone", () => {
+  const computed = { passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" };
+
+  it("says the departure on one line, without the boat, the recompute, the trash or the doors", () => {
+    mount(computed);
+    expect(screen.getByText("Départ")).toBeTruthy();
+    expect(screen.getByText(`${capitalise(fmtDay("2026-09-10T08:00"))} · ${fmtClock("2026-09-10T08:00")}`)).toBeTruthy();
+    expect(screen.queryByText(/Croiseur 30 pieds/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recalculer" })).toBeNull();
+    // The trash is a lg-only control (CSS), and the results do not mount it.
+    expect(screen.queryByRole("button", { name: "Nouveau plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "D'autres départs" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("names the arrival when the plan is anchored on it", () => {
+    mount({ ...computed, timeAnchor: "arrival" });
+    expect(screen.queryByText("Départ")).toBeNull();
+    expect(screen.getAllByText("Arrivée").length).toBeGreaterThan(0);
+  });
+
+  it("unfolds the departure, the anchor and the boat under « Modifier », the boat opening the settings on « Bateau »", async () => {
+    mount(computed);
+    const edit = screen.getByRole("button", { name: /Modifier/ });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(edit);
+    expect(screen.getByRole("button", { name: /Fermer/ }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("tablist", { name: "Ancrage horaire" })).toBeTruthy();
+    const boat = screen.getByRole("button", { name: /Bateau.*Croiseur 30 pieds.*Réglages/ });
+    await userEvent.click(boat);
+    expect(isSettingsOpen()).toBe(true);
+    expect(initialStack()).toEqual(["root", "boat"]);
+    hideSettings();
+  });
+
+  it("ends the list on the forecast's date and « Actualiser », which computes again", async () => {
+    const value = mount(computed);
+    expect(screen.getByText(/Prévisions du .*9 sept/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts « Recalculer » next to the message once the route moved, and nothing else of the plan", async () => {
+    const value = mount({ ...computed, isStale: true });
+    const banner = screen.getByRole("status");
+    expect(within(banner).getByText("La route a changé")).toBeTruthy();
+    expect(within(banner).getByText("Durées et conditions à mettre à jour.")).toBeTruthy();
+    // One « Recalculer » on screen, the banner's; the forecast line and its
+    // « Actualiser » go with the legs.
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Actualiser" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^1 → 2/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    await userEvent.click(within(banner).getByRole("button", { name: "Recalculer" }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the banner once the plan is computed again", () => {
+    const value = mount({ ...computed, isStale: true });
+    expect(screen.getByText("La route a changé")).toBeTruthy();
+    cleanup();
+    mountWith(<PlanSidebar />, { ...value.state, isStale: false });
+    expect(screen.queryByText("La route a changé")).toBeNull();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("disables the banner's button while the computation runs", () => {
+    // The panel swaps to its skeleton while loading; the banner itself
+    // still says it waits, for the frame in between.
+    render(<RouteChangedBanner onRecompute={vi.fn()} busy />);
+    expect((screen.getByRole("button", { name: "Recalculer" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

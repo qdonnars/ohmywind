@@ -205,8 +205,4 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.other": "Sonstiges",
   "panel.window.every": "Alle",
   "panel.window.adjustDates": "Daten anpassen",
-  "panel.hint.title": "Die Oberfläche entwickelt sich",
-  "panel.hint.body": "Sie können wie bisher Abfahrten vergleichen und jetzt auch Routen: so sehen Sie, ob es besser ist, auf der einen oder der anderen Seite vorbeizufahren, etwa je nach Strömung. Die beiden Schaltflächen finden Sie am Ende der Ergebnisse.",
-  "panel.hint.go": "Dorthin",
-  "panel.hint.dismiss": "Verstanden",
 };

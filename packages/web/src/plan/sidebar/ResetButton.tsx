@@ -9,6 +9,11 @@ import { useT } from "../../i18n";
 // clear. Tooltip: "Nouveau plan". A soft red square the size of the control
 // it sits next to (Calculer on a form, Recalculer on a result), so it reads
 // as the destructive action of the row.
+//
+// From lg up only: on a phone the same action is the « Nouvel itinéraire »
+// pill over the map (`PlanMapActions`), shown in every state this trash is,
+// and followed by « Annuler ». CSS rather than a media query, like the
+// compact step and the form it sits in.
 export function ResetButton() {
   const { t } = useT();
   const { state, actions } = usePlan();
@@ -19,7 +24,7 @@ export function ResetButton() {
       onClick={actions.reset}
       title={t("panel.header.newPlan")}
       aria-label={t("panel.header.newPlan")}
-      className="shrink-0 flex items-center justify-center rounded-lg transition-colors"
+      className="shrink-0 hidden lg:flex items-center justify-center rounded-lg transition-colors"
       style={{
         width: 38,
         height: 34,

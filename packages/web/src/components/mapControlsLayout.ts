@@ -28,6 +28,12 @@
  * `--ow-map-cover-right`, and the column stands just left of it, the search
  * and the hints centred on the rest (`.ow-plan-body`, `.ow-map-hint`). The
  * framing of a route measures the panel itself (`PlanMap` `rightInsetRef`).
+ *
+ * The bottom left corner of the planner's map is the plan's on a phone: its
+ * two pills (`PlanMapActions`, `.ow-plan-actions` in index.css) stand there
+ * level with the locate button, 16 px above the drawer, as far from the left
+ * edge as the bar's menu button. They fold to their icons when the map runs
+ * shorter than `PILLS_COMPACT_BELOW_PX`.
  */
 
 /** Distance of the column from the right edge on a phone (`right-3`). */

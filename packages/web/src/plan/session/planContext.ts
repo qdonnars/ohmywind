@@ -39,6 +39,9 @@ export interface PlanContextValue {
   compute: () => void;
   /** Same, for the sweep. */
   computeWindows: () => void;
+  /** A passing note over the map, under the search (« Tracé effacé »), with
+      « Annuler » when `undo` is given. One at a time: a new one replaces it. */
+  notify: (text: string, undo?: () => void) => void;
 }
 
 export const PlanContext = createContext<PlanContextValue | null>(null);

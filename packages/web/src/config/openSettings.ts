@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { showSettings } from "../settings/settingsStore";
+import type { SettingsViewId } from "../settings/registry";
 
 /**
  * Opens the settings, always on their root view. The one way in, for every
@@ -15,4 +16,14 @@ import { showSettings } from "../settings/settingsStore";
  */
 export function openSettings(): void {
   showSettings();
+}
+
+/**
+ * Opens the settings on one of their views, over the root so its « ‹ »
+ * leads back there: the plan's boat row opens them on « Bateau ». A function
+ * of its own rather than a parameter of `openSettings`, which controls hand
+ * straight to `onClick` and would receive the click event.
+ */
+export function openSettingsOn(view: SettingsViewId): void {
+  showSettings(view);
 }

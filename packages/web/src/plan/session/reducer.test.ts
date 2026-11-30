@@ -721,6 +721,66 @@ describe("reset", () => {
   });
 });
 
+describe("« Annuler » after « Nouvel itinéraire »", () => {
+  const RESET: PlanAction = {
+    type: "RESET",
+    archetype: "cruiser_30ft",
+    departure: "2026-09-11T10:00",
+    sweepLatest: "2026-09-13T10:00",
+  };
+  const computedPlan = () =>
+    run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+
+  it("brings the plan back whole: its route, its passage, its departure, the address bar and the cache", () => {
+    const computed = computedPlan();
+    const cleared = planReducer(computed, RESET);
+    const s = planReducer(cleared, {
+      type: "PLAN_RESTORED",
+      snapshot: computed,
+      configFingerprint: "fp",
+    });
+    expect(s.waypoints).toEqual(computed.waypoints);
+    expect(s.passage).toBe(computed.passage);
+    expect(s.departure).toBe(computed.departure);
+    expect(s.actionTaken).toBe(true);
+    expect(s.isStale).toBe(false);
+    expect(s.persist).toMatchObject({
+      url: expect.stringContaining("/plan?wpts=43.29000,5.37000;43.00000,6.20000"),
+      cache: { kind: "single", configFingerprint: "fp", departure: RESOLVED_DEPARTURE },
+    });
+    // A command of its own, after the reset's: applied once, never replayed.
+    expect(s.persist!.seq).toBeGreaterThan(cleared.persist!.seq);
+  });
+
+  it("puts a stale plan back stale, the address bar on the route last computed", () => {
+    const edited = planReducer(computedPlan(), { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 });
+    const s = run(edited, RESET, { type: "PLAN_RESTORED", snapshot: edited, configFingerprint: "fp" });
+    expect(s.waypoints).toHaveLength(3);
+    expect(s.isStale).toBe(true);
+    expect(s.persist?.url).toContain("wpts=43.29000,5.37000;43.00000,6.20000&");
+  });
+
+  it("drops a reply still on its way from before the reset", () => {
+    const inFlight = planReducer(computedPlan(), { type: "FETCH_STARTED", requestId: 2, kind: "single" });
+    const s = run(
+      inFlight,
+      RESET,
+      { type: "PLAN_RESTORED", snapshot: inFlight, configFingerprint: "fp" },
+      succeedSingle(2, { distance_nm: 99 }),
+    );
+    expect(s.pending).toBeNull();
+    expect(s.passage?.distance_nm).toBe(55);
+  });
+
+  it("restores a route not computed yet without writing the address bar or the cache", () => {
+    const drawn = start({ actionTaken: false });
+    const s = run(drawn, RESET, { type: "PLAN_RESTORED", snapshot: drawn, configFingerprint: "fp" });
+    expect(s.waypoints).toEqual(drawn.waypoints);
+    expect(s.actionTaken).toBe(false);
+    expect(s.persist).toBeNull();
+  });
+});
+
 describe("persist commands", () => {
   it("syncs the address bar at mount when the cache supplied the route", () => {
     // The first command of the session, so it is applied in the layout phase

@@ -291,7 +291,10 @@ export type PlanAction =
       archetype: string;
       departure: string;
       sweepLatest: string;
-    };
+    }
+  /** « Annuler » after « Nouvel itinéraire »: the plan as it was before the
+      reset comes back whole, its route, its results and its departure. */
+  | { type: "PLAN_RESTORED"; snapshot: PlanState; configFingerprint: string };
 
 /** Seed the machine from the resolved initial session (`initial.ts`).
 
@@ -973,6 +976,40 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         },
         { url: "/plan", cache: { kind: "clear" } },
       );
+
+    case "PLAN_RESTORED": {
+      const s = action.snapshot;
+      // Nothing of the snapshot's transport survives: whatever was in flight
+      // when the plan was cleared was aborted with it, and a reply still on
+      // its way is dropped by the bumped `editSeq`.
+      const restored: PlanState = {
+        ...s,
+        pending: null,
+        trackRequests: {},
+        retry: null,
+        editSeq: state.editSeq + 1,
+        persist: null,
+        persistSeq: state.persistSeq,
+      };
+      // The address bar and the cache go back to the last computed plan, the
+      // one the reset cleared: its route is `originWaypoints`, which a later
+      // edit (a stale plan) leaves behind. The draft follows the state.
+      if (!s.passage || !s.complexity) return restored;
+      const resolved = toNaiveLocal(new Date(s.passage.departure_time));
+      return withPersist(restored, {
+        url: buildPlanUrl(s.originWaypoints, resolved, s.archetype, s.link),
+        cache: {
+          kind: "single",
+          waypoints: s.originWaypoints,
+          archetype: s.archetype,
+          configFingerprint: action.configFingerprint,
+          departure: resolved,
+          passage: s.passage,
+          complexity: s.complexity,
+          forecastUpdatedAt: s.forecastUpdatedAt ?? "",
+        },
+      });
+    }
   }
 }
 
