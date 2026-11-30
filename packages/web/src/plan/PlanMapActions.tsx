@@ -7,8 +7,10 @@ import { usePlan } from "./session/planContext";
 import { ClockIcon, RouteIcon } from "./compare/icons";
 import { useT } from "../i18n";
 
-/** Under this height of visible map, the pills keep their icon alone. To be
-    tuned on a real phone: the map shrinks as the drawer is pulled up. */
+/** Under this height of visible map, the pills keep their icon alone. The
+    visible map is what shows between the bar at the top and the drawer: on
+    an iPhone the status bar and the search bar hide some 115 px of the map's
+    box, and counting the whole box kept the labels on a strip of map. */
 export const PILLS_COMPACT_BELOW_PX = 240;
 /** The menu of « Comparer »: two 60 px rows and their border. It opens over
     the pill when the map has that much room under the bar, under it (over
@@ -38,36 +40,46 @@ type MenuPlace = { left: number; top?: number; bottom?: number };
  * never while a variant is drawn. From lg up the panel keeps its own
  * controls instead.
  */
-export function PlanMapActions({ topBarRef }: { topBarRef: RefObject<HTMLElement | null> }) {
+export function PlanMapActions({
+  topBarRef,
+  rootRef,
+}: {
+  topBarRef: RefObject<HTMLElement | null>;
+  /** The row of pills, for the map: a frame keeps the route above it. */
+  rootRef: RefObject<HTMLDivElement | null>;
+}) {
   const { t } = useT();
   const { state, actions, notify } = usePlan();
-  const rootRef = useRef<HTMLDivElement>(null);
   const compareRef = useRef<HTMLButtonElement>(null);
   const [compact, setCompact] = useState(false);
   const [menu, setMenu] = useState<MenuPlace | null>(null);
   const canCompare = state.passage !== null && !state.isStale;
 
   // The map's own height, not the drawer's position: the pills live in the
-  // map and only its height decides whether their labels fit above them.
-  // A box not laid out (height 0) keeps the labels. A change of height also
-  // closes the menu, which is placed once, against the pill where it was.
+  // map and only the map left visible under the bar decides whether their
+  // labels fit. A box not laid out (height 0) keeps the labels. A change of
+  // height also closes the menu, which is placed once, against the pill
+  // where it was.
   useLayoutEffect(() => {
     const map = rootRef.current?.parentElement;
     if (!map) return;
     let last = -1;
     const measure = () => {
-      const h = map.getBoundingClientRect().height;
-      if (h === last) return;
+      const box = map.getBoundingClientRect();
+      const barBottom = topBarRef.current?.getBoundingClientRect().bottom ?? box.top;
+      const visible = box.height > 0 ? box.bottom - Math.max(box.top, barBottom) : 0;
+      if (visible === last) return;
       if (last >= 0) setMenu(null);
-      last = h;
-      setCompact(h > 0 && h < PILLS_COMPACT_BELOW_PX);
+      last = visible;
+      setCompact(box.height > 0 && visible < PILLS_COMPACT_BELOW_PX);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(map);
+    if (topBarRef.current) ro.observe(topBarRef.current);
     return () => ro.disconnect();
-  }, []);
+  }, [rootRef, topBarRef]);
 
   // The plan went stale with the menu open: the pill is gone, its menu too.
   if (menu && !canCompare) setMenu(null);

@@ -23,6 +23,7 @@ import { midpointAlong, type RouteOverlay } from "./compare/tracks";
 import { MapZoomButtons } from "../components/MapZoomButtons";
 import { createMapZoomStore } from "../utils/mapZoomStore";
 import { mapControlsGutterPx } from "../components/mapControlsLayout";
+import { routeBottomPadding } from "./framing";
 import {
   HOLD_SLOP_PX,
   MARKER_SETTLE_MS,
@@ -59,19 +60,24 @@ const ZOOM_SNAP = 0.1;
     right, the column of controls is kept clear as well, plus the radius of
     a disc: a waypoint framed in a corner used to sit under the locate
     button or the chart toggle (QA of 1.15.0, #579). */
-function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0): L.FitBoundsOptions {
+function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0, bottomCoverPx = 0): L.FitBoundsOptions {
   const size = map.getSize();
   // The 8 % are taken of the map the reader sees: on a wide screen the
   // planner's panel floats over the right of the map.
   const x = Math.max(28, (size.x - rightCoverPx) * 0.08);
   const y = Math.max(28, size.y * 0.08);
+  const top = Math.max(y, topCoverPx + 28);
   return {
     // At the top, the bar floating over the map (MapTopBar) is kept clear
     // as well, with room for a marker's disc and its badge under it.
-    paddingTopLeft: L.point(x, Math.max(y, topCoverPx + 28)),
+    paddingTopLeft: L.point(x, top),
     // On the right, the panel (when one floats there) and the column of
-    // controls standing beside it.
-    paddingBottomRight: L.point(rightCoverPx + Math.max(x, mapControlsGutterPx() + 14), Math.max(y, 40)),
+    // controls standing beside it. At the bottom, the plan's pills on a
+    // phone, with room for a marker's disc and its sounding above them.
+    paddingBottomRight: L.point(
+      rightCoverPx + Math.max(x, mapControlsGutterPx() + 14),
+      routeBottomPadding(size.y, top, Math.max(y, 40), bottomCoverPx, 40),
+    ),
   };
 }
 
@@ -138,6 +144,9 @@ interface PlanMapProps {
       screen): framing a route, and centring a place, keep to the map left
       of it. */
   rightInsetRef?: RefObject<HTMLElement | null>;
+  /** What floats over the bottom of the map (the plan's pills on a phone):
+      a frame keeps the route above it. */
+  bottomInsetRef?: RefObject<HTMLElement | null>;
   /** Imperative handle, for the page to re-frame the camera on the route.
       A plain prop since React 19: `forwardRef` is no longer needed to
       receive one. */
@@ -168,7 +177,7 @@ function waypointIcon(label: string, bg: string, deletable: boolean): L.DivIcon 
 }
 
 export function PlanMap(
-  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, depths, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, ref }: PlanMapProps,
+  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, depths, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, bottomInsetRef, ref }: PlanMapProps,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -211,7 +220,15 @@ export function PlanMap(
     if (!el || !box) return 0;
     return Math.max(0, box.getBoundingClientRect().right - el.getBoundingClientRect().left);
   };
-  const padding = (map: L.Map) => routePadding(map, topCover(), rightCover());
+  // Height of the map hidden under what floats over its bottom, read when a
+  // frame is taken: the pills come and go with the plan's state.
+  const bottomCover = () => {
+    const el = bottomInsetRef?.current;
+    const box = containerRef.current;
+    if (!el || !box) return 0;
+    return Math.max(0, box.getBoundingClientRect().bottom - el.getBoundingClientRect().top);
+  };
+  const padding = (map: L.Map) => routePadding(map, topCover(), rightCover(), bottomCover());
 
   useEffect(() => { onWptAddRef.current = onWptAdd; }, [onWptAdd]);
   useEffect(() => { onWptDeleteRef.current = onWptDelete; }, [onWptDelete]);

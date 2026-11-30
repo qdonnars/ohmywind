@@ -528,6 +528,9 @@ export function PlanPage() {
   // From lg up: the panel floating over the map, which framing a route
   // keeps clear of.
   const panelRef = useRef<HTMLDivElement>(null);
+  // The plan's pills over the bottom of the map on a phone: null when they
+  // are not mounted, and the map then frames down to its edge.
+  const mapActionsRef = useRef<HTMLDivElement>(null);
   // The reader's spots, offered by the search before anything is typed.
   const { customSpots } = useCustomSpots();
 
@@ -905,6 +908,7 @@ export function PlanPage() {
             zoomButtons={{ className: "ow-chrome-right ow-chrome-slot-1", clearanceBelow: ZOOM_CLEARANCE_BELOW_PX }}
             topInsetRef={topBarRef}
             rightInsetRef={isDesktop ? panelRef : undefined}
+            bottomInsetRef={mapActionsRef}
           />
           {/* Scale of the track's tints, once a passage is drawn. Wide
               screens only: on a phone the map is a strip above the drawer,
@@ -917,7 +921,7 @@ export function PlanPage() {
               and « Nouvel itinéraire ». From lg up the panel keeps its own
               buttons. */}
           {!isDesktop && planMode === "single" && !drawing && waypoints.length >= 2 && (
-            <PlanMapActions topBarRef={topBarRef} />
+            <PlanMapActions topBarRef={topBarRef} rootRef={mapActionsRef} />
           )}
           {/* Locate FAB — bottom right of the map container, which shrinks as
               the mobile drawer is dragged up, so the button follows it.
