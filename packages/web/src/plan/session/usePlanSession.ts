@@ -197,6 +197,9 @@ export interface PlanActions {
   /** On a phone, an option touched in the list: shown on the map, retained
       only by « Retenir » (`selectTrack`). */
   pickTrack: (id: string | null) => void;
+  /** On a phone, a slot touched in the list, by its departure: shown,
+      retained only by « Retenir » (`selectWindow`, then `keepPlan`). */
+  pickWindow: (at: string | null) => void;
   /** The frozen departure of the track axis: set it and recompute the plan
       and every option on it. */
   applyTrackDeparture: (departure: string) => void;
@@ -680,6 +683,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
       },
       highlightTrack: (id) => dispatch({ type: "TRACK_HIGHLIGHTED", id }),
       pickTrack: (id) => dispatch({ type: "TRACK_PENDING", id }),
+      pickWindow: (at) => dispatch({ type: "WINDOW_PENDING", at }),
       applyTrackDeparture: (departure) => {
         const s = stateRef.current;
         dispatch({ type: "DEPARTURE_CHANGED", departure });

@@ -87,6 +87,16 @@ export const plan = {
   "plan.tracks.retain": "Retenir l'option {n}",
   "plan.toast.optionKept": "Option {n} retenue",
   "plan.toast.optionRestored": "Itinéraire précédent rétabli",
+  // ── D'autres départs (téléphone) ──────────────────────────────────────────
+  "plan.departures.frozenRoute": "Itinéraire figé",
+  "plan.departures.legs.one": "{count} tronçon",
+  "plan.departures.legs.other": "{count} tronçons",
+  "plan.departures.pending": "sélectionné",
+  "plan.departures.shorter": "{time} de moins",
+  "plan.departures.longer": "{time} de plus",
+  "plan.departures.retain": "Retenir {time}",
+  "plan.toast.departureKept": "Départ {time} retenu",
+  "plan.toast.departureRestored": "Départ précédent rétabli",
 
   // ── Validation de la fenêtre de comparaison ───────────────────────────────
   "plan.sweep.errors.missingWindow": "Renseignez une fenêtre de départ.",

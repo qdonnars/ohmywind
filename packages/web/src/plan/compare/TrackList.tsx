@@ -29,7 +29,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { usePlan } from "../session/planContext";
 import { StalePlaceholder } from "../sidebar/parts";
 import { AlertChip } from "../../components/AlertChip";
-import { fmtMinutes, fmtSpanSafe, num1 } from "../format";
+import { fmtSpanSafe, num1 } from "../format";
+import { ChoiceFoot, ChoiceRadio, RADIO_PX } from "./choice";
+import { deltaTime } from "./delta";
 import { fmtClock } from "../../domain/datetime";
 import { rich, t, useT } from "../../i18n";
 import { usePointerWording } from "../../hooks/usePointerWording";
@@ -76,28 +78,8 @@ const PHONE_GRID: CSSProperties = {
   gridTemplateColumns: "minmax(0,1fr) 44px 64px 38px 40px",
   columnGap: 5,
 };
-const RADIO_PX = 22;
 /** The sub-rows line up under the swatch, past the radio button. */
 const PHONE_SUB_PAD = 12 + RADIO_PX + SWATCH_GAP;
-
-/** The radio button of an option on a phone: drawn only, the row's button
-    is the radio for assistive technology. */
-function Radio({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="shrink-0 rounded-full flex items-center justify-center"
-      style={{
-        width: RADIO_PX,
-        height: RADIO_PX,
-        border: `2px solid ${checked ? "var(--ow-accent)" : "var(--ow-fg-3)"}`,
-        background: "var(--ow-bg-1)",
-      }}
-    >
-      {checked && <span className="block rounded-full" style={{ width: 10, height: 10, background: "var(--ow-accent)" }} />}
-    </span>
-  );
-}
 
 /** « 9 mn plus tôt · +0,5 nm · mer +0,1 m »: how an option differs from
     the plan's, each figure left out when it rounds to nothing, the whole
@@ -105,11 +87,6 @@ function Radio({ checked }: { checked: boolean }) {
     earlier. */
 function signed1(n: number): string {
   return `${n > 0 ? "+" : "−"}${num1(Math.abs(n))}`;
-}
-
-/** « 9 mn » under the hour, as the legs say it; « 12h52 » past it. */
-function deltaTime(minutes: number): string {
-  return minutes < 60 ? t("panel.legs.durationMinutes", { minutes }) : fmtMinutes(minutes);
 }
 
 function deltaParts(option: TrackSummary, plan: TrackSummary): ReactNode[] {
@@ -289,7 +266,7 @@ function TrackRow({
       >
         <span className="items-center" style={phone ? PHONE_GRID : TRACK_GRID}>
           <span className="flex items-center min-w-0" style={{ gap: SWATCH_GAP }}>
-            {phone && <Radio checked={checked} />}
+            {phone && <ChoiceRadio checked={checked} />}
             <Swatch index={index} />
             <span className="flex flex-col min-w-0">
               <span className={`truncate ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
@@ -556,15 +533,9 @@ export function TrackList() {
 }
 
 /**
- * The foot of the route axis on a phone, held at the bottom of the drawer
- * however far the screen scrolls (mounted by `CompareScreen`, around the
- * whole of it): « ‹ Retour au plan », the whole width when alone, and
- * « ✓ Retenir l'option n » beside it once another option than the plan's
- * is selected. « Retenir » makes it the plan's route and goes back to the
- * plan; the note that says so offers the route it replaced again. Nothing
- * under the buttons. Each button takes the width its words need, and a
- * label too long for its half (German at 360 px) goes on two lines rather
- * than losing its end.
+ * The foot of the route axis on a phone (`ChoiceFoot`). « Retenir l'option
+ * n » makes the option selected the plan's route and goes back to the plan;
+ * the note that says so offers the route it replaced again.
  */
 export function TrackFoot() {
   const { t } = useT();
@@ -588,35 +559,8 @@ export function TrackFoot() {
     );
   };
   return (
-    <div
-      data-track-foot=""
-      className="sticky bottom-0 z-[3] flex gap-2 px-3 pt-3 pb-3"
-      style={{ background: "var(--ow-bg-1)", borderTop: "1px solid var(--ow-line)" }}
-    >
-      <button
-        type="button"
-        onClick={actions.closeCompare}
-        className="flex-auto min-w-0 h-[50px] rounded-full flex items-center justify-center gap-1.5 px-3 text-[14px] font-semibold"
-        style={{ border: "1px solid var(--ow-line-2)", background: "var(--ow-bg-1)", color: "var(--ow-fg-0)" }}
-      >
-        <svg width="9" height="14" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-          <path d="M6.5 1.5 1.5 6.5l5 5" />
-        </svg>
-        <span className="min-w-0 leading-tight text-center">{t("plan.tracks.back")}</span>
-      </button>
-      {pending && (
-        <button
-          type="button"
-          onClick={retain}
-          className="ow-fade flex-auto min-w-0 h-[50px] rounded-full flex items-center justify-center gap-1.5 px-3 text-[14px] font-bold"
-          style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)", boxShadow: "var(--ow-shadow-1)" }}
-        >
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-            <path d="M3 8.5 6.5 12 13 4.5" />
-          </svg>
-          <span className="min-w-0 leading-tight text-center">{t("plan.tracks.retain", { n: pendingIndex + 1 })}</span>
-        </button>
-      )}
-    </div>
+    <ChoiceFoot
+      retain={pending ? { label: t("plan.tracks.retain", { n: pendingIndex + 1 }), onClick: retain } : null}
+    />
   );
 }

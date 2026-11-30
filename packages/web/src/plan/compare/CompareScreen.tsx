@@ -15,7 +15,7 @@
 
 import { usePlan } from "../session/planContext";
 import { ResultsAnchor } from "../sidebar/parts";
-import { SlotList } from "./SlotList";
+import { FrozenRoute, SlotFoot, SlotList } from "./SlotList";
 import { TrackFoot, TrackList } from "./TrackList";
 import { CompareSettings } from "./CompareSettings";
 import { spanHours, windowCount } from "./slots";
@@ -81,13 +81,15 @@ export function CompareScreen() {
   const { state } = usePlan();
   const { t } = useT();
   const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
-  // The route axis on a phone ends on a foot of its own, « Retour au plan »
-  // (see TrackList), except while a variant is drawn.
-  const footed = !isDesktop && state.compareAxis === "tracks" && state.variant === null;
+  // Both axes on a phone end on a foot of their own, « Retour au plan » and
+  // « Retenir » (see `ChoiceFoot`), except while a variant is drawn.
+  const footed = !isDesktop && state.variant === null;
   return (
     <div className="animate-fade-in">
       <ResultsAnchor />
       <CompareHead withBack={!footed} />
+      {/* Phone: what the departure axis keeps, the route, under the head. */}
+      {footed && state.compareAxis === "slots" && <FrozenRoute />}
       {/* No settings while a variant is being drawn: the map is the form. */}
       {state.variant === null && <CompareSettings />}
       {state.compareAxis === "slots" && <RouteRepairRow />}
@@ -102,7 +104,7 @@ export function CompareScreen() {
           <ForecastStaleNote fetchedAt={state.forecastUpdatedAt} className="mt-1" />
         </div>
       )}
-      {footed && <TrackFoot />}
+      {footed && (state.compareAxis === "tracks" ? <TrackFoot /> : <SlotFoot />)}
     </div>
   );
 }

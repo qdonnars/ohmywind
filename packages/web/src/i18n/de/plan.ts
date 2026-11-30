@@ -83,6 +83,16 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.retain": "Option {n} übernehmen",
   "plan.toast.optionKept": "Option {n} übernommen",
   "plan.toast.optionRestored": "Vorherige Route wiederhergestellt",
+  // ── Andere Abfahrten (Telefon) ────────────────────────────────────────────
+  "plan.departures.frozenRoute": "Route fest",
+  "plan.departures.legs.one": "{count} Teilstrecke",
+  "plan.departures.legs.other": "{count} Teilstrecken",
+  "plan.departures.pending": "ausgewählt",
+  "plan.departures.shorter": "{time} kürzer",
+  "plan.departures.longer": "{time} länger",
+  "plan.departures.retain": "{time} übernehmen",
+  "plan.toast.departureKept": "Abfahrt {time} übernommen",
+  "plan.toast.departureRestored": "Vorherige Abfahrt wiederhergestellt",
 
   // ── Comparison window validation ──────────────────────────────────────────
   "plan.sweep.errors.missingWindow": "Geben Sie ein Abfahrtsfenster an.",

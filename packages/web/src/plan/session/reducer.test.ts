@@ -865,6 +865,55 @@ describe("stale by the route, or by the departure or the boat", () => {
   });
 });
 
+describe("the slot touched on a phone, before « Retenir »", () => {
+  const PLAN_AT = toTzAware(RESOLVED_DEPARTURE);
+  const OTHER_AT = toTzAware("2026-09-10T11:00");
+  const withSlots = () => {
+    const computed = run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+    const slots = [aWindow({ departure: PLAN_AT }), aWindow({ departure: OTHER_AT })];
+    return planReducer({ ...computed, windows: slots }, { type: "COMPARE_OPENED", axis: "slots" });
+  };
+
+  it("waits on the slot touched and leaves the plan as it is", () => {
+    const before = withSlots();
+    const s = planReducer(before, { type: "WINDOW_PENDING", at: OTHER_AT });
+    expect(s.pendingWindowAt).toBe(OTHER_AT);
+    expect(s.departure).toBe(before.departure);
+    expect(s.passage).toBe(before.passage);
+    expect(s.mode).toBe("compare");
+    expect(s.persist).toBe(before.persist);
+  });
+
+  it("goes back to the plan's departure when that slot is touched, and ignores a slot it does not hold", () => {
+    const waiting = planReducer(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT });
+    expect(planReducer(waiting, { type: "WINDOW_PENDING", at: PLAN_AT }).pendingWindowAt).toBeNull();
+    expect(planReducer(waiting, { type: "WINDOW_PENDING", at: toTzAware("2026-09-12T11:00") }).pendingWindowAt).toBeNull();
+  });
+
+  it("is dropped by « Retenir » (the slot is the plan's then), by « Retour au plan », by a new sweep and by a route edit", () => {
+    const waiting = planReducer(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT });
+    const slot = waiting.windows![1];
+    const kept = run(
+      waiting,
+      { type: "WINDOW_SELECTED", window: slot, departure: "2026-09-10T11:00", configFingerprint: "fp" },
+      { type: "PLAN_KEPT" },
+    );
+    expect(kept.pendingWindowAt).toBeNull();
+    expect(kept.mode).toBe("single");
+    expect(kept.departure).toBe("2026-09-10T11:00");
+    expect(kept.returnTo).toBeNull();
+    expect(planReducer(waiting, { type: "COMPARE_CLOSED" }).pendingWindowAt).toBeNull();
+    const swept = run(waiting, { type: "FETCH_STARTED", requestId: 5, kind: "sweep" }, succeedSweep(5));
+    expect(swept.pendingWindowAt).toBeNull();
+    expect(planReducer(waiting, { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 }).pendingWindowAt).toBeNull();
+  });
+
+  it("starts each opening on the plan's departure", () => {
+    const closed = run(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT }, { type: "COMPARE_CLOSED" });
+    expect(planReducer(closed, { type: "COMPARE_OPENED", axis: "slots" }).pendingWindowAt).toBeNull();
+  });
+});
+
 describe("persist commands", () => {
   it("syncs the address bar at mount when the cache supplied the route", () => {
     // The first command of the session, so it is applied in the layout phase
