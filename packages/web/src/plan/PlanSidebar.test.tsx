@@ -910,6 +910,8 @@ describe("open leg", () => {
     expect(value.actions.selectStep).toHaveBeenLastCalledWith(0);
     // A column of the table picks its step as before; a second tap lets go.
     const table = screen.getByRole("table", { name: "Pas du tronçon, heure par heure" });
+    // No « ‹ Tout » in its corner: the first card and the arrow lead back.
+    expect(within(table).queryByRole("button", { name: "Tout le tronçon" })).toBeNull();
     await userEvent.click(within(table).getAllByRole("button", { name: /^Pas \d sur 2/ })[1]);
     expect(value.actions.selectStep).toHaveBeenLastCalledWith(null);
   });

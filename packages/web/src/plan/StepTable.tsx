@@ -229,9 +229,11 @@ export function StepTable({
             that picks it. 28 px high; its hit area runs down over the top
             of the wind, so the finger gets 44 px without a taller line. */}
         <div role="row" className="contents">
-          {selected != null ? (
+          {selected != null && !phone ? (
             // The way back from a step, in the corner the labels leave free:
             // a second tap on the column does it too, but nothing says so.
+            // Not on a phone: the first card of the carousel and its « ‹ »
+            // arrow are that way back.
             <div className="sticky left-0 z-[2] self-stretch flex items-center" style={LABEL_STICKY_STYLE}>
               <button
                 type="button"
