@@ -31,7 +31,7 @@ export function ConfidentialitePage() {
   const { t, lang } = useT();
   useDocumentTitle(`${t("config.docs.privacy")} · OhMyWind`);
   return (
-    <div className="conf-root min-h-screen">
+    <div className="conf-root min-h-screen ow-page-end">
       <header className="conf-header sticky top-0 z-10 border-b backdrop-blur">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           <a href="/" className="text-sm font-medium opacity-80 hover:opacity-100 transition">
