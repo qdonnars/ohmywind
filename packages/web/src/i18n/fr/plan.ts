@@ -54,6 +54,12 @@ export const plan = {
   "plan.steps.wholeLeg": "Tout le tronçon",
   "plan.steps.all": "Tout",
   "plan.steps.table.label": "Pas du tronçon, heure par heure",
+  "plan.steps.prev": "Pas précédent",
+  "plan.steps.next": "Pas suivant",
+  "plan.steps.more": "Voir les pas suivants",
+  "plan.steps.swipeHint": "Glissez vers la gauche pour voir chaque pas",
+  "plan.steps.carousel": "carrousel",
+  "plan.steps.carouselLabel": "Détail du tronçon, pas par pas",
 
   // ── Carte ─────────────────────────────────────────────────────────────────
   "plan.map.waypoint.remove": "Supprimer ce point",

@@ -20,6 +20,12 @@
  *
  * Which step is open lives in the session (`selectedStepIdx`), because the
  * map draws it too.
+ *
+ * On a phone (below lg) the card is a carousel under the table instead
+ * (`StepCarousel`): the whole leg, then a card per step, swiped from one to
+ * the next, with a pointer under the table's column of the card on screen.
+ * Still one selection: the swipe, the arrows and the columns all set the
+ * session's step.
  */
 
 import { useEffect, useMemo, useRef } from "react";
@@ -34,6 +40,9 @@ import { fmtClock } from "../../domain/datetime";
 import type { SegmentReport } from "../types";
 import { usePlan } from "../session/planContext";
 import { t, tn, useT } from "../../i18n";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
+import { StepCarousel, type CarouselPage } from "./StepCarousel";
+import { useSwipeHint } from "./swipeHint";
 
 /** The flags of one step, with the colour of the force behind each. */
 function stepFlags(step: AggregatedLeg): LegDetailNote[] {
@@ -81,6 +90,8 @@ export function LegExpanded({
 }) {
   const { lang } = useT();
   const { state, actions } = usePlan();
+  const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
+  const [hint, dismissHint] = useSwipeHint();
 
   // Opened from the bar under the totals, the leg may sit below the fold of
   // the panel: bring it into view, moving as little as possible. `nearest`
@@ -148,6 +159,64 @@ export function LegExpanded({
     />
   );
   if (n <= 1) return <div ref={rootRef}>{card}</div>;
+
+  if (!isDesktop) {
+    const wholeTitle = `${t("plan.steps.wholeLeg")} · ${legDurationLabel(leg)}`;
+    const pages: CarouselPage[] = [
+      {
+        name: wholeTitle,
+        card: (
+          <LegDetailCard
+            view={leg}
+            spread={spread}
+            header={{ title: wholeTitle, sub: tn("panel.legDetail.noteAverage", n) }}
+            notes={compactNotes(steps)}
+            compact
+            active={selected == null}
+          />
+        ),
+      },
+      ...steps.map((step, i) => ({
+        name: t("plan.steps.stepLabel", { index: i + 1, total: n, time: fmtClock(step.start_time) }),
+        card: (
+          <LegDetailCard
+            view={step}
+            spread={null}
+            header={{
+              title: `${fmtClock(step.start_time)} → ${fmtClock(step.end_time)}`,
+              sub: `${legDurationLabel(step)} · ${num1(stepDistances[i])} nm`,
+            }}
+            notes={compactNotes([step])}
+            compact
+            active={selected === i}
+          />
+        ),
+      })),
+    ];
+    const page = selected == null ? 0 : selected + 1;
+    return (
+      <div ref={rootRef}>
+        <StepTable
+          steps={steps}
+          selected={selected}
+          onSelect={(i) => {
+            dismissHint();
+            select(i);
+          }}
+          phone
+          onScrolled={dismissHint}
+        />
+        <StepCarousel
+          pages={pages}
+          page={page}
+          onPage={(p) => select(p === 0 ? null : p - 1)}
+          pageLabel={page === 0 ? t("plan.steps.wholeLeg") : pages[page].name}
+          hint={hint}
+          onGesture={dismissHint}
+        />
+      </div>
+    );
+  }
 
   // A leg of a few steps beside its card when the panel is wide enough for
   // both (a widened desktop sidebar), stacked otherwise. Past five steps the

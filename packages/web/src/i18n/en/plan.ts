@@ -50,6 +50,12 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.steps.wholeLeg": "Whole leg",
   "plan.steps.all": "All",
   "plan.steps.table.label": "Steps of the leg, hour by hour",
+  "plan.steps.prev": "Previous step",
+  "plan.steps.next": "Next step",
+  "plan.steps.more": "See the next steps",
+  "plan.steps.swipeHint": "Swipe left to see each step",
+  "plan.steps.carousel": "carousel",
+  "plan.steps.carouselLabel": "Leg detail, step by step",
 
   // ── Map ───────────────────────────────────────────────────────────────────
   "plan.map.waypoint.remove": "Remove this waypoint",

@@ -50,6 +50,12 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.steps.wholeLeg": "Tutta la tratta",
   "plan.steps.all": "Tutto",
   "plan.steps.table.label": "Tappe della tratta, ora per ora",
+  "plan.steps.prev": "Tappa precedente",
+  "plan.steps.next": "Tappa successiva",
+  "plan.steps.more": "Vedere le tappe successive",
+  "plan.steps.swipeHint": "Scorra verso sinistra per vedere ogni tappa",
+  "plan.steps.carousel": "carosello",
+  "plan.steps.carouselLabel": "Dettaglio della tratta, tappa per tappa",
 
   // ── Map ───────────────────────────────────────────────────────────────────
   "plan.map.waypoint.remove": "Eliminare questo punto",

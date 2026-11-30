@@ -50,6 +50,12 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.steps.wholeLeg": "Ganze Teilstrecke",
   "plan.steps.all": "Gesamt",
   "plan.steps.table.label": "Abschnitte der Teilstrecke, Stunde für Stunde",
+  "plan.steps.prev": "Vorheriger Abschnitt",
+  "plan.steps.next": "Nächster Abschnitt",
+  "plan.steps.more": "Weitere Abschnitte anzeigen",
+  "plan.steps.swipeHint": "Wischen Sie nach links, um jeden Abschnitt zu sehen",
+  "plan.steps.carousel": "Karussell",
+  "plan.steps.carouselLabel": "Teilstrecke im Detail, Abschnitt für Abschnitt",
 
   // ── Map ───────────────────────────────────────────────────────────────────
   "plan.map.waypoint.remove": "Diesen Wegpunkt entfernen",
