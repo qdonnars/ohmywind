@@ -208,8 +208,4 @@ export const panel = {
   "panel.results.alertKind.other": "autre",
   "panel.window.every": "Toutes les",
   "panel.window.adjustDates": "Ajuster les dates",
-  "panel.hint.title": "L'interface évolue",
-  "panel.hint.body": "Vous pouvez comparer des départs, comme avant, et désormais aussi des itinéraires : de quoi savoir s'il vaut mieux passer d'un côté ou de l'autre, selon le courant par exemple. Les deux boutons sont en bas des résultats.",
-  "panel.hint.go": "Y aller",
-  "panel.hint.dismiss": "Compris",
 } as const;

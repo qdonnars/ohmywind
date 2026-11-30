@@ -14,7 +14,7 @@ import type { Archetype } from "../plan/types";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
 import { StatBand } from "../plan/PlanStates";
 import { ReturnBanner } from "../plan/ReturnBanner";
-import { CompareHint } from "../plan/CompareHint";
+import { PlanMapActions } from "../plan/PlanMapActions";
 import { planAsTrack, routeOverlays } from "../plan/compare/tracks";
 import { loadPlanDraft } from "../plan/draft";
 import { loadLastSimulation } from "../plan/lastSimulation";
@@ -45,6 +45,8 @@ import { useKeepAwakePreference } from "../config/useKeepAwakePreference";
 // chosen height persists in localStorage so reload feels stable.
 
 const DRAWER_HEIGHT_KEY = LOCAL_STORAGE_KEYS.drawerHeight;
+/** How long a note with nothing to undo stays under the search. */
+const NOTICE_MS = 2_600;
 const DRAWER_MIN_VH = 12;
 const DRAWER_MAX_VH = 90;
 /** The grab handle as drawn, and how far its target reaches under it. */
@@ -56,6 +58,10 @@ export interface DrawerHandle {
    *  stale so the Recalculer bar (hidden by the results fit below) is
    *  visible next to the "Cliquez sur Recalculer" placeholder. */
   scrollToTop: () => void;
+  /** Raise the drawer, when it sits too low, until `el` shows whole under
+   *  the top of its content: the « La route a changé » banner has to be
+   *  on screen at any height of the drawer. Never lowers it. */
+  reveal: (el: Element) => void;
 }
 
 /** Exported for its test only: the page around it needs a map to render. */
@@ -217,6 +223,15 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
   useImperativeHandle(ref, () => ({
     scrollToTop: () => {
       contentRef.current?.scrollTo({ top: 0 });
+    },
+    reveal: (el) => {
+      const outer = outerRef.current;
+      const container = contentRef.current;
+      if (!outer || !container || outer.offsetHeight === 0) return;
+      const hidden = el.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
+      if (hidden <= 0) return;
+      setIsAnimating(true);
+      setVh(Math.min(DRAWER_MAX_VH, ((outer.offsetHeight + hidden + 1) / window.innerHeight) * 100));
     },
   }), []);
 
@@ -543,29 +558,43 @@ export function PlanPage() {
   const waypointDepths = useWaypointDepths(mapWaypoints);
   const [archetypes, setArchetypes] = useState<Archetype[]>([]);
 
+  // The passing note under the search, one at a time: what just happened,
+  // and « Annuler » for a few seconds when it can be undone (a waypoint
+  // removed, the plan cleared by « Nouvel itinéraire »). A note without an
+  // undo (« Tracé rétabli ») goes sooner.
+  const [notice, setNotice] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  const noticeSeq = useRef(0);
+  const notify = useCallback((text: string, undo?: () => void) => {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, text, undo });
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.undo ? UNDO_MS : NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const handleUndo = useCallback(() => {
+    const undo = notice?.undo;
+    setNotice(null);
+    undo?.();
+  }, [notice]);
+
   // A waypoint removed by a tap on its marker, or by the × badge, is offered
   // back for a few seconds. On touch the tap is the lightest gesture there
   // is, and a point in the middle of a route cannot be put back by hand
   // where it was. Undo re-inserts it at its index, with its coordinates.
-  const [removed, setRemoved] = useState<{ index: number; lat: number; lon: number } | null>(null);
   const handleDeleteWaypoint = useCallback(
     (index: number) => {
       const wp = waypoints[index];
       actions.deleteWaypoint(index);
-      if (wp) setRemoved({ index, lat: wp[0], lon: wp[1] });
+      if (wp) {
+        notify(t("plan.map.waypoint.removed", { n: index + 1 }), () =>
+          actions.insertWaypoint(index - 1, wp[0], wp[1]),
+        );
+      }
     },
-    [actions, waypoints],
+    [actions, waypoints, notify, t],
   );
-  const handleUndoRemove = useCallback(() => {
-    if (!removed) return;
-    actions.insertWaypoint(removed.index - 1, removed.lat, removed.lon);
-    setRemoved(null);
-  }, [actions, removed]);
-  useEffect(() => {
-    if (!removed) return;
-    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [removed]);
 
   // Back collapses the open leg rather than leaving the planner (issue #300).
   const collapseLeg = useCallback(() => actions.selectLeg(null), [actions]);
@@ -642,9 +671,27 @@ export function PlanPage() {
   // Route edited after a result: the drawer content flips to the "Cliquez
   // sur Recalculer" placeholders while the results fit above may have left
   // the Recalculer bar scrolled out of view — bring it back.
+  //
+  // On a phone the banner that says so carries « Recalculer » itself, and it
+  // must show whole however low the drawer was: two frames later, after the
+  // drawer's own fit to its content (the route edit re-keys it), the drawer
+  // rises as far as the banner needs.
   useEffect(() => {
-    if (isStale) drawerRef.current?.scrollToTop();
-  }, [isStale]);
+    if (!isStale) return;
+    drawerRef.current?.scrollToTop();
+    if (isDesktop) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        const banner = document.querySelector("[data-stale-banner]");
+        if (banner) drawerRef.current?.reveal(banner);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [isStale, isDesktop]);
 
   // Everything the resolved session could seed synchronously already is, in
   // `createInitialState`, the address bar included when the cache supplied
@@ -746,7 +793,7 @@ export function PlanPage() {
 
   return (
     <PlanProvider
-      value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch }}
+      value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch, notify }}
     >
     <div
       className="ow-app-screen flex flex-col overflow-hidden"
@@ -813,9 +860,12 @@ export function PlanPage() {
           {isDesktop && planMode === "single" && !drawing && passage && !isStale && (
             <WindScaleLegend className="bottom-4 left-3" />
           )}
-          {/* Once, after the first plan: the comparison is at the end of the
-              results, and what comparing two routes means. */}
-          <CompareHint />
+          {/* The plan's two actions on a phone, bottom left: « Comparer »
+              and « Nouvel itinéraire ». From lg up the panel keeps its own
+              buttons. */}
+          {!isDesktop && planMode === "single" && !drawing && waypoints.length >= 2 && (
+            <PlanMapActions topBarRef={topBarRef} />
+          )}
           {/* Locate FAB — bottom right of the map container, which shrinks as
               the mobile drawer is dragged up, so the button follows it.
               16 px above the drawer edge, the reference gap reused on the
@@ -875,21 +925,33 @@ export function PlanPage() {
             under={
               <>
                 <ReturnBanner />
-                {removed && (
+                {notice && (
+                  // Discreet: 30 px on screen, the « Annuler » reaching
+                  // 44 px under the finger past the note's own edges.
                   <div
+                    key={notice.id}
                     role="status"
-                    className="pointer-events-auto flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium whitespace-nowrap"
-                    style={{ background: "var(--ow-surface-glass)", backdropFilter: "blur(8px)", border: "1px solid var(--ow-line-2)", color: "var(--ow-fg-0)" }}
+                    className="ow-fade pointer-events-auto max-w-full flex items-center gap-2.5 min-h-[30px] px-3 py-0.5 rounded-[15px] text-[12.5px] font-medium"
+                    style={{
+                      background: "var(--ow-surface-glass)",
+                      backdropFilter: "blur(8px)",
+                      border: "1px solid var(--ow-line)",
+                      boxShadow: "var(--ow-shadow-1)",
+                      color: "var(--ow-fg-1)",
+                      lineHeight: 1.3,
+                    }}
                   >
-                    <span>{t("plan.map.waypoint.removed", { n: removed.index + 1 })}</span>
-                    <button
-                      type="button"
-                      onClick={handleUndoRemove}
-                      className="font-semibold underline underline-offset-2"
-                      style={{ color: "var(--ow-accent)" }}
-                    >
-                      {t("plan.map.waypoint.undo")}
-                    </button>
+                    <span>{notice.text}</span>
+                    {notice.undo && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        className="shrink-0 h-11 -my-[9px] -mr-2 px-2 font-bold underline underline-offset-[3px]"
+                        style={{ color: "var(--ow-accent)" }}
+                      >
+                        {t("plan.map.waypoint.undo")}
+                      </button>
+                    )}
                   </div>
                 )}
               </>

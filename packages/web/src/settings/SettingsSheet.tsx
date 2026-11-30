@@ -17,7 +17,7 @@ import { useT } from "../i18n";
 import { getLocation, subscribe as subscribeLocation } from "../navigation";
 import { SettingsNavCtx, type SettingsNav } from "./nav";
 import { SETTINGS_VIEWS, type SettingsViewId } from "./registry";
-import { hideSettings, openerToRefocus, useSettingsOpen } from "./settingsStore";
+import { hideSettings, initialStack, openerToRefocus, useSettingsOpen } from "./settingsStore";
 import "./settings.css";
 // The styles of the model and boat editors some views show, which were
 // those of the /config page.
@@ -35,7 +35,8 @@ import "./settings.css";
  */
 export function SettingsSheet() {
   const open = useSettingsOpen();
-  // Mounted only while open: every opening starts afresh on the root view.
+  // Mounted only while open: every opening starts afresh, on the root view
+  // or on the one it was asked for (`openSettings(view)`).
   return open ? <SettingsDialog /> : null;
 }
 
@@ -64,7 +65,7 @@ const FOCUSABLE =
 
 function SettingsDialog() {
   const { t } = useT();
-  const [stack, setStack] = useState<SettingsViewId[]>(["root"]);
+  const [stack, setStack] = useState<SettingsViewId[]>(initialStack);
   const [entry, setEntry] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);

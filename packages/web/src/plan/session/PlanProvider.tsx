@@ -18,10 +18,10 @@ export function PlanProvider({
   value: PlanContextValue;
   children: ReactNode;
 }) {
-  const { state, actions, archetypes, isLoading, compute, computeWindows } = value;
+  const { state, actions, archetypes, isLoading, compute, computeWindows, notify } = value;
   const memoised = useMemo<PlanContextValue>(
-    () => ({ state, actions, archetypes, isLoading, compute, computeWindows }),
-    [state, actions, archetypes, isLoading, compute, computeWindows],
+    () => ({ state, actions, archetypes, isLoading, compute, computeWindows, notify }),
+    [state, actions, archetypes, isLoading, compute, computeWindows, notify],
   );
   return <PlanContext.Provider value={memoised}>{children}</PlanContext.Provider>;
 }

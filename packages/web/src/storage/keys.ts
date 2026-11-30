@@ -73,7 +73,10 @@ export const LOCAL_STORAGE_KEYS = {
   customSpots: "ohmywind_custom_spots",
   /** `"done"` once the planner hint has been shown or dismissed. */
   onboarding: "ohmywind:onboarding-v1",
-  /** `"done"` once the comparison hint has been dismissed or the comparison opened. */
+  /** `"done"` once the comparison hint had been dismissed or the comparison
+      opened. The hint is gone (its shelf life ended on 2026-10-19), nothing
+      writes the key any more; it stays listed so the transfer and the
+      backup of a storage that still holds it keep treating it as known. */
   compareHint: "ow_compare_hint_v1",
   /** Comparison page settings: step, hour window, sea band, unticked spots. */
   compare: "ow_compare_v1",

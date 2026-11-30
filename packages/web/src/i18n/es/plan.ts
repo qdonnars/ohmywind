@@ -57,6 +57,17 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.map.waypoint.undo": "Deshacer",
   "plan.map.windScale": "Escala de viento del trazado, en nudos: {bounds}",
 
+  // ── Acciones del plan sobre el mapa (teléfono) ────────────────────────────
+  "plan.actions.compare": "Comparar",
+  "plan.actions.newRoute": "Nuevo itinerario",
+  "plan.actions.slotsSub": "Mismo trazado, otras horas",
+  "plan.actions.tracksSub": "Misma hora, otro trazado",
+  "plan.stale.title": "La ruta ha cambiado",
+  "plan.stale.body": "Duraciones y condiciones por actualizar.",
+  "plan.results.refresh": "Actualizar",
+  "plan.toast.routeCleared": "Trazado borrado",
+  "plan.toast.routeRestored": "Trazado restablecido",
+
   // ── Comparison window validation ──────────────────────────────────────────
   "plan.sweep.errors.missingWindow": "Indique una ventana de salida.",
   "plan.sweep.errors.invalidDates": "Fechas no válidas.",

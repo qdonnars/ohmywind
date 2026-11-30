@@ -206,6 +206,9 @@ export interface PlanActions {
   computeWindows: () => void;
   selectWindow: (window: PassageWindow) => void;
   reset: () => void;
+  /** « Annuler » after « Nouvel itinéraire »: the plan read just before the
+      reset comes back as it was. */
+  restorePlan: (snapshot: PlanState) => void;
 }
 
 export interface PlanSession {
@@ -727,8 +730,18 @@ export function usePlanSession(initial: InitialSession): PlanSession {
           sweepLatest: defaultSweepLatest(departure),
         });
       },
+      restorePlan: (snapshot) => {
+        abortRef.current?.abort();
+        for (const controller of trackAbortRef.current.values()) controller.abort();
+        clearRetryTimer();
+        dispatch({
+          type: "PLAN_RESTORED",
+          snapshot,
+          configFingerprint: currentConfigFingerprint(snapshot.link),
+        });
+      },
     }),
-    [runSingle, runSweep, runTrack],
+    [runSingle, runSweep, runTrack, clearRetryTimer],
   );
 
   return {
