@@ -12,6 +12,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Sur téléphone, ouvrir un tronçon agrandit le panneau jusqu'à son détail et cadre la carte dessus ; ses pas se feuillettent en glissant d'une carte à l'autre (#630, #635, #639).
 - Sur téléphone, comparer d'autres départs ou un autre itinéraire ne change plus votre plan : vous touchez une option pour la voir, puis « Retenir » pour l'adopter, et « Annuler » y revient (#631, #638).
 - Sur téléphone, dès que vous modifiez le tracé, le panneau se replie sur « La route a changé » et son bouton « Recalculer », pour laisser la carte au tracé (#636).
+- Ouvert dans le navigateur d'un iPhone ou d'un iPad, le site propose d'installer l'application depuis l'App Store (#644).
 - Dans votre assistant, le plan tient en une carte courte : le choix du départ ou de la route, le résumé, l'alerte la plus sérieuse et la carte. « Détail et carte » l'ouvre en plein écran, avec tous les tronçons (#633, #634).
 
 ### Corrections

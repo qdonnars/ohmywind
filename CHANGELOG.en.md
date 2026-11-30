@@ -12,6 +12,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - On a phone, opening a leg raises the panel to its detail and frames the map on it; its steps are browsed by swiping from one card to the next (#630, #635, #639).
 - On a phone, comparing other departures or another route no longer changes your plan: you tap an option to see it, then "Keep" to adopt it, and "Undo" goes back (#631, #638).
 - On a phone, as soon as you change the route, the panel folds down to "The route has changed" and its "Recalculate" button, to leave the map to the route (#636).
+- Opened in the browser of an iPhone or an iPad, the site offers to install the app from the App Store (#644).
 - In your assistant, the plan fits in a short card: the choice of departure or route, the summary, the most serious alert and the map. "Détail et carte" opens it full screen, with every leg (#633, #634).
 
 ### Fixes
