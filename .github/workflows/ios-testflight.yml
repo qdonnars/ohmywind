@@ -269,7 +269,8 @@ jobs:
             -authenticationKeyPath "$key_path" \
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID"
-          echo "Uploaded $BUNDLE_ID 2.0.0 ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app/Info.plist")
+          echo "Uploaded $BUNDLE_ID $version ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the signing material
         if: always()
