@@ -26,6 +26,9 @@ import { resetPolarConfigSnapshot } from "../config/usePolarConfig";
 import { capitalise, fmtClock, fmtDay, toNaiveLocal, toTzAware } from "../domain/datetime";
 import { presetLatest } from "./compare/slots";
 import type { ReactNode } from "react";
+import { LG_MEDIA_QUERY } from "../hooks/useMediaQuery";
+import { RouteChangedBanner } from "./sidebar/parts";
+import { initialStack, hideSettings, isSettingsOpen } from "../settings/settingsStore";
 
 const MARSEILLE: [number, number] = [43.29, 5.37];
 const PORQUEROLLES: [number, number] = [43.0, 6.2];
@@ -162,6 +165,9 @@ function stubActions(): PlanActions {
     computeWindows: vi.fn(),
     selectWindow: vi.fn(),
     reset: vi.fn(),
+    restorePlan: vi.fn(),
+    pickTrack: vi.fn(),
+    pickWindow: vi.fn(),
   };
 }
 
@@ -177,6 +183,7 @@ function mountWith(
     isLoading: false,
     compute: vi.fn(),
     computeWindows: vi.fn(),
+    notify: vi.fn(),
     ...extra,
   };
   render(<PlanProvider value={value}>{children}</PlanProvider>);
@@ -191,6 +198,20 @@ beforeEach(() => {
   localStorage.clear();
   resetPolarConfigSnapshot();
 });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** From lg up: jsdom has no matchMedia, and without one the panel lays
+    itself out for a phone. */
+function asDesktop() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === LG_MEDIA_QUERY,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
 
 describe("PlanSidebar views", () => {
   it("shows a skeleton while computing, and no result", () => {
@@ -241,7 +262,8 @@ describe("PlanSidebar views", () => {
     expect(value.compute).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the passage, its alerts folded with their kinds, its legs, and the doors last", async () => {
+  it("shows the passage from lg up, its alerts folded with their kinds, its legs, and the doors last", async () => {
+    asDesktop();
     const value = mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
     // Folded: one line saying how many and about what, unfolded on a tap.
     expect(screen.queryByText("vent faible : passage très lent")).toBeNull();
@@ -266,7 +288,8 @@ describe("PlanSidebar views", () => {
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the legs, the alerts and the doors behind a recompute prompt once the route moved", () => {
+  it("hides the legs, the alerts and the doors behind a recompute prompt from lg up once the route moved", () => {
+    asDesktop();
     mount({ passage: passage(), complexity: complexity(), isStale: true });
     expect(screen.getByText(/Itinéraire modifié/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^1 → 2/ })).toBeNull();
@@ -287,10 +310,103 @@ describe("PlanSidebar views", () => {
   });
 });
 
+// ── On a phone: the departure line, the banner, « Actualiser » ─────────────
+
+describe("the plan on a phone", () => {
+  const computed = { passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" };
+
+  it("says the departure on one line, without the boat, the recompute, the trash or the doors", () => {
+    mount(computed);
+    expect(screen.getByText("Départ")).toBeTruthy();
+    expect(screen.getByText(`${capitalise(fmtDay("2026-09-10T08:00"))} · ${fmtClock("2026-09-10T08:00")}`)).toBeTruthy();
+    expect(screen.queryByText(/Croiseur 30 pieds/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recalculer" })).toBeNull();
+    // The trash is a lg-only control (CSS), and the results do not mount it.
+    expect(screen.queryByRole("button", { name: "Nouveau plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "D'autres départs" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("names the arrival when the plan is anchored on it", () => {
+    mount({ ...computed, timeAnchor: "arrival" });
+    expect(screen.queryByText("Départ")).toBeNull();
+    expect(screen.getAllByText("Arrivée").length).toBeGreaterThan(0);
+  });
+
+  it("unfolds the departure, the anchor and the boat under « Modifier », the boat opening the settings on « Bateau »", async () => {
+    mount(computed);
+    const edit = screen.getByRole("button", { name: /Modifier/ });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(edit);
+    expect(screen.getByRole("button", { name: /Fermer/ }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("tablist", { name: "Ancrage horaire" })).toBeTruthy();
+    const boat = screen.getByRole("button", { name: /Bateau.*Croiseur 30 pieds.*Réglages/ });
+    await userEvent.click(boat);
+    expect(isSettingsOpen()).toBe(true);
+    expect(initialStack()).toEqual(["root", "boat"]);
+    hideSettings();
+  });
+
+  it("ends the list on the forecast's date and « Actualiser », which computes again", async () => {
+    const value = mount(computed);
+    expect(screen.getByText(/Prévisions du .*9 sept/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts « Recalculer » next to the message once the route moved, and nothing else of the plan", async () => {
+    const value = mount({ ...computed, isStale: true });
+    const banner = screen.getByRole("status");
+    expect(within(banner).getByText("La route a changé")).toBeTruthy();
+    expect(within(banner).getByText("Durées et conditions à mettre à jour.")).toBeTruthy();
+    // One « Recalculer » on screen, the banner's; the forecast line and its
+    // « Actualiser » go with the legs.
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Actualiser" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^1 → 2/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    await userEvent.click(within(banner).getByRole("button", { name: "Recalculer" }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("heads the drawer with the banner when the route moved, the departure under it", () => {
+    mount({ ...computed, isStale: true, waypoints: [MARSEILLE, MID, PORQUEROLLES] });
+    const banner = screen.getByText("La route a changé");
+    const departure = screen.getByText("Départ");
+    expect(banner.compareDocumentPosition(departure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+  });
+
+  it("keeps the banner under the departure when the departure or the boat made the plan stale", () => {
+    mount({ ...computed, isStale: true });
+    const banner = screen.getByText("La route a changé");
+    const departure = screen.getByText("Départ");
+    expect(banner.compareDocumentPosition(departure) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Recalculer/ })).toHaveLength(1);
+  });
+
+  it("drops the banner once the plan is computed again", () => {
+    const value = mount({ ...computed, isStale: true });
+    expect(screen.getByText("La route a changé")).toBeTruthy();
+    cleanup();
+    mountWith(<PlanSidebar />, { ...value.state, isStale: false });
+    expect(screen.queryByText("La route a changé")).toBeNull();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("disables the banner's button while the computation runs", () => {
+    // The panel swaps to its skeleton while loading; the banner itself
+    // still says it waits, for the frame in between.
+    render(<RouteChangedBanner onRecompute={vi.fn()} busy />);
+    expect((screen.getByRole("button", { name: "Recalculer" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 // ── « Comparer ce trajet » ───────────────────────────────────────────────────
 
 describe("the comparison", () => {
-  it("lists the slots by day and opens one in the plan", async () => {
+  it("lists the slots by day and opens one in the plan, from lg up", async () => {
+    asDesktop();
     const value = mount({ mode: "compare", windows: [aWindow()] });
     // The head names the axis entered from the plan; there is no switch.
     expect(screen.getByText("D'autres départs")).toBeTruthy();
@@ -321,7 +437,8 @@ describe("the comparison", () => {
     expect(value.actions.selectWindow).toHaveBeenCalled();
   });
 
-  it("marks the plan's own departure with the accent rule, not a label", () => {
+  it("marks the plan's own departure with the accent rule, not a label, from lg up", () => {
+    asDesktop();
     // The slot is an instant, the plan's departure a naive local time: built
     // from the same local value so the match holds on a UTC runner too.
     const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00") };
@@ -336,7 +453,8 @@ describe("the comparison", () => {
     expect(screen.queryByText("sélectionné")).toBeNull();
   });
 
-  it("counts the alerts and the engine share on the sub-line", () => {
+  it("counts the alerts and the engine share on the sub-line, from lg up", () => {
+    asDesktop();
     const motorPassage = passage();
     motorPassage.segments = [
       { ...motorPassage.segments[0], distance_nm: 46, motor_used: false },
@@ -358,10 +476,71 @@ describe("the comparison", () => {
     expect(screen.queryByText(/moteur/)).toBeNull();
   });
 
-  it("goes back to the plan from the head", async () => {
+  it("goes back to the plan from the head, from lg up", async () => {
+    asDesktop();
     const value = mount({ mode: "compare", windows: [aWindow()] });
     await userEvent.click(screen.getByRole("button", { name: "Revenir au plan" }));
     expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a phone, selects a slot without changing the plan, and retains it from the foot", async () => {
+    const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00"), arrival: toTzAware("2026-09-11T16:00") };
+    const other = { ...aWindow(), departure: toTzAware("2026-09-11T09:00"), arrival: toTzAware("2026-09-11T18:37") };
+    const planPassage = { ...passage(), departure_time: mine.departure, arrival_time: mine.arrival };
+    const value = mount({ mode: "compare", windows: [mine, other], departure: "2026-09-11T06:00", passage: planPassage, complexity: complexity() });
+    // The head says where one is, the way back is the foot's, and the
+    // route the slots share is said frozen.
+    expect(screen.getByRole("heading", { name: "D'autres départs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revenir au plan" })).toBeNull();
+    expect(screen.getByText("Itinéraire figé")).toBeTruthy();
+    expect(screen.getByText("55,0 nm · 1 tronçon")).toBeTruthy();
+    const radios = within(screen.getByRole("radiogroup", { name: "D'autres départs" })).getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(radios[0].getAttribute("aria-label")).toMatch(/^Départ .*, dans le plan$/);
+    expect(screen.getByText("dans le plan").style.color).toBe("var(--ow-accent)");
+    // Alone, « Retour au plan ».
+    expect(screen.queryByRole("button", { name: /Retenir/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retour au plan" }));
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    // A tap selects; the plan stays as it is.
+    await userEvent.click(radios[1]);
+    expect(value.actions.pickWindow).toHaveBeenCalledWith(other.departure);
+    expect(value.actions.selectWindow).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, says the slot touched and how long it sails, and « Retenir » makes it the plan's, with « Annuler »", async () => {
+    const mine = { ...aWindow(), departure: toTzAware("2026-09-11T06:00"), arrival: toTzAware("2026-09-11T16:00") };
+    const other = { ...aWindow(), departure: toTzAware("2026-09-11T09:00"), arrival: toTzAware("2026-09-11T18:37") };
+    const planPassage = { ...passage(), departure_time: mine.departure, arrival_time: mine.arrival };
+    const value = mount({
+      mode: "compare",
+      windows: [mine, other],
+      departure: "2026-09-11T06:00",
+      passage: planPassage,
+      complexity: complexity(),
+      pendingWindowAt: other.departure,
+    });
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    const status = screen.getByText("sélectionné · 23 mn de moins");
+    expect(status.style.color).toBe("var(--ow-warn-ink)");
+    const time = fmtClock(other.departure);
+    await userEvent.click(screen.getByRole("button", { name: `Retenir ${time}` }));
+    expect(value.actions.selectWindow).toHaveBeenCalledWith(other);
+    expect(value.actions.keepPlan).toHaveBeenCalledTimes(1);
+    expect(value.notify).toHaveBeenCalledWith(`Départ ${time} retenu`, expect.any(Function));
+    vi.mocked(value.notify).mock.calls[0][1]!();
+    const restored = vi.mocked(value.actions.restorePlan).mock.calls[0][0];
+    expect(restored.departure).toBe("2026-09-11T06:00");
+    expect(restored.mode).toBe("single");
+    expect(restored.passage).toBe(planPassage);
+    expect(value.notify).toHaveBeenLastCalledWith("Départ précédent rétabli");
+  });
+
+  it("on a phone, keeps no way back to the comparison over the map", () => {
+    mountWith(<ReturnBanner />, { returnTo: "slots", windows: [aWindow()], passage: passage(), complexity: complexity() });
+    expect(screen.queryByRole("button", { name: "Garder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revenir à la comparaison" })).toBeNull();
   });
 
   it("hides the list behind a recompute prompt once the route moved", async () => {
@@ -421,7 +600,8 @@ describe("the comparison", () => {
     expect(screen.queryByRole("button", { name: /Ouvrir ce créneau/ })).toBeNull();
   });
 
-  it("lists the plan's route as option 1, in the plan, with its alerts said in full", async () => {
+  it("lists the plan's route as option 1, in the plan, with its alerts said in full, from lg up", async () => {
+    asDesktop();
     const scored: ComplexityScore = {
       ...complexity(),
       warnings: [
@@ -467,7 +647,8 @@ describe("the comparison", () => {
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
   });
 
-  it("chooses, removes, points at and opens a variant from its row", async () => {
+  it("chooses, removes, points at and opens a variant from its row, from lg up", async () => {
+    asDesktop();
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const tracks = [
       { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
@@ -489,7 +670,8 @@ describe("the comparison", () => {
     expect(value.actions.removeTrack).toHaveBeenCalledWith("v1");
   });
 
-  it("keeps the computing and the failed states of an option on its sub-row", async () => {
+  it("keeps the computing and the failed states of an option on its sub-row, from lg up", async () => {
+    asDesktop();
     const tracks = [
       { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
       { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: null },
@@ -517,7 +699,74 @@ describe("the comparison", () => {
     expect(screen.getByText("Trois options au plus.")).toBeTruthy();
   });
 
-  it("keeps a way back over the map while a slot is open in the plan", async () => {
+  it("on a phone, selects an option without changing the plan, and retains it from the foot", async () => {
+    const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
+    const later = { ...passage(), arrival_time: "2026-09-10T17:51:00+02:00", distance_nm: 55.5, warnings: [] };
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), error: null },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
+    // The head says where one is; the way back is the foot's.
+    expect(screen.getByRole("heading", { name: "Un autre itinéraire" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revenir au plan" })).toBeNull();
+    expect(screen.getByText(/Touchez une option pour la voir sur la carte/)).toBeTruthy();
+    const group = screen.getByRole("radiogroup", { name: "Un autre itinéraire" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(radios[0].getAttribute("aria-label")).toContain("Option 1, dans le plan, arrivée");
+    // How option 2 differs from the plan, before anything is touched.
+    expect(screen.getByText(/Par rapport au plan/).textContent).toBe("Par rapport au plan : 9 mn plus tôt · +0,5 nm");
+    expect(screen.getByText("9 mn plus tôt").style.color).toBe("var(--ow-accent)");
+    // Alone, « Retour au plan », and no « Retenir ».
+    expect(screen.queryByRole("button", { name: /Retenir/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retour au plan" }));
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    // A tap shows the option; the plan stays as it is.
+    await userEvent.click(radios[1]);
+    expect(value.actions.pickTrack).toHaveBeenCalledWith("v1");
+    expect(value.actions.selectTrack).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, says the option touched, keeps it from removal, and « Retenir » makes it the plan's, with « Annuler »", async () => {
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "v1" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(screen.getByText("sélectionnée").style.color).toBe("var(--ow-warn-ink)");
+    expect(screen.getByText("dans le plan")).toBeTruthy();
+    // Neither the plan's option nor the one selected can go.
+    expect(screen.queryByRole("button", { name: /Supprimer/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retenir l'option 2" }));
+    expect(value.actions.selectTrack).toHaveBeenCalledWith("v1");
+    expect(value.actions.closeCompare).toHaveBeenCalledTimes(1);
+    expect(value.notify).toHaveBeenCalledWith("Option 2 retenue", expect.any(Function));
+    vi.mocked(value.notify).mock.calls[0][1]!();
+    expect(value.actions.selectTrack).toHaveBeenLastCalledWith("plan");
+    expect(value.notify).toHaveBeenLastCalledWith("Itinéraire précédent rétabli");
+  });
+
+  it("on a phone, says a later arrival in hours past the hour, out of the accent", () => {
+    const tracks = [
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), error: null },
+    ];
+    mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
+    const later = screen.getByText("2h05 plus tard");
+    expect(later.style.color).toBe("var(--ow-fg-1)");
+  });
+
+  it("on a phone, keeps the way back in the head while a variant is drawn", () => {
+    mount({ mode: "compare", compareAxis: "tracks", passage: passage(), complexity: complexity(), variant: [MARSEILLE, PORQUEROLLES] });
+    expect(screen.getByRole("button", { name: "Revenir au plan" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retour au plan" })).toBeNull();
+  });
+
+  it("keeps a way back over the map while a slot is open in the plan, from lg up", async () => {
+    asDesktop();
     const value = mountWith(<ReturnBanner />, { returnTo: "slots", windows: [aWindow()], passage: passage(), complexity: complexity() });
     await userEvent.click(screen.getByRole("button", { name: "Revenir à la comparaison" }));
     expect(value.actions.openCompare).toHaveBeenCalledWith("slots");
@@ -603,7 +852,8 @@ describe("leg alerts", () => {
 });
 
 describe("open leg", () => {
-  it("opens on the whole leg: every step in the table, the average in the card", async () => {
+  it("opens on the whole leg from lg up: every step in the table, the average in the card", async () => {
+    asDesktop();
     const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
     expect(screen.getByText(/^Tout le tronçon · /)).toBeTruthy();
     expect(screen.getByText(/moyenne de 2 pas/)).toBeTruthy();
@@ -637,7 +887,8 @@ describe("open leg", () => {
     expect(value.actions.selectStep).toHaveBeenCalledWith(1);
   });
 
-  it("opens the step picked in the table, and returns to the whole leg", async () => {
+  it("opens the step picked in the table from lg up, and returns to the whole leg", async () => {
+    asDesktop();
     const value = mount({
       passage: twoStepPassage(),
       complexity: complexity(),
@@ -705,6 +956,75 @@ describe("open leg", () => {
     await userEvent.click(ringed);
     expect(open.actions.selectStep).toHaveBeenCalledWith(null);
     expect(open.actions.selectLeg).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, lays the whole leg and each step out as cards to swipe, under a pointer from the table", async () => {
+    const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    const carousel = screen.getByRole("region", { name: "Détail du tronçon, pas par pas" });
+    expect(carousel.getAttribute("aria-roledescription")).toBe("carrousel");
+    const cards = within(carousel).getAllByRole("article");
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/^Tout le tronçon · /),
+      `Pas 1 sur 2, ${fmtClock("2026-09-10T08:00:00+02:00")}`,
+      `Pas 2 sur 2, ${fmtClock("2026-09-10T13:00:00+02:00")}`,
+    ]);
+    // The page on screen, said as it changes; the first arrow is spent.
+    expect(screen.getByText("Tout le tronçon", { selector: "[aria-live]" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Pas précédent" }) as HTMLButtonElement).disabled).toBe(true);
+    // The pointer runs under every column for the whole leg.
+    expect(document.querySelectorAll('[data-step-pointer="all"]')).toHaveLength(2);
+    // The first time, a line says the cards can be swiped.
+    expect(screen.getByText("Glissez vers la gauche pour voir chaque pas")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Pas suivant" }));
+    expect(value.actions.selectStep).toHaveBeenCalledWith(0);
+    // A first gesture: the line goes, for good.
+    expect(screen.queryByText("Glissez vers la gauche pour voir chaque pas")).toBeNull();
+    expect(localStorage.getItem("ow_steps_swipe_hint_v1")).toBe("done");
+  });
+
+  it("on a phone, points at the step on screen and walks the steps with the arrows", async () => {
+    const value = mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0, selectedStepIdx: 1 });
+    expect(screen.getByText(`Pas 2 sur 2, ${fmtClock("2026-09-10T13:00:00+02:00")}`, { selector: "[aria-live]" })).toBeTruthy();
+    expect(document.querySelectorAll('[data-step-pointer="on"]')).toHaveLength(1);
+    expect((screen.getByRole("button", { name: "Pas suivant" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Pas précédent" }));
+    expect(value.actions.selectStep).toHaveBeenLastCalledWith(0);
+    // A column of the table picks its step as before; a second tap lets go.
+    const table = screen.getByRole("table", { name: "Pas du tronçon, heure par heure" });
+    // No « ‹ Tout » in its corner: the first card and the arrow lead back.
+    expect(within(table).queryByRole("button", { name: "Tout le tronçon" })).toBeNull();
+    await userEvent.click(within(table).getAllByRole("button", { name: /^Pas \d sur 2/ })[1]);
+    expect(value.actions.selectStep).toHaveBeenLastCalledWith(null);
+  });
+
+  it("on a phone, fades a table wider than the panel on its right, with a « › » that scrolls it by three columns", async () => {
+    // jsdom lays nothing out: the table's scroller is given its widths.
+    const widths = { scrollWidth: 620, clientWidth: 358 };
+    for (const [k, v] of Object.entries(widths)) {
+      vi.spyOn(HTMLElement.prototype, k as "scrollWidth" | "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.style.contain === "inline-size" ? v : 0;
+      });
+    }
+    const scrollBy = vi.fn();
+    HTMLElement.prototype.scrollBy = scrollBy;
+    mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    const more = screen.getByRole("button", { name: "Voir les pas suivants" });
+    await userEvent.click(more);
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 168 }));
+    // At the end of its run, the fade and the button go.
+    const scroller = document.querySelector<HTMLElement>('[style*="inline-size"]')!;
+    scroller.scrollLeft = 262;
+    fireEvent.scroll(scroller);
+    expect(screen.queryByRole("button", { name: "Voir les pas suivants" })).toBeNull();
+    vi.restoreAllMocks();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollBy;
+  });
+
+  it("on a phone, says nothing of swiping once the reader has moved through the steps before", () => {
+    localStorage.setItem("ow_steps_swipe_hint_v1", "done");
+    mount({ passage: twoStepPassage(), complexity: complexity(), selectedLegIdx: 0 });
+    expect(screen.queryByText("Glissez vers la gauche pour voir chaque pas")).toBeNull();
   });
 
   it("shows a single-step leg as the step itself: no average, no table, no arrows", () => {

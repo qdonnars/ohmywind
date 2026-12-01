@@ -17,13 +17,26 @@ import { LegList } from "./LegList";
 import { LinkSettingsRow } from "./LinkSettingsRow";
 import { RepairStats } from "./RepairStats";
 import { RouteRepairRow } from "./RouteRepairRow";
-import { RecomputeButton, ResultsAnchor, StalePlaceholder } from "./parts";
+import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StalePlaceholder } from "./parts";
+import { DepartureRow } from "./DepartureRow";
+import { isRouteStale } from "../session/reducer";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
 import { useT } from "../../i18n";
 import { formatForecastWhen } from "../../offline/freshness";
 import { ForecastStaleNote } from "../../components/ForecastStamp";
 
-/** Single mode with a passage behind it: recap, totals, warnings, legs. */
+/** Single mode with a passage behind it: recap, totals, warnings, legs.
+
+    Two shapes, one per layout. From lg up, the recap row carries the
+    recompute and the trash and the comparison doors close the list. On a
+    phone the map carries « Comparer » and « Nouvel itinéraire »
+    (`PlanMapActions`): the row says the departure alone (`DepartureRow`),
+    a route edited since the result gets a banner with « Recalculer » next
+    to its message, at the head of the drawer when it is the route that
+    moved (above the departure, the drawer folded to it) and under the
+    departure when it is the departure or the boat, and the forecast line
+    ends on « Actualiser ». */
 export function SingleResults({
   passage,
   complexity,
@@ -34,7 +47,9 @@ export function SingleResults({
   boatLabel: string;
 }) {
   const { t } = useT();
-  const { state, actions, compute } = usePlan();
+  const { state, actions, compute, isLoading } = usePlan();
+  const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
+  const routeStale = !isDesktop && isRouteStale(state);
   const { departure, timeAnchor, isStale, forecastUpdatedAt, waypoints, selectedLegIdx, selectedStepIdx } = state;
   const [isEditingParams, setIsEditingParams] = useState(false);
 
@@ -69,40 +84,53 @@ export function SingleResults({
 
   return (
     <div className="animate-fade-in">
-      {/* Récap compact: click to edit departure / archetype inline. The row
-          the drawer opens on, and the one line of controls: Recalculer,
-          filled in accent once the route was edited, and the trash. */}
+      {/* The row the drawer opens on. From lg up, the recap: click to edit
+          the departure and the boat inline, then the one line of controls,
+          Recalculer, filled in accent once the route was edited, and the
+          trash. On a phone, the departure alone (see the doc above). */}
       <ResultsAnchor />
-      <RecapButton
-        primary={t(
-          timeAnchor === "arrival"
-            ? "panel.results.recapArrival"
-            : "panel.results.recapDeparture",
-          { day: capitalise(fmtDay(departure)), time: fmtClock(departure) },
-        )}
-        secondary={boatLabel}
-        isOpen={isEditingParams}
-        onClick={() => setIsEditingParams((v) => !v)}
-        trailing={
-          <>
-            <RecomputeButton
-              onClick={compute}
-              style={{
-                background: isStale ? "var(--ow-accent)" : "var(--ow-bg-2)",
-                color: isStale ? "var(--ow-on-accent)" : "var(--ow-fg-1)",
-                border: `1px solid ${isStale ? "transparent" : "var(--ow-line)"}`,
-              }}
-            />
-            <ResetButton />
-          </>
-        }
-      />
-      {isEditingParams && (
-        <div className="px-4 py-3 space-y-3" style={{ borderBottom: "1px solid var(--ow-line)", background: "var(--ow-bg-2)" }}>
-          <TimeAnchorToggle value={timeAnchor} onChange={actions.setTimeAnchor} />
-          <DepartureSlider />
-          <ArchetypeSelector />
-        </div>
+      {isDesktop ? (
+        <>
+          <RecapButton
+            primary={t(
+              timeAnchor === "arrival"
+                ? "panel.results.recapArrival"
+                : "panel.results.recapDeparture",
+              { day: capitalise(fmtDay(departure)), time: fmtClock(departure) },
+            )}
+            secondary={boatLabel}
+            isOpen={isEditingParams}
+            onClick={() => setIsEditingParams((v) => !v)}
+            trailing={
+              <>
+                <RecomputeButton
+                  onClick={compute}
+                  style={{
+                    background: isStale ? "var(--ow-accent)" : "var(--ow-bg-2)",
+                    color: isStale ? "var(--ow-on-accent)" : "var(--ow-fg-1)",
+                    border: `1px solid ${isStale ? "transparent" : "var(--ow-line)"}`,
+                  }}
+                />
+                <ResetButton />
+              </>
+            }
+          />
+          {isEditingParams && (
+            <div className="px-4 py-3 space-y-3" style={{ borderBottom: "1px solid var(--ow-line)", background: "var(--ow-bg-2)" }}>
+              <TimeAnchorToggle value={timeAnchor} onChange={actions.setTimeAnchor} />
+              <DepartureSlider />
+              <ArchetypeSelector />
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* The route moved: the banner heads the drawer, in the place of
+              the totals, and the drawer folds to it (PlanPage); the
+              departure comes under it, reached by pulling the drawer up. */}
+          {routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />}
+          <DepartureRow boatLabel={boatLabel} />
+        </>
       )}
 
       {/* The link's engine and efficiency, when this plan runs on them. */}
@@ -142,25 +170,53 @@ export function SingleResults({
           placeholder is plainer and forces a recompute before the user reads
           numbers that no longer match the route on the map. */}
       {isStale ? (
-        <StalePlaceholder>{t("panel.results.stale")}</StalePlaceholder>
+        isDesktop ? (
+          <StalePlaceholder>{t("panel.results.stale")}</StalePlaceholder>
+        ) : (
+          // Stale by the departure or the boat: under the departure, where
+          // the finger is, so nothing above it moves.
+          !routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />
+        )
       ) : (
         <LegList passage={passage} />
       )}
 
-      {forecastUpdatedAt && (
-        <div className="px-4 py-2" style={{ borderTop: "1px solid var(--ow-line)" }}>
-          {/* Dated, not just timed: a plan reopened from the device (issue
-              #537) may have been computed days ago. */}
-          <p className="text-[10px]" style={{ color: "var(--ow-fg-2)" }}>
-            {t("panel.results.forecastUpdated", { when: formatForecastWhen(forecastUpdatedAt) })}
-          </p>
-          <ForecastStaleNote fetchedAt={forecastUpdatedAt} className="mt-1" />
+      {/* On a phone the line goes with the legs once the route moved: the
+          banner's « Recalculer » is then the one on screen. */}
+      {forecastUpdatedAt && (isDesktop || !isStale) && (
+        <div
+          className={isDesktop ? "px-4 py-2" : "flex items-center gap-2 pl-4 pr-2"}
+          style={{ borderTop: "1px solid var(--ow-line)" }}
+        >
+          <div className={isDesktop ? undefined : "flex-1 min-w-0 py-2"}>
+            {/* Dated, not just timed: a plan reopened from the device (issue
+                #537) may have been computed days ago. */}
+            <p className={isDesktop ? "text-[10px]" : "text-[11.5px]"} style={{ color: "var(--ow-fg-2)" }}>
+              {t("panel.results.forecastUpdated", { when: formatForecastWhen(forecastUpdatedAt) })}
+            </p>
+            <ForecastStaleNote fetchedAt={forecastUpdatedAt} className="mt-1" />
+          </div>
+          {/* The same computation on the same route, for newer forecasts:
+              the one way to ask for it on a phone while the route is
+              unchanged. */}
+          {!isDesktop && (
+            <button
+              type="button"
+              onClick={compute}
+              className="shrink-0 h-11 px-2 flex items-center gap-1.5 text-[13px] font-bold"
+              style={{ color: "var(--ow-accent)" }}
+            >
+              <RefreshIcon size={14} />
+              {t("plan.results.refresh")}
+            </button>
+          )}
         </div>
       )}
 
       {/* The comparison, last: after the figures and the legs, at the end
-          of what scrolls rather than pinned over it. */}
-      {!isStale && <CompareDoor />}
+          of what scrolls rather than pinned over it. From lg up only: on a
+          phone it opens from the « Comparer » pill over the map. */}
+      {isDesktop && !isStale && <CompareDoor />}
     </div>
   );
 }

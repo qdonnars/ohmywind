@@ -4,6 +4,31 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.16.1 · 2026-12-01 · The plan rethought on a phone, and a short card in your assistant
+
+### New
+
+- On a phone, "Compare" and "New route" sit on the map, and the departure line comes down to the time and "Edit" (#629).
+- On a phone, opening a leg raises the panel to its detail and frames the map on it; its steps are browsed by swiping from one card to the next (#630, #635, #639).
+- On a phone, comparing other departures or another route no longer changes your plan: you tap an option to see it, then "Keep" to adopt it, and "Undo" goes back (#631, #638).
+- On a phone, as soon as you change the route, the panel folds down to "The route has changed" and its "Recalculate" button, to leave the map to the route (#636).
+- Opened in the browser of an iPhone or an iPad, the site offers to install the app from the App Store (#644).
+- In your assistant, the plan fits in a short card: the choice of departure or route, the summary, the most serious alert and the map. "Détail et carte" opens it full screen, with every leg (#633, #634).
+
+### Fixes
+
+- In the Android app, the buttons at the bottom of the screen no longer go under the phone's own buttons (#640, #641).
+- On a phone, the route is framed above the buttons of the map (#637).
+- Under the legs of the plan, the "Forecast from …" line carries only its date; the Open-Meteo credit and its licence stay in the menu (#646).
+- In your assistant, the plan view says when the computation failed instead of loading forever, and a six-hour duration no longer shows as "5h60" (#632).
+
+### Behind the scenes
+
+- The iPhone and iPad apps are built with the iOS 27 tools (#626, #628).
+- The flyer for sailing schools carries the link to the App Store, where the app is available, and a line for sponsors (#642, #647).
+- The store listing visuals exist in five languages (#645).
+- The apps move to 2.0.1, to carry new screenshots and a new description on the App Store (#648).
+
 ## 1.16.0 · 2026-11-25 · A full-screen map, new Settings, and routes redrawn at sea by the app
 
 ### New

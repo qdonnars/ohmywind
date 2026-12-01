@@ -194,6 +194,12 @@ export interface PlanActions {
   selectTrack: (id: string) => void;
   removeTrack: (id: string) => void;
   highlightTrack: (id: string | null) => void;
+  /** On a phone, an option touched in the list: shown on the map, retained
+      only by « Retenir » (`selectTrack`). */
+  pickTrack: (id: string | null) => void;
+  /** On a phone, a slot touched in the list, by its departure: shown,
+      retained only by « Retenir » (`selectWindow`, then `keepPlan`). */
+  pickWindow: (at: string | null) => void;
   /** The frozen departure of the track axis: set it and recompute the plan
       and every option on it. */
   applyTrackDeparture: (departure: string) => void;
@@ -206,6 +212,9 @@ export interface PlanActions {
   computeWindows: () => void;
   selectWindow: (window: PassageWindow) => void;
   reset: () => void;
+  /** « Annuler » after « Nouvel itinéraire »: the plan read just before the
+      reset comes back as it was. */
+  restorePlan: (snapshot: PlanState) => void;
 }
 
 export interface PlanSession {
@@ -673,6 +682,8 @@ export function usePlanSession(initial: InitialSession): PlanSession {
         dispatch({ type: "TRACK_REMOVED", id });
       },
       highlightTrack: (id) => dispatch({ type: "TRACK_HIGHLIGHTED", id }),
+      pickTrack: (id) => dispatch({ type: "TRACK_PENDING", id }),
+      pickWindow: (at) => dispatch({ type: "WINDOW_PENDING", at }),
       applyTrackDeparture: (departure) => {
         const s = stateRef.current;
         dispatch({ type: "DEPARTURE_CHANGED", departure });
@@ -727,8 +738,18 @@ export function usePlanSession(initial: InitialSession): PlanSession {
           sweepLatest: defaultSweepLatest(departure),
         });
       },
+      restorePlan: (snapshot) => {
+        abortRef.current?.abort();
+        for (const controller of trackAbortRef.current.values()) controller.abort();
+        clearRetryTimer();
+        dispatch({
+          type: "PLAN_RESTORED",
+          snapshot,
+          configFingerprint: currentConfigFingerprint(snapshot.link),
+        });
+      },
     }),
-    [runSingle, runSweep, runTrack],
+    [runSingle, runSweep, runTrack, clearRetryTimer],
   );
 
   return {

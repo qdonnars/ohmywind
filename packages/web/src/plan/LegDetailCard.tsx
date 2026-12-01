@@ -104,6 +104,7 @@ export function LegDetailCard({
   header,
   notes,
   compact = false,
+  active,
 }: {
   view: AggregatedLeg;
   /** Ranges and arcs across the steps: set for the average, null for a step. */
@@ -112,6 +113,9 @@ export function LegDetailCard({
   notes: LegDetailNote[];
   /** The table of the steps is above: no wind, sea or current rows here. */
   compact?: boolean;
+  /** A card of the carousel on a phone: rounder, and ringed in accent when
+      it is the page on screen. Left out, the card keeps its plain frame. */
+  active?: boolean;
 }) {
   const { t } = useT();
   const mono = { fontFamily: "var(--ow-font-mono)" } as const;
@@ -186,8 +190,11 @@ export function LegDetailCard({
 
   return (
     <div
-      className="rounded-lg overflow-hidden"
-      style={{ background: "var(--ow-bg-1)", border: "1px solid var(--ow-line)" }}
+      className={active === undefined ? "rounded-lg overflow-hidden" : "h-full rounded-[14px] overflow-hidden"}
+      style={{
+        background: "var(--ow-bg-1)",
+        border: active ? "2px solid var(--ow-accent)" : "1px solid var(--ow-line)",
+      }}
     >
       {/* Body: dial on the left, numbers on the right. */}
       <div className="flex items-center gap-2 px-2 py-2.5">

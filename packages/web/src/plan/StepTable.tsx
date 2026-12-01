@@ -18,7 +18,7 @@
  * carries one worth reporting (same rule as the card).
  */
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AggregatedLeg } from "./aggregateLegs";
 import { buildLegSummaryCells } from "./aggregateLegs";
 import { CellAlert } from "../components/AlertChip";
@@ -117,15 +117,36 @@ function RowLabel({
   );
 }
 
+/** The edge fade and the « › » of a table wider than the panel. */
+const FADE_PX = 56;
+/** What « › » scrolls by: three columns. */
+const MORE_PX = 3 * COL_PX;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
+}
+
 export function StepTable({
   steps,
   selected,
   onSelect,
+  phone = false,
+  onScrolled,
 }: {
   steps: AggregatedLeg[];
   /** Index of the step open in the card below, null for the whole leg. */
   selected: number | null;
   onSelect: (index: number | null) => void;
+  /** Below lg, the table sits over the carousel of the cards
+      (`LegExpanded`): a pointer under the columns links the table to the
+      card on screen, and a table wider than the panel fades out on its
+      right edge with a « › » that scrolls it by three columns. */
+  phone?: boolean;
+  /** Called when the reader scrolls the table: a first gesture, for the
+      hint of the carousel. */
+  onScrolled?: () => void;
 }) {
   const { t } = useT();
   const n = steps.length;
@@ -137,13 +158,47 @@ export function StepTable({
     (s) => (s.current_speed_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN || s.current_unknown,
   );
 
-  // The arrows of the card move the selection too: past the fifth step the
-  // picked column may be off screen, so it is brought back, sideways only.
-  // Guarded because jsdom has no scrollIntoView.
+  // The arrows and the cards move the selection too: past the fifth step
+  // the picked column may be off screen, so the table brings it back,
+  // sideways only and clear of the sticky labels (and of the fade on a
+  // phone). Scrolling the table itself never changes the step. By hand
+  // rather than `scrollIntoView`, which also scrolled the panel up or down.
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const pickedRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    pickedRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [selected]);
+    const scroller = scrollerRef.current;
+    const col = pickedRef.current;
+    if (!scroller || !col || typeof scroller.scrollTo !== "function") return;
+    const labelPx = scroller.querySelector<HTMLElement>('[role="rowheader"]')?.offsetWidth ?? LABEL_MIN_PX;
+    const left = col.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    const right = left + col.offsetWidth;
+    const reserved = phone ? FADE_PX : 16;
+    let target: number | null = null;
+    if (left < scroller.scrollLeft + labelPx) target = left - labelPx;
+    else if (right > scroller.scrollLeft + scroller.clientWidth - reserved) {
+      target = right - scroller.clientWidth + reserved;
+    }
+    if (target === null) return;
+    scroller.scrollTo({ left: Math.max(0, target), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [selected, phone]);
+
+  // A table wider than the panel, not scrolled to its end: the fade and the
+  // « › » say there is more to the right. Measured, the panel's width moves.
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    setMore(scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 8);
+  }, []);
+  useLayoutEffect(() => {
+    if (!phone) return;
+    measure();
+    const scroller = scrollerRef.current;
+    if (!scroller || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [phone, n, measure]);
 
   // A tap on the picked step lets go of it: back to the whole leg.
   const pick = (i: number) => () => onSelect(i === selected ? null : i);
@@ -151,10 +206,19 @@ export function StepTable({
     selected == null ? ringRow(i, n) : i === selected ? ring(edge) : "none";
 
   return (
-    // `contain: inline-size`: the table sits in a cell of the legs table,
-    // which grows to its widest content. Ten steps would have widened the
-    // whole panel (#385); contained, they scroll inside it instead.
-    <div className="relative overflow-x-auto -mx-4 px-4" style={{ contain: "inline-size", scrollbarWidth: "thin" }}>
+    <div className="relative -mx-4">
+    {/* `contain: inline-size`: the table sits in a cell of the legs table,
+        which grows to its widest content. Ten steps would have widened the
+        whole panel (#385); contained, they scroll inside it instead. */}
+    <div
+      ref={scrollerRef}
+      onScroll={() => {
+        if (phone) measure();
+        onScrolled?.();
+      }}
+      className="relative overflow-x-auto px-4"
+      style={{ contain: "inline-size", scrollbarWidth: phone ? "none" : "thin" }}
+    >
       <div
         role="table"
         aria-label={t("plan.steps.table.label")}
@@ -165,9 +229,11 @@ export function StepTable({
             that picks it. 28 px high; its hit area runs down over the top
             of the wind, so the finger gets 44 px without a taller line. */}
         <div role="row" className="contents">
-          {selected != null ? (
+          {selected != null && !phone ? (
             // The way back from a step, in the corner the labels leave free:
             // a second tap on the column does it too, but nothing says so.
+            // Not on a phone: the first card of the carousel and its « ‹ »
+            // arrow are that way back.
             <div className="sticky left-0 z-[2] self-stretch flex items-center" style={LABEL_STICKY_STYLE}>
               <button
                 type="button"
@@ -315,7 +381,73 @@ export function StepTable({
             </div>
           ))}
         </div>
+
+        {/* The pointer from the table to the card on screen: an accent line
+            under the column of the step shown, with its tip, or under every
+            column for the whole leg. */}
+        {phone && (
+          <div role="presentation" aria-hidden="true" className="contents">
+            <div className="sticky left-0 z-[2] self-stretch" style={LABEL_STICKY_STYLE} />
+            {steps.map((_, i) => {
+              const on = i === selected;
+              return (
+                <span
+                  key={i}
+                  data-step-pointer={on ? "on" : selected == null ? "all" : undefined}
+                  className="flex justify-center"
+                  style={{
+                    height: 9,
+                    borderTop: `2px solid ${on || selected == null ? ACCENT : "transparent"}`,
+                  }}
+                >
+                  {on && (
+                    <i
+                      style={{
+                        width: 0,
+                        height: 0,
+                        borderLeft: "6px solid transparent",
+                        borderRight: "6px solid transparent",
+                        borderTop: `7px solid ${ACCENT}`,
+                      }}
+                    />
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
+    </div>
+    {phone && more && (
+      <>
+        <div
+          aria-hidden="true"
+          className="absolute right-0 top-0 bottom-0 pointer-events-none"
+          style={{ width: FADE_PX, background: "linear-gradient(to right, transparent, var(--ow-bg-2) 78%)" }}
+        />
+        <button
+          type="button"
+          aria-label={t("plan.steps.more")}
+          title={t("plan.steps.more")}
+          onClick={() =>
+            scrollerRef.current?.scrollBy?.({ left: MORE_PX, behavior: prefersReducedMotion() ? "auto" : "smooth" })
+          }
+          className="absolute right-0.5 -top-1.5 z-[3] w-11 h-11 flex items-center justify-center"
+        >
+          <span
+            className="w-[30px] h-[30px] rounded-full flex items-center justify-center"
+            style={{
+              background: "var(--ow-bg-1)",
+              border: "1px solid var(--ow-line-2)",
+              boxShadow: "var(--ow-shadow-1)",
+              color: ACCENT,
+            }}
+          >
+            <ChevronIcon direction="right" size={12} />
+          </span>
+        </button>
+      </>
+    )}
     </div>
   );
 }

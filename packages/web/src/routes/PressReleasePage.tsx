@@ -48,7 +48,7 @@ export function PressReleasePage() {
   const body = inApp ? withoutPlatformItems(BODIES[lang]) : BODIES[lang];
 
   return (
-    <div className="press-root min-h-screen">
+    <div className="press-root min-h-screen ow-page-end">
       <header className="press-header sticky top-0 z-10 border-b backdrop-blur">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           <a href="/presse" className="text-sm font-medium opacity-80 hover:opacity-100 transition">

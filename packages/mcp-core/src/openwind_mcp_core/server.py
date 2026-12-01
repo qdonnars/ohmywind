@@ -372,200 +372,362 @@ _PLAN_WIDGET_HTML = """<!doctype html>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <style>
+    /* Two layers of tokens. --ow-* are OhMyWind's own values, copied from
+       packages/web/src/design/tokens.css (the view stands alone, nothing is
+       imported). --c-* are what the rules use: the host's standard MCP Apps
+       variable when it sends one, OhMyWind's value otherwise, so the view
+       looks like its host in Claude and still reads in a host that sends
+       nothing. Data colours (CX_COLORS, alerts) are fixed on purpose. */
     :root{
-      --bg:#FAF7EE;--card:#FFFFFF;--fg0:#1A1A1A;--fg1:#3F3F3F;--fg2:#777169;
-      --line:#E2DDCD;--accent:#1D9E75;--accent-soft:#E8F4EE;
-      --c1:#2dc97a;--c2:#8fcc30;--c3:#e8c432;--c4:#e87a18;--c5:#e84118;
-      --card-solid:#FFFFFF;--casing:#FFFFFF;--sea:#E4ECEC;
+      --ow-bg:#ffffff;--ow-fg:#0d1117;--ow-fg2:#6b7280;--ow-line:rgba(13,17,23,.13);
+      --ow-accent:#0f766e;--ow-on-accent:#ffffff;--ow-soft:rgba(15,118,110,.08);
+      --ow-neutral:rgba(13,17,23,.05);--ow-skel:rgba(13,17,23,.07);
+      --ow-warn-fg:#8a5200;--ow-warn-bg:rgba(251,191,36,.14);
+      --ow-red-fg:#9b1c0c;--ow-red-bg:rgba(232,65,24,.10);
+      --ow-sea:#dfe8ea;--ow-casing:#ffffff;--ow-ink:#4b5563;
+      --ow-tiles:grayscale(.72) contrast(.94) brightness(1.03);
     }
     @media (prefers-color-scheme:dark){
-      :root{
-        --bg:#15140F;--card:rgba(255,255,255,0.04);--fg0:#F2F2F2;--fg1:#D4D2CB;
-        --fg2:#888780;--line:rgba(255,255,255,0.10);
-        --accent:#2BBE93;--accent-soft:rgba(43,190,147,0.12);
-        --card-solid:#24231E;--casing:#15140F;--sea:#17212A;
+      :root:not([data-theme="light"]){
+        --ow-bg:#0d1117;--ow-fg:#e8eaf0;--ow-fg2:#8b95a8;--ow-line:rgba(232,234,240,.14);
+        --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-soft:rgba(45,212,191,.10);
+        --ow-neutral:rgba(232,234,240,.06);--ow-skel:rgba(232,234,240,.08);
+        --ow-warn-fg:#F2C94C;--ow-warn-bg:rgba(242,201,76,.10);
+        --ow-red-fg:#FFA397;--ow-red-bg:rgba(232,65,24,.14);
+        --ow-sea:#17212a;--ow-casing:#0d1117;--ow-ink:#b9bfcc;
+        --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.82) contrast(.88);
       }
+    }
+    :root[data-theme="dark"]{
+      --ow-bg:#0d1117;--ow-fg:#e8eaf0;--ow-fg2:#8b95a8;--ow-line:rgba(232,234,240,.14);
+      --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-soft:rgba(45,212,191,.10);
+      --ow-neutral:rgba(232,234,240,.06);--ow-skel:rgba(232,234,240,.08);
+      --ow-warn-fg:#F2C94C;--ow-warn-bg:rgba(242,201,76,.10);
+      --ow-red-fg:#FFA397;--ow-red-bg:rgba(232,65,24,.14);
+      --ow-sea:#17212a;--ow-casing:#0d1117;--ow-ink:#b9bfcc;
+      --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.82) contrast(.88);
+    }
+    :root{
+      --c-bg:var(--color-background-primary,var(--ow-bg));
+      --c-fg:var(--color-text-primary,var(--ow-fg));
+      --c-fg2:var(--color-text-secondary,var(--ow-fg2));
+      --c-line:var(--color-border-primary,var(--ow-line));
+      --c-font:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+      --c-radius:var(--border-radius-md,10px);
+      --c-accent:var(--ow-accent);--c-on-accent:var(--ow-on-accent);
+      --barmax:74px;--strip:132px;
     }
     [hidden]{display:none !important}
     *{box-sizing:border-box}
-    html,body{margin:0;background:var(--bg);color:var(--fg0);
-      font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-    body{padding:1rem}
-    .root{max-width:48rem;margin:0 auto}
-    .placeholder{padding:2rem;text-align:center;color:var(--fg2)}
-    h2{margin:0 0 .35rem;font-size:1.1rem;letter-spacing:-.01em}
-    .sub{color:var(--fg2);font-size:.85rem;margin:0 0 1rem}
-    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin:0 0 1rem}
-    .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem}
-    .stat .l{font-size:.65rem;text-transform:uppercase;letter-spacing:.08em;
-      color:var(--fg2);font-weight:700;margin:0 0 .2rem}
-    .stat .v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-      font-weight:700;font-size:.95rem;color:var(--fg0)}
-    .badge{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .6rem;
-      border-radius:8px;font-weight:700;font-size:.8rem;border-width:1px;border-style:solid}
-    .badge .dot{width:.55rem;height:.55rem;border-radius:50%}
-    .warn{background:rgba(232,196,50,.10);border:1px solid rgba(232,196,50,.35);
-      color:#a07900;padding:.5rem .7rem;border-radius:8px;font-size:.8rem;margin:.4rem 0}
-    @media (prefers-color-scheme:dark){.warn{color:#e8c432}}
-    table{width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem;margin-top:.5rem}
-    th{text-align:left;font-weight:700;color:var(--fg2);font-size:.65rem;
-      text-transform:uppercase;letter-spacing:.08em;padding:.4rem .5rem;border-bottom:1px solid var(--line)}
-    td{padding:.5rem;border-bottom:1px solid var(--line);
-      font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg1)}
-    .num{width:1.4rem;height:1.4rem;border-radius:50%;display:inline-flex;
-      align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.7rem}
-    .cta{display:inline-block;margin-top:1rem;padding:.55rem 1rem;background:var(--accent);
-      color:#fff !important;text-decoration:none;border-radius:8px;font-weight:700;font-size:.85rem}
-    .cta:hover{filter:brightness(1.05)}
-    .tablewrap{overflow-x:auto}
-    .tablewrap td{white-space:nowrap}
-    td sup{font-size:.62rem;color:var(--fg2);margin-left:1px}
-    /* Departures list: the selected row drives everything below it. */
-    tr.dep{cursor:pointer}
-    tr.dep td{transition:background .12s}
-    tr.dep:hover td{background:var(--accent-soft)}
-    tr.dep[aria-selected="true"] td{background:var(--accent-soft);color:var(--fg0);font-weight:700}
-    tr.dep:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-    .pick{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;border:2px solid var(--fg2);
-      margin-right:.45rem;vertical-align:-.1rem}
-    tr.dep[aria-selected="true"] .pick{border-color:var(--accent);
-      background:radial-gradient(var(--accent) 45%,transparent 50%)}
-    .hint{color:var(--fg2);font-size:.75rem;margin:.45rem 0 0}
-    .more-deps{appearance:none;border:0;background:none;padding:.35rem 0 0;cursor:pointer;
-      color:var(--accent);font:600 .78rem/1.3 inherit}
-    .more-deps:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-    details.warns summary{list-style:none;cursor:pointer}
-    details.warns summary::-webkit-details-marker{display:none}
-    details.warns summary .more{font-weight:700;margin-left:.35rem;opacity:.8}
-    details.warns[open] summary .more{display:none}
-    details.warns .warn{margin:.35rem 0 0}
-    .cur-arrow{display:inline-block;margin-left:.25rem}
-    /* Variants: one column per route, a cell per departure. */
-    .cell{appearance:none;display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;
-      background:none;border:1px solid transparent;border-radius:7px;padding:.2rem .45rem;
-      font:inherit;color:var(--fg1)}
-    .cell:hover{background:var(--accent-soft)}
-    .cell[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);
-      color:var(--fg0);font-weight:700}
-    .cell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-    .chosen{margin:1.1rem 0 .6rem;padding-top:.9rem;border-top:1px solid var(--line);display:grid;gap:.45rem}
-    .chosen.single{margin-top:0;padding-top:0;border-top:0}
-    .chosen .warn{margin:0}
-    .chosen-line{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;font-size:.9rem}
-    .chosen-line .meta{color:var(--fg2);font-size:.82rem}
-    details.detail summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:.4rem;
-      padding:.35rem 0;font-size:.82rem;font-weight:700;color:var(--fg1)}
-    details.detail summary::-webkit-details-marker{display:none}
-    details.detail summary::before{content:"";width:.45rem;height:.45rem;border-right:2px solid var(--fg2);
-      border-bottom:2px solid var(--fg2);transform:rotate(-45deg);transition:transform .15s;margin-right:.15rem}
-    details.detail[open] summary::before{transform:rotate(45deg)}
-    details.detail summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-    a{color:var(--accent)}
-    /* Route map. Muted tiles so the coloured legs read first; in dark mode
-       the light OSM tiles are inverted rather than swapped for another
-       provider, which would mean another origin in the CSP. */
-    .mapwrap{margin:1rem 0}
-    .map{height:250px;border-radius:10px;border:1px solid var(--line);overflow:hidden;
-      position:relative;background:var(--sea)}
-    @media (max-width:480px){.map{height:210px}}
-    .mapnote{margin:.45rem 0 0;font-size:.8rem;color:var(--fg1)}
-    .routecheck{margin:0 0 .5rem;padding:.5rem .65rem;border-radius:8px;font-size:.82rem;line-height:1.35;
-      background:#F5A62322;border:1px solid #F5A62366}
-    .mapcap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.25rem 1rem;
-      font-size:.72rem;color:var(--fg2);margin-top:.2rem}
-    .legend{display:inline-flex;flex-wrap:wrap;gap:.15rem .55rem;align-items:center}
-    .legend i{width:.55rem;height:.55rem;border-radius:50%;display:inline-block;margin-right:.2rem}
-    .map.leaflet-container{background:var(--sea);font:inherit}
-    .map .leaflet-tile-pane{filter:grayscale(.72) contrast(.94) brightness(1.03)}
-    @media (prefers-color-scheme:dark){
-      .map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.82) contrast(.88)}
+    /* iOS enlarges the text it judges too small, paragraphs but not the
+       rest: the view sets its own sizes. */
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    /* ext-apps 0.4.0 measures the page at width:fit-content before telling
+       the host its height: an ellipsised label then widens the page to its
+       full text, and the height sent is the one of that wider, shorter
+       page. Capped at the frame's width, the measure is the real one. */
+    html{max-width:100vw}
+    /* Inline, nothing scrolls vertically inside the view: a document taller
+       than its frame would keep the finger that should scroll the chat. */
+    html,body{margin:0;background:transparent;color:var(--c-fg);overflow:hidden;
+      font:14px/1.4 var(--c-font);font-variant-numeric:tabular-nums}
+    body{padding:16px}
+    button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    :focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+    h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+    svg{flex:none}
+
+    .card{display:flex;flex-direction:column;gap:12px}
+    .colL,.colR{display:flex;flex-direction:column;gap:12px;min-width:0}
+    .colR .alertbox{order:-1}
+    .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+    .aside{font-size:13px;color:var(--c-fg2);white-space:nowrap}
+    .metaw{display:flex;gap:6px;align-items:flex-start;margin-top:-4px;font-size:12.5px;
+      line-height:1.35;color:var(--c-fg2)}
+    .metaw svg{margin-top:1px}
+    .legend{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--c-fg2)}
+    .legend span:first-child{white-space:nowrap}
+    .legend span:last-child{text-align:right}
+    .segs + .legend{margin-top:12px}
+
+    /* Departures strip: one column per departure, the whole column is the
+       target. Beyond nine, fixed 36 px columns that scroll sideways. */
+    .strip{display:flex;align-items:stretch;height:var(--strip);margin-top:10px;overflow-x:auto;
+      overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+    .strip.scroll{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+      mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+    .strip.scroll.at-end{-webkit-mask-image:none;mask-image:none}
+    .strip::-webkit-scrollbar{display:none}
+    .col{flex:1 0 36px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;
+      padding:0 0 6px;border:0;border-radius:8px;background:transparent}
+    .col[aria-checked="true"]{background:var(--ow-soft)}
+    .col .day{align-self:flex-start;flex:none;height:14px;padding-left:3px;font-size:10.5px;
+      color:var(--c-fg2);white-space:nowrap;overflow:visible}
+    .col .zone{flex:1 1 0;position:relative;width:100%}
+    .col .bar{position:absolute;left:50%;bottom:0;margin-left:-10px;width:20px;border-radius:5px;
+      height:calc(14px + var(--barmax) * var(--r));display:flex;align-items:flex-end;justify-content:center;
+      padding-bottom:2px;color:#10261a;font-size:11px;font-weight:700}
+    .col[aria-checked="true"] .bar{box-shadow:0 0 0 2px var(--c-bg),0 0 0 4px var(--c-accent)}
+    .col .tick{position:absolute;left:50%;margin-left:-15px;width:30px;height:4px;border-radius:2px;
+      bottom:calc(12px + var(--barmax) * var(--r));box-shadow:0 0 0 1.5px var(--c-bg)}
+    .col .t{flex:none;font-size:11px;font-weight:500;color:var(--c-fg2)}
+    .col[aria-checked="true"] .t{font-weight:700;color:var(--c-fg)}
+    .shortbars{--barmax:42px;--strip:100px}
+
+    /* Routes: rows (one departure) or segments (with a strip below). */
+    .routes{display:flex;flex-direction:column;gap:8px}
+    .segs{display:flex;gap:8px}
+    .rrow,.seg{display:flex;align-items:center;gap:8px;text-align:left;border-radius:10px;
+      border:1.5px solid var(--c-line);background:transparent;padding:6px 10px;min-width:0}
+    .rrow{min-height:52px}
+    .seg{flex:1 1 0;min-height:48px}
+    .segs.three{gap:6px}
+    .segs.three .seg{padding:6px;gap:6px}
+    .rrow[aria-checked="true"],.seg[aria-checked="true"]{border-color:var(--c-accent);background:var(--ow-soft)}
+    .chip{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px solid var(--c-fg2);
+      display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+    [aria-checked="true"] > .chip{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent)}
+    .rtxt{flex:1;min-width:0}
+    .rtxt b,.rtxt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rtxt b{font-size:13.5px;font-weight:600}
+    .rtxt small{font-size:12px;color:var(--c-fg2)}
+    .lvl{flex:none;width:22px;height:22px;border-radius:11px;display:inline-flex;align-items:center;
+      justify-content:center;color:#10261a;font-size:12px;font-weight:700}
+    .lvl.sm{width:18px;height:18px;font-size:11px}
+
+    /* Summary of the chosen departure. */
+    .sum{padding-top:12px;border-top:1px solid var(--c-line)}
+    .card.kind-A .sum{padding-top:0;border-top:0}
+    .sumhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px}
+    .sumhead .what{min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;
+      text-overflow:ellipsis}
+    .badge{flex:none;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+      border-radius:13px;border:1px solid;font-size:12.5px;font-weight:600;white-space:nowrap}
+    .badge i{width:8px;height:8px;border-radius:4px}
+    .vals{display:grid;grid-template-columns:.8fr 1.1fr 1fr 1.15fr;gap:8px;margin-top:10px}
+    .vals div{min-width:0}
+    .vals .l{font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--c-fg2)}
+    .vals .v{margin-top:2px;font-size:16px;font-weight:600;white-space:nowrap}
+    .vals .u{font-size:11px;font-weight:400;color:var(--c-fg2)}
+    .cmp{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:var(--c-fg2)}
+    .cmp + .cmp{margin-top:4px}
+    .cmp .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cmp .when{flex:none;white-space:nowrap}
+
+    /* One alert zone; the others fold behind "+N". */
+    .alert{width:100%;display:flex;gap:8px;align-items:flex-start;min-height:44px;padding:10px;border:0;
+      border-radius:10px;background:var(--ow-warn-bg);color:var(--ow-warn-fg);font-size:13px;
+      line-height:1.35;text-align:left}
+    .alert.red{background:var(--ow-red-bg);color:var(--ow-red-fg)}
+    .alert.none{background:var(--ow-neutral);color:var(--c-fg2);padding:12px 10px}
+    .alert svg{margin-top:1px}
+    .alert .txt{flex:1;min-width:0}
+    .alert .txt span{display:block}
+    .alert .txt span + span{padding-top:8px}
+    .alert .more{flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:9px;
+      border:1px solid currentColor;font-size:12px;font-weight:700;line-height:18px;opacity:.85}
+    .alert[aria-expanded="true"] .more svg{transform:rotate(180deg)}
+
+    /* Mini-map: inert, the whole of it one target. */
+    .minimap{position:relative;display:block;width:100%;border-radius:10px;overflow:hidden}
+    div.minimap[role="button"]{cursor:pointer}
+    .map{height:104px;background:var(--ow-sea);pointer-events:none}
+    .card.kind-A .map{height:150px}
+    .card.kind-D .map{height:92px}
+    .expand{position:absolute;right:6px;top:6px;z-index:500;width:26px;height:26px;border-radius:8px;
+      background:var(--c-bg);border:1px solid var(--c-line);display:flex;align-items:center;justify-content:center}
+    .remind{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;font-size:12px;line-height:1.35;
+      color:var(--ow-warn-fg)}
+    .remind svg{margin-top:1px}
+    .alerts-open .mapslot,.nomap .mapslot{display:none}
+    .alerts-open .remind,.nomap .remind{margin-top:0}
+    .mapcol{display:flex;flex-direction:column}
+
+    .actions{display:flex;gap:8px}
+    .btn{flex:1 1 0;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;gap:7px;
+      border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--c-line);
+      background:transparent;color:var(--c-fg)}
+    .btn.primary{border-color:var(--c-accent);background:var(--c-accent);color:var(--c-on-accent)}
+    /* Under 380 px two labelled buttons do not fit at equal widths: each takes
+       the width of its label and the text shrinks a notch. */
+    @media (max-width:379px){
+      .actions{gap:6px}
+      .actions .btn{flex:1 1 auto;font-size:13px;gap:5px;padding:0 6px}
     }
-    .map .leaflet-bar{border:1px solid var(--line);box-shadow:none}
-    .map .leaflet-bar a,.map .leaflet-bar a:hover{background:var(--card-solid);color:var(--fg0);
-      border-bottom-color:var(--line);width:26px;height:26px;line-height:26px}
-    .map .leaflet-bar a.leaflet-disabled{color:var(--fg2);opacity:.6}
-    .map .leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 82%,transparent);
-      color:var(--fg2);font-size:10px}
-    .map .leaflet-control-attribution a{color:var(--fg1)}
+    .empty{font-size:13px;color:var(--c-fg2);margin:0}
+
+    /* Waiting, failure. */
+    .wait{display:flex;flex-direction:column;gap:12px;min-height:var(--reserve,560px)}
+    .wait p,.failed p{margin:0;font-size:13px;color:var(--c-fg2)}
+    .sk{border-radius:10px;background:var(--ow-skel)}
+    .failed{display:flex;flex-direction:column;gap:8px}
+    .failed .errmsg{font-size:12px;display:-webkit-box;-webkit-box-orient:vertical;
+      -webkit-line-clamp:2;overflow:hidden}
+    .failed .btn{flex:none;margin-top:6px}
+
+    /* Leaflet, muted so the coloured legs read first; dark tiles are the
+       light OSM ones inverted, another provider would be another origin. */
+    .map.leaflet-container{background:var(--ow-sea);font:inherit}
+    .map .leaflet-tile-pane{filter:var(--ow-tiles)}
+    /* Leaflet blends tiles with plus-lighter against seams; inside the
+       filtered pane that draws light hairlines at fractional zooms. */
+    .map img.leaflet-tile{mix-blend-mode:normal}
+    .map .leaflet-control-attribution{background:color-mix(in srgb,var(--c-bg) 75%,transparent);
+      color:var(--c-fg2);font-size:9px;line-height:1.3;padding:0 4px}
+    .map .leaflet-control-attribution a{color:inherit}
     .map .ow-icon{background:none;border:0}
-    .segnum{display:flex;align-items:center;justify-content:center;width:20px;height:20px;
-      border-radius:50%;color:#fff;font-weight:700;font-size:11px;border:2px solid var(--casing);
-      box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .12s,opacity .12s;cursor:pointer}
-    .segnum.dim{opacity:.35}
-    .segnum.hl{transform:scale(1.3)}
-    .map .leaflet-tooltip.ow-tip{background:var(--card-solid);color:var(--fg0);border:1px solid var(--line);
-      box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700;font-size:11px;padding:1px 6px;border-radius:6px}
+    .mchip{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9px;
+      font-size:11px;font-weight:700;border:1px solid var(--c-line);background:var(--c-bg);color:var(--c-fg)}
+    .mchip.on{background:var(--c-accent);color:var(--c-on-accent);border-color:var(--c-accent)}
+    .map .leaflet-tooltip.ow-tip{background:var(--c-bg);color:var(--c-fg);border:1px solid var(--c-line);
+      box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600;font-size:11px;padding:1px 6px;border-radius:6px}
     .map .leaflet-tooltip.ow-tip::before{display:none}
-    .recenter{cursor:pointer;background:var(--card-solid);color:var(--fg0);border:1px solid var(--line);
-      border-radius:6px;font:700 11px/1.2 inherit;padding:5px 8px}
-    .wheelhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-      text-align:center;padding:1rem;background:rgba(10,10,8,.5);color:#fff;font-weight:600;
-      font-size:.85rem;z-index:1001;opacity:0;pointer-events:none;transition:opacity .2s}
-    .wheelhint.on{opacity:1}
-    .has-map tr.leg{cursor:pointer}
-    .has-map tr.leg td{transition:background .12s}
-    .has-map tr.leg:hover td,.has-map tr.leg.is-hl td{background:var(--accent-soft)}
-    .has-map tr.leg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-    @media (prefers-reduced-motion:reduce){
-      .segnum,.wheelhint,tr.dep td,.has-map tr.leg td,details.detail summary::before{transition:none}
+
+    /* From 600 px (Claude on a computer): two columns, the map on the right. */
+    @media (min-width:600px){
+      .card{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;row-gap:16px}
+      .colL{grid-column:1}
+      .colR{grid-column:2}
+      .colR .alertbox{order:2}
+      .map,.card.kind-A .map,.card.kind-D .map{height:196px}
+      .alerts-open:not(.nomap) .mapslot{display:block}
+      .alerts-open:not(.nomap) .remind{margin-top:6px}
+      .actions{grid-column:1 / span 2;justify-content:flex-end}
+      .actions .btn{flex:0 0 204px}
     }
+    /* Fullscreen (a side panel on a computer): the map fixed on top and
+       live, the detail scrolling under it, the way to the app at the
+       bottom. The panel is the only thing that scrolls. */
+    html.full,html.full body{height:100%}
+    html.full body{padding:0;background:var(--c-bg)}
+    .fs{display:flex;flex-direction:column;height:100vh;
+      padding:var(--sa-t,0px) var(--sa-r,0px) 0 var(--sa-l,0px)}
+    .fs.kind-A .sum{padding-top:0;border-top:0}
+    .fsmap{flex:none;position:relative;height:min(40vh,280px)}
+    .fsmap .map{height:100%;pointer-events:auto}
+    .legback{position:absolute;left:8px;bottom:8px;z-index:800;height:44px;padding:0 14px;border-radius:22px;
+      border:1px solid var(--c-line);background:var(--c-bg);font-size:13px;font-weight:600;white-space:nowrap}
+    .fspanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 20px;
+      border-top:1px solid var(--c-line);display:flex;flex-direction:column;gap:12px}
+    .fsbar{flex:none;padding:10px 16px calc(10px + var(--sa-b,0px));border-top:1px solid var(--c-line)}
+    .fsbar .btn{width:100%;height:48px;border-radius:12px;font-size:15px}
+    .sec{margin:8px 0 -4px;font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--c-fg2)}
+    .sail{margin:8px 0 0;font-size:13px;color:var(--c-fg2)}
+    .alerts{padding:2px 10px;border-radius:10px;background:var(--ow-warn-bg);color:var(--ow-warn-fg);
+      font-size:13.5px;line-height:1.4}
+    .alerts.red{background:var(--ow-red-bg);color:var(--ow-red-fg)}
+    .alerts div{display:flex;gap:8px;padding:8px 0}
+    .alerts svg,.notice svg{margin-top:1px}
+    .notice{display:flex;gap:8px;padding:10px;border-radius:10px;font-size:13.5px;line-height:1.4;
+      border:1px solid color-mix(in srgb,var(--ow-warn-fg) 40%,transparent)}
+    .notice > svg{color:var(--ow-warn-fg)}
+    .legs{--cols:24px 46px minmax(0,1fr) 44px 44px 48px}
+    .legs.cur{--cols:24px 46px minmax(0,1fr) 40px 40px 44px 56px}
+    .lhead,.lrow{display:grid;grid-template-columns:var(--cols);gap:0 6px;align-items:center;padding:0 2px}
+    .lhead span{white-space:nowrap}
+    .lhead{padding-bottom:6px;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--c-fg2)}
+    .lrow{width:100%;min-height:44px;border:0;border-top:1px solid var(--c-line);background:transparent;
+      text-align:left;font-size:14px}
+    .lrow[aria-pressed="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
+    .lrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .num{width:20px;height:20px;border-radius:10px;color:#10261a;font-size:11px;font-weight:700;
+      display:flex;align-items:center;justify-content:center}
+    .ra{text-align:right}
+    .curarr{display:inline-block;margin-left:2px}
+    .dayh{padding:12px 2px 6px;font-size:12px;font-weight:600;color:var(--c-fg2)}
+    .drow{width:100%;min-height:56px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:0;
+      border-top:1px solid var(--c-line);background:transparent;text-align:left}
+    .drow[aria-checked="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
+    .radio{flex:none;width:16px;height:16px;border-radius:8px;border:2px solid var(--c-fg2);
+      display:flex;align-items:center;justify-content:center}
+    [aria-checked="true"] > .radio{border-color:var(--c-accent)}
+    [aria-checked="true"] > .radio::after{content:"";width:6px;height:6px;border-radius:3px;background:var(--c-accent)}
+    .dtxt{flex:1;min-width:0}
+    .dtxt b{display:block;font-size:15px;font-weight:600}
+    .dtxt small{display:block;margin-top:1px;font-size:12.5px;color:var(--c-fg2);white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis}
+    .mx{display:grid;gap:6px;align-items:center}
+    .mx .mh{font-size:11px;color:var(--c-fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mx .dayh{grid-column:1 / -1;padding:6px 0 0}
+    .mx .mt{font-size:14px}
+    .cell{height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;
+      border-radius:10px;border:1.5px solid transparent;background:var(--ow-neutral);font-size:14px;min-width:0}
+    .cell[aria-checked="true"]{border-color:var(--c-accent);background:var(--ow-soft)}
+    .mapnum{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;
+      color:#10261a;font-weight:700;font-size:11px;border:2px solid var(--ow-casing);
+      box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer;transition:transform .12s,opacity .12s}
+    .mapnum.dim{opacity:.35}
+    .mapnum.hl{transform:scale(1.3)}
+    @media (hover:hover){
+      .lrow:hover,.drow:hover,.cell:hover{background:var(--ow-soft)}
+      .btn:hover{filter:brightness(1.06)}
+      .col:hover .bar,.rrow:hover,.seg:hover{filter:brightness(1.06)}
+    }
+    @media (prefers-reduced-motion:reduce){*{transition:none !important;scroll-behavior:auto !important}}
   </style>
 </head>
 <body>
   <div id="root" class="root">
-    <div class="placeholder">Chargement du plan…</div>
+    <div class="wait" role="status">
+      <p>Calcul du plan en cours…</p>
+      <div class="sk" style="height:18px;width:55%"></div>
+      <div class="sk" style="height:132px"></div>
+      <div class="sk" style="height:56px"></div>
+      <div class="sk" style="height:104px"></div>
+      <div class="sk" style="height:44px"></div>
+    </div>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script type="module">
-    import { App } from "https://unpkg.com/@modelcontextprotocol/ext-apps@0.4.0/app-with-deps";
+    import { App, applyDocumentTheme, applyHostStyleVariables }
+      from "https://unpkg.com/@modelcontextprotocol/ext-apps@0.4.0/app-with-deps";
 
     const CX_COLORS = {1:"#2dc97a",2:"#8fcc30",3:"#e8c432",4:"#e87a18",5:"#e84118"};
-    const SAIL = {pres:"Près",travers:"Travers",largue:"Largue",portant:"Portant"};
+    const CX_WORDS = {1:"facile",2:"modéré",3:"soutenu",4:"exigeant",5:"dangereux"};
+    const WEB_PLAN = "__WEB_BASE__/plan";
+    const LEGS_META_KEY = "__LEGS_META_KEY__";
+    const ALT_LEGS_META_KEY = "__ALT_LEGS_META_KEY__";
+    const TILE_URL = "__TILE_URL__";
+    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const LETTERS = "ABC";
 
+    const svg = (d, size, sw) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const ICON = {
+      warn: s => svg('<path d="M12 4 2.8 20h18.4L12 4z"/><path d="M12 10v4.5M12 17.6v.1"/>', s, 2),
+      info: s => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', s, 2),
+      expand: s => svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', s, 2.2),
+      ext: s => svg('<path d="M8 6h10v10M18 6 6 18"/>', s, 2.2),
+      chev: s => svg('<path d="M5 9l7 7 7-7"/>', s, 3),
+    };
+
+    // ---- Formatting: French, decimal comma, knots and nautical miles ----
     function escapeHtml(s){
       return String(s).replace(/[&<>"']/g, c=>({
-        "&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","'":"&#39;"
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
       }[c]));
     }
+    const comma = (x, d) => x.toFixed(d).replace(".", ",");
     function fmtTime(iso){
       try{return new Date(iso).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});}
       catch(e){return iso;}
     }
-    function fmtDate(iso){
-      try{
-        const d = new Date(iso);
-        return d.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})
-             + " · " + d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
-      }catch(e){return iso;}
+    // "jeu. 26"
+    function fmtDay(iso){
+      try{return new Date(iso).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"});}
+      catch(e){return "";}
+    }
+    // "jeu. 26 nov.", for the labels read aloud
+    function fmtDayLong(iso){
+      try{return new Date(iso).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}
+      catch(e){return "";}
     }
     function fmtDur(h){
-      if(h==null) return "—";
-      const hh=Math.floor(h), mm=Math.round((h-hh)*60);
+      if(h==null) return "?";
+      // Rounded on the minutes, so 5,995 h reads 6h, not 5h60.
+      const total=Math.round(h*60), hh=Math.floor(total/60), mm=total%60;
       return mm>0 ? `${hh}h${String(mm).padStart(2,"0")}` : `${hh}h`;
-    }
-    function cxLevel(tws){
-      if(tws<10)return 1; if(tws<15)return 2; if(tws<20)return 3; if(tws<25)return 4; return 5;
-    }
-    function pointOfSail(twa){
-      const a = Math.abs(twa); // already 0..180 from server
-      if(a<60)return "Près"; if(a<100)return "Travers";
-      if(a<150)return "Largue"; return "Portant";
-    }
-
-    function badge(level, label){
-      const c = CX_COLORS[level] || CX_COLORS[3];
-      return `<span class="badge" style="background:${c}22;color:${c};border-color:${c}55">
-        <span class="dot" style="background:${c}"></span>${level}/5 · ${escapeHtml(label||"")}
-      </span>`;
-    }
-
-    function fmtHsRange(min, max){
-      if(min == null && max == null) return "—";
-      if(min == null) return `${max.toFixed(1)} m`;
-      if(max == null) return `${min.toFixed(1)} m`;
-      const a = min.toFixed(1), b = max.toFixed(1);
-      return a === b ? `${a} m` : `${a}-${b} m`;
     }
     // Calendar days between two instants, in the viewer's zone: a 20 h
     // passage lands at "02:27", and the time alone hides that it is the
@@ -574,17 +736,27 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       const day = iso => { const d = new Date(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
       return Math.round((day(b) - day(a)) / 864e5);
     }
-    function plusDays(a, b){
-      const n = dayShift(a, b);
-      return n > 0 ? `<sup>+${n}</sup>` : "";
+    const plusDays = r => { const n = dayShift(r.departure, r.arrival); return n > 0 ? `+${n} j` : ""; };
+    const plusDaysSpoken = r => {
+      const n = dayShift(r.departure, r.arrival);
+      return n === 1 ? " le lendemain" : n > 1 ? ` ${n} jours plus tard` : "";
+    };
+    function cxLevel(tws){
+      if(tws<10)return 1; if(tws<15)return 2; if(tws<20)return 3; if(tws<25)return 4; return 5;
     }
+    function range(a, b, fmt){
+      if(a == null && b == null) return "?";
+      if(a == null || b == null) return fmt(a == null ? b : a);
+      const x = fmt(a), y = fmt(b);
+      return x === y ? x : `${x}&ndash;${y}`;
+    }
+    const lvlOf = r => (r.complexity && r.complexity.level) || 3;
+    const wordOf = r => (r.complexity && r.complexity.label) || CX_WORDS[lvlOf(r)] || "";
 
-    // ---- One shape for both modes ----
+    // ---- One shape for every result ----
     // A run is one departure and its legs: a pinned departure gives one, a
-    // sweep one per window. Everything under the departures list reads the
-    // selected run, so both modes render through the same code.
-    const LEGS_META_KEY = "__LEGS_META_KEY__";
-    const ALT_LEGS_META_KEY = "__ALT_LEGS_META_KEY__";
+    // sweep one per window. Everything under the choice reads the selected
+    // run, so the four displays render through the same code.
 
     // The routes of a result: the main one, then each alternative the model
     // asked to compare, each with its own runs. Without alternatives, one.
@@ -615,7 +787,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       }
       // Sweep windows carry no legs: they come in the result's _meta, kept
       // out of the model's context. A host that drops _meta still gets the
-      // list and the route, without per-departure colours or detail.
+      // departures and the route, without per-departure colours or detail.
       const g = m && m.geometry;
       const at = k => m.fields.indexOf(k);
       return (sc.windows||[]).map((w,i)=>{
@@ -645,205 +817,7 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       return hard.concat(rest).map(n=>n.message);
     }
 
-    // Five departures show; the rest wait behind a link, so a fortnight of
-    // hourly windows does not push the map out of the chat.
-    const LIST_LIMIT = 5;
-    let listExpanded = false;
-
-    function listBlock(runs, sel){
-      const rows = runs.map((r,i)=>{
-        const cs = r.summary;
-        const c = CX_COLORS[r.complexity.level] || CX_COLORS[3];
-        const tws = (cs.tws_min_kn != null && cs.tws_max_kn != null)
-          ? `${Math.round(cs.tws_min_kn)}-${Math.round(cs.tws_max_kn)} kn` : "—";
-        const sail = SAIL[cs.predominant_sail_angle] || cs.predominant_sail_angle || "—";
-        const hidden = !listExpanded && i >= LIST_LIMIT && i !== sel;
-        return `<tr class="dep" data-i="${i}" tabindex="0" aria-selected="${i === sel}"${hidden ? " hidden" : ""}>
-          <td><span class="pick" aria-hidden="true"></span>${fmtDate(r.departure)}</td>
-          <td>${fmtDur(r.duration_h)}</td>
-          <td>${fmtTime(r.arrival)}${plusDays(r.departure, r.arrival)}</td>
-          <td>${escapeHtml(sail)}</td>
-          <td>${tws}</td>
-          <td>${fmtHsRange(cs.hs_min_m, cs.hs_max_m)}</td>
-          <td><span class="num" style="background:${c}">${r.complexity.level||"?"}</span></td>
-        </tr>`;
-      }).join("");
-      return `<div class="tablewrap"><table role="grid" aria-label="Départs possibles">
-          <thead><tr><th>Départ</th><th>Durée</th><th>Arrivée</th><th>Allure</th><th>Vent</th><th>Mer</th><th>⚡</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table></div>
-        ${!listExpanded && runs.length > LIST_LIMIT
-          ? `<button type="button" class="more-deps" id="ow-more">Afficher les ${runs.length - LIST_LIMIT} autres départs</button>` : ""}
-        <p class="hint">Sélectionnez un départ pour voir sa route et son détail.</p>`;
-    }
-
-    // Several routes for the same departures: a row per departure, a column
-    // per route, the duration and difficulty in each cell. The cell picks
-    // the route and the departure at once.
-    function matrixBlock(routes, ri, si, multi){
-      const deps = [...new Set(routes.flatMap(route=>route.runs.map(x=>x.departure)))].sort();
-      const selDep = routes[ri].runs[si] && routes[ri].runs[si].departure;
-      const rows = deps.map((d,k)=>{
-        const hidden = !listExpanded && k >= LIST_LIMIT && d !== selDep;
-        const cells = routes.map((route,rj)=>{
-          const i = route.runs.findIndex(x=>x.departure === d);
-          if(i < 0) return `<td>—</td>`;
-          const r = route.runs[i];
-          const c = CX_COLORS[r.complexity.level] || CX_COLORS[3];
-          return `<td><button type="button" class="cell" data-r="${rj}" data-i="${i}"
-            aria-pressed="${rj === ri && i === si}">${fmtDur(r.duration_h)}<span class="num" style="background:${c}">${r.complexity.level||"?"}</span></button></td>`;
-        }).join("");
-        return `<tr class="mrow"${hidden ? " hidden" : ""}><td>${multi ? fmtDate(d) : fmtTime(d)}</td>${cells}</tr>`;
-      }).join("");
-      return `<div class="tablewrap"><table aria-label="Variantes par départ">
-          <thead><tr><th>Départ</th>${routes.map(route=>`<th>${escapeHtml(route.label)}</th>`).join("")}</tr></thead>
-          <tbody>${rows}</tbody>
-        </table></div>
-        ${!listExpanded && deps.length > LIST_LIMIT
-          ? `<button type="button" class="more-deps" id="ow-more">Afficher les ${deps.length - LIST_LIMIT} autres départs</button>` : ""}
-        <p class="hint">Choisissez une case pour voir cette variante à ce départ.</p>`;
-    }
-
-    function statsBlock(r){
-      const shift = dayShift(r.departure, r.arrival);
-      const stats = [
-        ["Distance", r.distance_nm.toFixed(1)+" nm"],
-        ["Durée",    fmtDur(r.duration_h)],
-        ["Arrivée",  fmtTime(r.arrival) + (shift > 0 ? ` +${shift}` : "")],
-        ["Modèle",   (r.model||"").replace(/_/g," ")],
-      ];
-      return `<div class="stats">${stats.map(([l,v])=>`
-        <div class="stat"><div class="l">${l}</div><div class="v">${escapeHtml(v)}</div></div>
-      `).join("")}</div>`;
-    }
-
-    function chosenBlock(r, multi, label){
-      const cx = r.complexity;
-      const head = multi
-        ? `<div class="chosen-line"><b>${label ? escapeHtml(label) + " · " : ""}Départ ${fmtDate(r.departure)}</b>
-            <span class="meta">arrivée ${fmtDate(r.arrival)} · ${fmtDur(r.duration_h)}</span>
-            ${badge(cx.level||3, cx.label||"")}</div>`
-        : `<div class="chosen-line">${badge(cx.level||3, cx.label||"")}</div>`;
-      return head + warnBlock(r.warnings);
-    }
-
-    // The assistant relays the warnings in its reply; here the first one
-    // shows and the others fold under it.
-    function warnBlock(list){
-      if(!list.length) return "";
-      if(list.length === 1) return `<div class="warn">⚠ ${escapeHtml(list[0])}</div>`;
-      return `<details class="warns"><summary class="warn">⚠ ${escapeHtml(list[0])}<span class="more">+${list.length - 1}</span></summary>
-        ${list.slice(1).map(w=>`<div class="warn">⚠ ${escapeHtml(w)}</div>`).join("")}</details>`;
-    }
-
-    // Collapsed by default: the list and the map carry the answer, the legs
-    // are there for whoever wants the numbers. The choice sticks across
-    // departures.
-    let detailOpen = false;
-    function detailBlock(r, multi){
-      if(!r.legs || !r.legs.length) return "";
-      // The current gets a column only where it matters (0.3 kt, as
-      // everywhere in OhMyWind): most Mediterranean legs never show it.
-      const showCur = r.legs.some(l=>l.cur != null && l.cur >= 0.3);
-      const rows = r.legs.map((l,i)=>{
-        const c = CX_COLORS[cxLevel(l.tws||0)];
-        return `<tr class="leg" data-seg="${i}">
-          <td><span class="num" style="background:${c}">${i+1}</span></td>
-          <td>${fmtTime(l.end_time)}</td>
-          <td>${pointOfSail(l.twa||0)}</td>
-          <td>${l.tws != null ? Math.round(l.tws)+" kn" : "—"}</td>
-          <td>${l.hs != null ? l.hs.toFixed(1)+" m" : "—"}</td>
-          <td>${l.bs != null ? l.bs.toFixed(1)+" kn" : "—"}</td>
-          ${showCur ? `<td>${l.cur != null ? l.cur.toFixed(1)+" kn" : "—"}${l.cur != null && l.curTo != null
-            ? `<span class="cur-arrow" style="transform:rotate(${l.curTo}deg)" aria-label="vers ${l.curTo}°">↑</span>` : ""}</td>` : ""}
-        </tr>`;
-      }).join("");
-      const n = r.legs.length;
-      const title = multi
-        ? `Détail par tronçon · départ ${fmtTime(r.departure)}`
-        : `Détail par tronçon · ${n} tronçon${n>1?"s":""}`;
-      return `<details class="detail"${detailOpen ? " open" : ""}><summary>${title}</summary>
-        <div class="tablewrap"><table>
-          <thead><tr><th>#</th><th>Heure</th><th>Allure</th><th>Vent</th><th>Mer</th><th>Vitesse</th>${showCur ? "<th>Courant</th>" : ""}</tr></thead>
-          <tbody>${rows}</tbody>
-        </table></div></details>`;
-    }
-
-    function renderSingle(sc, r){
-      const n = r.legs.length;
-      return `
-        <h2>Plan de passage</h2>
-        <p class="sub">${n} tronçon${n>1?"s":""} · ${r.distance_nm.toFixed(1)} nm</p>
-        ${statsBlock(r)}
-        <div class="chosen single" id="ow-chosen">${chosenBlock(r, false)}</div>
-        ${mapBlock(routePoints(sc), r.distance_nm,
-          "Tracé envoyé par l'assistant : le vent et la mer sont lus le long de cette ligne, tronçon par tronçon.",
-          n > 0)}
-        <div id="ow-detail">${detailBlock(r, false)}</div>
-        <a class="cta" id="ow-cta" href="${escapeHtml(r.url || "__WEB_BASE__/plan")}" rel="noopener">Modifier le tracé ou l'heure de départ sur __WEB_HOST__ →</a>
-      `;
-    }
-
-    function renderCompare(sc, runs, sel){
-      const sweep = sc.sweep || {};
-      const meta = sc.meta_warnings || [];
-      const r = runs[sel];
-      const below = r ? `
-        <div class="chosen" id="ow-chosen">${chosenBlock(r, true)}</div>
-        ${mapBlock(routePoints(sc), r.distance_nm,
-          r.legs ? "Tracé envoyé par l'assistant, coloré selon le vent de chaque tronçon pour ce départ."
-                 : "Tracé envoyé par l'assistant, le même pour tous les départs.",
-          !!r.legs)}
-        <div id="ow-detail">${detailBlock(r, true)}</div>
-        <a class="cta" id="ow-cta" href="${escapeHtml(r.url || "__WEB_BASE__/plan")}" rel="noopener">Modifier ce départ ou le tracé sur __WEB_HOST__ →</a>
-      ` : "";
-      return `
-        <h2>Comparaison de ${runs.length} départ${runs.length>1?"s":""}</h2>
-        <p class="sub">Du ${fmtDate(sweep.earliest)} au ${fmtDate(sweep.latest)} · pas de ${sweep.interval_hours||"?"}h</p>
-        ${meta.map(m=>`<div class="warn">${escapeHtml(m)}</div>`).join("")}
-        ${runs.length ? listBlock(runs, sel) : ""}
-        ${below}
-      `;
-    }
-
-    function renderVariants(sc, routes){
-      const multi = sc.mode === "multi_window";
-      const route = routes[selRoute];
-      const r = route.runs[sel];
-      const sweep = sc.sweep || {};
-      const below = r ? `
-        <div class="chosen" id="ow-chosen">${chosenBlock(r, true, route.label)}</div>
-        ${mapBlock(route.pts, r.distance_nm,
-          "Les tracés envoyés par l'assistant ; la variante choisie est colorée selon le vent de ses tronçons.",
-          !!r.legs)}
-        <div id="ow-detail">${detailBlock(r, true)}</div>
-        <a class="cta" id="ow-cta" href="${escapeHtml(r.url || "__WEB_BASE__/plan")}" rel="noopener">Modifier cette variante (tracé, départ) sur __WEB_HOST__ →</a>
-      ` : "";
-      return `
-        <h2>Comparaison de ${routes.length} variantes</h2>
-        <p class="sub">${multi
-          ? `Du ${fmtDate(sweep.earliest)} au ${fmtDate(sweep.latest)} · pas de ${sweep.interval_hours||"?"}h`
-          : `Départ ${r ? fmtDate(r.departure) : ""}`}</p>
-        ${(sc.meta_warnings || []).map(m=>`<div class="warn">${escapeHtml(m)}</div>`).join("")}
-        ${matrixBlock(routes, selRoute, sel, multi)}
-        ${below}
-      `;
-    }
-
-    // ---- Route map ----
-    // Draws the polyline the model sent, so the user sees what the figures
-    // were computed along and can catch a leg drawn wrong. Leaflet and the
-    // tiles come from the two origins the resource's CSP declares: if the
-    // host drops Leaflet the plan renders without a map, if it drops only
-    // the tiles the route is drawn on a plain sea background.
-    const TILE_URL = "__TILE_URL__";
-    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // ``mapApi`` is what the list and the detail rows talk to: repaint the
-    // legs for a departure, light one leg, zoom on one leg.
-    let map = null, mapObserver = null, mapApi = null;
-
     function routePoints(sc){
-      if(typeof L === "undefined") return null;
       if(Array.isArray(sc.waypoints) && sc.waypoints.length > 1)
         return sc.waypoints.map(w=>[w.lat, w.lon]);
       // A payload from before ``waypoints``: the segment ends draw the same
@@ -853,20 +827,600 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       return [[segs[0].start.lat, segs[0].start.lon]].concat(segs.map(s=>[s.end.lat, s.end.lon]));
     }
 
-    function mapBlock(pts, distNm, note, withLegend){
-      if(!pts) return "";
-      const legend = withLegend ? `<span class="legend">Vent du tronçon :
-        ${[[1,"&lt;10"],[2,"10-15"],[3,"15-20"],[4,"20-25"],[5,"25+ kn"]].map(([l,t])=>
-          `<span><i style="background:${CX_COLORS[l]}"></i>${t}</span>`).join("")}</span>` : "";
-      return `<div class="mapwrap">
-        <div class="routecheck" role="note">⚠ <b>Tracé proposé par l'assistant, pas par OhMyWind.</b>
-          Vérifiez-le sur la carte : caps, îles, hauts-fonds, détours. En cas de doute, demandez-lui de le
-          corriger, ou modifiez les points vous-même sur __WEB_HOST__.</div>
-        <div class="map" id="ow-map"><div class="wheelhint" aria-hidden="true">Zoom : boutons + et &minus;, ou double-clic</div></div>
-        <p class="mapnote">${note}</p>
-        <div class="mapcap"><span id="ow-mapcap">${pts.length} points · ${distNm.toFixed(1)} nm</span>${legend}</div>
-      </div>`;
+    // Wind and sea of a run: the sweep's summary, or, for a pinned
+    // departure that has none, the lowest and highest of its legs.
+    function envelope(r){
+      const s = r.summary;
+      if(s && (s.tws_max_kn != null || s.hs_max_m != null))
+        return {tws:[s.tws_min_kn, s.tws_max_kn], hs:[s.hs_min_m, s.hs_max_m]};
+      const legs = r.legs || [];
+      const span = k => {
+        const v = legs.map(l=>l[k]).filter(x=>x != null);
+        return v.length ? [Math.min(...v), Math.max(...v)] : [null, null];
+      };
+      return {tws: span("tws"), hs: span("hs")};
     }
+
+    // ---- State ----
+    // Nothing is picked as the best: the first departure and the first
+    // route are selected to start with.
+    let SC = null, ROUTES = [], KIND = "A", sel = 0, selRoute = 0, alertsOpen = false;
+    // The leg zoomed on in fullscreen, and the display mode drawn.
+    let legSel = null, mode = "inline";
+    const root = document.getElementById("root");
+    // The view declares the modes it can draw; the host offers fullscreen
+    // only to a view that declares it (MCP Apps, "Display Modes").
+    const app = new App({ name: "OhMyWind Plan", version: "1.0.0" },
+      { availableDisplayModes: ["inline", "fullscreen"] });
+    // The SDK keeps the host context up to date (initialisation, then every
+    // host-context-changed): read it there, never from a copy.
+    const host = () => app.getHostContext() || {};
+
+    const runs = () => (ROUTES[selRoute] && ROUTES[selRoute].runs) || [];
+    const cur = () => runs()[sel];
+    const multiRoute = () => ROUTES.length > 1;
+    const canFullscreen = () => (host().availableDisplayModes || []).includes("fullscreen");
+    const isFull = () => mode === "fullscreen";
+
+    function maxHeight(){
+      const d = host().containerDimensions || {};
+      return typeof d.maxHeight === "number" && d.maxHeight > 0 ? d.maxHeight : null;
+    }
+
+    // ---- Blocks ----
+    function title(){
+      const n = runs().length;
+      const deps = `${n} départ${n > 1 ? "s" : ""}`;
+      if(KIND === "A") return "Plan de passage";
+      if(KIND === "B") return `${deps} comparé${n > 1 ? "s" : ""}`;
+      if(KIND === "C") return `${ROUTES.length} routes comparées`;
+      return `${ROUTES.length} routes, ${deps}`;
+    }
+    function aside(){
+      const route = ROUTES[0];
+      if(KIND === "A" || KIND === "B"){
+        const r = cur() || route.runs[0];
+        const pts = route.pts ? ` · ${route.pts.length} points` : "";
+        return r ? `${comma(r.distance_nm, 1)} nm${pts}` : "";
+      }
+      if(KIND === "C"){
+        const r = cur();
+        return r ? `départ ${fmtDay(r.departure)} · ${fmtTime(r.departure)}` : "";
+      }
+      const step = SC.sweep && SC.sweep.interval_hours;
+      return step ? `toutes les ${step} h` : "";
+    }
+    function metaBlock(){
+      return (SC.meta_warnings || []).map(m=>
+        `<p class="metaw">${ICON.info(14)}<span>${escapeHtml(m)}</span></p>`).join("");
+    }
+
+    function ariaRun(r, prefix){
+      return `${prefix}Départ ${fmtDayLong(r.departure)} ${fmtTime(r.departure)}, durée ${fmtDur(r.duration_h)}, `
+        + `arrivée ${fmtTime(r.arrival)}${plusDaysSpoken(r)}, difficulté ${lvlOf(r)} sur 5, ${wordOf(r)}`;
+    }
+
+    // The bars: duration as height, difficulty as colour and number. With
+    // several routes, the bars are the chosen route and a dash per other
+    // route marks its duration at the same departure.
+    function stripBlock(){
+      const rs = runs();
+      const others = ROUTES.filter((_,k)=>k !== selRoute);
+      const max = Math.max(...ROUTES.flatMap(route=>route.runs.map(r=>r.duration_h || 0)), 0.01);
+      const legendR = !multiRoute() ? "chiffre : difficulté sur 5"
+        : `barres : route ${LETTERS[selRoute]} · tirets : ${others.length > 1 ? "autres routes" : "route " + LETTERS[ROUTES.indexOf(others[0])]}`;
+      let lastDay = null;
+      const cols = rs.map((r,i)=>{
+        const day = fmtDay(r.departure);
+        const dayLabel = day !== lastDay ? day : "";
+        lastDay = day;
+        const on = i === sel;
+        const ticks = others.map(o=>{
+          const x = o.runs.find(y=>y.departure === r.departure);
+          return x ? `<span class="tick" style="--r:${(x.duration_h||0)/max};background:${CX_COLORS[lvlOf(x)]}"></span>` : "";
+        }).join("");
+        const otherWords = others.map(o=>{
+          const x = o.runs.find(y=>y.departure === r.departure);
+          return x ? ` ; route ${LETTERS[ROUTES.indexOf(o)]} ${fmtDur(x.duration_h)}, difficulté ${lvlOf(x)} sur 5` : "";
+        }).join("");
+        const prefix = multiRoute() ? `Route ${LETTERS[selRoute]}, ` : "";
+        return `<button type="button" class="col" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="dep" data-i="${i}" aria-label="${escapeHtml(ariaRun(r, prefix) + otherWords)}">
+          <span class="day" aria-hidden="true">${escapeHtml(dayLabel)}</span>
+          <span class="zone" aria-hidden="true"><span class="bar" style="--r:${(r.duration_h||0)/max};background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>${ticks}</span>
+          <span class="t" aria-hidden="true">${fmtTime(r.departure)}</span>
+        </button>`;
+      }).join("");
+      return `<div class="legend"><span>Durée par départ</span><span>${legendR}</span></div>
+        <div class="strip" role="radiogroup" aria-label="Départs comparés">${cols}</div>`;
+    }
+
+    function routeRowsBlock(){
+      return `<div class="routes" role="radiogroup" aria-label="Routes comparées">${ROUTES.map((route,j)=>{
+        const r = route.runs[0];
+        if(!r) return "";
+        const on = j === selRoute;
+        const plus = plusDays(r);
+        return `<button type="button" class="rrow" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="route" data-j="${j}" aria-label="${escapeHtml(`Route ${LETTERS[j]}, ${route.label}, ${comma(r.distance_nm,1)} milles, ` + ariaRun(r, ""))}">
+          <span class="chip" aria-hidden="true">${LETTERS[j]}</span>
+          <span class="rtxt" aria-hidden="true"><b>${escapeHtml(route.label)}</b>
+            <small>${comma(r.distance_nm,1)} nm · ${fmtDur(r.duration_h)} · arrivée ${fmtTime(r.arrival)}${plus ? " " + plus : ""}</small></span>
+          <span class="lvl" aria-hidden="true" style="background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>
+        </button>`;
+      }).join("")}</div>`;
+    }
+
+    function segmentsBlock(){
+      return `<div class="segs${ROUTES.length > 2 ? " three" : ""}" role="radiogroup" aria-label="Routes comparées">${ROUTES.map((route,j)=>{
+        const on = j === selRoute;
+        const r = route.runs[0];
+        const nm = r ? `${comma(r.distance_nm,1)} nm` : "";
+        return `<button type="button" class="seg" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="route" data-j="${j}" aria-label="${escapeHtml(`Route ${LETTERS[j]}, ${route.label}${r ? ", " + comma(r.distance_nm,1) + " milles" : ""}`)}">
+          <span class="chip" aria-hidden="true">${LETTERS[j]}</span>
+          <span class="rtxt" aria-hidden="true"><b>${escapeHtml(route.label)}</b><small>${nm}</small></span>
+        </button>`;
+      }).join("")}</div>`;
+    }
+
+    function choiceBlock(){
+      if(KIND === "B") return stripBlock();
+      if(KIND === "C") return routeRowsBlock();
+      if(KIND === "D") return segmentsBlock() + stripBlock();
+      return "";
+    }
+
+    function summaryBlock(){
+      const r = cur();
+      if(!r) return "";
+      const lvl = lvlOf(r), c = CX_COLORS[lvl];
+      const letter = LETTERS[selRoute];
+      const what = KIND === "C" ? `${letter} · ${escapeHtml(ROUTES[selRoute].label)}`
+        : `Départ ${KIND === "D" ? letter + " · " : ""}${fmtDay(r.departure)} · ${fmtTime(r.departure)}`;
+      const env = envelope(r);
+      const plus = plusDays(r);
+      const v = (l, val, unit) => `<div><div class="l">${l}</div><div class="v">${val}${unit ? `<span class="u"> ${unit}</span>` : ""}</div></div>`;
+      return `<div class="sumhead"><div class="what">${what}</div>
+          <span class="badge" style="background:${c}26;border-color:${c}66"><i style="background:${c}"></i>${lvl}/5 · ${escapeHtml(wordOf(r))}</span></div>
+        <div class="vals">
+          ${v("Durée", fmtDur(r.duration_h))}
+          ${v("Arrivée", fmtTime(r.arrival), plus)}
+          ${v("Vent", range(env.tws[0], env.tws[1], x=>String(Math.round(x))), "kn")}
+          ${v("Mer", range(env.hs[0], env.hs[1], x=>comma(x,1)), "m")}
+        </div>`;
+    }
+
+    // Case D: the other routes at the same departure, one line each.
+    function compareBlock(){
+      if(KIND !== "D") return "";
+      const r = cur();
+      if(!r) return "";
+      return ROUTES.map((route,j)=>{
+        if(j === selRoute) return "";
+        const x = route.runs.find(y=>y.departure === r.departure);
+        if(!x) return "";
+        return `<div class="cmp"><span class="who">${LETTERS[j]} · ${escapeHtml(route.label)}</span><span class="when">au même départ&nbsp;: ${fmtDur(x.duration_h)}</span>
+          <span class="lvl sm" style="background:${CX_COLORS[lvlOf(x)]}" aria-label="difficulté ${lvlOf(x)} sur 5">${lvlOf(x)}</span></div>`;
+      }).join("");
+    }
+
+    // The hardest alert shows; the others unfold in place of the mini-map.
+    function alertBlock(){
+      const r = cur();
+      if(!r) return "";
+      const list = r.warnings || [];
+      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
+      const red = lvlOf(r) >= 5 ? " red" : "";
+      if(list.length === 1)
+        return `<div class="alert${red}" role="note">${ICON.warn(16)}<span class="txt"><span>${escapeHtml(list[0])}</span></span></div>`;
+      const shown = alertsOpen ? list : list.slice(0, 1);
+      return `<button type="button" class="alert${red}" data-act="alerts" aria-expanded="${alertsOpen}"
+          aria-label="${alertsOpen ? "Replier les alertes" : `Voir les ${list.length} alertes de ce départ`}">
+        ${ICON.warn(16)}<span class="txt">${shown.map(w=>`<span>${escapeHtml(w)}</span>`).join("")}</span>
+        <span class="more" aria-hidden="true">${alertsOpen ? "" : "+" + (list.length - 1)}${ICON.chev(10)}</span>
+      </button>`;
+    }
+
+    function remindText(){
+      const r = cur();
+      if(multiRoute()) return "Tracés proposés par l'assistant&nbsp;: à vérifier sur la carte.";
+      if(r && !(r.legs && r.legs.length))
+        return "Tracé proposé par l'assistant, le même pour tous les départs&nbsp;: à vérifier sur la carte.";
+      return "Tracé proposé par l'assistant&nbsp;: à vérifier sur la carte.";
+    }
+
+    function mapBlock(){
+      const has = typeof L !== "undefined" && ROUTES.some(route=>route.pts);
+      const label = multiRoute() ? `Carte des ${ROUTES.length} routes proposées` : "Carte du tracé proposé";
+      const inner = `<div class="map" id="ow-map" role="img" aria-label="${label}"></div>`;
+      const slot = !has ? "" : canFullscreen()
+        ? `<div class="minimap" role="button" tabindex="0" data-act="full" aria-label="Voir la carte et le détail en plein écran">${inner}<span class="expand" aria-hidden="true">${ICON.expand(13)}</span></div>`
+        : `<div class="minimap">${inner}</div>`;
+      return `<div class="mapcol"><div class="mapslot">${slot}</div>
+        <p class="remind" id="ow-remind">${ICON.warn(14)}<span>${remindText()}</span></p></div>`;
+    }
+
+    function actionsBlock(){
+      const open = `<button type="button" class="btn${canFullscreen() ? "" : " primary"}" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>`;
+      return canFullscreen()
+        ? `<button type="button" class="btn primary" data-act="full">${ICON.expand(15)}Détail et carte</button>${open}`
+        : open;
+    }
+
+    function renderInline(){
+      const r = cur();
+      root.innerHTML = `<article class="card kind-${KIND}${alertsOpen ? " alerts-open" : ""}" aria-label="Plan de passage OhMyWind">
+        <div class="colL">
+          <header class="head"><h2>${title()}</h2><span class="aside" id="ow-aside">${aside()}</span></header>
+          ${metaBlock()}
+          ${KIND === "A" ? "" : `<div id="ow-choice">${choiceBlock()}</div>`}
+          ${r ? `<section class="sum" id="ow-sum" aria-live="polite">${summaryBlock()}${compareBlock()}</section>`
+              : `<p class="empty">Aucun départ à comparer pour ces dates.</p>`}
+        </div>
+        <div class="colR">
+          ${r ? `<div class="alertbox" id="ow-alert">${alertBlock()}</div>` : ""}
+          ${mapBlock()}
+        </div>
+        <div class="actions">${actionsBlock()}</div>
+      </article>`;
+      keepSelectedInView(false);
+    }
+
+    // ---- Fullscreen blocks ----
+    const SAIL = {pres:"Près",travers:"Travers",largue:"Largue",portant:"Portant"};
+    function pointOfSail(twa){
+      const a = Math.abs(twa); // already 0..180 from server
+      if(a<60)return "Près"; if(a<100)return "Travers";
+      if(a<150)return "Largue"; return "Portant";
+    }
+    // The sweep says which point of sail dominates; a pinned departure has
+    // only its legs, so the most frequent one among them.
+    function sailOf(r){
+      const k = r.summary && r.summary.predominant_sail_angle;
+      if(k) return SAIL[k] || k;
+      const n = {};
+      (r.legs || []).forEach(l=>{ if(l.twa != null){ const p = pointOfSail(l.twa); n[p] = (n[p] || 0) + 1; } });
+      const best = Object.keys(n).sort((a,b)=>n[b] - n[a])[0];
+      return best || "";
+    }
+
+    function alertsFull(){
+      const r = cur();
+      const list = r.warnings || [];
+      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
+      return `<h3 class="sec">${list.length} alerte${list.length > 1 ? "s" : ""}</h3>
+        <div class="alerts${lvlOf(r) >= 5 ? " red" : ""}" role="note">${list.map(w=>
+          `<div>${ICON.warn(16)}<span>${escapeHtml(w)}</span></div>`).join("")}</div>`;
+    }
+
+    function noticeFull(){
+      return `<div class="notice" role="note">${ICON.warn(16)}<span><strong>Tracé proposé par l'assistant, pas par OhMyWind.</strong>
+        Vérifiez caps, îles, hauts-fonds et détours sur la carte.</span></div>`;
+    }
+
+    // One row per leg; a row or its number on the map zooms on the leg.
+    // The current gets a column only where it matters (0,3 kn, as
+    // everywhere in OhMyWind): most Mediterranean legs never show it.
+    function legsFull(){
+      const legs = cur().legs;
+      if(!legs || !legs.length) return "";
+      const showCur = legs.some(l=>l.cur != null && l.cur >= 0.3);
+      const n = legs.length;
+      const rows = legs.map((l,k)=>{
+        const c = CX_COLORS[cxLevel(l.tws||0)];
+        const tws = l.tws != null ? Math.round(l.tws) : "?";
+        return `<button type="button" class="lrow" data-act="leg" data-k="${k}" aria-pressed="${legSel === k}"
+            aria-label="Tronçon ${k + 1}, ${tws} nœuds, voir sur la carte">
+          <span class="num" aria-hidden="true" style="background:${c}">${k + 1}</span>
+          <span>${fmtTime(l.end_time)}</span>
+          <span>${l.twa != null ? pointOfSail(l.twa) : "?"}</span>
+          <span class="ra">${tws}</span>
+          <span class="ra">${l.hs != null ? comma(l.hs, 1) : "?"}</span>
+          <span class="ra">${l.bs != null ? comma(l.bs, 1) : "?"}</span>
+          ${showCur ? `<span class="ra">${l.cur != null ? comma(l.cur, 1) : "?"}${l.cur != null && l.curTo != null
+            ? `<span class="curarr" style="transform:rotate(${l.curTo}deg)" aria-label="vers ${Math.round(l.curTo)}°">↑</span>` : ""}</span>` : ""}
+        </button>`;
+      }).join("");
+      return `<h3 class="sec">${n} tronçon${n > 1 ? "s" : ""} · touchez une ligne pour la voir sur la carte</h3>
+        ${showCur ? `<p class="sail" style="margin:0">Vent, vitesse et courant en kn, mer en m.</p>` : ""}
+        <div class="legs${showCur ? " cur" : ""}">
+          <div class="lhead" aria-hidden="true"><span></span><span>Fin</span><span>Allure</span>${showCur
+            ? `<span class="ra">Vent</span><span class="ra">Mer</span><span class="ra">Vit.</span><span class="ra">Cour.</span>`
+            : `<span class="ra">Vent kn</span><span class="ra">Mer m</span><span class="ra">Vit. kn</span>`}</div>
+          ${rows}
+        </div>`;
+    }
+
+    // Every departure, two lines each, a heading per day. With several
+    // routes, a table: a column per route, the duration and difficulty in
+    // each cell, the cell picks route and departure at once.
+    function departuresFull(){
+      if(KIND === "D") return matrixFull();
+      if(KIND !== "B" || runs().length < 2) return "";
+      let lastDay = null;
+      const rows = runs().map((r,i)=>{
+        const day = fmtDayLong(r.departure);
+        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
+        lastDay = day;
+        const env = envelope(r), plus = plusDays(r), on = i === sel;
+        const sail = sailOf(r);
+        return `${head}<button type="button" class="drow" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="dep" data-i="${i}" data-top="1" aria-label="${escapeHtml(ariaRun(r, ""))}">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="dtxt" aria-hidden="true"><b>${fmtTime(r.departure)} → ${fmtTime(r.arrival)}${plus ? " " + plus : ""}</b>
+            <small>${fmtDur(r.duration_h)}${sail ? " · " + escapeHtml(sail) : ""} · ${range(env.tws[0], env.tws[1], x=>String(Math.round(x)))} kn · ${range(env.hs[0], env.hs[1], x=>comma(x,1))} m</small></span>
+          <span class="lvl" aria-hidden="true" style="width:24px;height:24px;border-radius:12px;background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>
+        </button>`;
+      }).join("");
+      return `<h3 class="sec">Tous les départs</h3><div role="radiogroup" aria-label="Tous les départs">${rows}</div>`;
+    }
+
+    function matrixFull(){
+      const deps = [...new Set(ROUTES.flatMap(route=>route.runs.map(x=>x.departure)))].sort();
+      const cols = `52px repeat(${ROUTES.length}, minmax(0,1fr))`;
+      let lastDay = null;
+      const body = deps.map(d=>{
+        const day = fmtDayLong(d);
+        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
+        lastDay = day;
+        const cells = ROUTES.map((route,j)=>{
+          const i = route.runs.findIndex(x=>x.departure === d);
+          if(i < 0) return `<span></span>`;
+          const r = route.runs[i], on = j === selRoute && i === sel;
+          return `<button type="button" class="cell" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+              data-act="cell" data-j="${j}" data-i="${i}" data-top="1"
+              aria-label="${escapeHtml(ariaRun(r, `Route ${LETTERS[j]}, `))}">
+            <span>${fmtDur(r.duration_h)}</span><span class="lvl sm" style="background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span></button>`;
+        }).join("");
+        return `${head}<span class="mt">${fmtTime(d)}</span>${cells}`;
+      }).join("");
+      return `<h3 class="sec">Tous les départs, par route</h3>
+        <div class="mx" role="radiogroup" aria-label="Départs par route" style="grid-template-columns:${cols}">
+          <span></span>${ROUTES.map((route,j)=>`<span class="mh">${LETTERS[j]} · ${escapeHtml(route.label)}</span>`).join("")}
+          ${body}
+        </div>`;
+    }
+
+    function panelFull(){
+      const r = cur();
+      if(!r) return `${choiceBlock()}<p class="empty">Aucun départ à comparer pour ces dates.</p>`;
+      const sail = sailOf(r);
+      return `${KIND === "A" ? "" : `<div id="ow-choice">${choiceBlock()}</div>`}
+        <section class="sum" aria-live="polite">${summaryBlock()}${sail ? `<p class="sail">Allure dominante&nbsp;: ${escapeHtml(sail)}</p>` : ""}${compareBlock()}</section>
+        ${alertsFull()}
+        ${noticeFull()}
+        ${legsFull()}
+        ${departuresFull()}`;
+    }
+
+    function legBackLabel(){
+      return legSel == null ? "" : `Tronçon ${legSel + 1} · voir tout le tracé`;
+    }
+
+    function renderFull(){
+      const label = multiRoute() ? `Carte des ${ROUTES.length} routes proposées` : "Carte du tracé proposé";
+      root.innerHTML = `<div class="fs kind-${KIND}" aria-label="Plan de passage OhMyWind, détail">
+        <div class="fsmap">${typeof L !== "undefined" ? `<div class="map" id="ow-map" role="img" aria-label="${label}"></div>` : ""}
+          <button type="button" class="legback" data-act="legall" hidden></button></div>
+        <div class="fspanel" id="ow-panel">${panelFull()}</div>
+        <div class="fsbar"><button type="button" class="btn primary" data-act="open">Modifier dans OhMyWind${ICON.ext(14)}</button></div>
+      </div>`;
+      keepSelectedInView(false);
+    }
+
+    // After a pick: rewrite what depends on it, keep the map and its tiles,
+    // the strip's scroll position and the keyboard focus.
+    function update(toTop){
+      if(isFull()) return updateFull(toTop);
+      const card = root.querySelector(".card");
+      if(!card) return;
+      const focusAct = document.activeElement && document.activeElement.dataset
+        ? document.activeElement.dataset.act : null;
+      const strip = root.querySelector(".strip");
+      const left = strip ? strip.scrollLeft : 0;
+      const choice = document.getElementById("ow-choice");
+      if(choice) choice.innerHTML = choiceBlock();
+      const s2 = root.querySelector(".strip");
+      if(s2) s2.scrollLeft = left;
+      const sum = document.getElementById("ow-sum");
+      if(sum) sum.innerHTML = summaryBlock() + compareBlock();
+      const alert = document.getElementById("ow-alert");
+      if(alert) alert.innerHTML = alertBlock();
+      document.getElementById("ow-aside").textContent = aside();
+      const remind = document.getElementById("ow-remind");
+      if(remind) remind.querySelector("span").innerHTML = remindText();
+      card.classList.toggle("alerts-open", alertsOpen);
+      if(mapApi) mapApi.show();
+      if(focusAct === "dep" || focusAct === "route"){
+        const next = root.querySelector(`[data-act="${focusAct}"][aria-checked="true"]`);
+        if(next) next.focus({preventScroll:true});
+      } else if(focusAct === "alerts"){
+        const a = root.querySelector('[data-act="alerts"]');
+        if(a) a.focus({preventScroll:true});
+      }
+      keepSelectedInView(true);
+      fitHeight();
+    }
+
+    function updateFull(toTop){
+      const panel = document.getElementById("ow-panel");
+      if(!panel) return;
+      const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
+      const top = panel.scrollTop;
+      const strip = panel.querySelector(".strip");
+      const left = strip ? strip.scrollLeft : 0;
+      panel.innerHTML = panelFull();
+      const s2 = panel.querySelector(".strip");
+      if(s2) s2.scrollLeft = left;
+      panel.scrollTop = toTop ? 0 : top;
+      if(mapApi) mapApi.show();
+      const back = root.querySelector(".legback");
+      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
+      if(focus.act && !toTop){
+        const q = focus.act === "leg" ? `[data-act="leg"][data-k="${focus.k}"]`
+          : `[data-act="${focus.act}"][aria-checked="true"]`;
+        const next = panel.querySelector(q);
+        if(next) next.focus({preventScroll:true});
+      }
+      keepSelectedInView(true);
+    }
+
+    // Columns are 36 px at least: beyond what the width holds (nine at
+    // 390 px) the strip scrolls sideways, faded on the right until its end.
+    // Bring the chosen departure into view, without scrolling anything else.
+    function keepSelectedInView(smooth){
+      const strip = root.querySelector(".strip");
+      if(!strip) return;
+      strip.classList.toggle("scroll", strip.scrollWidth > strip.clientWidth + 1);
+      const col = strip.querySelector('[aria-checked="true"]');
+      const atEnd = ()=>strip.classList.toggle("at-end", strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2);
+      strip.onscroll = atEnd;
+      if(col){
+        const l = col.offsetLeft - strip.offsetLeft, w = col.offsetWidth;
+        if(l < strip.scrollLeft || l + w > strip.scrollLeft + strip.clientWidth)
+          strip.scrollTo({left: Math.max(0, l - (strip.clientWidth - w) / 2), behavior: smooth && !REDUCED ? "smooth" : "auto"});
+      }
+      atEnd();
+    }
+
+    // The host caps the height (undocumented): past the cap, the mini-map
+    // goes first (its reminder stays), then the strip shrinks.
+    function fitHeight(){
+      const card = root.querySelector(".card");
+      if(!card || isFull()) return;
+      card.classList.remove("nomap", "shortbars");
+      const max = maxHeight();
+      if(!max) return;
+      const tall = ()=>document.body.getBoundingClientRect().height > max;
+      if(tall()) card.classList.add("nomap");
+      if(tall()) card.classList.add("shortbars");
+      if(mapApi) mapApi.refit();
+    }
+
+    // A new width (rotation, the side panel resized) changes what the strip
+    // holds and how tall the view is. Height changes are the host following
+    // the view, nothing to redo.
+    let lastWidth = innerWidth;
+    addEventListener("resize", ()=>{
+      if(innerWidth === lastWidth) return;
+      lastWidth = innerWidth;
+      keepSelectedInView(false);
+      fitHeight();
+    });
+
+    // ---- Picks ----
+    // A new pick in fullscreen leaves the zoomed leg: back to the whole route.
+    function unzoom(had){ if(had != null && mapApi && mapApi.focusLeg) mapApi.focusLeg(null); }
+    function pickDeparture(i, toTop){
+      if(i === sel || !runs()[i]) return;
+      const had = legSel;
+      sel = i; alertsOpen = false; legSel = null;
+      update(toTop);
+      unzoom(had);
+    }
+    // Another route keeps the departure time when that route has it.
+    function pickRoute(j, toTop){
+      if(j === selRoute || !ROUTES[j]) return;
+      const dep = cur() && cur().departure;
+      selRoute = j;
+      const k = runs().findIndex(r=>r.departure === dep);
+      sel = k >= 0 ? k : Math.min(sel, Math.max(runs().length - 1, 0));
+      const had = legSel;
+      alertsOpen = false; legSel = null;
+      update(toTop);
+      unzoom(had);
+    }
+    // A table cell: its route and its departure at once.
+    function pickCell(j, i){
+      if(!ROUTES[j] || !ROUTES[j].runs[i] || (j === selRoute && i === sel)) return;
+      const had = legSel;
+      selRoute = j; sel = i; alertsOpen = false; legSel = null;
+      update(true);
+      unzoom(had);
+    }
+    // A leg in fullscreen: zoom on it, light its row; again, or "voir tout
+    // le tracé", back to the whole route.
+    function pickLeg(k){
+      legSel = legSel === k ? null : k;
+      if(mapApi && mapApi.focusLeg) mapApi.focusLeg(legSel);
+      root.querySelectorAll('[data-act="leg"]').forEach(b=>b.setAttribute("aria-pressed", String(Number(b.dataset.k) === legSel)));
+      const back = root.querySelector(".legback");
+      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
+    }
+
+    function openUrl(url){
+      // Sandboxed iframes silently drop window.open / target=_blank without
+      // `allow-popups`. The MCP Apps spec exposes a host-mediated open via
+      // app.openLink: works even inside a strict sandbox.
+      if(!url) return;
+      app.openLink({ url }).catch(err => {
+        console.error('[ohmywind] openLink failed', err);
+        try { window.open(url, '_blank', 'noopener'); } catch(e) {}
+      });
+    }
+
+    root.addEventListener("click", e=>{
+      const t = e.target.closest && e.target.closest("[data-act]");
+      if(!t) return;
+      const act = t.dataset.act;
+      if(act === "dep") pickDeparture(Number(t.dataset.i), !!t.dataset.top);
+      else if(act === "route") pickRoute(Number(t.dataset.j));
+      else if(act === "cell") pickCell(Number(t.dataset.j), Number(t.dataset.i));
+      else if(act === "leg") pickLeg(Number(t.dataset.k));
+      else if(act === "legall") pickLeg(legSel);
+      else if(act === "alerts"){ alertsOpen = !alertsOpen; update(); }
+      else if(act === "open"){ const r = cur(); openUrl((r && r.url) || SC && SC.openwind_url || WEB_PLAN); }
+      else if(act === "home") openUrl(WEB_PLAN);
+      else if(act === "full") openFullscreen();
+    });
+    // Radio groups: arrows move the choice, Home and End jump to the ends.
+    root.addEventListener("keydown", e=>{
+      const t = e.target;
+      if(t.dataset && t.dataset.act === "full" && (e.key === "Enter" || e.key === " ")){
+        e.preventDefault(); openFullscreen(); return;
+      }
+      if(!t.getAttribute || t.getAttribute("role") !== "radio") return;
+      const group = [...t.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
+      const k = group.indexOf(t);
+      let n = null;
+      if(e.key === "ArrowRight" || e.key === "ArrowDown") n = Math.min(k + 1, group.length - 1);
+      else if(e.key === "ArrowLeft" || e.key === "ArrowUp") n = Math.max(k - 1, 0);
+      else if(e.key === "Home") n = 0;
+      else if(e.key === "End") n = group.length - 1;
+      if(n == null || n === k) return;
+      e.preventDefault();
+      group[n].click();
+    });
+
+    // Asked from inside the click, as the host wants a user gesture. A
+    // host that declines answers with the mode it keeps: nothing changes.
+    function openFullscreen(){
+      if(!canFullscreen()) return;
+      app.requestDisplayMode({ mode: "fullscreen" })
+        .then(r=>{ if(r && r.mode) setMode(r.mode); })
+        .catch(e=>console.error('[ohmywind] fullscreen refused', e));
+    }
+
+    // Draw the view for a display mode, keeping every pick. The host's bar
+    // closes the fullscreen; the choice made there stays in the chat.
+    function setMode(m){
+      if(!m || m === mode) return;
+      mode = m;
+      legSel = null;
+      if(SC && ROUTES.length) renderView();
+    }
+
+    // ---- Route map ----
+    // Draws the polylines the model sent, so the user sees what the figures
+    // were computed along and can catch a leg drawn wrong. Leaflet and the
+    // tiles come from the two origins the resource's CSP declares: if the
+    // host drops Leaflet the plan renders without a map, if it drops only
+    // the tiles the route is drawn on a plain sea background. In the chat
+    // the map is inert: no drag, no zoom, no buttons, no pointer events.
+    // In fullscreen it is live: one finger drags, two pinch, each leg has
+    // its number, and a leg can be zoomed on.
+    let map = null, mapObserver = null, mapApi = null;
 
     function teardownMap(){
       if(mapObserver){ mapObserver.disconnect(); mapObserver = null; }
@@ -874,163 +1428,166 @@ _PLAN_WIDGET_HTML = """<!doctype html>
       mapApi = null;
     }
 
-    function buildMap(pts, run, others){
-      const el = document.getElementById('ow-map');
-      if(!el || !pts || !run) return;
-      others = (others || []).filter(o=>o.pts);
-      const css = getComputedStyle(document.documentElement);
-      const casing = css.getPropertyValue('--casing').trim();
-      const ink = css.getPropertyValue('--fg0').trim();
-      const accent = css.getPropertyValue('--accent').trim();
-      // Frame every route compared, so switching variant keeps the view.
-      const bounds = L.latLngBounds(pts.concat(...others.map(o=>o.pts)));
-      // No wheel zoom and, on touch screens, no one-finger drag: inside a
-      // chat both belong to scrolling the conversation. Buttons, double-tap
-      // and pinch still zoom.
-      map = L.map(el, {scrollWheelZoom:false, dragging:!L.Browser.mobile, zoomSnap:.25,
-        maxZoom:16, maxBounds:bounds.pad(1), fadeAnimation:!REDUCED, zoomAnimation:!REDUCED});
+    function buildMap(el, live){
+      const all = ROUTES.filter(route=>route.pts);
+      if(!el || !all.length) return;
+      const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      // Frame every route compared, so switching route keeps the view.
+      const bounds = L.latLngBounds([].concat(...all.map(route=>route.pts)));
+      // Room for the departure and arrival labels: the computer layout's
+      // map, not the phone's strip of map.
+      const wide = () => el.clientWidth >= 280 && el.clientHeight >= 180;
+      map = L.map(el, live
+        ? {zoomControl:false, zoomSnap:.25, maxZoom:16, maxBounds:bounds.pad(1),
+           fadeAnimation:!REDUCED, zoomAnimation:!REDUCED}
+        : {zoomControl:false, dragging:false, touchZoom:false, doubleClickZoom:false,
+           scrollWheelZoom:false, boxZoom:false, keyboard:false, inertia:false, zoomSnap:.25,
+           maxZoom:16, fadeAnimation:!REDUCED, zoomAnimation:false});
       map.attributionControl.setPrefix(false);
       L.tileLayer(TILE_URL, {maxZoom:16,
         attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+      let ends = [], segs = [];
 
-      // "Vue d'ensemble" shows once the user zooms or pans off the whole
-      // route, and puts it back.
-      let fitting = false, moved = false;
-      function fit(){
+      function fit(animate){
         if(!el.clientWidth) return;
-        fitting = true;
-        map.fitBounds(bounds, {padding:[28,28], animate:false});
-        fitting = false;
+        const p = wide() ? 28 : 12;
+        map.fitBounds(bounds, {padding:[p, p], animate:!!animate && !REDUCED});
       }
-      const Recenter = L.Control.extend({onAdd(){
-        const b = L.DomUtil.create('button', 'recenter');
-        b.type = 'button'; b.textContent = "Vue d'ensemble"; b.hidden = true;
-        L.DomEvent.disableClickPropagation(b);
-        L.DomEvent.on(b, 'click', ()=>{ moved = false; b.hidden = true; fit(); });
-        return b;
-      }});
-      const recenter = new Recenter({position:'topright'}).addTo(map).getContainer();
-      map.on('zoomstart dragstart', ()=>{ if(!fitting){ moved = true; recenter.hidden = false; } });
+      const chip = (latlng, text, on) => L.marker(latlng, {keyboard:false, interactive:false,
+        icon:L.divIcon({className:'ow-icon', iconSize:[18,18], iconAnchor:[9,9],
+          html:`<div class="mchip${on ? " on" : ""}">${text}</div>`})});
 
-      // One leg per detail row, same colour and number. Without legs (a host
-      // that dropped _meta), one neutral trace.
-      const legColor = (r, i) => r.legs && r.legs[i] ? CX_COLORS[cxLevel(r.legs[i].tws||0)] : accent;
-      const segs = (run.legs || []).map((l,i)=>{
-        const c = legColor(run, i);
-        const halo = L.polyline(l.ll, {color:casing, weight:8, opacity:.95, lineCap:'round'}).addTo(map);
-        const line = L.polyline(l.ll, {color:c, weight:4.5, lineCap:'round'}).addTo(map);
-        const mid = [(l.ll[0][0]+l.ll[1][0])/2, (l.ll[0][1]+l.ll[1][1])/2];
-        const bubble = L.marker(mid, {keyboard:false, icon:L.divIcon({className:'ow-icon',
-          iconSize:[20,20], iconAnchor:[10,10],
-          html:`<div class="segnum" style="background:${c}">${i+1}</div>`})}).addTo(map);
-        return {ll:l.ll, halo, line, bubble};
-      });
-      if(!segs.length){
-        L.polyline(pts, {color:casing, weight:8, opacity:.95, lineCap:'round', lineJoin:'round'}).addTo(map);
-        L.polyline(pts, {color:accent, weight:4.5, lineCap:'round', lineJoin:'round'}).addTo(map);
+      // Redraw the routes for the current pick: the chosen one coloured by
+      // the wind of each leg (one colour without legs), the others as grey
+      // dashes, each named by its letter when there are several.
+      function show(){
+        layer.clearLayers();
+        const casing = tok('--ow-casing'), accent = tok('--c-accent'), ink = tok('--ow-ink');
+        const run = cur();
+        ROUTES.forEach((route,k)=>{
+          if(k === selRoute || !route.pts) return;
+          L.polyline(route.pts, {color:ink, weight:2.5, opacity:.8, dashArray:'5 5', interactive:false}).addTo(layer);
+        });
+        const route = ROUTES[selRoute];
+        if(route && route.pts){
+          const legs = run && run.legs;
+          segs = [];
+          if(legs && legs.length){
+            const halos = legs.map(l=>L.polyline(l.ll, {color:casing, weight:7, opacity:.95, lineCap:'round', interactive:false}).addTo(layer));
+            segs = legs.map((l,i)=>({ll:l.ll, halo:halos[i],
+              line:L.polyline(l.ll, {color:CX_COLORS[cxLevel(l.tws||0)], weight:4, lineCap:'round', interactive:live}).addTo(layer)}));
+          } else {
+            L.polyline(route.pts, {color:casing, weight:7, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
+            L.polyline(route.pts, {color:accent, weight:4, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
+          }
+        }
+        // Fullscreen: the waypoints as sent, and a number per leg, the
+        // same as its row in the table.
+        if(live && route && route.pts) route.pts.slice(1, -1).forEach(p=>
+          L.circleMarker(p, {radius:3.5, color:ink, weight:1.5, fillColor:'#ffffff', fillOpacity:1, interactive:false}).addTo(layer));
+        if(live) segs.forEach((s,i)=>{
+          const c = CX_COLORS[cxLevel((run.legs[i] && run.legs[i].tws) || 0)];
+          const mid = [(s.ll[0][0]+s.ll[1][0])/2, (s.ll[0][1]+s.ll[1][1])/2];
+          s.bubble = L.marker(mid, {keyboard:false, icon:L.divIcon({className:'ow-icon', iconSize:[20,20],
+            iconAnchor:[10,10], html:`<div class="mapnum" style="background:${c}">${i+1}</div>`})}).addTo(layer);
+          [s.line, s.bubble].forEach(l=>l.on('click', ()=>pickLeg(i)));
+        });
+        if(multiRoute()) ROUTES.forEach((route,k)=>{
+          if(!route.pts) return;
+          chip(route.pts[Math.floor((route.pts.length - 1) / 2)], LETTERS[k], k === selRoute).addTo(layer);
+        });
+        if(route && route.pts){
+          const a = route.pts[0], b = route.pts[route.pts.length - 1];
+          ends = [
+            L.circleMarker(a, {radius:5, color:accent, weight:3, fillColor:'#ffffff', fillOpacity:1, interactive:false}),
+            L.circleMarker(b, {radius:5, color:'#ffffff', weight:2, fillColor:accent, fillOpacity:1, interactive:false}),
+          ];
+          ends.forEach(m=>m.addTo(layer));
+          if(wide() && run){
+            const plus = plusDays(run);
+            ends[0].bindTooltip(`Dép. ${fmtTime(run.departure)}`, {permanent:true, direction:'right', offset:[8,0], className:'ow-tip'});
+            ends[1].bindTooltip(`Arr. ${fmtTime(run.arrival)}${plus ? " " + plus : ""}`, {permanent:true, direction:'right', offset:[8,0], className:'ow-tip'});
+            placeLabels();
+          }
+        }
+        if(live){ highlight(legSel); declutter(); }
       }
-      // The routes not chosen: grey dashes, named at their middle vertex.
-      others.forEach(o=>{
-        L.polyline(o.pts, {color:ink, weight:2.5, opacity:.55, dashArray:'6 6',
-          interactive:false}).addTo(map);
-        const mid = o.pts[Math.floor((o.pts.length - 1) / 2)];
-        L.tooltip({permanent:true, direction:'top', className:'ow-tip', offset:[0,-4]})
-          .setLatLng(mid).setContent(escapeHtml(o.label)).addTo(map);
-      });
 
       // Short legs crowd their numbers together at the overview zoom: show a
       // number only when it clears the last one shown. Zooming in brings the
-      // others back, and so does hovering their row.
+      // others back.
       function declutter(){
         let last = null;
-        segs.forEach(s=>{
-          const node = s.bubble.getElement();
+        segs.forEach((s,i)=>{
+          const node = s.bubble && s.bubble.getElement();
           if(!node) return;
           const pt = map.latLngToContainerPoint(s.bubble.getLatLng());
-          const show = !last || pt.distanceTo(last) >= 24;
+          const show = i === legSel || !last || pt.distanceTo(last) >= 24;
           node.style.visibility = show ? '' : 'hidden';
           if(show) last = pt;
         });
       }
-      map.on('zoomend', declutter);
-
-      // The waypoints as sent; departure and arrival filled and labelled.
-      const ends = [];
-      const dots = pts.map((p,i)=>{
-        const end = i === 0 || i === pts.length-1;
-        const m = L.circleMarker(p, {radius:end?6:4, color:end?casing:ink, weight:2,
-          fillColor:end?ink:'#ffffff', fillOpacity:1, interactive:false}).addTo(map);
-        if(end){
-          m.bindTooltip(i === 0 ? "Départ" : "Arrivée", {permanent:true,
-            direction:i === 0 ? 'right' : 'bottom', offset:i === 0 ? [8,0] : [0,8], className:'ow-tip'});
-          ends.push(m);
-        }
-        return m;
-      });
-
-      // Colour the legs and label the ends for one departure: the selected
-      // one, or the one under the pointer in the list.
-      function paint(r){
-        segs.forEach((s,i)=>{
-          const c = legColor(r, i);
-          s.line.setStyle({color:c});
-          const b = s.bubble.getElement() && s.bubble.getElement().querySelector('.segnum');
-          if(b) b.style.background = c;
-        });
-        const shift = dayShift(r.departure, r.arrival);
-        ends[0].setTooltipContent("Départ " + fmtTime(r.departure));
-        ends[1].setTooltipContent("Arrivée " + fmtTime(r.arrival) + (shift > 0 ? ` +${shift}` : ""));
-      }
+      // One leg lit, the others faded; none: all as drawn.
       function highlight(i){
         segs.forEach((s,j)=>{
           const on = i == null || i === j;
-          s.line.setStyle({opacity:on ? 1 : .3, weight:i === j ? 7 : 4.5});
-          s.halo.setStyle({opacity:on ? .95 : .3, weight:i === j ? 11 : 8});
-          const b = s.bubble.getElement() && s.bubble.getElement().querySelector('.segnum');
+          s.line.setStyle({opacity:on ? 1 : .3, weight:i === j ? 7 : 4});
+          s.halo.setStyle({opacity:on ? .95 : .3, weight:i === j ? 11 : 7});
+          const b = s.bubble && s.bubble.getElement() && s.bubble.getElement().querySelector('.mapnum');
           if(b){ b.classList.toggle('dim', !on); b.classList.toggle('hl', i === j); }
           if(i === j){ s.halo.bringToFront(); s.line.bringToFront(); }
-          s.bubble.setZIndexOffset(i === j ? 1000 : 0);
+          if(s.bubble) s.bubble.setZIndexOffset(i === j ? 1000 : 0);
         });
-        // The lit leg was raised above everything: put the waypoints back on top.
-        dots.forEach(d=>d.bringToFront());
-        declutter();
-        const lit = i != null && segs[i] && segs[i].bubble.getElement();
-        if(lit) lit.style.visibility = '';
-        document.querySelectorAll('#root tr.leg').forEach((r,j)=>r.classList.toggle('is-hl', i === j));
+        ends.forEach(m=>m.bringToFront());
       }
-      function zoomTo(i){
-        if(!segs[i]) return;
+      function focusLeg(i){
+        highlight(i);
+        if(i == null || !segs[i]){ fit(true); return; }
         map.flyToBounds(L.latLngBounds(segs[i].ll), {padding:[48,48], maxZoom:13,
           animate:!REDUCED, duration:.6});
       }
-      segs.forEach((s,i)=>{
-        [s.line, s.bubble].forEach(l=>{
-          l.on('mouseover', ()=>highlight(i));
-          l.on('mouseout', ()=>highlight(null));
-          l.on('click', ()=>highlight(i));
+
+      // The two labels stay inside the frame: each one points to the side of
+      // the map with more room, then slides back in if it still overflows.
+      function placeLabels(){
+        const size = map.getSize();
+        if(!size.x) return;
+        const frame = el.getBoundingClientRect();
+        const view = map.getBounds();
+        ends.forEach(m=>{
+          const tip = m.getTooltip();
+          if(!tip) return;
+          // An end out of view (zoomed on a leg) keeps no label at the edge.
+          const out = !view.contains(m.getLatLng());
+          if(tip.getElement()) tip.getElement().style.visibility = out ? 'hidden' : '';
+          if(out) return;
+          const right = map.latLngToContainerPoint(m.getLatLng()).x < size.x / 2;
+          tip.options.direction = right ? 'right' : 'left';
+          tip.options.offset = L.point(right ? 8 : -8, 0);
+          tip.update();
+          const node = tip.getElement();
+          if(!node) return;
+          const box = node.getBoundingClientRect(), pad = 4;
+          const dx = Math.max(0, frame.left + pad - box.left) - Math.max(0, box.right - frame.right + pad);
+          const dy = Math.max(0, frame.top + pad - box.top) - Math.max(0, box.bottom - frame.bottom + pad);
+          if(dx || dy){ tip.options.offset = tip.options.offset.add([dx, dy]); tip.update(); }
         });
-      });
+      }
 
       fit();
-      paint(run);
-      declutter();
-      // Hosts size the iframe after the first paint: refit until the user
-      // takes over the view.
+      show();
+      // Hosts size the iframe after the first paint, and the layout moves
+      // the map between widths: refit on every size change.
       mapObserver = new ResizeObserver(()=>{
-        if(!map) return;
+        if(!map || !el.clientWidth) return;
         map.invalidateSize();
-        if(!moved) fit();
-        declutter();
+        if(live && legSel != null && segs[legSel]) map.fitBounds(L.latLngBounds(segs[legSel].ll), {padding:[48,48], maxZoom:13});
+        else fit();
+        show();
       });
+      if(live) map.on('zoomend moveend', ()=>{ declutter(); placeLabels(); });
       mapObserver.observe(el);
-
-      // The wheel scrolls the conversation, not the map: say how to zoom.
-      const hint = el.querySelector('.wheelhint');
-      let hintTimer = null;
-      el.addEventListener('wheel', ()=>{
-        hint.classList.add('on'); clearTimeout(hintTimer);
-        hintTimer = setTimeout(()=>hint.classList.remove('on'), 1300);
-      }, {passive:true});
       // Leaflet stops click propagation on its controls, so catch the
       // attribution link on the way down and open it through the host.
       el.addEventListener('click', e=>{
@@ -1038,170 +1595,141 @@ _PLAN_WIDGET_HTML = """<!doctype html>
         if(a){ e.preventDefault(); openUrl(a.href); }
       }, true);
 
-      mapApi = {paint, highlight, zoomTo, hasLegs: segs.length > 0};
+      mapApi = {show, focusLeg, refit: ()=>{ map.invalidateSize(); fit(); }};
     }
 
-    // Hold the latest result so the handlers can resolve a row back to its
-    // departure.
-    let lastSc = null, lastRoutes = [], lastRuns = [], sel = 0, selRoute = 0;
-    const app = new App({ name: "OhMyWind Plan", version: "1.0.0" });
-
-    function openUrl(url){
-      // Sandboxed iframes silently drop window.open / target=_blank without
-      // `allow-popups`. The MCP Apps spec exposes a host-mediated open via
-      // app.openLink — works even inside a strict sandbox.
-      if(!url) return;
-      app.openLink({ url }).catch(err => {
-        console.error('[ohmywind] openLink failed', err);
-        // Last-resort: attempt window.open just in case (will silently fail
-        // in a sandbox without allow-popups).
-        try { window.open(url, '_blank', 'noopener'); } catch(e) {}
-      });
+    // ---- Results ----
+    // The text the tool sent back, without the prefix the MCP server puts in
+    // front of an exception's message.
+    function toolText(result){
+      const blocks = (result && Array.isArray(result.content)) ? result.content : [];
+      return blocks.filter(b=>b && b.type === "text" && b.text).map(b=>b.text).join(" ")
+        .replace(/^Error executing tool [A-Za-z_]+: /, "").trim();
     }
 
-    // Selecting a departure keeps the map and its zoom, repaints the legs,
-    // and swaps the summary, the detail and the link.
-    function mapOthers(){
-      return lastRoutes.filter((_,k)=>k !== selRoute).map(route=>({pts: route.pts, label: route.label}));
-    }
-
-    function select(i, rj){
-      const root = document.getElementById('root');
-      // Another variant: its own geometry, so the map is rebuilt; the frame
-      // covers every route, so the view does not jump.
-      if(rj != null && rj !== selRoute){
-        selRoute = rj;
-        lastRuns = lastRoutes[rj].runs;
-        sel = i;
-        teardownMap();
-        try { buildMap(lastRoutes[rj].pts, lastRuns[i], mapOthers()); }
-        catch(e) { console.error('[ohmywind] route map failed', e); teardownMap(); }
-        const cap = document.getElementById('ow-mapcap');
-        if(cap && lastRuns[i] && lastRoutes[rj].pts)
-          cap.textContent = `${lastRoutes[rj].pts.length} points · ${lastRuns[i].distance_nm.toFixed(1)} nm`;
+    // The plan: structuredContent, or, from a host that forwards only the
+    // text block, the same JSON read back from it (the tool writes one as the
+    // other, see _tool_result).
+    function planOf(result){
+      if(!result || result.isError) return null;
+      let sc = result.structuredContent;
+      if(!sc){
+        try { sc = JSON.parse(toolText(result)); } catch(e) { sc = null; }
       }
-      const r = lastRuns[i];
-      if(!r) return;
-      sel = i;
-      const variants = lastRoutes.length > 1;
-      root.querySelectorAll('tr.dep').forEach((row,j)=>row.setAttribute('aria-selected', String(j === i)));
-      root.querySelectorAll('button.cell').forEach(b=>b.setAttribute('aria-pressed',
-        String(Number(b.dataset.r) === selRoute && Number(b.dataset.i) === i)));
-      document.getElementById('ow-chosen').innerHTML =
-        chosenBlock(r, true, variants ? lastRoutes[selRoute].label : null);
-      document.getElementById('ow-detail').innerHTML = detailBlock(r, true);
-      document.getElementById('ow-cta').setAttribute('href', r.url || "__WEB_BASE__/plan");
-      if(mapApi) mapApi.paint(r);
-      wireDetail();
+      if(!sc || typeof sc !== "object") return null;
+      return (sc.mode === "multi_window" || sc.passage) ? sc : null;
     }
 
-    function wireDetail(){
-      const root = document.getElementById('root');
-      const details = root.querySelector('details.detail');
-      if(details) details.addEventListener('toggle', ()=>{ detailOpen = details.open; });
-      const live = !!(mapApi && mapApi.hasLegs);
-      root.classList.toggle('has-map', live);
-      if(!live) return;
-      // Row and leg point at each other: hover either to light both, click a
-      // row to zoom on its leg.
-      root.querySelectorAll('tr.leg').forEach((row,i)=>{
-        row.tabIndex = 0;
-        row.addEventListener('mouseenter', ()=>mapApi.highlight(i));
-        row.addEventListener('mouseleave', ()=>mapApi.highlight(null));
-        row.addEventListener('focus', ()=>mapApi.highlight(i));
-        row.addEventListener('blur', ()=>mapApi.highlight(null));
-        row.addEventListener('click', ()=>mapApi.zoomTo(i));
-        row.addEventListener('keydown', e=>{
-          if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); mapApi.zoomTo(i); }
-        });
-      });
-    }
-
-    function wireClicks(){
-      const root = document.getElementById('root');
-      // Departures list: click or Enter selects, arrows move through it, and
-      // hovering a departure previews its colours on the map.
-      const rows = [...root.querySelectorAll('tr.dep')];
-      rows.forEach((tr,i)=>{
-        tr.addEventListener('click', ()=>select(i));
-        tr.addEventListener('keydown', e=>{
-          if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); select(i); }
-          else if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
-            e.preventDefault();
-            const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
-            if(next && !next.hidden){ next.focus(); select(Number(next.dataset.i)); }
-          }
-        });
-        tr.addEventListener('mouseenter', ()=>{ if(mapApi) mapApi.paint(lastRuns[i]); });
-        tr.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
-      });
-      // Variant cells: a click picks the route and the departure; hovering a
-      // cell of the route on the map previews that departure's colours.
-      root.querySelectorAll('button.cell').forEach(b=>{
-        const rj = Number(b.dataset.r), i = Number(b.dataset.i);
-        b.addEventListener('click', ()=>select(i, rj));
-        b.addEventListener('mouseenter', ()=>{ if(mapApi && rj === selRoute) mapApi.paint(lastRuns[i]); });
-        b.addEventListener('mouseleave', ()=>{ if(mapApi) mapApi.paint(lastRuns[sel]); });
-      });
-      const more = root.querySelector('#ow-more');
-      if(more) more.addEventListener('click', ()=>{
-        listExpanded = true;
-        root.querySelectorAll('tr.dep, tr.mrow').forEach(tr=>{ tr.hidden = false; });
-        more.remove();
-      });
-      // The link reads its href on click: select() rewrites it.
-      root.querySelectorAll('a.cta, a[data-openlink]').forEach(a=>{
-        a.addEventListener('click', e=>{
-          e.preventDefault();
-          openUrl(a.getAttribute('href'));
-        });
-      });
+    // The tool failed, was cancelled, or the host sent nothing to draw: say
+    // so, and leave the way to the app. The message comes from the tool,
+    // written for the model: two lines at most, the rest in its title.
+    function renderFailure(lead, message){
+      teardownMap();
+      ROUTES = [];
+      root.innerHTML = `<div class="failed" role="status">
+          <h2>Plan indisponible</h2>
+          <p>${escapeHtml(lead)}</p>
+          ${message ? `<p class="errmsg" lang="en" title="${escapeHtml(message)}">${escapeHtml(message)}</p>` : ""}
+          <button type="button" class="btn primary" data-act="home">Ouvrir OhMyWind${ICON.ext(14)}</button>
+        </div>`;
     }
 
     function render(result){
-      const sc = result && result.structuredContent;
-      if(!sc) return;
-      lastSc = sc;
-      const root = document.getElementById('root');
-      teardownMap();
-      root.classList.remove('has-map');
+      const sc = planOf(result);
+      if(!sc){
+        renderFailure("Le calcul n'a pas abouti. L'assistant peut réessayer en corrigeant sa demande.",
+          toolText(result));
+        return;
+      }
+      SC = sc;
       try {
+        ROUTES = routesOf(sc, result._meta);
         const multi = sc.mode === "multi_window";
-        if(!multi && !sc.passage) return;
-        lastRoutes = routesOf(sc, result._meta);
-        selRoute = 0;
-        lastRuns = lastRoutes[0].runs;
-        sel = 0;
-        listExpanded = false;
-        root.innerHTML = lastRoutes.length > 1 ? renderVariants(sc, lastRoutes)
-          : multi ? renderCompare(sc, lastRuns, sel) : renderSingle(sc, lastRuns[0]);
-        wireClicks();
+        KIND = ROUTES.length > 1 ? (multi ? "D" : "C") : (multi ? "B" : "A");
+        sel = 0; selRoute = 0; alertsOpen = false; legSel = null;
+        mode = host().displayMode === "fullscreen" ? "fullscreen" : "inline";
       } catch(e) {
         console.error('[ohmywind] render failed', e);
-        lastRuns = [];
-        lastRoutes = [];
-        const url = (sc.openwind_url || (sc.windows && sc.windows[0] && sc.windows[0].openwind_url) || "__WEB_BASE__/plan");
-        root.innerHTML = `<div class="placeholder">
-          Impossible d'afficher le plan ici.
-          <br><a class="cta" href="${escapeHtml(url)}" rel="noopener">Ouvrir sur __WEB_HOST__ →</a>
-        </div>`;
-        wireClicks();
+        renderBroken();
+        return;
+      }
+      renderView();
+    }
+
+    function renderBroken(){
+      teardownMap();
+      ROUTES = [];
+      document.documentElement.classList.remove("full");
+      root.innerHTML = `<div class="failed" role="status">
+        <h2>Plan de passage</h2>
+        <p>Impossible d'afficher le plan ici.</p>
+        <button type="button" class="btn primary" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>
+      </div>`;
+    }
+
+    // The same picks, drawn for the mode the host shows the view in.
+    function renderView(){
+      teardownMap();
+      document.documentElement.classList.toggle("full", isFull());
+      try {
+        if(isFull()) renderFull(); else renderInline();
+      } catch(e) {
+        console.error('[ohmywind] render failed', e);
+        renderBroken();
         return;
       }
       // The map sits on top of a plan that stands without it: if it fails,
-      // drop it and keep the rest.
-      try { buildMap(lastRoutes[selRoute] && lastRoutes[selRoute].pts, lastRuns[sel], mapOthers()); }
+      // drop it and keep the rest, the reminder included.
+      try { if(typeof L !== "undefined") buildMap(document.getElementById('ow-map'), isFull()); }
       catch(e) {
         console.error('[ohmywind] route map failed', e);
         teardownMap();
-        const wrap = root.querySelector('.mapwrap');
-        if(wrap) wrap.remove();
+        const slot = root.querySelector('.mapslot, .fsmap');
+        if(slot) slot.innerHTML = "";
       }
-      wireDetail();
+      fitHeight();
     }
 
+    // ---- Host ----
+    function applyContext(ctx){
+      if(!ctx) return;
+      if(ctx.theme) applyDocumentTheme(ctx.theme);
+      if(ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+      // The phone's notch and home bar, for the fullscreen's edges.
+      const sa = ctx.safeAreaInsets;
+      if(sa) ["top","right","bottom","left"].forEach(k=>
+        document.documentElement.style.setProperty(`--sa-${k[0]}`, `${Number(sa[k]) || 0}px`));
+    }
+
+    // While the tool runs, the waiting frame takes about the height the
+    // result will, so the conversation does not jump when it lands.
+    app.ontoolinput = p=>{
+      const a = (p && p.arguments) || {};
+      const multi = !!a.latest_departure, alt = Array.isArray(a.alternatives) && a.alternatives.length > 0;
+      const h = alt ? (multi ? 660 : 560) : (multi ? 580 : 520);
+      const w = root.querySelector(".wait");
+      if(w) w.style.setProperty("--reserve", `${h - 32}px`);
+    };
     app.ontoolresult = render;
-    try { await app.connect(); }
+    // A call that never completes (cancelled by the user, or a protocol
+    // error the host turns into a cancellation) sends this instead.
+    app.ontoolcancelled = ()=>{
+      if(!SC) renderFailure("Le calcul a été interrompu avant d'aboutir. L'assistant peut le relancer.", "");
+    };
+    app.onhostcontextchanged = ctx=>{
+      applyContext(ctx);
+      if(!SC || !ROUTES.length) return;
+      if(ctx.displayMode && ctx.displayMode !== mode) setMode(ctx.displayMode);
+      else if(ctx.availableDisplayModes && !isFull()) renderView();
+      else {
+        if(ctx.containerDimensions) fitHeight();
+        if((ctx.theme || ctx.styles) && mapApi) mapApi.show();
+      }
+    };
+    try {
+      await app.connect();
+      applyContext(app.getHostContext());
+    }
     catch (e) { console.error('[ohmywind] MCP App connect failed', e); }
   </script>
 </body>
@@ -2398,7 +2926,11 @@ def build_server(
                     # Claude.ai 2026-05 doesn't honour `frameDomains` anyway,
                     # see comment on `_PLAN_WIDGET_HTML`.
                     "resourceDomains": PLAN_UI_RESOURCE_DOMAINS,
-                }
+                },
+                # The view draws no frame of its own and leaves its page
+                # transparent: the host frames it (Claude on a phone always
+                # does, on the web only when asked). To confirm on device.
+                "prefersBorder": True,
             }
         },
     )
@@ -2407,8 +2939,9 @@ def build_server(
 
         Receives the tool's ``structuredContent`` over postMessage (per the
         MCP Apps spec — the host pushes results to the iframe via a
-        JSON-RPC dialect on the postMessage channel) and renders the figures,
-        a map of the route from ``waypoints``, and the per-leg table. The map
+        JSON-RPC dialect on the postMessage channel) and renders, in one
+        skeleton, the choice of departure or route, the summary of the one
+        chosen, its alerts and a map of the route from ``waypoints``. The map
         is optional: without Leaflet or tiles, the rest still renders.
         """
         # Substituted at serve time: the widget's fallback CTA has to name the

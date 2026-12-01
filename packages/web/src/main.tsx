@@ -12,6 +12,7 @@ import { initI18n } from "./i18n";
 import { startNativeShell } from "./native";
 import { startLastViewTracking } from "./offline/lastView";
 import { InstallInvite } from "./install/InstallInvite";
+import { markMobilePlatform } from "./install/platform";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { startVisibleViewport } from "./viewport/visibleViewport";
 import { startViewportDiagnostic } from "./viewport/viewportDiagnostic";
@@ -19,6 +20,10 @@ import { startViewportDiagnostic } from "./viewport/viewportDiagnostic";
 // Before the first render, so the tokens the maps read from the DOM are
 // already those of the reader's theme. See applyInitialTheme.
 applyInitialTheme();
+
+// Android or iOS, written on the root element for the rules of the style
+// sheet that differ between the two. See install/platform.
+markMobilePlatform();
 
 // The part of the screen the on-screen keyboard leaves visible, for the
 // dialogs and lists that must stay above it. See viewport/visibleViewport.

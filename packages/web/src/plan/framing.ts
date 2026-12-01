@@ -21,3 +21,32 @@ export function framesOnResults<Repair extends object>(
 ): boolean {
   return requested || (repair !== null && repair !== knownRepair);
 }
+
+/** Least height of the frame left for a route between the bar at the top of
+    the map and what covers its bottom: on a short map the bottom cover gives
+    way before the route shrinks under it. */
+const MIN_ROUTE_FRAME_PX = 96;
+
+/**
+ * Bottom padding of a route's frame, in px.
+ *
+ * `basePx` is the padding of a bare map. On a phone the plan's pills
+ * (« Comparer », « Nouvel itinéraire ») float over the bottom of the map:
+ * `bottomCoverPx` is the height they hide, counted from the bottom edge, and
+ * `markerRoomPx` what a waypoint needs under its centre to stay whole above
+ * them (its disc and its sounding). The cover is kept clear as far as the map
+ * leaves the route a frame of `MIN_ROUTE_FRAME_PX`; on a shorter map the
+ * padding gives back what the frame lacks, down to the bare padding.
+ */
+export function routeBottomPadding(
+  mapHeightPx: number,
+  topPaddingPx: number,
+  basePx: number,
+  bottomCoverPx: number,
+  markerRoomPx: number,
+): number {
+  if (bottomCoverPx <= 0) return basePx;
+  const clear = bottomCoverPx + markerRoomPx;
+  const room = mapHeightPx - topPaddingPx - MIN_ROUTE_FRAME_PX;
+  return Math.max(basePx, Math.min(clear, room));
+}

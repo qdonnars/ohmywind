@@ -194,7 +194,7 @@
 
   /* ---- Les quatre promesses ----------------------------------------- */
   .features {
-    margin-top: 3.6mm;
+    margin-top: 3mm;
     flex: none;
   }
   /* Deux réserves à droite, l'une sous l'autre : la tablette, puis le
@@ -206,7 +206,7 @@
     display: flex;
     gap: 3mm;
     align-items: flex-start;
-    margin-bottom: 3.4mm;
+    margin-bottom: 2.8mm;
     break-inside: avoid;
   }
   .feature:last-child { margin-bottom: 0; }
@@ -235,23 +235,37 @@
   }
   .feature p b { color: var(--ink); font-weight: 600; }
 
-  /* ---- L'appel : le site, l'app Android, l'iPhone --------------------- */
+  /* ---- L'appel : le site à gauche, les deux boutiques à droite, chacune
+     avec son QR et son badge dessous (l'App Store en premier, comme le
+     demandent les règles d'usage d'Apple). ------------------------------ */
   .cta {
     flex: none;
-    margin-top: 2.6mm;
-    padding: 3mm 3.6mm;
+    margin-top: 1.8mm;
+    padding: 2.2mm 3.6mm;
     border-radius: 3.5mm;
     background: var(--paper-2);
     border: 0.3mm solid var(--line);
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4mm;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 3mm;
   }
   .cta .col {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 2.6mm;
   }
+  /* 2,5 mm entre les deux boutiques : le quart de la hauteur des badges,
+     leur zone de dégagement à tous les deux. */
+  .cta .stores { gap: 2.5mm; align-items: flex-start; }
+  .store {
+    margin: 0;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .store .qr { width: 16mm; height: 16mm; padding: 1.1mm; }
   .qr {
     flex: none;
     width: 22mm;
@@ -289,16 +303,26 @@
     color: var(--ink-2);
   }
   .cta .how b { color: var(--ink); font-weight: 600; }
-  /* Badge officiel, non modifié, avec sa zone de dégagement (un quart de sa
-     hauteur), comme le demandent les règles d'usage de Google Play. */
-  .badge { display: block; width: 27mm; margin: -0.6mm 0 0.6mm -1mm; }
+  /* Badges officiels, non modifiés, à la même hauteur visible (--badge-h) :
+     10 mm, le minimum qu'Apple demande à l'impression. Celui de l'App Store
+     est un SVG sans marge. Celui de Google Play est un PNG de 646 × 250 où
+     le badge occupe toute la largeur et 192 px de haut, 29 px de vide
+     au-dessus et au-dessous : l'image est donc plus haute que le badge, et
+     les marges négatives reprennent ce vide. */
+  .cta { --badge-h: 10mm; }
+  .badge { display: block; }
+  .badge-apple { height: var(--badge-h); margin-top: 1.3mm; }
+  .badge-play {
+    height: calc(var(--badge-h) * 250 / 192);
+    margin: calc(1.3mm - var(--badge-h) * 29 / 192) 0 calc(var(--badge-h) * -29 / 192);
+  }
 
   /* ---- Avec votre assistant IA : le texte à gauche, un QR par
      assistant à droite (Claude, ChatGPT, puis mcp.ohmywind.fr pour les
      autres). Même cadre que l'appel, en plus discret. -------------- */
   .ai {
     flex: none;
-    margin-top: 2.6mm;
+    margin-top: 2mm;
     padding: 2mm 3mm 1.6mm 4mm;
     border-radius: 3.5mm;
     border: 0.3mm solid var(--line);
@@ -350,12 +374,12 @@
   /* ---- Mentions --------------------------------------------------- */
   .fine {
     text-align: center;
-    margin-top: 2.4mm;
+    margin-top: 1.8mm;
     font-size: 6pt;
-    line-height: 1.36;
+    line-height: 1.3;
     color: var(--ink-3);
   }
-  .fine p + p { margin-top: 0.6mm; }
+  .fine p + p { margin-top: 0.3mm; }
   .fine b { color: var(--ink-2); font-weight: 600; }
 
   /* Écran : on centre la feuille sur un fond gris pour la relecture. */
@@ -469,14 +493,19 @@
         <p class="how">Le site, tout simplement, que vous pouvez ajouter à votre écran d'accueil.</p>
       </div>
     </div>
-    <div class="col">
-      <a class="qr" href="https://play.google.com/store/apps/details?id=fr.ohmywind.app">
-        <img src="assets/qr-google-play.svg" alt="QR code vers l'application OhMyWind sur Google Play">
-      </a>
-      <div>
-        <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
-        <p class="how"><b>Sur Apple&#8239;?</b> L'app arrive sur l'App Store. D'ici là, le site marche très bien dans Safari.</p>
-      </div>
+    <div class="col stores">
+      <figure class="store">
+        <a class="qr" href="https://apps.apple.com/app/id6838474525">
+          <img src="assets/qr-app-store.svg" alt="QR code vers l'application OhMyWind sur l'App Store">
+        </a>
+        <a href="https://apps.apple.com/app/id6838474525"><img class="badge badge-apple" src="assets/app-store-badge-fr.svg" alt="Télécharger dans l'App Store"></a>
+      </figure>
+      <figure class="store">
+        <a class="qr" href="https://play.google.com/store/apps/details?id=fr.ohmywind.app">
+          <img src="assets/qr-google-play.svg" alt="QR code vers l'application OhMyWind sur Google Play">
+        </a>
+        <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge badge-play" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
+      </figure>
     </div>
   </section>
 
@@ -501,7 +530,8 @@
   </section>
 
   <footer class="fine">
-    <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0) · contact@ohmywind.fr</p>
+    <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite, et sans publicité. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
+    <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0)</p>
   </footer>
 
 </article>

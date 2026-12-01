@@ -14,12 +14,14 @@ import type { Archetype } from "../plan/types";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
 import { StatBand } from "../plan/PlanStates";
 import { ReturnBanner } from "../plan/ReturnBanner";
-import { CompareHint } from "../plan/CompareHint";
+import { PlanMapActions } from "../plan/PlanMapActions";
+import { useOpenLegFrame } from "../plan/useOpenLegFrame";
 import { planAsTrack, routeOverlays } from "../plan/compare/tracks";
 import { loadPlanDraft } from "../plan/draft";
-import { loadLastSimulation } from "../plan/lastSimulation";
+import { loadLastSimulation, waypointsEqual } from "../plan/lastSimulation";
 import { resolveInitialSession, type InitialSession } from "../plan/session/initial";
 import { usePlanSession, currentConfigFingerprint } from "../plan/session/usePlanSession";
+import { isRouteStale } from "../plan/session/reducer";
 import { framesOnResults } from "../plan/framing";
 import { PlanProvider } from "../plan/session/PlanProvider";
 import { computeLegSegmentRanges, focusedSegmentIndex } from "../plan/aggregateLegs";
@@ -45,6 +47,8 @@ import { useKeepAwakePreference } from "../config/useKeepAwakePreference";
 // chosen height persists in localStorage so reload feels stable.
 
 const DRAWER_HEIGHT_KEY = LOCAL_STORAGE_KEYS.drawerHeight;
+/** How long a note with nothing to undo stays under the search. */
+const NOTICE_MS = 2_600;
 const DRAWER_MIN_VH = 12;
 const DRAWER_MAX_VH = 90;
 /** The grab handle as drawn, and how far its target reaches under it. */
@@ -53,13 +57,48 @@ const HANDLE_REACH_BELOW_PX = 16;
 
 export interface DrawerHandle {
   /** Scroll the drawer content back to the top — used when the route turns
-   *  stale so the Recalculer bar (hidden by the results fit below) is
-   *  visible next to the "Cliquez sur Recalculer" placeholder. */
+   *  stale so the banner that heads it is on screen. */
   scrollToTop: () => void;
+  /** The drawer's height on screen, in vh: what to go back to later. */
+  shownVh: () => number;
+  /** How many times the reader has taken the handle so far: compared
+   *  before and after, it says whether the drawer was moved by hand. */
+  dragCount: () => number;
+  /** Raise the drawer, never lower it, until the content from `top` to
+   *  `bottom` shows whole, as far as `maxPx` of height allows, then scroll
+   *  that content into view. Resolves once the height has settled. */
+  reveal: (top: Element, bottom: Element, maxPx: number) => Promise<void>;
+  /** Go back to a height taken earlier (`shownVh`). Resolves once settled. */
+  restoreVh: (vh: number) => Promise<void>;
+}
+
+/** What the system draws over the bottom of the screen and the drawer does
+    not already keep clear with its own padding, in px. The drawer pads
+    itself with --ow-sheet-inset-bottom: the whole inset on Android, so this
+    is 0 there; nothing on an iPhone, where the content runs under the home
+    indicator, so this is the height of the indicator's zone. Only the fold
+    uses it: a drawer reduced to one banner and its button has nothing to
+    run under the indicator, the button has to stay above it. 0 outside the
+    apps and in jsdom. */
+function unpaddedBottomInsetPx(outer: HTMLElement): number {
+  if (typeof document === "undefined") return 0;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;height:env(safe-area-inset-bottom, 0px)";
+  document.body.appendChild(probe);
+  const insetPx = probe.getBoundingClientRect().height;
+  probe.remove();
+  const paddedPx = parseFloat(getComputedStyle(outer).paddingBottom) || 0;
+  return Math.max(0, insetPx - paddedPx);
+}
+
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
 }
 
 /** Exported for its test only: the page around it needs a map to render. */
-export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, contentFitKey, head, children, ref }: {
+export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, contentFitKey, foldTo = null, head, children, ref }: {
   defaultVh: number;
   /** Optional auto-target height. When this value changes the drawer
    *  animates to it (CSS transition on ``height``). Manual drag still
@@ -80,6 +119,15 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
    *  contract as `resultsFitKey`: a new identity re-fits, null leaves the
    *  height alone. */
   contentFitKey?: object | null;
+  /** The route moved since the plan was computed (a phone, single mode):
+   *  a selector of the « La route a changé » banner at the top of the
+   *  content. When it turns non-null the drawer folds to that banner alone,
+   *  measured, above the bottom safe area, so the map takes the rest of the
+   *  screen; when it turns null again (recomputed, cleared, put back) the
+   *  drawer goes back to the height it had before. Once per episode: a drag
+   *  of the handle meanwhile leaves the drawer where the reader puts it,
+   *  then and after, and further edits of the route fold nothing. */
+  foldTo?: string | null;
   /** Rendered in the drawer chrome, between the grab handle and the
    *  scrolling content, so it never scrolls away: the totals band of a
    *  computed passage. Counted with the handle in the fit-to-results
@@ -214,14 +262,106 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
     return () => cancelAnimationFrame(raf);
   }, [contentFitKey]);
 
+  // Fold to the banner: see the ``foldTo`` prop doc. The episode holds the
+  // height to go back to, and whether the reader has since moved the drawer
+  // by hand. Started after the fits above, so a fit keyed by the same edit
+  // (the route's options dropped) does not undo the fold.
+  const foldRef = useRef<{ backVh: number; manual: boolean } | null>(null);
+  useEffect(() => {
+    if (foldTo == null || foldRef.current) return;
+    const outer = outerRef.current;
+    const shownVh = outer && outer.offsetHeight > 0 ? (outer.offsetHeight / window.innerHeight) * 100 : vh;
+    foldRef.current = { backVh: Math.min(vh, shownVh), manual: false };
+    const raf = requestAnimationFrame(() => {
+      const outer = outerRef.current;
+      const container = contentRef.current;
+      const target = container?.querySelector(foldTo);
+      if (!outer || !container || !target || outer.offsetHeight === 0) return;
+      container.scrollTop = 0;
+      const chromePx = outer.offsetHeight - container.clientHeight;
+      const bannerPx = target.getBoundingClientRect().bottom - container.getBoundingClientRect().top;
+      // `chromePx` carries the part of the bottom safe area the drawer pads
+      // itself with; the rest (an iPhone's home indicator) is added here.
+      const px = chromePx + bannerPx + unpaddedBottomInsetPx(outer);
+      setIsAnimating(!reducedMotion());
+      setVh(Math.max(DRAWER_MIN_VH, Math.min(DRAWER_MAX_VH, (px / window.innerHeight) * 100)));
+    });
+    return () => cancelAnimationFrame(raf);
+    // The fold is taken once, on entering the episode: `vh` is read, not
+    // followed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foldTo]);
+  // Back to the height before the fold, at once and before the fit to the
+  // new results measures the drawer (a layout effect, without the height's
+  // transition): that fit only ever shrinks it.
+  useLayoutEffect(() => {
+    if (foldTo != null) return;
+    const episode = foldRef.current;
+    if (!episode) return;
+    foldRef.current = null;
+    if (episode.manual) return;
+    setIsAnimating(false);
+    setVh(episode.backVh);
+  }, [foldTo]);
+
+  // Taken by hand: counted, so a caller can tell whether the reader moved
+  // the drawer since it last looked (the open leg's episode in PlanPage).
+  const dragCountRef = useRef(0);
+  // An animated change of height settles with its transition (280 ms); the
+  // callers measure the map only then.
+  const settle = (animated: boolean) =>
+    new Promise<void>((resolve) => {
+      if (animated) setTimeout(resolve, 320);
+      else requestAnimationFrame(() => resolve());
+    });
+
   useImperativeHandle(ref, () => ({
     scrollToTop: () => {
       contentRef.current?.scrollTo({ top: 0 });
     },
-  }), []);
+    shownVh: () => {
+      const outer = outerRef.current;
+      return outer && outer.offsetHeight > 0 ? (outer.offsetHeight / window.innerHeight) * 100 : vh;
+    },
+    dragCount: () => dragCountRef.current,
+    reveal: async (top, bottom, maxPx) => {
+      const outer = outerRef.current;
+      const container = contentRef.current;
+      if (!outer || !container || outer.offsetHeight === 0) return;
+      const box = container.getBoundingClientRect();
+      const from = top.getBoundingClientRect().top - box.top + container.scrollTop;
+      const to = bottom.getBoundingClientRect().bottom - box.top + container.scrollTop;
+      const chromePx = outer.offsetHeight - container.clientHeight;
+      const ceiling = Math.min(maxPx, (DRAWER_MAX_VH / 100) * window.innerHeight);
+      const nextPx = Math.max(outer.offsetHeight, Math.min(ceiling, chromePx + (to - from) + 1));
+      const animated = nextPx > outer.offsetHeight + 0.5 && !reducedMotion();
+      if (nextPx > outer.offsetHeight + 0.5) {
+        setIsAnimating(animated);
+        setVh((nextPx / window.innerHeight) * 100);
+      }
+      await settle(animated);
+      // In view: from the top of the leg, or as much of its end as fits.
+      const view = container.clientHeight;
+      if (to - from <= view) {
+        if (from < container.scrollTop) container.scrollTop = from;
+        else if (to > container.scrollTop + view) container.scrollTop = to - view;
+      } else {
+        container.scrollTop = from;
+      }
+    },
+    restoreVh: async (next) => {
+      const animated = !reducedMotion();
+      setIsAnimating(animated);
+      setVh(Math.max(DRAWER_MIN_VH, Math.min(DRAWER_MAX_VH, next)));
+      await settle(animated);
+    },
+  }), [vh]);
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
+    dragCountRef.current += 1;
+    // Moved by hand during a fold: it stays where the reader puts it.
+    if (foldRef.current) foldRef.current.manual = true;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     // From the height on screen, not the one asked for: the column may have
     // shrunk the drawer (see `min-h-0` below), and a drag starting from the
@@ -260,6 +400,17 @@ export function ResizableMobileDrawer({ defaultVh, targetVh, resultsFitKey, cont
       className="min-h-0 border-t flex flex-col"
       style={{
         height: `${vh}vh`,
+        // On Android the drawer ends above what the system draws over the
+        // bottom of the screen, three buttons (48 px) or a gesture bar: its
+        // own background fills the strip under them, and nothing to read or
+        // to press goes there (the feet of the comparisons, « Retenir »,
+        // « Terminer et comparer », sat under the buttons of the system).
+        // On an iPhone it goes down to the edge of the screen, the content
+        // running under the home indicator (--ow-sheet-inset-bottom is 0
+        // there, see index.css). Every measure below reads the chrome as
+        // `outer.offsetHeight - container.clientHeight`, which counts this
+        // padding, so the fits need no term for it.
+        paddingBottom: "var(--ow-sheet-inset-bottom)",
         background: "var(--ow-bg-1)",
         borderColor: "var(--ow-line)",
         transition: isAnimating ? "height 280ms cubic-bezier(0.4, 0, 0.2, 1)" : undefined,
@@ -456,6 +607,9 @@ export function PlanPage() {
   // From lg up: the panel floating over the map, which framing a route
   // keeps clear of.
   const panelRef = useRef<HTMLDivElement>(null);
+  // The plan's pills over the bottom of the map on a phone: null when they
+  // are not mounted, and the map then frames down to its edge.
+  const mapActionsRef = useRef<HTMLDivElement>(null);
   // The reader's spots, offered by the search before anything is typed.
   const { customSpots } = useCustomSpots();
 
@@ -534,38 +688,57 @@ export function PlanPage() {
         drawing,
         tracksAxis,
         openedInPlan: planMode === "single" && returnTo === "tracks",
-        highlightedTrackId,
+        // On a phone the list marks the plan's option until another is
+        // touched: the map draws that one full too, wherever it sits in the
+        // list, rather than the first.
+        highlightedTrackId:
+          highlightedTrackId ??
+          (isDesktop ? null : tracks.find((t) => waypointsEqual(t.waypoints, waypoints))?.id ?? null),
         openedTrackId,
       }),
-    [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId],
+    [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId, isDesktop],
   );
 
   const waypointDepths = useWaypointDepths(mapWaypoints);
   const [archetypes, setArchetypes] = useState<Archetype[]>([]);
 
+  // The passing note under the search, one at a time: what just happened,
+  // and « Annuler » for a few seconds when it can be undone (a waypoint
+  // removed, the plan cleared by « Nouvel itinéraire »). A note without an
+  // undo (« Tracé rétabli ») goes sooner.
+  const [notice, setNotice] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  const noticeSeq = useRef(0);
+  const notify = useCallback((text: string, undo?: () => void) => {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, text, undo });
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.undo ? UNDO_MS : NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const handleUndo = useCallback(() => {
+    const undo = notice?.undo;
+    setNotice(null);
+    undo?.();
+  }, [notice]);
+
   // A waypoint removed by a tap on its marker, or by the × badge, is offered
   // back for a few seconds. On touch the tap is the lightest gesture there
   // is, and a point in the middle of a route cannot be put back by hand
   // where it was. Undo re-inserts it at its index, with its coordinates.
-  const [removed, setRemoved] = useState<{ index: number; lat: number; lon: number } | null>(null);
   const handleDeleteWaypoint = useCallback(
     (index: number) => {
       const wp = waypoints[index];
       actions.deleteWaypoint(index);
-      if (wp) setRemoved({ index, lat: wp[0], lon: wp[1] });
+      if (wp) {
+        notify(t("plan.map.waypoint.removed", { n: index + 1 }), () =>
+          actions.insertWaypoint(index - 1, wp[0], wp[1]),
+        );
+      }
     },
-    [actions, waypoints],
+    [actions, waypoints, notify, t],
   );
-  const handleUndoRemove = useCallback(() => {
-    if (!removed) return;
-    actions.insertWaypoint(removed.index - 1, removed.lat, removed.lon);
-    setRemoved(null);
-  }, [actions, removed]);
-  useEffect(() => {
-    if (!removed) return;
-    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [removed]);
 
   // Back collapses the open leg rather than leaving the planner (issue #300).
   const collapseLeg = useCallback(() => actions.selectLeg(null), [actions]);
@@ -599,7 +772,10 @@ export function PlanPage() {
           ? !drawing && !tracksPending && tracks.length > 0
           : !!windows && windows.length > 0;
     return filled ? {} : null;
-  }, [passage, windows, planMode, isLoading, compareAxis, drawing, tracksPending, tracks]);
+    // `tracks.length`, not `tracks`: a route edit empties the options with a
+    // new array, and refitting the drawer on every point moved would undo
+    // its fold to the « La route a changé » banner (see `foldTo`).
+  }, [passage, windows, planMode, isLoading, compareAxis, drawing, tracksPending, tracks.length]);
 
   // On a phone or a tablet, the screen stays on while a computed plan is on
   // screen (the settings can turn it off, and the plan follows at once); a
@@ -639,12 +815,46 @@ export function PlanPage() {
   // The step open in the panel, as an index into the passage's segments.
   const focusedSegmentIdx = focusedSegmentIndex(legRanges, selectedLegIdx, selectedStepIdx);
 
-  // Route edited after a result: the drawer content flips to the "Cliquez
-  // sur Recalculer" placeholders while the results fit above may have left
-  // the Recalculer bar scrolled out of view — bring it back.
+  // A leg opened on a phone: the drawer rises to its detail and the map
+  // frames it; closed, both go back (`useOpenLegFrame`). The leg's points
+  // are its steps' ends, which follow a route the server retraced as well.
+  const openLegPoints = useMemo((): [number, number][] | null => {
+    if (selectedLegIdx === null || !passage) return null;
+    const range = legRanges[selectedLegIdx];
+    const steps = range ? passage.segments.slice(range[0], range[1]) : [];
+    if (steps.length === 0) {
+      const a = waypoints[selectedLegIdx];
+      const b = waypoints[selectedLegIdx + 1];
+      return a && b ? [a, b] : null;
+    }
+    return [
+      [steps[0].start.lat, steps[0].start.lon],
+      ...steps.map((seg): [number, number] => [seg.end.lat, seg.end.lon]),
+    ];
+  }, [selectedLegIdx, passage, legRanges, waypoints]);
+  useOpenLegFrame({
+    active: !isDesktop && planMode === "single" && !!passage && !isStale && !drawing,
+    legIdx: selectedLegIdx,
+    legPoints: openLegPoints,
+    routePoints: waypoints,
+    planKey: passage,
+    drawerRef,
+    mapRef,
+    topBarRef,
+  });
+
+  // Route edited after a result, on a phone: the « La route a changé »
+  // banner heads the drawer, which folds to it (`foldTo`) and goes back to
+  // its height once the route is computed again. Only for the route: a
+  // plan gone stale by its departure or its boat leaves the drawer as it is,
+  // under the finger that is moving the slider.
+  const routeStale = !isDesktop && planMode === "single" && !!passage && isRouteStale(state);
+
+  // Desktop: the panel scrolls back to its top, where Recalculer is, when
+  // the plan goes stale. A phone does it as it folds.
   useEffect(() => {
-    if (isStale) drawerRef.current?.scrollToTop();
-  }, [isStale]);
+    if (isStale && isDesktop) drawerRef.current?.scrollToTop();
+  }, [isStale, isDesktop]);
 
   // Everything the resolved session could seed synchronously already is, in
   // `createInitialState`, the address bar included when the cache supplied
@@ -746,7 +956,7 @@ export function PlanPage() {
 
   return (
     <PlanProvider
-      value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch }}
+      value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch, notify }}
     >
     <div
       className="ow-app-screen flex flex-col overflow-hidden"
@@ -805,6 +1015,7 @@ export function PlanPage() {
             zoomButtons={{ className: "ow-chrome-right ow-chrome-slot-1", clearanceBelow: ZOOM_CLEARANCE_BELOW_PX }}
             topInsetRef={topBarRef}
             rightInsetRef={isDesktop ? panelRef : undefined}
+            bottomInsetRef={mapActionsRef}
           />
           {/* Scale of the track's tints, once a passage is drawn. Wide
               screens only: on a phone the map is a strip above the drawer,
@@ -813,9 +1024,12 @@ export function PlanPage() {
           {isDesktop && planMode === "single" && !drawing && passage && !isStale && (
             <WindScaleLegend className="bottom-4 left-3" />
           )}
-          {/* Once, after the first plan: the comparison is at the end of the
-              results, and what comparing two routes means. */}
-          <CompareHint />
+          {/* The plan's two actions on a phone, bottom left: « Comparer »
+              and « Nouvel itinéraire ». From lg up the panel keeps its own
+              buttons. */}
+          {!isDesktop && planMode === "single" && !drawing && waypoints.length >= 2 && (
+            <PlanMapActions topBarRef={topBarRef} rootRef={mapActionsRef} />
+          )}
           {/* Locate FAB — bottom right of the map container, which shrinks as
               the mobile drawer is dragged up, so the button follows it.
               16 px above the drawer edge, the reference gap reused on the
@@ -875,21 +1089,33 @@ export function PlanPage() {
             under={
               <>
                 <ReturnBanner />
-                {removed && (
+                {notice && (
+                  // Discreet: 30 px on screen, the « Annuler » reaching
+                  // 44 px under the finger past the note's own edges.
                   <div
+                    key={notice.id}
                     role="status"
-                    className="pointer-events-auto flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium whitespace-nowrap"
-                    style={{ background: "var(--ow-surface-glass)", backdropFilter: "blur(8px)", border: "1px solid var(--ow-line-2)", color: "var(--ow-fg-0)" }}
+                    className="ow-fade pointer-events-auto max-w-full flex items-center gap-2.5 min-h-[30px] px-3 py-0.5 rounded-[15px] text-[12.5px] font-medium"
+                    style={{
+                      background: "var(--ow-surface-glass)",
+                      backdropFilter: "blur(8px)",
+                      border: "1px solid var(--ow-line)",
+                      boxShadow: "var(--ow-shadow-1)",
+                      color: "var(--ow-fg-1)",
+                      lineHeight: 1.3,
+                    }}
                   >
-                    <span>{t("plan.map.waypoint.removed", { n: removed.index + 1 })}</span>
-                    <button
-                      type="button"
-                      onClick={handleUndoRemove}
-                      className="font-semibold underline underline-offset-2"
-                      style={{ color: "var(--ow-accent)" }}
-                    >
-                      {t("plan.map.waypoint.undo")}
-                    </button>
+                    <span>{notice.text}</span>
+                    {notice.undo && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        className="shrink-0 h-11 -my-[9px] -mr-2 px-2 font-bold underline underline-offset-[3px]"
+                        style={{ color: "var(--ow-accent)" }}
+                      >
+                        {t("plan.map.waypoint.undo")}
+                      </button>
+                    )}
                   </div>
                 )}
               </>
@@ -926,6 +1152,7 @@ export function PlanPage() {
           targetVh={compactStep || drawing ? undefined : 65}
           resultsFitKey={resultsFitKey}
           contentFitKey={contentFitKey}
+          foldTo={routeStale ? "[data-stale-banner]" : null}
           head={passage && planMode === "single" && !isStale ? <StatBand passage={passage} /> : null}
         >
           <PlanSidebar />

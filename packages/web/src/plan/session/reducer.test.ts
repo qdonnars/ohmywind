@@ -7,6 +7,7 @@ import {
   createInitialState,
   isFetching,
   isLoadingForMode,
+  isRouteStale,
   type PlanAction,
   type PlanState,
 } from "./reducer";
@@ -718,6 +719,198 @@ describe("reset", () => {
     );
     expect(s.passage).toBeNull();
     expect(s.waypoints).toEqual([]);
+  });
+});
+
+describe("« Annuler » after « Nouvel itinéraire »", () => {
+  const RESET: PlanAction = {
+    type: "RESET",
+    archetype: "cruiser_30ft",
+    departure: "2026-09-11T10:00",
+    sweepLatest: "2026-09-13T10:00",
+  };
+  const computedPlan = () =>
+    run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+
+  it("brings the plan back whole: its route, its passage, its departure, the address bar and the cache", () => {
+    const computed = computedPlan();
+    const cleared = planReducer(computed, RESET);
+    const s = planReducer(cleared, {
+      type: "PLAN_RESTORED",
+      snapshot: computed,
+      configFingerprint: "fp",
+    });
+    expect(s.waypoints).toEqual(computed.waypoints);
+    expect(s.passage).toBe(computed.passage);
+    expect(s.departure).toBe(computed.departure);
+    expect(s.actionTaken).toBe(true);
+    expect(s.isStale).toBe(false);
+    expect(s.persist).toMatchObject({
+      url: expect.stringContaining("/plan?wpts=43.29000,5.37000;43.00000,6.20000"),
+      cache: { kind: "single", configFingerprint: "fp", departure: RESOLVED_DEPARTURE },
+    });
+    // A command of its own, after the reset's: applied once, never replayed.
+    expect(s.persist!.seq).toBeGreaterThan(cleared.persist!.seq);
+  });
+
+  it("puts a stale plan back stale, the address bar on the route last computed", () => {
+    const edited = planReducer(computedPlan(), { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 });
+    const s = run(edited, RESET, { type: "PLAN_RESTORED", snapshot: edited, configFingerprint: "fp" });
+    expect(s.waypoints).toHaveLength(3);
+    expect(s.isStale).toBe(true);
+    expect(s.persist?.url).toContain("wpts=43.29000,5.37000;43.00000,6.20000&");
+  });
+
+  it("drops a reply still on its way from before the reset", () => {
+    const inFlight = planReducer(computedPlan(), { type: "FETCH_STARTED", requestId: 2, kind: "single" });
+    const s = run(
+      inFlight,
+      RESET,
+      { type: "PLAN_RESTORED", snapshot: inFlight, configFingerprint: "fp" },
+      succeedSingle(2, { distance_nm: 99 }),
+    );
+    expect(s.pending).toBeNull();
+    expect(s.passage?.distance_nm).toBe(55);
+  });
+
+  it("restores a route not computed yet without writing the address bar or the cache", () => {
+    const drawn = start({ actionTaken: false });
+    const s = run(drawn, RESET, { type: "PLAN_RESTORED", snapshot: drawn, configFingerprint: "fp" });
+    expect(s.waypoints).toEqual(drawn.waypoints);
+    expect(s.actionTaken).toBe(false);
+    expect(s.persist).toBeNull();
+  });
+});
+
+describe("the option touched on a phone, before « Retenir »", () => {
+  const VARIANT: [number, number][] = [MARSEILLE, [43.15, 5.8], PORQUEROLLES];
+  const withOptions = () => {
+    const computed = run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+    const plan = { id: "plan", waypoints: computed.waypoints, createdAt: "", passage: computed.passage, complexity: computed.complexity, error: null };
+    const v1 = { id: "v1", waypoints: VARIANT, createdAt: "", passage: passage({ distance_nm: 57 }), complexity: complexity(), error: null };
+    return planReducer({ ...computed, tracks: [plan, v1] }, { type: "COMPARE_OPENED", axis: "tracks" });
+  };
+
+  it("shows the option on the map and leaves the plan as it is", () => {
+    const before = withOptions();
+    const s = planReducer(before, { type: "TRACK_PENDING", id: "v1" });
+    expect(s.pendingTrackId).toBe("v1");
+    expect(s.highlightedTrackId).toBe("v1");
+    expect(s.waypoints).toBe(before.waypoints);
+    expect(s.passage).toBe(before.passage);
+    expect(s.persist).toBe(before.persist);
+  });
+
+  it("goes back to the plan's own option when that one is touched", () => {
+    const s = run(withOptions(), { type: "TRACK_PENDING", id: "v1" }, { type: "TRACK_PENDING", id: "plan" });
+    expect(s.pendingTrackId).toBeNull();
+    expect(s.highlightedTrackId).toBe("plan");
+  });
+
+  it("is dropped by « Retenir » (the option is the plan's then), by « Retour au plan » and by the removal", () => {
+    const pending = planReducer(withOptions(), { type: "TRACK_PENDING", id: "v1" });
+    const kept = planReducer(pending, { type: "TRACK_SELECTED", id: "v1", configFingerprint: "fp" });
+    expect(kept.pendingTrackId).toBeNull();
+    expect(kept.waypoints).toEqual(VARIANT);
+    expect(kept.passage?.distance_nm).toBe(57);
+    const back = planReducer(pending, { type: "COMPARE_CLOSED" });
+    expect(back.pendingTrackId).toBeNull();
+    expect(back.highlightedTrackId).toBeNull();
+    expect(back.waypoints).toEqual(pending.waypoints);
+    expect(planReducer(pending, { type: "TRACK_REMOVED", id: "v1" }).pendingTrackId).toBeNull();
+  });
+
+  it("starts each opening on the plan's option", () => {
+    const pending = run(withOptions(), { type: "TRACK_PENDING", id: "v1" }, { type: "COMPARE_CLOSED" });
+    expect(planReducer(pending, { type: "COMPARE_OPENED", axis: "tracks" }).pendingTrackId).toBeNull();
+  });
+});
+
+describe("stale by the route, or by the departure or the boat", () => {
+  const computed = () =>
+    run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+
+  it("is the route's when a point moves, is added or goes", () => {
+    expect(isRouteStale(computed())).toBe(false);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_MOVED", index: 1, lat: 43.1, lon: 6.1 }))).toBe(true);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 }))).toBe(true);
+    expect(isRouteStale(planReducer(computed(), { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: 43.1, lon: 5.8 }))).toBe(true);
+  });
+
+  it("is not the route's when the departure or the boat changes", () => {
+    const departed = planReducer(computed(), { type: "DEPARTURE_CHANGED", departure: "2026-09-10T12:00" });
+    expect(departed.isStale).toBe(true);
+    expect(isRouteStale(departed)).toBe(false);
+    const boat = planReducer(computed(), { type: "ARCHETYPE_CHANGED", archetype: "racer_40ft" });
+    expect(boat.isStale).toBe(true);
+    expect(isRouteStale(boat)).toBe(false);
+  });
+
+  it("ends with the computation, and when the route is put back point for point", () => {
+    const moved = run(
+      computed(),
+      { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: 43.1, lon: 5.8 },
+      { type: "FETCH_STARTED", requestId: 2, kind: "single" },
+    );
+    expect(isRouteStale(moved)).toBe(true);
+    expect(isRouteStale(planReducer(moved, succeedSingle(2)))).toBe(false);
+    // The undo of a removed point puts it back where it was.
+    const undone = run(
+      computed(),
+      { type: "WAYPOINT_DELETED", index: 1 },
+      { type: "WAYPOINT_INSERTED", afterIndex: 0, lat: PORQUEROLLES[0], lon: PORQUEROLLES[1] },
+    );
+    expect(undone.isStale).toBe(true);
+    expect(isRouteStale(undone)).toBe(false);
+  });
+});
+
+describe("the slot touched on a phone, before « Retenir »", () => {
+  const PLAN_AT = toTzAware(RESOLVED_DEPARTURE);
+  const OTHER_AT = toTzAware("2026-09-10T11:00");
+  const withSlots = () => {
+    const computed = run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
+    const slots = [aWindow({ departure: PLAN_AT }), aWindow({ departure: OTHER_AT })];
+    return planReducer({ ...computed, windows: slots }, { type: "COMPARE_OPENED", axis: "slots" });
+  };
+
+  it("waits on the slot touched and leaves the plan as it is", () => {
+    const before = withSlots();
+    const s = planReducer(before, { type: "WINDOW_PENDING", at: OTHER_AT });
+    expect(s.pendingWindowAt).toBe(OTHER_AT);
+    expect(s.departure).toBe(before.departure);
+    expect(s.passage).toBe(before.passage);
+    expect(s.mode).toBe("compare");
+    expect(s.persist).toBe(before.persist);
+  });
+
+  it("goes back to the plan's departure when that slot is touched, and ignores a slot it does not hold", () => {
+    const waiting = planReducer(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT });
+    expect(planReducer(waiting, { type: "WINDOW_PENDING", at: PLAN_AT }).pendingWindowAt).toBeNull();
+    expect(planReducer(waiting, { type: "WINDOW_PENDING", at: toTzAware("2026-09-12T11:00") }).pendingWindowAt).toBeNull();
+  });
+
+  it("is dropped by « Retenir » (the slot is the plan's then), by « Retour au plan », by a new sweep and by a route edit", () => {
+    const waiting = planReducer(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT });
+    const slot = waiting.windows![1];
+    const kept = run(
+      waiting,
+      { type: "WINDOW_SELECTED", window: slot, departure: "2026-09-10T11:00", configFingerprint: "fp" },
+      { type: "PLAN_KEPT" },
+    );
+    expect(kept.pendingWindowAt).toBeNull();
+    expect(kept.mode).toBe("single");
+    expect(kept.departure).toBe("2026-09-10T11:00");
+    expect(kept.returnTo).toBeNull();
+    expect(planReducer(waiting, { type: "COMPARE_CLOSED" }).pendingWindowAt).toBeNull();
+    const swept = run(waiting, { type: "FETCH_STARTED", requestId: 5, kind: "sweep" }, succeedSweep(5));
+    expect(swept.pendingWindowAt).toBeNull();
+    expect(planReducer(waiting, { type: "WAYPOINT_APPENDED", lat: 43.1, lon: 6.4 }).pendingWindowAt).toBeNull();
+  });
+
+  it("starts each opening on the plan's departure", () => {
+    const closed = run(withSlots(), { type: "WINDOW_PENDING", at: OTHER_AT }, { type: "COMPARE_CLOSED" });
+    expect(planReducer(closed, { type: "COMPARE_OPENED", axis: "slots" }).pendingWindowAt).toBeNull();
   });
 });
 

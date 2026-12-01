@@ -44,6 +44,7 @@ export const TRANSFER_POLICY: Readonly<Record<LocalStorageKeyName, TransferDecis
   onboarding: keep(11),
   compareHint: keep(12),
   whatsNewSeen: keep(13),
+  stepsSwipeHint: keep(18),
   // Layout, cheapest to lose.
   drawerHeight: keep(14),
   sidebarWidth: keep(15),

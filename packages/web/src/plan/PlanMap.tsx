@@ -23,6 +23,7 @@ import { midpointAlong, type RouteOverlay } from "./compare/tracks";
 import { MapZoomButtons } from "../components/MapZoomButtons";
 import { createMapZoomStore } from "../utils/mapZoomStore";
 import { mapControlsGutterPx } from "../components/mapControlsLayout";
+import { routeBottomPadding } from "./framing";
 import {
   HOLD_SLOP_PX,
   MARKER_SETTLE_MS,
@@ -59,19 +60,24 @@ const ZOOM_SNAP = 0.1;
     right, the column of controls is kept clear as well, plus the radius of
     a disc: a waypoint framed in a corner used to sit under the locate
     button or the chart toggle (QA of 1.15.0, #579). */
-function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0): L.FitBoundsOptions {
+function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0, bottomCoverPx = 0): L.FitBoundsOptions {
   const size = map.getSize();
   // The 8 % are taken of the map the reader sees: on a wide screen the
   // planner's panel floats over the right of the map.
   const x = Math.max(28, (size.x - rightCoverPx) * 0.08);
   const y = Math.max(28, size.y * 0.08);
+  const top = Math.max(y, topCoverPx + 28);
   return {
     // At the top, the bar floating over the map (MapTopBar) is kept clear
     // as well, with room for a marker's disc and its badge under it.
-    paddingTopLeft: L.point(x, Math.max(y, topCoverPx + 28)),
+    paddingTopLeft: L.point(x, top),
     // On the right, the panel (when one floats there) and the column of
-    // controls standing beside it.
-    paddingBottomRight: L.point(rightCoverPx + Math.max(x, mapControlsGutterPx() + 14), Math.max(y, 40)),
+    // controls standing beside it. At the bottom, the plan's pills on a
+    // phone, with room for a marker's disc and its sounding above them.
+    paddingBottomRight: L.point(
+      rightCoverPx + Math.max(x, mapControlsGutterPx() + 14),
+      routeBottomPadding(size.y, top, Math.max(y, 40), bottomCoverPx, 40),
+    ),
   };
 }
 
@@ -83,6 +89,15 @@ export interface PlanMapHandle {
       (Calculer / Comparer, a finished variant) lands — never automatically on
       waypoint placement, so the map stays where the user left it. */
   fitToWaypoints: (extra?: [number, number][][]) => void;
+  /** Frame these points with the route's margins (the bar, the pills, the
+      column of controls), no closer than `maxZoom`: the leg open in the
+      panel on a phone, or the whole route again when it closes. Without
+      animation under reduced motion. */
+  fitPoints: (points: [number, number][], options?: { maxZoom?: number; animate?: boolean }) => void;
+  /** How many times the reader has moved or zoomed the map by hand (a drag,
+      the wheel, a pinch): compared before and after, it says whether the
+      reader took the camera meanwhile. */
+  gestureCount: () => number;
 }
 
 interface PlanMapProps {
@@ -138,6 +153,9 @@ interface PlanMapProps {
       screen): framing a route, and centring a place, keep to the map left
       of it. */
   rightInsetRef?: RefObject<HTMLElement | null>;
+  /** What floats over the bottom of the map (the plan's pills on a phone):
+      a frame keeps the route above it. */
+  bottomInsetRef?: RefObject<HTMLElement | null>;
   /** Imperative handle, for the page to re-frame the camera on the route.
       A plain prop since React 19: `forwardRef` is no longer needed to
       receive one. */
@@ -168,7 +186,7 @@ function waypointIcon(label: string, bg: string, deletable: boolean): L.DivIcon 
 }
 
 export function PlanMap(
-  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, depths, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, ref }: PlanMapProps,
+  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, depths, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, bottomInsetRef, ref }: PlanMapProps,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -191,6 +209,8 @@ export function PlanMap(
   // One guard per map: every click the map or a segment hands us is checked
   // against the pointer gesture that produced it (see plan/mapGestures.ts).
   const tapGuardRef = useRef<TapGuard | null>(null);
+  // See `gestureCount` on the handle.
+  const gestureCountRef = useRef(0);
   const onWptAddRef = useRef(onWptAdd);
   const onWptDeleteRef = useRef(onWptDelete);
   const onMapClickRef = useRef(onMapClick);
@@ -211,7 +231,15 @@ export function PlanMap(
     if (!el || !box) return 0;
     return Math.max(0, box.getBoundingClientRect().right - el.getBoundingClientRect().left);
   };
-  const padding = (map: L.Map) => routePadding(map, topCover(), rightCover());
+  // Height of the map hidden under what floats over its bottom, read when a
+  // frame is taken: the pills come and go with the plan's state.
+  const bottomCover = () => {
+    const el = bottomInsetRef?.current;
+    const box = containerRef.current;
+    if (!el || !box) return 0;
+    return Math.max(0, box.getBoundingClientRect().bottom - el.getBoundingClientRect().top);
+  };
+  const padding = (map: L.Map) => routePadding(map, topCover(), rightCover(), bottomCover());
 
   useEffect(() => { onWptAddRef.current = onWptAdd; }, [onWptAdd]);
   useEffect(() => { onWptDeleteRef.current = onWptDelete; }, [onWptDelete]);
@@ -247,6 +275,18 @@ export function PlanMap(
         map.setView([waypoints[0][0], waypoints[0][1]], 10);
       }
     },
+    fitPoints(points, { maxZoom, animate = true } = {}) {
+      const map = mapRef.current;
+      if (!map || points.length === 0) return;
+      // Same as above: the drawer may have just changed the map's height.
+      map.invalidateSize({ animate: false });
+      map.fitBounds(L.latLngBounds(points.map(([lat, lon]) => L.latLng(lat, lon))), {
+        ...padding(map),
+        ...(maxZoom !== undefined ? { maxZoom } : {}),
+        animate,
+      });
+    },
+    gestureCount: () => gestureCountRef.current,
   }));
 
   useEffect(() => {
@@ -418,6 +458,18 @@ export function PlanMap(
       onViewChangeRef.current?.({ lat: c.lat, lon: c.lng, zoom: map.getZoom() });
     });
 
+    // The reader taking the camera: a drag, the wheel, two fingers. The
+    // page reads the count around the open leg's frame (`gestureCount`).
+    const countGesture = () => {
+      gestureCountRef.current += 1;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) countGesture();
+    };
+    map.on("dragstart", countGesture);
+    container.addEventListener("wheel", countGesture, { passive: true });
+    container.addEventListener("touchstart", onTouchStart, { passive: true });
+
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(container);
     setTimeout(() => map.invalidateSize(), 100);
@@ -425,6 +477,8 @@ export function PlanMap(
     return () => {
       if (flyTimerRef.current) clearTimeout(flyTimerRef.current);
       ro.disconnect();
+      container.removeEventListener("wheel", countGesture);
+      container.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", onPointerUp, true);

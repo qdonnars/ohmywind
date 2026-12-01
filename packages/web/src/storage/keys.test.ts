@@ -36,6 +36,7 @@ describe("storage key registry", () => {
       customSpots: "ohmywind_custom_spots",
       onboarding: "ohmywind:onboarding-v1",
       compareHint: "ow_compare_hint_v1",
+      stepsSwipeHint: "ow_steps_swipe_hint_v1",
       compare: "ow_compare_v1",
       whatsNewSeen: "ow_whats_new_seen_v1",
       keepAwake: "ow_keep_awake",

@@ -44,7 +44,7 @@ import type {
   RepairedRoute,
 } from "../types";
 import type { PlanMode, TimeAnchor } from "../ModeToggle";
-import type { CompareAxis, SweepParams } from "../compare/slots";
+import { isPlanDeparture, type CompareAxis, type SweepParams } from "../compare/slots";
 import {
   addVariantPoint,
   isVariantComplete,
@@ -172,6 +172,14 @@ export interface PlanState {
   openedTrackId: string | null;
   /** The option the list points at, drawn full while the others dim. */
   highlightedTrackId: string | null;
+  /** On a phone, the option touched in the list and not retained yet: shown
+      on the map, the plan unchanged until « Retenir ». Null when the
+      selection is the plan's own option. */
+  pendingTrackId: string | null;
+  /** The same on the departure axis: the departure (`PassageWindow.departure`)
+      of the slot touched in the list and not retained yet. Null when the
+      selection is the plan's own departure. */
+  pendingWindowAt: string | null;
   /** In flight, per track. Same two guards as `pending`. */
   trackRequests: Record<string, { id: number; editSeq: number }>;
   /** Edits not yet computed. */
@@ -243,6 +251,12 @@ export type PlanAction =
   | { type: "TRACK_SELECTED"; id: string; configFingerprint: string }
   /** An option goes; the one the plan is on cannot. */
   | { type: "TRACK_REMOVED"; id: string }
+  /** On a phone, an option touched in the list: shown, not yet retained.
+      Null, or the plan's own option, goes back to the plan's. */
+  | { type: "TRACK_PENDING"; id: string | null }
+  /** On a phone, a slot touched in the list, by its departure: shown, not
+      yet retained. Null, or the plan's own departure, goes back to it. */
+  | { type: "WINDOW_PENDING"; at: string | null }
   | { type: "TRACK_HIGHLIGHTED"; id: string | null }
   | { type: "SWEEP_CHANGED"; earliest?: string; latest?: string; intervalHours?: number }
   | { type: "LEG_SELECTED"; index: number | null }
@@ -291,7 +305,10 @@ export type PlanAction =
       archetype: string;
       departure: string;
       sweepLatest: string;
-    };
+    }
+  /** « Annuler » after « Nouvel itinéraire »: the plan as it was before the
+      reset comes back whole, its route, its results and its departure. */
+  | { type: "PLAN_RESTORED"; snapshot: PlanState; configFingerprint: string };
 
 /** Seed the machine from the resolved initial session (`initial.ts`).
 
@@ -337,6 +354,8 @@ export function createInitialState(initial: InitialSession): PlanState {
     tracksStale: false,
     openedTrackId: null,
     highlightedTrackId: null,
+    pendingTrackId: null,
+    pendingWindowAt: null,
     trackRequests: {},
     isStale: initial.isStale,
     apiError: null, retry: null,
@@ -370,6 +389,7 @@ const NO_TRACKS = {
   tracksStale: false,
   openedTrackId: null,
   highlightedTrackId: null,
+  pendingTrackId: null,
   trackRequests: {} as Record<string, { id: number; editSeq: number }>,
 };
 
@@ -386,6 +406,8 @@ function routeEdited(state: PlanState, waypoints: [number, number][]): PlanState
     ...NO_TRACKS,
     // The reader's own route now: the next computation may repair it again.
     routeRepair: null,
+    // The slots were swept on the route as it was.
+    pendingWindowAt: null,
     repairDeclined: false,
     // Dropping back under two waypoints rewinds the mobile panel to its
     // compact step, so reaching two again offers the choice again. Going
@@ -470,6 +492,9 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         variant: null,
         actionTaken: true,
         returnTo: null,
+        // Each opening starts on the plan's own option and departure.
+        pendingTrackId: null,
+        pendingWindowAt: null,
         apiError: null,
         retry: null,
         ...(action.sweep
@@ -485,7 +510,22 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       if (state.mode === "single") return state;
       // A variant half drawn goes with the screen it was drawn on: kept, it
       // held the map in drawing mode and hid the settings of the other axis.
-      return { ...state, mode: "single", variant: null, returnTo: null, apiError: null, retry: null };
+      // An option touched and not retained stays out of the plan, and off
+      // the map.
+      return {
+        ...state,
+        mode: "single",
+        variant: null,
+        returnTo: null,
+        pendingTrackId: null,
+        pendingWindowAt: null,
+        highlightedTrackId:
+          state.pendingTrackId !== null && state.highlightedTrackId === state.pendingTrackId
+            ? null
+            : state.highlightedTrackId,
+        apiError: null,
+        retry: null,
+      };
 
     case "PLAN_KEPT":
       if (state.returnTo === null) return state;
@@ -686,6 +726,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           isStale: false,
           selectedLegIdx: null,
           selectedStepIdx: null,
+          // Retained: nothing is waiting any more.
+          pendingTrackId: null,
           // The sweep was run on the route just left: the departure axis
           // computes again on this one when it is next shown.
           windows: null,
@@ -724,9 +766,27 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         tracks: rest.length > 1 ? rest : [],
         trackRequests: requests,
         highlightedTrackId: state.highlightedTrackId === action.id ? null : state.highlightedTrackId,
+        pendingTrackId: state.pendingTrackId === action.id ? null : state.pendingTrackId,
         openedTrackId: state.openedTrackId === action.id ? null : state.openedTrackId,
         returnTo: state.openedTrackId === action.id ? null : state.returnTo,
       };
+    }
+
+    case "TRACK_PENDING": {
+      // The plan's own option is no pending choice: touching it again goes
+      // back to the plan as it is.
+      const planId = state.tracks.find((t) => waypointsEqual(t.waypoints, state.waypoints))?.id ?? null;
+      const touched = action.id !== null && state.tracks.some((t) => t.id === action.id) ? action.id : null;
+      const pending = touched === planId ? null : touched;
+      // Drawn full on the map, the others thin: the touched option, or the
+      // plan's when nothing waits.
+      return { ...state, pendingTrackId: pending, highlightedTrackId: pending ?? planId };
+    }
+
+    case "WINDOW_PENDING": {
+      const touched = action.at === null ? undefined : (state.windows ?? []).find((w) => w.departure === action.at);
+      const at = touched && !isPlanDeparture(touched, state.departure) ? touched.departure : null;
+      return at === state.pendingWindowAt ? state : { ...state, pendingWindowAt: at };
     }
 
     case "TRACK_HIGHLIGHTED":
@@ -823,6 +883,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           originWaypoints: swept.waypoints,
           ...(action.repairedRoute ? { passage: null, complexity: null } : {}),
           windows: action.windows,
+          // New slots: the one touched among the old ones is gone.
+          pendingWindowAt: null,
           metaWarnings: action.metaWarnings,
           forecastUpdatedAt: action.forecastUpdatedAt,
         },
@@ -891,6 +953,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         mode: "single",
         variant: null,
         departure: action.departure,
+        // The slot is the plan's now: nothing waits any more.
+        pendingWindowAt: null,
         // The comparison stays open behind the plan: the map offers the way
         // back to it until this slot is kept or the route edited.
         returnTo: "slots",
@@ -963,6 +1027,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           selectedStepIdx: null,
           actionTaken: false,
           returnTo: null,
+          pendingWindowAt: null,
           ...NO_TRACKS,
           isStale: false,
           apiError: null, retry: null,
@@ -973,6 +1038,40 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         },
         { url: "/plan", cache: { kind: "clear" } },
       );
+
+    case "PLAN_RESTORED": {
+      const s = action.snapshot;
+      // Nothing of the snapshot's transport survives: whatever was in flight
+      // when the plan was cleared was aborted with it, and a reply still on
+      // its way is dropped by the bumped `editSeq`.
+      const restored: PlanState = {
+        ...s,
+        pending: null,
+        trackRequests: {},
+        retry: null,
+        editSeq: state.editSeq + 1,
+        persist: null,
+        persistSeq: state.persistSeq,
+      };
+      // The address bar and the cache go back to the last computed plan, the
+      // one the reset cleared: its route is `originWaypoints`, which a later
+      // edit (a stale plan) leaves behind. The draft follows the state.
+      if (!s.passage || !s.complexity) return restored;
+      const resolved = toNaiveLocal(new Date(s.passage.departure_time));
+      return withPersist(restored, {
+        url: buildPlanUrl(s.originWaypoints, resolved, s.archetype, s.link),
+        cache: {
+          kind: "single",
+          waypoints: s.originWaypoints,
+          archetype: s.archetype,
+          configFingerprint: action.configFingerprint,
+          departure: resolved,
+          passage: s.passage,
+          complexity: s.complexity,
+          forecastUpdatedAt: s.forecastUpdatedAt ?? "",
+        },
+      });
+    }
   }
 }
 
@@ -982,6 +1081,17 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
     even when the user was looking at the single-mode view. */
 export function isFetching(state: PlanState, kind: FetchKind): boolean {
   return state.pending?.kind === kind;
+}
+
+/** The plan is stale because its route moved: the points on the map are no
+    longer the route last computed. A change of departure or of boat leaves
+    the route as computed, so the plan is stale without being this; a route
+    put back point for point (the undo of a removed point) is not this
+    either. No state of its own: the route last computed is
+    `originWaypoints` already. On a phone the drawer folds to the « La route
+    a changé » banner while this holds (`PlanPage`). */
+export function isRouteStale(state: PlanState): boolean {
+  return state.isStale && !waypointsEqual(state.waypoints, state.originWaypoints);
 }
 
 /** What the panel currently shows as loading: the computation that belongs to

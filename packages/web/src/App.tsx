@@ -56,7 +56,12 @@ function EmptyState() {
     // Centred in the width the locate button leaves (12 or 18 px from the
     // edge, 48 px wide, see .ow-chrome-right): in German at 360 px the
     // bubble ran under it.
-    <div className="flex items-end justify-center pb-6 pl-4 pr-[68px] lg:pr-[74px]">
+    // Its foot clears the navigation an Android phone draws over the bottom
+    // of the screen (--ow-sheet-inset-bottom, 0 on an iPhone).
+    <div
+      className="flex items-end justify-center pl-4 pr-[68px] lg:pr-[74px]"
+      style={{ paddingBottom: "calc(24px + var(--ow-sheet-inset-bottom))" }}
+    >
       <div
         className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg"
         style={{
@@ -378,7 +383,7 @@ function App() {
             ``thead.sticky top-0`` collides with the same container that
             scrolls (otherwise the hour row drifts away when the user scrolls
             down through GFS/ECMWF rows). */}
-        <div className="absolute left-0 right-0 bottom-0 max-h-[44vh] md:max-h-[46vh] z-[400] flex flex-col">
+        <div className="ow-explorer-sheet absolute left-0 right-0 bottom-0 z-[400] flex flex-col">
           {/* Locate FAB — anchored to the overlay rather than to the map, so
               it rides up and down as the data panel grows and shrinks
               instead of ending up buried under it. The 16 px offset is
@@ -436,6 +441,10 @@ function App() {
                   />
                 )}
               </div>
+              {/* The strip the system draws over (the buttons of an Android
+                  phone, the iPhone's home indicator): the panel's surface
+                  goes under it, the last row of the table stays above. */}
+              <div aria-hidden="true" className="ow-safe-bottom-strip shrink-0" />
             </>
           ) : (
             <EmptyState />

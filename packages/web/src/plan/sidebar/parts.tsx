@@ -50,6 +50,68 @@ export function RecomputeButton({
   );
 }
 
+/** Spinning arc, the recompute icon's place while a computation runs. */
+function SpinnerIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className="animate-spin">
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </svg>
+  );
+}
+
+/**
+ * « La route a changé » on a phone, in the panel under the departure, in
+ * place of the alerts and the legs: the message on the left, « Recalculer »
+ * on the right, so the button sits next to what asks for it and the map
+ * carries none. Compact on purpose: it has to show whole at the lowest
+ * height of the drawer. From lg up the panel keeps its recap row and its
+ * placeholder (`StalePlaceholder`).
+ */
+export function RouteChangedBanner({
+  onRecompute,
+  busy,
+}: {
+  onRecompute: () => void;
+  busy: boolean;
+}) {
+  const { t } = useT();
+  // The air around it is padding of a wrapper, not margins: the drawer fits
+  // itself to its content by the content's box, which a last margin would
+  // fall outside of.
+  return (
+    <div data-stale-banner="" className="px-4 pt-3 pb-3.5">
+      <div
+        role="status"
+        className="ow-fade flex items-center gap-3 py-2.5 pr-2.5 pl-3.5 rounded-[14px]"
+        style={{ background: "var(--ow-accent-soft)", border: "1px solid var(--ow-accent-line)" }}
+      >
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold" style={{ color: "var(--ow-fg-0)" }}>
+            {t("plan.stale.title")}
+          </div>
+          <div className="text-[12.5px] mt-0.5" style={{ color: "var(--ow-fg-1)", lineHeight: 1.4 }}>
+            {t("plan.stale.body")}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onRecompute}
+          disabled={busy}
+          className="shrink-0 h-11 pl-[13px] pr-4 rounded-[22px] flex items-center gap-[7px] text-sm font-bold disabled:cursor-progress"
+          style={{
+            background: "var(--ow-accent-strong)",
+            color: "var(--ow-on-accent)",
+            boxShadow: "var(--ow-shadow-1)",
+          }}
+        >
+          {busy ? <SpinnerIcon size={16} /> : <RefreshIcon size={16} />}
+          {t("panel.parts.recompute")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** "The route moved, the numbers did not." Same shape in both modes. */
 export function StalePlaceholder({ children }: { children: string }) {
   return (

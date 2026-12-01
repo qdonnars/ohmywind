@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openSettings } from "../config/openSettings";
+import { openSettings, openSettingsOn } from "../config/openSettings";
 import { loadKeepAwakeEnabled } from "../config/keepAwakePreference";
 import { loadSeamarksEnabled } from "../config/seamarkPreference";
 import { ThemeProvider } from "../design/theme";
@@ -124,6 +124,17 @@ describe("SettingsSheet", () => {
     fireEvent.click(opener);
     fireEvent.keyDown(dialog(), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens on the view asked for, over the root, and the gear still opens on the root after", () => {
+    render(<App />);
+    act(() => openSettingsOn("boat"));
+    expect(title()).toBe("Bateau");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Réglages" }));
+    expect(title()).toBe("Réglages");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "OK" }));
+    act(() => openSettings());
+    expect(title()).toBe("Réglages");
   });
 
   it("always reopens on the root view", () => {

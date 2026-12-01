@@ -16,15 +16,24 @@
  * variante » opens the map for a new option between the plan's ends; while
  * one is being drawn, the list gives way to what the drawing needs (how many
  * points, cancel, finish).
+ *
+ * On a phone (below lg) a tap no longer changes the plan: it selects the
+ * option, a radio button says which, the map draws it full and a line says
+ * how it differs from the plan. A foot that stays at the bottom of the
+ * drawer holds « Retour au plan » and, once another option than the plan's
+ * is selected, « Retenir l'option n », which makes it the plan's route and
+ * goes back to the plan, with « Annuler » in the note that says so.
  */
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { usePlan } from "../session/planContext";
 import { StalePlaceholder } from "../sidebar/parts";
 import { AlertChip } from "../../components/AlertChip";
 import { fmtSpanSafe, num1 } from "../format";
+import { ChoiceFoot, ChoiceRadio, RADIO_PX } from "./choice";
+import { deltaTime } from "./delta";
 import { fmtClock } from "../../domain/datetime";
-import { useT } from "../../i18n";
+import { rich, t, useT } from "../../i18n";
 import { usePointerWording } from "../../hooks/usePointerWording";
 import {
   isVariantComplete,
@@ -37,6 +46,8 @@ import {
 } from "./tracks";
 import { waypointsEqual } from "../lastSimulation";
 import { ColumnHeader, ColumnLabel, DurationPill } from "./rowParts";
+import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
+import type { TrackSummary } from "./tracks";
 
 const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
 
@@ -60,6 +71,57 @@ const PLAN_ROW: CSSProperties = {
   boxShadow: "inset 3px 0 0 var(--ow-accent)",
 };
 
+/** On a phone the name column gives up width to the radio button: the
+    figures keep theirs, a little narrower. */
+const PHONE_GRID: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0,1fr) 44px 64px 38px 40px",
+  columnGap: 5,
+};
+/** The sub-rows line up under the swatch, past the radio button. */
+const PHONE_SUB_PAD = 12 + RADIO_PX + SWATCH_GAP;
+
+/** « 9 mn plus tôt · +0,5 nm · mer +0,1 m »: how an option differs from
+    the plan's, each figure left out when it rounds to nothing, the whole
+    line when they all do. The time, in accent when the option arrives
+    earlier. */
+function signed1(n: number): string {
+  return `${n > 0 ? "+" : "−"}${num1(Math.abs(n))}`;
+}
+
+function deltaParts(option: TrackSummary, plan: TrackSummary): ReactNode[] {
+  const minutes = Math.round((Date.parse(option.arrival) - Date.parse(plan.arrival)) / 60_000);
+  const parts: ReactNode[] = [];
+  if (minutes !== 0) {
+    parts.push(
+      <span key="t" style={{ color: minutes < 0 ? "var(--ow-accent)" : "var(--ow-fg-1)" }}>
+        {t(minutes < 0 ? "plan.tracks.earlier" : "plan.tracks.later", { time: deltaTime(Math.abs(minutes)) })}
+      </span>,
+    );
+  }
+  const nm = option.distanceNm - plan.distanceNm;
+  if (Math.abs(nm) >= 0.05) parts.push(<span key="d">{`${signed1(nm)} nm`}</span>);
+  if (option.hsMaxM !== null && plan.hsMaxM !== null && Math.abs(option.hsMaxM - plan.hsMaxM) >= 0.05) {
+    parts.push(<span key="s">{t("panel.compare.row.sea", { range: signed1(option.hsMaxM - plan.hsMaxM) })}</span>);
+  }
+  return parts;
+}
+
+function DeltaLine({ parts }: { parts: ReactNode[] }) {
+  const { t } = useT();
+  return (
+    <>
+      {t("plan.tracks.vsPlan")}{" "}
+      {parts.map((p, i) => (
+        <span key={i}>
+          {i > 0 && " · "}
+          {p}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** The option's colour on the map, as a short stroke of the line itself. */
 function Swatch({ index }: { index: number }) {
   return (
@@ -71,11 +133,13 @@ function Swatch({ index }: { index: number }) {
   );
 }
 
-function TrackColumns() {
+function TrackColumns({ phone = false }: { phone?: boolean }) {
   const { t } = useT();
   return (
-    <ColumnHeader grid={TRACK_GRID} className="px-4 pt-2 pb-1.5">
-      <ColumnLabel>{t("panel.compare.col.option")}</ColumnLabel>
+    <ColumnHeader grid={phone ? PHONE_GRID : TRACK_GRID} className={phone ? "pl-3 pr-4 pt-2 pb-1.5" : "px-4 pt-2 pb-1.5"}>
+      <span className="min-w-0" style={phone ? { paddingLeft: RADIO_PX + SWATCH_GAP } : undefined}>
+        <ColumnLabel>{t("panel.compare.col.option")}</ColumnLabel>
+      </span>
       <ColumnLabel>{t("panel.compare.col.arrival")}</ColumnLabel>
       <ColumnLabel>{t("panel.compare.col.duration")}</ColumnLabel>
       <ColumnLabel unit="nm">{t("panel.compare.col.distance")}</ColumnLabel>
@@ -99,6 +163,9 @@ function TrackRow({
   onRemove,
   onRetry,
   onPoint,
+  phone = false,
+  checked = false,
+  delta = null,
 }: {
   track: Track;
   /** Position among the options: names it and colours it. */
@@ -114,6 +181,12 @@ function TrackRow({
   /** Compute this option again, after it failed. */
   onRetry: () => void;
   onPoint: (on: boolean) => void;
+  /** Below lg: a radio button, and a tap selects without changing the plan. */
+  phone?: boolean;
+  /** Phone: the option selected in the list, the plan's when nothing else is. */
+  checked?: boolean;
+  /** Phone: how this option differs from the plan's, under its figures. */
+  delta?: ReactNode;
 }) {
   const { t, tn } = useT();
   const name = t("panel.tracks.option", { n: index + 1 });
@@ -133,12 +206,15 @@ function TrackRow({
       : null;
   const alertsText = summary && summary.alerts > 0 ? tn("panel.compare.row.alerts", summary.alerts) : null;
   const select = t("panel.tracks.row.select", { n: index + 1 });
+  // Phone: the option touched and not retained yet, said in words too.
+  const pendingHere = phone && checked && !selected;
+  const status = selected ? inPlan : pendingHere ? t("plan.tracks.pending") : null;
   // The columns are spans without headers of their own: the name says each
   // figure with its word and its unit.
   const label = summary
     ? [
         t("panel.tracks.row.aria", {
-          option: selected ? `${name}, ${inPlan}` : name,
+          option: status ? `${name}, ${status}` : name,
           arrival,
           duration,
           distance,
@@ -148,8 +224,10 @@ function TrackRow({
         motorText,
       ]
         .filter(Boolean)
-        .join(", ") + `. ${select}`
-    : `${name} · ${select}`;
+        .join(", ") + (phone ? "" : `. ${select}`)
+    : phone
+      ? name
+      : `${name} · ${select}`;
   const hasStatus =
     (alerts !== null && (alerts.lines.length > 0 || alerts.others.length > 0)) ||
     motorText !== null ||
@@ -160,29 +238,45 @@ function TrackRow({
         borderTop: "1px solid var(--ow-line)",
         // Pointing at another option draws it full on the map: the row says
         // which, in the hover grey, and the accent stays the plan's.
-        ...(selected ? PLAN_ROW : highlighted ? { background: "var(--ow-bg-2)" } : null),
+        ...(phone
+          ? checked
+            ? PLAN_ROW
+            : null
+          : selected
+            ? PLAN_ROW
+            : highlighted
+              ? { background: "var(--ow-bg-2)" }
+              : null),
       }}
-      onMouseEnter={() => onPoint(true)}
-      onMouseLeave={() => onPoint(false)}
+      onMouseEnter={phone ? undefined : () => onPoint(true)}
+      onMouseLeave={phone ? undefined : () => onPoint(false)}
     >
       <button
         type="button"
         onClick={onSelect}
         disabled={!usable}
-        aria-pressed={selected}
+        role={phone ? "radio" : undefined}
+        aria-checked={phone ? checked : undefined}
+        aria-pressed={phone ? undefined : selected}
         aria-label={label}
-        title={select}
-        onFocus={() => onPoint(true)}
-        onBlur={() => onPoint(false)}
-        className="block w-full text-left px-4 pt-2.5 pb-1 disabled:cursor-default"
+        title={phone ? undefined : select}
+        onFocus={phone ? undefined : () => onPoint(true)}
+        onBlur={phone ? undefined : () => onPoint(false)}
+        className={`block w-full text-left ${phone ? "pl-3 pr-4 pt-3 pb-1.5" : "px-4 pt-2.5 pb-1"} disabled:cursor-default`}
       >
-        <span className="items-center" style={TRACK_GRID}>
+        <span className="items-center" style={phone ? PHONE_GRID : TRACK_GRID}>
           <span className="flex items-center min-w-0" style={{ gap: SWATCH_GAP }}>
+            {phone && <ChoiceRadio checked={checked} />}
             <Swatch index={index} />
             <span className="flex flex-col min-w-0">
-              <span className="truncate text-[12.5px] font-semibold" style={{ color: "var(--ow-fg-0)" }}>{name}</span>
-              {selected && (
-                <span className="truncate text-[10px] font-semibold" style={{ color: "var(--ow-accent)" }}>{inPlan}</span>
+              <span className={`truncate ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
+              {status && (
+                <span
+                  className="truncate text-[10.5px] font-semibold"
+                  style={{ color: selected ? "var(--ow-accent)" : "var(--ow-warn-ink)" }}
+                >
+                  {status}
+                </span>
               )}
             </span>
           </span>
@@ -206,10 +300,21 @@ function TrackRow({
           fit, rather than squeezing an alert into a column of words. No
           line at all for an option with nothing to say and nothing to
           remove. */}
+      {delta && (
+        <div
+          className="text-[11px] leading-snug pt-0.5 pb-1"
+          style={{ ...MONO, color: "var(--ow-fg-1)", paddingLeft: PHONE_SUB_PAD, paddingRight: ROW_PAD }}
+        >
+          {delta}
+        </div>
+      )}
       {(hasStatus || removable) && (
       <div
         className="flex flex-wrap items-center gap-x-2.5 pb-1"
-        style={{ paddingLeft: ROW_PAD + SWATCH_W + SWATCH_GAP, paddingRight: ROW_PAD - 8 }}
+        style={{
+          paddingLeft: phone ? PHONE_SUB_PAD : ROW_PAD + SWATCH_W + SWATCH_GAP,
+          paddingRight: ROW_PAD - 8,
+        }}
       >
         {hasStatus && (
           <div className="flex-[1_1_160px] min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 py-1">
@@ -314,6 +419,7 @@ function DrawingPanel({ variant, optionNumber }: { variant: [number, number][]; 
 export function TrackList() {
   const { t } = useT();
   const { state, actions } = usePlan();
+  const phone = !useMediaQuery(LG_MEDIA_QUERY);
   const {
     tracks,
     variant,
@@ -321,6 +427,7 @@ export function TrackList() {
     trackRequests,
     openedTrackId,
     highlightedTrackId,
+    pendingTrackId,
     waypoints,
     passage,
     complexity,
@@ -354,26 +461,53 @@ export function TrackList() {
   const selectedId = options.find((o) => waypointsEqual(o.waypoints, waypoints))?.id ?? null;
   const active = highlightedTrackId ?? openedTrackId ?? selectedId ?? options[0].id;
   const canDraw = waypoints.length >= 2 && options.length < MAX_TRACKS;
-
+  // Phone: the option the radio buttons mark, the plan's unless another one
+  // was touched.
+  const checkedId = pendingTrackId ?? selectedId;
+  const planTrack = options.find((o) => o.id === selectedId);
+  const planSummary = planTrack?.passage ? summariseTrack(planTrack.passage, planTrack.complexity) : null;
   return (
     <div>
-      <div style={{ borderTop: "1px solid var(--ow-line)" }}>
-        <TrackColumns />
-        {options.map((track) => (
-          <TrackRow
-            key={track.id}
-            track={track}
-            index={options.indexOf(track)}
-            selected={track.id === selectedId}
-            highlighted={track.id === active}
-            computing={track.id in trackRequests}
-            removable={track.id !== selectedId && tracks.length > 0}
-            onSelect={() => actions.selectTrack(track.id)}
-            onRemove={() => actions.removeTrack(track.id)}
-            onRetry={() => actions.computeTrack(track.id)}
-            onPoint={(on) => actions.highlightTrack(on ? track.id : null)}
-          />
-        ))}
+      {phone && options.length > 1 && (
+        <p className="px-4 pt-2.5 pb-1 text-[12.5px] leading-snug" style={{ color: "var(--ow-fg-1)", borderTop: "1px solid var(--ow-line)" }}>
+          {rich(t("plan.tracks.intro"), {
+            b: (chunk) => <b className="font-semibold" style={{ color: "var(--ow-fg-0)" }}>{chunk}</b>,
+          })}
+        </p>
+      )}
+      <div
+        role={phone ? "radiogroup" : undefined}
+        aria-label={phone ? t("panel.door.tracks") : undefined}
+        style={{ borderTop: phone && options.length > 1 ? undefined : "1px solid var(--ow-line)" }}
+      >
+        <TrackColumns phone={phone} />
+        {options.map((track) => {
+          const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
+          return (
+            <TrackRow
+              key={track.id}
+              track={track}
+              index={options.indexOf(track)}
+              selected={track.id === selectedId}
+              highlighted={track.id === active}
+              computing={track.id in trackRequests}
+              removable={
+                track.id !== selectedId && tracks.length > 0 && !(phone && track.id === pendingTrackId)
+              }
+              onSelect={() => (phone ? actions.pickTrack(track.id) : actions.selectTrack(track.id))}
+              onRemove={() => actions.removeTrack(track.id)}
+              onRetry={() => actions.computeTrack(track.id)}
+              onPoint={(on) => actions.highlightTrack(on ? track.id : null)}
+              phone={phone}
+              checked={track.id === checkedId}
+              delta={(() => {
+                if (!phone || track.id === selectedId || !summary || !planSummary) return null;
+                const parts = deltaParts(summary, planSummary);
+                return parts.length > 0 ? <DeltaLine parts={parts} /> : null;
+              })()}
+            />
+          );
+        })}
       </div>
       <div className="px-4 pt-2.5 pb-3.5 space-y-1.5" style={{ borderTop: "1px solid var(--ow-line)" }}>
         {/* Dashed: a place for an option that does not exist yet. */}
@@ -381,7 +515,7 @@ export function TrackList() {
           type="button"
           onClick={actions.startVariant}
           disabled={!canDraw}
-          className="w-full rounded-lg px-3 py-[9px] text-[12.5px] font-medium transition-colors enabled:hover:bg-[var(--ow-bg-2)]"
+          className={`w-full rounded-lg px-3 ${phone ? "min-h-11" : "py-[9px]"} text-[12.5px] font-medium transition-colors enabled:hover:bg-[var(--ow-bg-2)]`}
           style={{
             color: canDraw ? "var(--ow-fg-1)" : "var(--ow-fg-3)",
             border: "1px dashed var(--ow-line-2)",
@@ -395,5 +529,38 @@ export function TrackList() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The foot of the route axis on a phone (`ChoiceFoot`). « Retenir l'option
+ * n » makes the option selected the plan's route and goes back to the plan;
+ * the note that says so offers the route it replaced again.
+ */
+export function TrackFoot() {
+  const { t } = useT();
+  const { state, actions, notify } = usePlan();
+  const { tracks, waypoints, pendingTrackId, tracksStale } = state;
+  const pendingIndex = pendingTrackId === null || tracksStale ? -1 : tracks.findIndex((o) => o.id === pendingTrackId);
+  const pending = pendingIndex >= 0 && tracks[pendingIndex].passage ? tracks[pendingIndex] : null;
+  const retain = () => {
+    if (!pending) return;
+    const previous = tracks.find((o) => waypointsEqual(o.waypoints, waypoints))?.id ?? null;
+    actions.selectTrack(pending.id);
+    actions.closeCompare();
+    notify(
+      t("plan.toast.optionKept", { n: pendingIndex + 1 }),
+      previous
+        ? () => {
+            actions.selectTrack(previous);
+            notify(t("plan.toast.optionRestored"));
+          }
+        : undefined,
+    );
+  };
+  return (
+    <ChoiceFoot
+      retain={pending ? { label: t("plan.tracks.retain", { n: pendingIndex + 1 }), onClick: retain } : null}
+    />
   );
 }

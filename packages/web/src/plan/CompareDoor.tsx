@@ -3,7 +3,6 @@
 
 import { usePlan } from "./session/planContext";
 import { ClockIcon, RouteIcon } from "./compare/icons";
-import { useDoorsSpotlight } from "./doorsSpotlight";
 import { useT } from "../i18n";
 
 /**
@@ -13,27 +12,28 @@ import { useT } from "../i18n";
  * at once when there is none yet, since that is what one came for. The plan
  * keeps the lead, and the comparison is the last thing one reads, after
  * the figures and the legs.
+ *
+ * From lg up only: on a phone the comparison opens from the « Comparer »
+ * pill over the map (`PlanMapActions`).
  */
 export function CompareDoor() {
   const { t } = useT();
   const { state, actions } = usePlan();
-  const lit = useDoorsSpotlight();
   const door = {
     background: "var(--ow-bg-2)",
     border: "1px solid var(--ow-line)",
   } as const;
   const doorClass =
-    "flex items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-[var(--ow-bg-3)]" +
-    (lit ? " door-spotlight" : "");
+    "flex items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-[var(--ow-bg-3)]";
   return (
-    <div data-compare-doors className="px-4 pt-2.5 pb-4" style={{ borderTop: "1px solid var(--ow-line)" }}>
+    <div className="px-4 pt-2.5 pb-4" style={{ borderTop: "1px solid var(--ow-line)" }}>
       <div
         className="text-[9.5px] uppercase tracking-widest font-bold mb-1.5"
         style={{ color: "var(--ow-fg-2)", fontFamily: "var(--ow-font-mono)" }}
       >
         {t("panel.door.title")}
       </div>
-      <div data-compare-doors-row className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => actions.openCompare("slots")}

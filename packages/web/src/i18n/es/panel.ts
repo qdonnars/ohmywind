@@ -52,7 +52,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.recapArrival": "Llegada: {day} · {time}",
   "panel.results.stale":
     "Itinerario modificado. Recalcule para actualizar los detalles.",
-  "panel.results.forecastUpdated": "Previsiones del {when} · Open-Meteo.com (CC BY 4.0)",
+  "panel.results.forecastUpdated": "Previsiones del {when}",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Ajustes del enlace",
@@ -205,8 +205,4 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.other": "otro",
   "panel.window.every": "Cada",
   "panel.window.adjustDates": "Ajustar las fechas",
-  "panel.hint.title": "La interfaz evoluciona",
-  "panel.hint.body": "Puede comparar salidas, como antes, y ahora también rutas: para saber si conviene pasar por un lado o por el otro, según la corriente por ejemplo. Los dos botones están al final de los resultados.",
-  "panel.hint.go": "Ir allí",
-  "panel.hint.dismiss": "Entendido",
 };

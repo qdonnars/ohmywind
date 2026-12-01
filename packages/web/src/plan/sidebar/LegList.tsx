@@ -78,6 +78,9 @@ function LegRow({
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
+        // The top of the open leg, for the phone's drawer to show it whole
+        // (`PlanPage`, the open leg's episode).
+        data-leg-open={expanded ? "" : undefined}
         onClick={onToggle}
         onKeyDown={handleKey}
         className="cursor-pointer"
@@ -155,7 +158,7 @@ function LegRow({
         </tr>
       )}
       {expanded && (
-        <tr style={{ background: rowBg }}>
+        <tr data-leg-detail="" style={{ background: rowBg }}>
           <td colSpan={6} className="px-4 pb-3 pt-1">
             <LegExpanded
               leg={leg}
