@@ -118,7 +118,11 @@ Store et de Google Play sont des liens vers la même adresse que le code. Chrome
 ### Mentions obligatoires
 
 Le pied du flyer porte la licence (AGPL-3.0), l'association porteuse
-(Libramer) et l'adresse de contact, rien d'autre. Les mentions de sources,
+(Libramer) et, depuis le 1er décembre 2026, une ligne pour les sponsors avec
+l'adresse de contact : « Entreprises, clubs, écoles : nous cherchons des
+sponsors pour garder cette météo gratuite, et sans publicité. » Elle dit un
+souhait, pas une garantie : ne pas la tourner en promesse « sans pub ». Rien
+d'autre dans le pied. Les mentions de sources,
 d'OpenStreetMap et de Google Play en ont été retirées le 21 novembre 2026 à la
 demande du porteur du projet ; la licence ODbL (fond de carte des captures) et
 les règles d'usage du badge Google Play demandent pourtant chacune une mention.
