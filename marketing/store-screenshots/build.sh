@@ -11,6 +11,7 @@
 #
 # Sorties :
 #   out/<langue>/play/NN.png   1080 × 1920  (Google Play, téléphone)
+#   out/<langue>/play/feature.png  1024 × 500  (Google Play, image de présentation)
 #   out/<langue>/ios/NN.png    1290 × 2796  (App Store, iPhone 6,7 pouces)
 #   out/<langue>/ipad/NN.png   2048 × 2732  (App Store, iPad 13 pouces)
 #   preview/<langue>-<format>.png  la suite entière dans chaque format, pour relire
@@ -68,6 +69,8 @@ for lang in $LANGS; do
     echo "→ out/$lang/ipad/$n.png"
     shoot 2048 2732 "$HERE/out/$lang/ipad/$n.png" "$SRC?panel=$i&format=ipad&lang=$lang"
   done
+  echo "→ out/$lang/play/feature.png"
+  shoot 1024 500 "$HERE/out/$lang/play/feature.png" "$SRC?feature=1&lang=$lang"
   # Planche : 7 panneaux de 400 px, 14 px entre eux, 28 px de marge.
   echo "→ preview/$lang-play.png"
   shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 1920 / 1080 + 56)) "$HERE/preview/$lang-play.png" "$SRC?sheet=1&w=400&format=play&lang=$lang"

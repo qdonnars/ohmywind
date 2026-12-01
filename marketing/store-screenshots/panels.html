@@ -8,6 +8,7 @@
 
     panels.html?panel=1&format=play&lang=fr   un panneau, plein cadre
     panels.html?sheet=1&format=play&lang=fr   tous les panneaux côte à côte
+    panels.html?feature=1&lang=fr             l'image de présentation de Google Play (1024 × 500)
 
   Les textes sont dans PANELS ci-dessous. Les captures sont dans
   captures/<langue>/, prises à 390 × 844 points en ×3 (voir README).
@@ -78,12 +79,13 @@
   }
   .copy .badge {
     display: inline-block;
-    margin-top: calc(34 * var(--u));
-    padding: calc(14 * var(--u)) calc(38 * var(--u)) calc(16 * var(--u));
-    border-radius: calc(60 * var(--u));
+    margin-top: calc(36 * var(--u));
+    padding: calc(16 * var(--u)) calc(46 * var(--u)) calc(20 * var(--u));
+    border-radius: calc(80 * var(--u));
+    white-space: nowrap;
     background: #5eead4;
     color: #06312f;
-    font-size: calc(58 * var(--u));
+    font-size: calc(88 * var(--u));
     line-height: 1.1;
     font-weight: 800;
     letter-spacing: -0.02em;
@@ -169,7 +171,7 @@
      portrait (écran 834 × 1194 + 22 de coque), sans encoche. */
   [data-format="ipad"] .copy { padding-top: calc(74 * var(--u)); }
   [data-format="ipad"] .copy h1 { font-size: calc(92 * var(--u)); }
-  [data-format="ipad"] .copy .badge { font-size: calc(46 * var(--u)); margin-top: calc(24 * var(--u)); }
+  [data-format="ipad"] .copy .badge { font-size: calc(66 * var(--u)); margin-top: calc(24 * var(--u)); }
   [data-format="ipad"] .copy p { font-size: calc(32 * var(--u)); margin-top: calc(20 * var(--u)); }
   [data-format="ipad"] .stage { padding-top: calc(44 * var(--u)); }
   [data-format="ipad"] .phone { height: min(150%, calc(850 * var(--u) * 1238 / 878)); aspect-ratio: 878 / 1238; }
@@ -179,7 +181,7 @@
   [data-format="ipad"] .status svg { height: 1.15cqw; }
   [data-format="ipad"] .status .icons { gap: 0.6cqw; }
   [data-format="ipad"] .camera { display: none; }
-  [data-format="ipad"] .creed li { font-size: calc(92 * var(--u)); }
+  [data-format="ipad"] .creed li { font-size: calc(82 * var(--u)); }
   [data-format="ipad"] .creed { gap: calc(22 * var(--u)); padding-bottom: calc(60 * var(--u)); }
   [data-format="ipad"] .creed .glyph { width: calc(170 * var(--u)); margin-bottom: calc(20 * var(--u)); }
 
@@ -193,13 +195,14 @@
     align-items: center;
     justify-content: center;
     gap: calc(34 * var(--u));
-    padding: 0 calc(72 * var(--u)) calc(120 * var(--u));
+    padding: 0 calc(48 * var(--u)) calc(120 * var(--u));
     text-align: center;
   }
   .creed .glyph { width: calc(210 * var(--u)); height: auto; margin-bottom: calc(40 * var(--u)); }
   .creed li {
     list-style: none;
-    font-size: calc(104 * var(--u));
+    font-size: calc(90 * var(--u));
+    white-space: nowrap;
     line-height: 1.02;
     font-weight: 800;
     letter-spacing: -0.032em;
@@ -214,6 +217,50 @@
     text-wrap: balance;
   }
   .creed .name { font-size: calc(46 * var(--u)); font-weight: 800; letter-spacing: -0.02em; margin-top: calc(26 * var(--u)); }
+
+  /* Image de présentation de Google Play, 1024 × 500 : la marque, l'accroche
+     et trois écrans. Mesures en px, l'image n'a qu'une taille. Google peut
+     rogner les bords et poser des éléments d'interface dessus : rien
+     d'important à moins de 60 px d'un bord. */
+  .feature {
+    position: relative;
+    overflow: hidden;
+    width: 1024px;
+    height: 500px;
+    background: linear-gradient(120deg, var(--sea-top), var(--sea-bottom));
+    color: var(--title);
+  }
+  .feature > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .feature .text {
+    position: absolute;
+    left: 68px; top: 0; bottom: 0;
+    width: 440px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .feature .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  .feature .brand .glyph { width: 40px; height: auto; }
+  .feature h1 { font-size: 62px; line-height: 1; font-weight: 800; letter-spacing: -0.034em; text-wrap: balance; }
+  .feature .badge {
+    margin-top: 20px;
+    padding: 7px 22px 10px;
+    border-radius: 40px;
+    background: #5eead4;
+    color: #06312f;
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .feature p { margin-top: 18px; font-size: 21px; font-weight: 500; color: var(--sub); }
+  .feature .phones { position: absolute; right: 40px; top: 0; width: 476px; height: 100%; }
+  .feature .phone { position: absolute; width: 176px; height: auto; flex: none; aspect-ratio: 412 / 866; }
+  .feature .phone:nth-child(1) { left: 0; top: 148px; }
+  .feature .phone:nth-child(2) { left: 150px; top: 64px; z-index: 1; }
+  .feature .phone:nth-child(3) { left: 300px; top: 148px; }
 
   /* Planche : tous les panneaux côte à côte, pour relire la suite d'un coup. */
   body.sheet { display: flex; gap: 14px; padding: 28px; width: max-content; height: auto; align-items: flex-start; }
@@ -263,11 +310,11 @@ const PANELS = [
     it: ["I vostri spot preferiti fianco a fianco", "Vento e onde dei prossimi giorni, a colpo d'occhio."],
     es: ["Sus spots favoritos, lado a lado", "El viento y las olas de los próximos días, de un vistazo."] },
   { creed: true,
-    fr: [["Gratuit", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
-    en: [["Free", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
-    de: [["Kostenlos", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
-    it: [["Gratuita", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
-    es: [["Gratis", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
+    fr: [["Gratuit", "Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
+    en: [["Free", "No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
+    de: [["Kostenlos", "Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
+    it: [["Gratuita", "Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
+    es: [["Gratis", "Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
 ];
 
 // Rapport hauteur / largeur de chaque format. Les tailles finales sont fixées
@@ -421,9 +468,27 @@ function build(index, wCss) {
   drawIsobars(canvas, index, wCss, hCss);
 }
 
+// Image de présentation de Google Play : panels.html?feature=1&lang=fr
+const TAGLINE = { fr: "Vent, vagues, marées, courants", en: "Wind, waves, tides, currents", de: "Wind, Wellen, Gezeiten, Strömungen", it: "Vento, onde, maree, correnti", es: "Viento, olas, mareas, corrientes" };
+function buildFeature() {
+  const [title, , badge] = PANELS[0][lang] || PANELS[0].fr;
+  const phone = (shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`;
+  const el = document.createElement("section");
+  el.className = "feature";
+  el.dataset.format = "ios";
+  const canvas = document.createElement("canvas");
+  el.append(canvas);
+  el.insertAdjacentHTML("beforeend", `<div class="text"><div class="brand">${GLYPH}<span>OhMyWind</span></div><h1>${title}</h1><div class="badge">${badge}</div><p>${TAGLINE[lang] || TAGLINE.fr}</p></div>
+    <div class="phones">${phone("modeles")}${phone("plan")}${phone("spots")}</div>`);
+  document.body.append(el);
+  drawIsobars(canvas, 0.35, 1024, 500);
+}
+
 document.documentElement.lang = lang;
 document.fonts.ready.then(() => {
-  if (sheet) {
+  if (q.has("feature")) {
+    buildFeature();
+  } else if (sheet) {
     document.body.classList.add("sheet");
     const w = Number(q.get("w")) || 360;
     PANELS.forEach((_, i) => build(i, w));
