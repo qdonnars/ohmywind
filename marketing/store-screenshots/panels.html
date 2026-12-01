@@ -274,6 +274,14 @@ const PANELS = [
   // Le premier panneau est celui que les résultats de recherche montrent en
   // tête : il dit ce qu'est l'application, en gros, avant de montrer un écran.
   { shot: "modeles",
+    // Google recommande d'éviter les mots de prix (« Free ») sur ses visuels :
+    // sur Google Play l'accroche dit « sans abonnement », sans « gratuit ».
+    play: {
+      fr: ["Météo marine complète", "AROME, ICON, ECMWF et GFS côte à côte, heure par heure.", "Sans abonnement"],
+      en: ["Complete marine weather", "AROME, ICON, ECMWF and GFS side by side, hour by hour.", "No subscription"],
+      de: ["Das komplette Seewetter", "AROME, ICON, ECMWF und GFS nebeneinander, Stunde für Stunde.", "Ohne Abo"],
+      it: ["Meteo marino completo", "AROME, ICON, ECMWF e GFS fianco a fianco, ora per ora.", "Senza abbonamento"],
+      es: ["Meteo marina completa", "AROME, ICON, ECMWF y GFS lado a lado, hora a hora.", "Sin suscripción"] },
     fr: ["Météo marine gratuite", "AROME, ICON, ECMWF et GFS côte à côte, heure par heure.", "Sans abonnement"],
     en: ["Free marine weather", "AROME, ICON, ECMWF and GFS side by side, hour by hour.", "No subscription"],
     de: ["Seewetter, kostenlos", "AROME, ICON, ECMWF und GFS nebeneinander, Stunde für Stunde.", "Ohne Abo"],
@@ -310,6 +318,12 @@ const PANELS = [
     it: ["I vostri spot preferiti fianco a fianco", "Vento e onde dei prossimi giorni, a colpo d'occhio."],
     es: ["Sus spots favoritos, lado a lado", "El viento y las olas de los próximos días, de un vistazo."] },
   { creed: true,
+    play: {
+      fr: [["Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
+      en: [["No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
+      de: [["Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
+      it: [["Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
+      es: [["Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
     fr: [["Gratuit", "Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
     en: [["Free", "No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
     de: [["Kostenlos", "Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
@@ -449,7 +463,7 @@ function fitTitle(h1) {
 
 function build(index, wCss) {
   const p = PANELS[index];
-  const [title, sub, badge] = p[lang] || p.fr;
+  const [title, sub, badge] = (format === "play" && p.play && p.play[lang]) || p[lang] || p.fr;
   const hCss = Math.round(wCss * FORMATS[format]);
   const el = document.createElement("section");
   el.className = "panel";
@@ -471,7 +485,7 @@ function build(index, wCss) {
 // Image de présentation de Google Play : panels.html?feature=1&lang=fr
 const TAGLINE = { fr: "Vent, vagues, marées, courants", en: "Wind, waves, tides, currents", de: "Wind, Wellen, Gezeiten, Strömungen", it: "Vento, onde, maree, correnti", es: "Viento, olas, mareas, corrientes" };
 function buildFeature() {
-  const [title, , badge] = PANELS[0][lang] || PANELS[0].fr;
+  const [title, , badge] = PANELS[0].play[lang] || PANELS[0].play.fr;
   const phone = (shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`;
   const el = document.createElement("section");
   el.className = "feature";
