@@ -52,7 +52,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.recapArrival": "Llegada: {day} · {time}",
   "panel.results.stale":
     "Itinerario modificado. Recalcule para actualizar los detalles.",
-  "panel.results.forecastUpdated": "Previsiones del {when} · Open-Meteo.com (CC BY 4.0)",
+  "panel.results.forecastUpdated": "Previsiones del {when}",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Ajustes del enlace",
