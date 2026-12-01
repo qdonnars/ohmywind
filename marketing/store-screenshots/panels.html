@@ -1,0 +1,388 @@
+<!doctype html>
+<!--
+  Copyright 2026 Quentin Donnars. Support de marque OhMyWind, voir TRADEMARK.md.
+
+  Visuels des fiches Google Play et App Store : un titre, une capture de
+  l'application dans un téléphone, sur une carte isobarique qui court d'un
+  panneau à l'autre.
+
+    panels.html?panel=1&format=play&lang=fr   un panneau, plein cadre
+    panels.html?sheet=1&format=play&lang=fr   tous les panneaux côte à côte
+
+  Les textes sont dans PANELS ci-dessous. Les captures sont dans
+  captures/<langue>/, prises à 390 × 844 points en ×3 (voir README).
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>OhMyWind, visuels des stores</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400 800;
+    src: url('../../packages/web/src/assets/fonts/inter-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400 800;
+    src: url('../../packages/web/src/assets/fonts/inter-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  :root {
+    /* Le large : le vert de la marque, descendu vers la nuit. */
+    --sea-top: #0f625b;
+    --sea-bottom: #06312f;
+    --isobar: rgba(167, 243, 228, 0.2);
+    --isobar-label: rgba(167, 243, 228, 0.42);
+    --title: #ffffff;
+    --sub: #b4efe3;
+    --bezel: #0a1211;
+    --ink: #0d1117;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #101418; }
+  body { font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  /* Toutes les mesures d'un panneau sont en --u : un 1080e de sa largeur. */
+  .panel {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(180deg, var(--sea-top), var(--sea-bottom));
+    color: var(--title);
+  }
+  .panel > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .copy {
+    position: relative;
+    width: 100%;
+    padding: calc(92 * var(--u)) calc(64 * var(--u)) 0;
+    text-align: center;
+  }
+  .copy h1 {
+    font-size: calc(82 * var(--u));
+    line-height: 1.04;
+    font-weight: 800;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+  .copy p {
+    margin-top: calc(26 * var(--u));
+    font-size: calc(35 * var(--u));
+    line-height: 1.3;
+    min-height: 2.6em;                 /* deux lignes : le téléphone garde la même taille partout */
+    font-weight: 500;
+    color: var(--sub);
+    text-wrap: balance;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: calc(58 * var(--u)) 0 calc(72 * var(--u));
+  }
+  /* .phone porte la taille et sert de repère : les mesures de la coque et de
+     l'écran sont en cqw, des centièmes de la largeur du téléphone. */
+  .phone {
+    position: relative;
+    height: 100%;
+    max-width: calc(880 * var(--u));
+    aspect-ratio: 412 / 866;           /* écran 390 × 844 + 11 de coque de chaque côté */
+    container-type: size;
+  }
+  .shell {
+    position: absolute;
+    inset: 0;
+    padding: 2.67cqw;
+    border-radius: 14.2cqw;
+    background: var(--bezel);
+    box-shadow:
+      0 0 0 0.5cqw rgba(255, 255, 255, 0.17),
+      0 7cqw 14cqw rgba(0, 0, 0, 0.42),
+      0 1.6cqw 3.4cqw rgba(0, 0, 0, 0.3);
+  }
+  .screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 11.6cqw;
+    background: #fff;
+  }
+  .screen img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+  /* Barre d'état : l'application dessine sous elle, la capture a déjà la marge. */
+  .status {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 12.1cqw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.2cqw 7.6cqw 0 8.8cqw;
+    color: var(--ink);
+    font-size: 3.9cqw;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .status svg { height: 2.9cqw; width: auto; display: block; }
+  .status .icons { display: flex; align-items: center; gap: 1.5cqw; }
+  .camera {
+    position: absolute;
+    top: 2.9cqw; left: 50%;
+    width: 24cqw; height: 7cqw;
+    transform: translateX(-50%);
+    border-radius: 4cqw;
+    background: #05090a;
+  }
+  [data-format="play"] .camera { width: 3.3cqw; height: 3.3cqw; top: 4.6cqw; border-radius: 50%; }
+
+  /* Dernier panneau : pas de téléphone, ce que l'application est. */
+  .creed {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(34 * var(--u));
+    padding: 0 calc(72 * var(--u)) calc(120 * var(--u));
+    text-align: center;
+  }
+  .creed .glyph { width: calc(210 * var(--u)); height: auto; margin-bottom: calc(40 * var(--u)); }
+  .creed li {
+    list-style: none;
+    font-size: calc(104 * var(--u));
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.032em;
+  }
+  .creed ul { display: flex; flex-direction: column; gap: calc(30 * var(--u)); }
+  .creed p {
+    margin-top: calc(56 * var(--u));
+    font-size: calc(38 * var(--u));
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--sub);
+    text-wrap: balance;
+  }
+  .creed .name { font-size: calc(46 * var(--u)); font-weight: 800; letter-spacing: -0.02em; margin-top: calc(26 * var(--u)); }
+
+  /* Planche : tous les panneaux côte à côte, pour relire la suite d'un coup. */
+  body.sheet { display: flex; gap: 14px; padding: 28px; width: max-content; height: auto; align-items: flex-start; }
+</style>
+</head>
+<body>
+<script>
+// Textes des panneaux. Une entrée par panneau, dans l'ordre de la fiche.
+// `shot` est le nom de la capture dans captures/<langue>/.
+const PANELS = [
+  { shot: "plan",
+    fr: ["Tracez votre route, lisez votre plan", "Durée, allure, vent et mer pour chaque tronçon, selon votre bateau."],
+    en: ["Draw your route, read your plan", "Duration, point of sail, wind and sea for each leg, for your boat."],
+    de: ["Route zeichnen, Plan lesen", "Dauer, Kurs, Wind und See für jede Teilstrecke, passend zu Ihrem Boot."],
+    it: ["Tracciate la rotta, leggete il piano", "Durata, andatura, vento e mare per ogni tratta, secondo la vostra barca."],
+    es: ["Trace su ruta, lea su plan", "Duración, rumbo, viento y mar en cada tramo, según su barco."] },
+  { shot: "modeles",
+    fr: ["Les modèles météo côte à côte", "AROME, ICON, ECMWF et GFS, heure par heure, là où vous naviguez."],
+    en: ["Weather models side by side", "AROME, ICON, ECMWF and GFS, hour by hour, where you sail."],
+    de: ["Die Wettermodelle nebeneinander", "AROME, ICON, ECMWF und GFS, Stunde für Stunde, dort, wo Sie segeln."],
+    it: ["I modelli meteo fianco a fianco", "AROME, ICON, ECMWF e GFS, ora per ora, là dove navigate."],
+    es: ["Los modelos meteorológicos, lado a lado", "AROME, ICON, ECMWF y GFS, hora a hora, allí donde navega."] },
+  { shot: "departs",
+    fr: ["Trouvez le bon créneau de départ", "La même route, comparée d'une heure de départ à l'autre."],
+    en: ["Find the right time to leave", "The same route, compared from one departure time to the next."],
+    de: ["Die beste Abfahrtszeit finden", "Dieselbe Route, von einer Abfahrtszeit zur nächsten verglichen."],
+    it: ["Trovate l'orario di partenza giusto", "La stessa rotta, confrontata da un orario di partenza all'altro."],
+    es: ["Encuentre la mejor hora de salida", "La misma ruta, comparada de una hora de salida a otra."] },
+  { shot: "troncon",
+    fr: ["Chaque tronçon dans le détail", "Vent, mer, courant et vitesse du bateau, pas à pas."],
+    en: ["Every leg in detail", "Wind, sea, current and boat speed, step by step."],
+    de: ["Jede Teilstrecke im Detail", "Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt."],
+    it: ["Ogni tratta nel dettaglio", "Vento, mare, corrente e velocità della barca, passo dopo passo."],
+    es: ["Cada tramo al detalle", "Viento, mar, corriente y velocidad del barco, paso a paso."] },
+  { shot: "courants",
+    fr: ["Marées et courants, heure par heure", "Hauteurs d'eau et courants de marée, jusque dans les passes."],
+    en: ["Tides and currents, hour by hour", "Water heights and tidal streams, right into the passes."],
+    de: ["Gezeiten und Strömungen, Stunde für Stunde", "Wasserstände und Gezeitenströme, bis in die Engstellen."],
+    it: ["Maree e correnti, ora per ora", "Altezze d'acqua e correnti di marea, fin dentro i passaggi."],
+    es: ["Mareas y corrientes, hora a hora", "Alturas de agua y corrientes de marea, hasta en los pasos."] },
+  { shot: "spots",
+    fr: ["Vos spots favoris côte à côte", "Le vent et les vagues des prochains jours, d'un coup d'œil."],
+    en: ["Your favourite spots side by side", "Wind and waves for the coming days, at a glance."],
+    de: ["Ihre Lieblingsspots nebeneinander", "Wind und Wellen der nächsten Tage auf einen Blick."],
+    it: ["I vostri spot preferiti fianco a fianco", "Vento e onde dei prossimi giorni, a colpo d'occhio."],
+    es: ["Sus spots favoritos, lado a lado", "El viento y las olas de los próximos días, de un vistazo."] },
+  { creed: true,
+    fr: [["Gratuit", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
+    en: [["Free", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
+    de: [["Kostenlos", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
+    it: [["Gratuita", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
+    es: [["Gratis", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
+];
+
+// Rapport hauteur / largeur de chaque format. Les tailles finales sont fixées
+// par build.sh (fenêtre de capture), la page ne connaît que le rapport.
+const FORMATS = { play: 1920 / 1080, ios: 2796 / 1290 };
+
+const q = new URLSearchParams(location.search);
+const lang = q.get("lang") || "fr";
+const format = FORMATS[q.get("format")] ? q.get("format") : "play";
+const sheet = q.has("sheet");
+const only = Number(q.get("panel")) || 0;
+
+// ---------------------------------------------------------------------------
+// Fond : une carte isobarique unique, large comme toute la suite de panneaux.
+// Chaque panneau en montre sa tranche, les lignes passent de l'un à l'autre.
+// Le champ de pression est une somme de bosses fixes : rien d'aléatoire, deux
+// constructions donnent la même image.
+// ---------------------------------------------------------------------------
+const CENTERS = [
+  // x et y en largeurs de panneau, amplitude en hPa, étendue en largeurs.
+  { x: 0.95, y: 0.62, a: -30, s: 0.78 },   // dépression, à cheval sur les deux premiers
+  { x: 3.55, y: 1.55, a: 19, s: 1.15 },    // anticyclone, au milieu de la suite
+  { x: 5.35, y: 0.35, a: -22, s: 0.7 },    // thalweg vers la fin
+  { x: 6.85, y: 1.45, a: 13, s: 0.75 },
+  { x: 2.2, y: -0.2, a: 9, s: 0.6 },
+];
+function pressure(x, y) {
+  let p = 1013 + 2.2 * (x - 3.5) - 1.5 * (y - 0.9);
+  for (const c of CENTERS) {
+    const d2 = (x - c.x) ** 2 + (y - c.y) ** 2;
+    p += c.a * Math.exp(-d2 / (2 * c.s * c.s));
+  }
+  return p;
+}
+
+/** Trace les isobares de la tranche `index` dans `canvas` (marching squares). */
+function drawIsobars(canvas, index, wCss, hCss) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.round(wCss * dpr);
+  canvas.height = Math.round(hCss * dpr);
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const u = W / 1080;
+  const step = 10 * u;
+  const cols = Math.ceil(W / step) + 1, rows = Math.ceil(H / step) + 1;
+  const css = getComputedStyle(document.documentElement);
+
+  const grid = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    grid[j * cols + i] = pressure(index + (i * step) / W, (j * step) / W);
+  }
+  ctx.lineCap = "round";
+  ctx.strokeStyle = css.getPropertyValue("--isobar");
+
+  for (let level = 976; level <= 1040; level += 4) {
+    const strong = level % 20 === 0;
+    ctx.lineWidth = (strong ? 3.2 : 2) * u;
+    const segs = [];
+    ctx.beginPath();
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+      const a = grid[j * cols + i], b = grid[j * cols + i + 1];
+      const c = grid[(j + 1) * cols + i + 1], d = grid[(j + 1) * cols + i];
+      const pts = [];
+      const cut = (v0, v1, x0, y0, x1, y1) => {
+        if ((v0 < level) === (v1 < level)) return;
+        const t = (level - v0) / (v1 - v0);
+        pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+      };
+      const x = i * step, y = j * step;
+      cut(a, b, x, y, x + step, y);
+      cut(b, c, x + step, y, x + step, y + step);
+      cut(d, c, x, y + step, x + step, y + step);
+      cut(a, d, x, y, x, y + step);
+      for (let k = 0; k + 1 < pts.length; k += 2) {
+        ctx.moveTo(pts[k][0], pts[k][1]);
+        ctx.lineTo(pts[k + 1][0], pts[k + 1][1]);
+        segs.push([pts[k], pts[k + 1]]);
+      }
+    }
+    ctx.stroke();
+
+    // Une cote par isobare et par panneau, près d'un bord : le milieu est
+    // sous le téléphone. Le côté alterne d'un niveau à l'autre.
+    if (!segs.length) continue;
+    const side = (level / 4) % 2 === 0 ? 0.075 : 0.925;
+    const ty = H * (0.3 + (((level / 4) * 37) % 60) / 100);
+    let best = null, bd = Infinity;
+    for (const s of segs) {
+      const mx = (s[0][0] + s[1][0]) / 2, my = (s[0][1] + s[1][1]) / 2;
+      if (mx < 46 * u || mx > W - 46 * u) continue;
+      const dist = Math.abs(mx - W * side) * 3 + Math.abs(my - ty);
+      if (dist < bd) { bd = dist; best = [mx, my, Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0])]; }
+    }
+    if (!best || bd > 260 * u) continue;
+    let ang = best[2];
+    if (ang > Math.PI / 2) ang -= Math.PI;
+    if (ang < -Math.PI / 2) ang += Math.PI;
+    ctx.save();
+    ctx.translate(best[0], best[1]);
+    ctx.rotate(ang);
+    ctx.font = `600 ${21 * u}px Inter, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const tw = ctx.measureText(String(level)).width + 16 * u;
+    ctx.globalCompositeOperation = "destination-out";   // interrompt la ligne sous la cote
+    ctx.fillRect(-tw / 2, -15 * u, tw, 30 * u);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = css.getPropertyValue("--isobar-label");
+    ctx.fillText(String(level), 0, 1 * u);
+    ctx.restore();
+  }
+}
+
+const GLYPH = `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>`;
+const STATUS = `<div class="status"><span>9:41</span><span class="icons">
+  <svg viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="10" y="3" width="3" height="9" rx=".8"/><rect x="15" y="0" width="3" height="12" rx=".8"/></svg>
+  <svg viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M1.4 4.3a10.2 10.2 0 0 1 14.2 0"/><path d="M4.1 7a6.3 6.3 0 0 1 8.8 0"/><circle cx="8.5" cy="10.1" r="1.2" fill="currentColor" stroke="none"/></svg>
+  <svg viewBox="0 0 27 12" aria-hidden="true"><rect x=".6" y=".6" width="22.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.3" y="2.3" width="19.4" height="7.4" rx="1.8" fill="currentColor"/><rect x="24.6" y="4" width="1.8" height="4" rx=".9" fill="currentColor" fill-opacity=".45"/></svg>
+</span></div><div class="camera"></div>`;
+
+function build(index, wCss) {
+  const p = PANELS[index];
+  const [title, sub] = p[lang] || p.fr;
+  const hCss = Math.round(wCss * FORMATS[format]);
+  const el = document.createElement("section");
+  el.className = "panel";
+  el.dataset.format = format;
+  el.style.cssText = `--u:${wCss / 1080}px;width:${wCss}px;height:${hCss}px;flex:none`;
+  const canvas = document.createElement("canvas");
+  el.append(canvas);
+  if (p.creed) {
+    el.insertAdjacentHTML("beforeend", `<div class="creed">${GLYPH}<ul>${title.map((t) => `<li>${t}</li>`).join("")}</ul><p>${sub}</p><div class="name">OhMyWind</div></div>`);
+  } else {
+    el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1><p>${sub}</p></div>
+      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
+  }
+  document.body.append(el);
+  drawIsobars(canvas, index, wCss, hCss);
+}
+
+document.documentElement.lang = lang;
+document.fonts.ready.then(() => {
+  if (sheet) {
+    document.body.classList.add("sheet");
+    const w = Number(q.get("w")) || 360;
+    PANELS.forEach((_, i) => build(i, w));
+  } else {
+    build(Math.min(PANELS.length, Math.max(1, only || 1)) - 1, window.innerWidth);
+  }
+  document.body.dataset.ready = "1";
+});
+</script>
+</body>
+</html>
