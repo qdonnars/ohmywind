@@ -4,7 +4,7 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
-## 1.16.1 · 2026-11-30 · Le plan repensé sur téléphone, et une carte courte dans votre assistant
+## 1.16.1 · 2026-12-01 · Le plan repensé sur téléphone, et une carte courte dans votre assistant
 
 ### Nouveautés
 
@@ -19,12 +19,14 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 - Dans l'application Android, les boutons du bas de l'écran ne passent plus sous les boutons du téléphone (#640, #641).
 - Sur téléphone, la route se cadre au-dessus des boutons de la carte (#637).
+- Sous les tronçons du plan, la ligne « Prévisions du … » ne porte plus que leur date ; la mention Open-Meteo et sa licence restent dans le menu (#646).
 - Dans votre assistant, la vue du plan dit quand le calcul a échoué au lieu de charger sans fin, et une durée de six heures ne s'affiche plus « 5h60 » (#632).
 
 ### Coulisses
 
 - Les applications iPhone et iPad sont construites avec les outils d'iOS 27 (#626, #628).
-- Le flyer pour les écoles de voile porte le lien vers l'App Store, où l'application est disponible (#642).
+- Le flyer pour les écoles de voile porte le lien vers l'App Store, où l'application est disponible, et une ligne pour les sponsors (#642, #647).
+- Les visuels des fiches de boutique existent en cinq langues (#645).
 
 ## 1.16.0 · 2026-11-25 · La carte en plein écran, des Réglages refaits, et la route retracée en mer par l'application
 
