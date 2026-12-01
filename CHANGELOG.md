@@ -27,6 +27,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Les applications iPhone et iPad sont construites avec les outils d'iOS 27 (#626, #628).
 - Le flyer pour les écoles de voile porte le lien vers l'App Store, où l'application est disponible, et une ligne pour les sponsors (#642, #647).
 - Les visuels des fiches de boutique existent en cinq langues (#645).
+- Les applications passent en 2.0.1, pour porter de nouvelles captures et une nouvelle description sur l'App Store (#648).
 
 ## 1.16.0 · 2026-11-25 · La carte en plein écran, des Réglages refaits, et la route retracée en mer par l'application
 

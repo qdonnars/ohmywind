@@ -27,6 +27,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The iPhone and iPad apps are built with the iOS 27 tools (#626, #628).
 - The flyer for sailing schools carries the link to the App Store, where the app is available, and a line for sponsors (#642, #647).
 - The store listing visuals exist in five languages (#645).
+- The apps move to 2.0.1, to carry new screenshots and a new description on the App Store (#648).
 
 ## 1.16.0 · 2026-11-25 · A full-screen map, new Settings, and routes redrawn at sea by the app
 
