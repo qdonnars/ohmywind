@@ -63,21 +63,35 @@
   .copy {
     position: relative;
     width: 100%;
-    padding: calc(92 * var(--u)) calc(64 * var(--u)) 0;
+    padding: calc(96 * var(--u)) calc(56 * var(--u)) 0;
     text-align: center;
   }
   .copy h1 {
-    font-size: calc(82 * var(--u));
-    line-height: 1.04;
+    /* Dans les résultats de recherche un panneau fait un quart d'écran de
+       large : le titre doit s'y lire seul. Trois lignes au plus, la taille
+       baisse d'elle-même pour les langues aux mots longs (voir fitTitle). */
+    font-size: calc(116 * var(--u));
+    line-height: 1.02;
     font-weight: 800;
-    letter-spacing: -0.028em;
+    letter-spacing: -0.034em;
     text-wrap: balance;
   }
+  .copy .badge {
+    display: inline-block;
+    margin-top: calc(34 * var(--u));
+    padding: calc(14 * var(--u)) calc(38 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(60 * var(--u));
+    background: #5eead4;
+    color: #06312f;
+    font-size: calc(58 * var(--u));
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
   .copy p {
-    margin-top: calc(26 * var(--u));
-    font-size: calc(35 * var(--u));
+    margin-top: calc(28 * var(--u));
+    font-size: calc(38 * var(--u));
     line-height: 1.3;
-    min-height: 2.6em;                 /* deux lignes : le téléphone garde la même taille partout */
     font-weight: 500;
     color: var(--sub);
     text-wrap: balance;
@@ -91,14 +105,16 @@
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding: calc(58 * var(--u)) 0 calc(72 * var(--u));
+    padding: calc(56 * var(--u)) 0 0;
   }
   /* .phone porte la taille et sert de repère : les mesures de la coque et de
      l'écran sont en cqw, des centièmes de la largeur du téléphone. */
   .phone {
     position: relative;
-    height: 100%;
-    max-width: calc(880 * var(--u));
+    /* Plus haut que la place qui reste : le bas du téléphone sort du panneau,
+       l'écran y gagne en taille. */
+    flex: none;
+    height: min(118%, calc(880 * var(--u) * 866 / 412));   /* 880 de large au plus */
     aspect-ratio: 412 / 866;           /* écran 390 × 844 + 11 de coque de chaque côté */
     container-type: size;
   }
@@ -149,6 +165,24 @@
   }
   [data-format="play"] .camera { width: 3.3cqw; height: 3.3cqw; top: 4.6cqw; border-radius: 50%; }
 
+  /* iPad : panneau 3 × 4, moins haut. Titre sur deux lignes, tablette en
+     portrait (écran 834 × 1194 + 22 de coque), sans encoche. */
+  [data-format="ipad"] .copy { padding-top: calc(74 * var(--u)); }
+  [data-format="ipad"] .copy h1 { font-size: calc(92 * var(--u)); }
+  [data-format="ipad"] .copy .badge { font-size: calc(46 * var(--u)); margin-top: calc(24 * var(--u)); }
+  [data-format="ipad"] .copy p { font-size: calc(32 * var(--u)); margin-top: calc(20 * var(--u)); }
+  [data-format="ipad"] .stage { padding-top: calc(44 * var(--u)); }
+  [data-format="ipad"] .phone { height: min(150%, calc(850 * var(--u) * 1238 / 878)); aspect-ratio: 878 / 1238; }
+  [data-format="ipad"] .shell { padding: 2.5cqw; border-radius: 5.4cqw; }
+  [data-format="ipad"] .screen { border-radius: 3cqw; }
+  [data-format="ipad"] .status { height: 2.75cqw; padding: 0.3cqw 3.4cqw 0 3.4cqw; font-size: 1.55cqw; }
+  [data-format="ipad"] .status svg { height: 1.15cqw; }
+  [data-format="ipad"] .status .icons { gap: 0.6cqw; }
+  [data-format="ipad"] .camera { display: none; }
+  [data-format="ipad"] .creed li { font-size: calc(92 * var(--u)); }
+  [data-format="ipad"] .creed { gap: calc(22 * var(--u)); padding-bottom: calc(60 * var(--u)); }
+  [data-format="ipad"] .creed .glyph { width: calc(170 * var(--u)); margin-bottom: calc(20 * var(--u)); }
+
   /* Dernier panneau : pas de téléphone, ce que l'application est. */
   .creed {
     position: relative;
@@ -190,18 +224,20 @@
 // Textes des panneaux. Une entrée par panneau, dans l'ordre de la fiche.
 // `shot` est le nom de la capture dans captures/<langue>/.
 const PANELS = [
+  // Le premier panneau est celui que les résultats de recherche montrent en
+  // tête : il dit ce qu'est l'application, en gros, avant de montrer un écran.
+  { shot: "modeles",
+    fr: ["Météo marine gratuite", "AROME, ICON, ECMWF et GFS côte à côte, heure par heure.", "Sans abonnement"],
+    en: ["Free marine weather", "AROME, ICON, ECMWF and GFS side by side, hour by hour.", "No subscription"],
+    de: ["Seewetter, kostenlos", "AROME, ICON, ECMWF und GFS nebeneinander, Stunde für Stunde.", "Ohne Abo"],
+    it: ["Meteo marino gratuito", "AROME, ICON, ECMWF e GFS fianco a fianco, ora per ora.", "Senza abbonamento"],
+    es: ["Meteo marina gratis", "AROME, ICON, ECMWF y GFS lado a lado, hora a hora.", "Sin suscripción"] },
   { shot: "plan",
     fr: ["Tracez votre route, lisez votre plan", "Durée, allure, vent et mer pour chaque tronçon, selon votre bateau."],
     en: ["Draw your route, read your plan", "Duration, point of sail, wind and sea for each leg, for your boat."],
     de: ["Route zeichnen, Plan lesen", "Dauer, Kurs, Wind und See für jede Teilstrecke, passend zu Ihrem Boot."],
     it: ["Tracciate la rotta, leggete il piano", "Durata, andatura, vento e mare per ogni tratta, secondo la vostra barca."],
     es: ["Trace su ruta, lea su plan", "Duración, rumbo, viento y mar en cada tramo, según su barco."] },
-  { shot: "modeles",
-    fr: ["Les modèles météo côte à côte", "AROME, ICON, ECMWF et GFS, heure par heure, là où vous naviguez."],
-    en: ["Weather models side by side", "AROME, ICON, ECMWF and GFS, hour by hour, where you sail."],
-    de: ["Die Wettermodelle nebeneinander", "AROME, ICON, ECMWF und GFS, Stunde für Stunde, dort, wo Sie segeln."],
-    it: ["I modelli meteo fianco a fianco", "AROME, ICON, ECMWF e GFS, ora per ora, là dove navigate."],
-    es: ["Los modelos meteorológicos, lado a lado", "AROME, ICON, ECMWF y GFS, hora a hora, allí donde navega."] },
   { shot: "departs",
     fr: ["Trouvez le bon créneau de départ", "La même route, comparée d'une heure de départ à l'autre."],
     en: ["Find the right time to leave", "The same route, compared from one departure time to the next."],
@@ -236,7 +272,7 @@ const PANELS = [
 
 // Rapport hauteur / largeur de chaque format. Les tailles finales sont fixées
 // par build.sh (fenêtre de capture), la page ne connaît que le rapport.
-const FORMATS = { play: 1920 / 1080, ios: 2796 / 1290 };
+const FORMATS = { play: 1920 / 1080, ios: 2796 / 1290, ipad: 2732 / 2048 };
 
 const q = new URLSearchParams(location.search);
 const lang = q.get("lang") || "fr";
@@ -352,9 +388,21 @@ const STATUS = `<div class="status"><span>9:41</span><span class="icons">
   <svg viewBox="0 0 27 12" aria-hidden="true"><rect x=".6" y=".6" width="22.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.3" y="2.3" width="19.4" height="7.4" rx="1.8" fill="currentColor"/><rect x="24.6" y="4" width="1.8" height="4" rx=".9" fill="currentColor" fill-opacity=".45"/></svg>
 </span></div><div class="camera"></div>`;
 
+// Trois lignes au plus (deux sur iPad) : au-delà, le titre baisse par pas de 4 % jusqu'à y
+// tenir (allemand, espagnol).
+function fitTitle(h1) {
+  if (!h1) return;
+  const lines = format === "ipad" ? 2.1 : 3.1;
+  for (let i = 0; i < 10; i++) {
+    const cs = getComputedStyle(h1);
+    if (h1.offsetHeight / parseFloat(cs.lineHeight) <= lines) break;
+    h1.style.fontSize = parseFloat(cs.fontSize) * 0.96 + "px";
+  }
+}
+
 function build(index, wCss) {
   const p = PANELS[index];
-  const [title, sub] = p[lang] || p.fr;
+  const [title, sub, badge] = p[lang] || p.fr;
   const hCss = Math.round(wCss * FORMATS[format]);
   const el = document.createElement("section");
   el.className = "panel";
@@ -365,10 +413,11 @@ function build(index, wCss) {
   if (p.creed) {
     el.insertAdjacentHTML("beforeend", `<div class="creed">${GLYPH}<ul>${title.map((t) => `<li>${t}</li>`).join("")}</ul><p>${sub}</p><div class="name">OhMyWind</div></div>`);
   } else {
-    el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1><p>${sub}</p></div>
-      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
+    el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1>${badge ? `<div><span class="badge">${badge}</span></div>` : ""}<p>${sub}</p></div>
+      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
   }
   document.body.append(el);
+  fitTitle(el.querySelector("h1"));
   drawIsobars(canvas, index, wCss, hCss);
 }
 

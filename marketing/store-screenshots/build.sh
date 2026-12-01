@@ -12,7 +12,8 @@
 # Sorties :
 #   out/<langue>/play/NN.png   1080 × 1920  (Google Play, téléphone)
 #   out/<langue>/ios/NN.png    1290 × 2796  (App Store, iPhone 6,7 pouces)
-#   preview/<langue>-play.png  la suite entière, pour relire
+#   out/<langue>/ipad/NN.png   2048 × 2732  (App Store, iPad 13 pouces)
+#   preview/<langue>-<format>.png  la suite entière dans chaque format, pour relire
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,17 +58,21 @@ shoot() { # largeur hauteur sortie url
 }
 
 for lang in $LANGS; do
-  mkdir -p "$HERE/out/$lang/play" "$HERE/out/$lang/ios" "$HERE/preview"
+  mkdir -p "$HERE/out/$lang/play" "$HERE/out/$lang/ios" "$HERE/out/$lang/ipad" "$HERE/preview"
   for i in $(seq 1 "$PANELS"); do
     n="$(printf '%02d' "$i")"
     echo "→ out/$lang/play/$n.png"
     shoot 1080 1920 "$HERE/out/$lang/play/$n.png" "$SRC?panel=$i&format=play&lang=$lang"
     echo "→ out/$lang/ios/$n.png"
     shoot 1290 2796 "$HERE/out/$lang/ios/$n.png" "$SRC?panel=$i&format=ios&lang=$lang"
+    echo "→ out/$lang/ipad/$n.png"
+    shoot 2048 2732 "$HERE/out/$lang/ipad/$n.png" "$SRC?panel=$i&format=ipad&lang=$lang"
   done
   # Planche : 7 panneaux de 400 px, 14 px entre eux, 28 px de marge.
   echo "→ preview/$lang-play.png"
   shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 1920 / 1080 + 56)) "$HERE/preview/$lang-play.png" "$SRC?sheet=1&w=400&format=play&lang=$lang"
+  shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 2796 / 1290 + 56)) "$HERE/preview/$lang-ios.png" "$SRC?sheet=1&w=400&format=ios&lang=$lang"
+  shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 2732 / 2048 + 56)) "$HERE/preview/$lang-ipad.png" "$SRC?sheet=1&w=400&format=ipad&lang=$lang"
 done
 
 ls -la "$HERE/preview"

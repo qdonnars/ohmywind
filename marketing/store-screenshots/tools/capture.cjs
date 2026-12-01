@@ -19,7 +19,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_DIR || "playwright");
 const fs = require("fs");
 const lang = process.argv[2] || "fr";
 const record = process.argv[3] === "record";
-const OUT = __dirname + "/../captures/" + lang + "/";
+// DEVICE=ipad : la même suite sur une tablette en portrait (834 x 1194 points
+// en x2, la mise en page téléphone y est gardée), rangée dans captures-ipad/.
+// DEVICE peut aussi donner une taille libre, « nom:largeur:hauteur:échelle:marge ».
+const DEVICES = { phone: [390, 844, 3, 50, "captures"], ipad: [834, 1194, 2, 24, "captures-ipad"] };
+const dev = process.env.DEVICE || "phone";
+const [W, H, DSF, INSET_TOP, DIR] = DEVICES[dev] || (([n, w, h, d, t]) => [+w, +h, +d, +t, "captures-" + n])(dev.split(":"));
+const OUT = __dirname + "/../" + DIR + "/" + lang + "/";
 const HAR = __dirname + "/forecasts.har";
 const BASE = process.env.BASE || "http://127.0.0.1:4319";
 const API = /open-meteo\.com|hf\.space|mcp(-dev)?\.ohmywind\.fr/;
@@ -27,13 +33,13 @@ fs.mkdirSync(OUT, { recursive: true });
 let net = 0;
 async function open(browser, { seed, url, ls = {} }) {
   const S = seed ? JSON.parse(fs.readFileSync(__dirname + "/" + seed, "utf8")) : { ls: {} };
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: lang, timezoneId: "Europe/Paris", colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: lang, timezoneId: "Europe/Paris", colorScheme: "light" });
   await ctx.routeFromHAR(HAR, record ? { url: API, update: true, updateContent: "embed" } : { url: API, notFound: "fallback" });
   const all = { ...S.ls, ...ls, ow_theme: "light", ow_lang: lang, "ohmywind:onboarding-v1": "done", ow_install_invite_v1: String(Date.now()), ow_whats_new_seen_v1: "9.9.9" };
   await ctx.addInitScript((all) => { if (sessionStorage.getItem("__seeded")) return; sessionStorage.setItem("__seeded", "1"); localStorage.clear(); for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v); }, all);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
-  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 50, bottom: 0 } });
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: INSET_TOP, bottom: 0 } });
   page.on("request", (r) => { if (API.test(r.url())) net++; });
   page.on("pageerror", (e) => console.log("pageerror", e.message));
   await page.goto(url || S.url.replace("http://127.0.0.1:4319", BASE));
@@ -41,7 +47,9 @@ async function open(browser, { seed, url, ls = {} }) {
   await page.addStyleTag({ content: ":root{--font-sans:'Inter','Noto Color Emoji',system-ui,sans-serif;--ow-font-ui:'Inter','Noto Color Emoji',system-ui,sans-serif;--ow-font-mono:'JetBrains Mono','Noto Color Emoji',monospace}" });
   return { ctx, page };
 }
-async function drawerTo(page, y) {
+// Les hauteurs de tiroir sont données pour un écran de 844 points de haut.
+async function drawerTo(page, y844) {
+  const y = (y844 * H) / 844;
   const h = await page.locator('[role="separator"][aria-orientation="horizontal"]').boundingBox();
   const x = h.x + h.width / 2, y0 = h.y + h.height / 2;
   await page.mouse.move(x, y0); await page.mouse.down();
