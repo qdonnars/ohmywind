@@ -85,6 +85,13 @@ case "$platform" in
     install_app() {
       sim uninstall "$UDID" "$app_id" >/dev/null 2>&1 || true
       sim install "$UDID" "${APP_PATH:?APP_PATH is not set}"
+      # Location granted up front. Without it, /plan raises iOS's « Allow …
+      # to use your location? » over the app; while that alert is up, WebKit
+      # keeps answering scrollY with the position just asked for, and the
+      # probe read a document scrolled by a whole screen (874) that no finger
+      # could reach: 4-plan failed on every run from 2026-11-30 to 2026-12-02,
+      # with the WebView's own scrolling disabled too.
+      sim privacy "$UDID" grant location "$app_id"
     }
     launch() {
       sim launch --terminate-running-process --stdout="$out/$stage.stdout.txt" --stderr="$out/$stage.stderr.txt" \
