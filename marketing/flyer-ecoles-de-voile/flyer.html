@@ -151,8 +151,16 @@
     white-space: nowrap;
   }
   .hero h1 em { font-style: normal; color: var(--teal); }
+  .hero .reassure {
+    margin-top: 1.6mm;
+    font-size: 7.6pt;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--teal);
+  }
+  html[data-theme="clair"] .hero .reassure { color: var(--teal-deep); }
   .hero .lead {
-    margin-top: 3.6mm;
+    margin-top: 2.6mm;
     max-width: 82mm;
     font-size: 8.8pt;
     line-height: 1.36;
@@ -179,46 +187,6 @@
     z-index: 2;
   }
   .phone img { aspect-ratio: 1080 / 2340; border-radius: 4.1mm; }
-
-  /* Annotations : une pastille dans la gouttière, un trait jusqu'à la ligne
-     du tableau qu'elle nomme. Positions calées sur la capture (fraction de
-     sa hauteur), dans le repère du flyer. */
-  .note {
-    position: absolute;
-    right: calc(7mm + 40mm - 2.6mm);
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    transform: translateY(-50%);
-  }
-  .note span {
-    padding: 0.5mm 1.5mm 0.6mm;
-    border-radius: 2mm;
-    background: var(--teal-deep);
-    color: #fff;
-    font-size: 6.2pt;
-    font-weight: 700;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-  .note i {
-    display: block;
-    width: 5mm;
-    height: 0.35mm;
-    background: var(--teal-deep);
-    position: relative;
-  }
-  .note i::after {
-    content: '';
-    position: absolute;
-    right: -0.6mm;
-    top: 50%;
-    width: 1.3mm;
-    height: 1.3mm;
-    border-radius: 50%;
-    background: var(--teal-deep);
-    transform: translateY(-50%);
-  }
 
   /* ?theme=clair : en-tête blanc, pour les clubs et capitaineries qui
      impriment eux-mêmes (le noir plein consomme l'encre et bave sur une
@@ -249,6 +217,13 @@
     break-inside: avoid;
   }
   .feature:last-child { margin-bottom: 0; }
+  /* Le différenciant, en tête et sur fond teal clair. */
+  .feature.lead-card {
+    margin-left: -2mm;
+    padding: 1.6mm 2mm;
+    border-radius: 2.6mm;
+    background: var(--teal-soft);
+  }
   .feature .ico {
     flex: none;
     width: 8mm;
@@ -352,8 +327,8 @@
   /* ---- Un cas concret ------------------------------------------- */
   .case {
     flex: none;
-    margin-top: 3mm;
-    padding: 2.4mm 3.6mm;
+    margin-top: 2.4mm;
+    padding: 2mm 3.6mm;
     border-radius: 3mm;
     border-left: 1.2mm solid var(--teal-deep);
     background: var(--teal-soft);
@@ -365,7 +340,7 @@
     text-transform: uppercase;
     color: var(--teal-deep);
   }
-  .case p.text { margin-top: 0.8mm; font-size: 8.4pt; line-height: 1.36; color: var(--ink-2); }
+  .case p.text { margin-top: 0.6mm; font-size: 8pt; line-height: 1.36; color: var(--ink-2); }
   .case p.text b { color: var(--ink); font-weight: 600; }
 
   /* ---- Le pied : le tampon du club à gauche, les mentions à droite -- */
@@ -381,12 +356,10 @@
     height: 15mm;
     border: 0.35mm dashed #9aa1ad;
     border-radius: 2.4mm;
-    display: grid;
-    place-items: end center;
-    padding-bottom: 1.4mm;
-    font-size: 5.8pt;
+    padding: 1.2mm 1.8mm;
+    font-size: 5pt;
     color: var(--ink-3);
-    text-align: center;
+    text-align: left;
     line-height: 1.2;
   }
 
@@ -432,6 +405,7 @@
     </div>
 
     <h1>Vous aimez <em>payer</em> votre météo&#8239;?</h1>
+    <p class="reassure">Gratuit. Sans compte. Sur téléphone et ordinateur.</p>
     <p class="lead">
       Météo-France et ses voisins publient leurs prévisions gratuitement.
       Les apps vous font payer le détail. <strong>Nous sommes une association à but
@@ -442,12 +416,22 @@
   <aside class="device phone" aria-label="Aperçu sur téléphone">
     <img src="assets/capture-previsions-fr.png" alt="OhMyWind sur téléphone : la carte de Hyères à Porquerolles, les flèches de vent des modèles et le tableau des prévisions heure par heure, rafales comprises.">
   </aside>
-  <!-- y = 40 + 1,1 + fraction de la capture × 81,9 mm (hauteur de l'écran). -->
-  <div class="note" style="top: 101.1mm" aria-hidden="true"><span>Heure par heure</span><i></i></div>
-  <div class="note" style="top: 107.0mm" aria-hidden="true"><span>AROME 1,3 km</span><i></i></div>
-  <div class="note" style="top: 112.4mm; right: calc(7mm + 40mm - 9.6mm)" aria-hidden="true"><span>Rafales</span><i style="width: 12mm"></i></div>
 
   <section class="features">
+    <div class="feature lead-card">
+      <span class="ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
+          <path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
+          <path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
+        </svg>
+      </span>
+      <div>
+        <h2>Les courants de marée, sans abonnement</h2>
+        <p>Les atlas du <b>SHOM et de l'Ifremer</b>, heure par heure, <b>pris en compte dans votre heure d'arrivée</b>. Ailleurs, souvent en option payante.</p>
+      </div>
+    </div>
+
     <div class="feature">
       <span class="ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -459,20 +443,6 @@
       <div>
         <h2>Heure par heure, sans payer</h2>
         <p>Le détail horaire que d'autres réservent au premium est <b>gratuit ici</b>. Plusieurs modèles, dont <b>AROME à 1,3 km</b> qui voit les thermiques.</p>
-      </div>
-    </div>
-
-    <div class="feature">
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-          <path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-          <path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-        </svg>
-      </span>
-      <div>
-        <h2>Les courants de marée, pour de vrai</h2>
-        <p>Courants et hauteur d'eau heure par heure. Sur les passes de l'Atlantique, ce sont <b>les atlas du SHOM et de l'Ifremer</b>, pas un modèle global à grosses mailles.</p>
       </div>
     </div>
 
@@ -507,8 +477,8 @@
   </section>
 
   <section class="case">
-    <p class="label">Exemple</p>
-    <p class="text"><b>Marseille → Porquerolles, 7 h ou 9 h&#8239;?</b> OhMyWind calcule les deux départs avec votre bateau&#8239;: durée, arrivée, vent et mer au cap Sicié, alertes comprises.</p>
+    <p class="label">Ce que montre l'écran</p>
+    <p class="text">Le vent à Porquerolles, modèle par modèle. Depuis Marseille, <b>7 h ou 9 h&#8239;?</b> Un jeudi de décembre, l'outil répond <b>7 h</b>&#8239;: à 9 h, le vent tombe en route, une heure de plus.</p>
   </section>
 
   <section class="cta">
@@ -529,7 +499,7 @@
 
 
   <div class="foot">
-    <div class="stamp">Tampon du club<br>ou de la capitainerie</div>
+    <div class="stamp">Tampon du club ou de la capitainerie</div>
     <footer class="fine">
       <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
       <p class="assistants">Vous utilisez Claude, ChatGPT ou Vibe&#8239;? OhMyWind s'y branche aussi&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>

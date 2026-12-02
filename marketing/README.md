@@ -80,14 +80,17 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
   360 × 780 en ×3, mobile et tactile), page Explorer sur la passe des Grottes
   (`/?center=43.02,6.17&zoom=11` avec `ow_last_spot_v1` sur ce point).
   C'est le seul écran du flyer (la tablette a été retirée le 2026-12-02 :
-  illisible une fois imprimée), dans une colonne à droite, avec trois
-  annotations (« Heure par heure », « AROME 1,3 km », « Rafales ») calées sur
-  les lignes du tableau : si la capture change, recaler leurs `top` (formule en
-  commentaire dans `flyer.html`). N'annoter que ce que la capture montre, et
-  jamais un « départ conseillé » : l'app ne recommande pas de créneau.
-- L'encadré « Exemple » décrit ce que fait l'outil sur un trajet, sans
-  chiffres : un calcul réel (Marseille → Porquerolles, samedi 5 décembre 2026)
-  donnait un temps calme, une phrase chiffrée aurait été inventée.
+  illisible une fois imprimée), dans une colonne à droite, sans annotation.
+  L'encadré « Ce que montre l'écran » le relie à un trajet : Marseille →
+  Porquerolles, 7 h ou 9 h. La réponse vient d'un vrai calcul (serveur de
+  prod, `plan_passage`, cruiser_30ft, jeudi 3 décembre 2026 : départ 7 h
+  14,4 h sans alerte, départ 9 h 15,5 h avec « vent faible, passage très
+  lent »). Ne jamais y mettre de chiffre qui ne sort pas de l'outil, ni de
+  « départ conseillé » : l'app ne recommande pas de créneau.
+- La carte des courants est la première, sur fond teal clair : c'est le
+  différenciant. Formulation choisie pour ne pas être contestée (des apps de
+  courants existent, payantes ou sans prévision en gratuit) : « Ailleurs,
+  souvent en option payante », pas « rare ».
 - `assets/qr-app.svg` : le seul QR des applications, vers
   `https://ohmywind.fr/app` (Pages Function `functions/app.ts`) : l'App Store
   sur iPhone, Google Play sur Android, le site sur ordinateur. Version 2,
