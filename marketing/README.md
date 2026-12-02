@@ -81,12 +81,15 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
   (`/?center=43.02,6.17&zoom=11` avec `ow_last_spot_v1` sur ce point).
   C'est le seul écran du flyer (la tablette a été retirée le 2026-12-02 :
   illisible une fois imprimée), dans une colonne à droite, sans annotation.
-  L'encadré « Ce que montre l'écran » le relie à un trajet : Marseille →
-  Porquerolles, 7 h ou 9 h. La réponse vient d'un vrai calcul (serveur de
-  prod, `plan_passage`, cruiser_30ft, jeudi 3 décembre 2026 : départ 7 h
-  14,4 h sans alerte, départ 9 h 15,5 h avec « vent faible, passage très
-  lent »). Ne jamais y mettre de chiffre qui ne sort pas de l'outil, ni de
-  « départ conseillé » : l'app ne recommande pas de créneau.
+  Une légende sous le téléphone dit ce qu'il montre (le vent à Porquerolles,
+  heure par heure, modèle par modèle). L'encadré « Exemple calculé » est
+  séparé, sans date (« ce jour-là »), avec des chiffres sortis d'un vrai
+  calcul (serveur de prod, `plan_passage`, cruiser_30ft, Marseille →
+  Porquerolles le jeudi 3 décembre 2026 : départ 7 h 14,4 h sans alerte,
+  départ 9 h 15,5 h avec « vent faible, passage très lent »). Ne jamais y
+  mettre de chiffre qui ne sort pas de l'outil, ni de « départ conseillé » :
+  l'app ne recommande pas de créneau. Ne pas le présenter comme ce que montre
+  la capture (elle date d'un autre jour).
 - La carte des courants est la première, sur fond teal clair : c'est le
   différenciant. Formulation choisie pour ne pas être contestée (des apps de
   courants existent, payantes ou sans prévision en gratuit) : « Ailleurs,
