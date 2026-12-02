@@ -8,12 +8,14 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Nouveautés
 
-- ohmywind.fr/app vous mène au bon endroit : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur. C'est le lien et le QR code de nos flyers (#650).
+- ohmywind.fr/app vous mène au bon endroit : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur (#650).
+- Le QR code de nos flyers passe par go.ohmywind.fr, qui fait de même et vous mène au bon endroit même si vous avez déjà ouvert le site sur ce téléphone (#655).
 
 ### Coulisses
 
 - Les fiches de l'App Store et de Google Play sont revues : neuf visuels, la route tracée en premier, les courants de marée, la comparaison d'itinéraires et une description plus courte (#652).
 - Les applications passent en 2.0.2, pour porter la nouvelle fiche de l'App Store (#651).
+- Un nouveau flyer pour les écoles de voile : quatre écrans de l'application, un exemple Brest → Camaret et un seul QR code (#653).
 
 ## 1.16.1 · 2026-12-01 · Le plan repensé sur téléphone, et une carte courte dans votre assistant
 
