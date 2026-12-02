@@ -130,9 +130,13 @@
   .phone img {
     display: block;
     width: 100%;
-    aspect-ratio: 1170 / 2532;
+    /* Captures en 1290 × 2796 (430 × 932 points en ×3) : le haut
+       (barre de recherche) est rogné, le bas des tableaux reste entier ;
+       l'écran des spots, dont le tableau s'arrête avant le bas, est rogné
+       des deux côtés. */
+    aspect-ratio: 1290 / 2600;
     object-fit: cover;
-    object-position: top;
+    object-position: center bottom;
     border-radius: 2.8mm;
     background: #fff;
   }
@@ -277,28 +281,28 @@
   <section class="shots">
     <figure class="shot">
       <h2>Le vent</h2>
-      <div class="phone"><img src="../store-screenshots/captures/fr/modeles.png" alt="Le vent à l'île de Groix, quatre modèles côte à côte, heure par heure."></div>
+      <div class="phone"><img src="assets/ecrans/vent.png" alt="Le vent à Groix : quatre modèles en désaccord sur la force et la direction."></div>
       <p>Tous les modèles heure par heure&#8239;: AROME, ARPEGE, ICON, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE…</p>
     </figure>
     <figure class="shot">
       <h2>Courant et marées</h2>
-      <div class="phone"><img src="../store-screenshots/captures/fr/courants.png" alt="Le courant de marée à Port-Navalo, heure par heure : vitesse et sens."></div>
+      <div class="phone"><img src="assets/ecrans/courant.png" alt="Le courant de marée dans le Goulet de Brest, heure par heure."></div>
       <p>Marées et courants de marée, souvent payants ailleurs.</p>
     </figure>
     <figure class="shot">
       <h2>Comparer des navs</h2>
-      <div class="phone"><img src="../store-screenshots/captures/fr/departs-brest.png" alt="D'autres départs pour Brest vers Camaret : 6 h, 9 h, 12 h et 15 h comparés."></div>
+      <div class="phone"><img src="assets/ecrans/navs.png" alt="D'autres départs pour Brest vers Camaret : 6 h, 9 h, 12 h et 15 h comparés."></div>
       <p>Comparez des heures de départ ou des routes, en tenant compte des bascules, des molles…</p>
     </figure>
     <figure class="shot">
       <h2>Comparer des spots</h2>
-      <div class="phone"><img src="../store-screenshots/captures/fr/spots.png" alt="Quatre spots de la baie de Quiberon comparés, vent et vagues par tranche de trois heures."></div>
+      <div class="phone"><img style="object-position: center 40%" src="assets/ecrans/spots.png" alt="Cinq spots du Morbihan comparés, vent et vagues par tranche de trois heures."></div>
       <p>Voile légère&#8239;: comparez vos spots préférés en un clin d'œil, pour savoir où partir.</p>
     </figure>
   </section>
 
   <section class="example">
-    <p><b>Brest → Camaret, 9 milles par le Goulet, un samedi de décembre.</b> Vers 8&nbsp;h, le courant s'inverse et rentre dans le Goulet, jusqu'à 2,4 nœuds contre vous&#8239;; il ressort vers 15&nbsp;h. À 9&nbsp;h, comptez 4&nbsp;h&nbsp;04. <b>Conclusion&#8239;: si vous êtes du matin, partez à 6&nbsp;h</b> (2&nbsp;h&nbsp;19 de route). <b>Sinon, attendez 15&nbsp;h</b>&#8239;: 2&nbsp;h&nbsp;45, mais arrivée à 17&nbsp;h&nbsp;45, à la tombée de la nuit.</p>
+    <p><b>Brest → Camaret, 9 milles par le Goulet, un samedi de décembre.</b> Vers 8&nbsp;h, le courant s'inverse et rentre dans le Goulet, jusqu'à 2,4 nœuds contre vous&#8239;; il ressort vers 15&nbsp;h. À 9&nbsp;h, comptez 4&nbsp;h&nbsp;04. <b>Conclusion&#8239;: si vous êtes du matin, partez à 6&nbsp;h</b> (2&nbsp;h&nbsp;19 de route). <b>Sinon, partez à 14&nbsp;h</b>&#8239;: 3&nbsp;h&nbsp;07, arrivée à 17&nbsp;h&nbsp;07, avant la nuit.</p>
   </section>
 
   <section class="cta">
