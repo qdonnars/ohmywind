@@ -107,7 +107,7 @@ export default defineConfig({
         // seul Cloudflare sait resoudre. Servies par le SW, elles tomberaient
         // sur la page introuvable de l'application chez tout visiteur qui l'a
         // deja installee.
-        navigateFallbackDenylist: [/^\/youtube\/?$/],
+        navigateFallbackDenylist: [/^\/youtube\/?$/, /^\/app\/?$/],
         // Doctrine du cache runtime : le fond de carte, et rien d'autre (hors
         // les donnees statiques de la carte des courants, juste en dessous).
         //
