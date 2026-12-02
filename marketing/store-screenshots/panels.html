@@ -185,6 +185,19 @@
   [data-format="ipad"] .creed { gap: calc(22 * var(--u)); padding-bottom: calc(60 * var(--u)); }
   [data-format="ipad"] .creed .glyph { width: calc(170 * var(--u)); margin-bottom: calc(20 * var(--u)); }
 
+  /* Deux téléphones entiers, le second un peu plus bas. */
+  .stage.duo { gap: calc(30 * var(--u)); padding-top: calc(64 * var(--u)); }
+  .stage.duo .phone { height: auto; width: calc(470 * var(--u)); }
+  .stage.duo .phone:nth-child(2) { margin-top: calc(150 * var(--u)); }
+  /* iPhone : le panneau est plus haut, les téléphones grandissent et se
+     chevauchent, le second devant. */
+  [data-format="ios"] .stage.duo { gap: 0; }
+  [data-format="ios"] .stage.duo .phone { width: calc(570 * var(--u)); }
+  [data-format="ios"] .stage.duo .phone:nth-child(1) { margin-right: calc(-110 * var(--u)); }
+  [data-format="ios"] .stage.duo .phone:nth-child(2) { margin-top: calc(230 * var(--u)); }
+  [data-format="ipad"] .stage.duo .phone { width: calc(480 * var(--u)); }
+  [data-format="ipad"] .stage.duo .phone:nth-child(2) { margin-top: calc(90 * var(--u)); }
+
   /* Dernier panneau : pas de téléphone, ce que l'application est. */
   .creed {
     position: relative;
@@ -272,40 +285,42 @@
 // `shot` est le nom de la capture dans captures/<langue>/.
 const PANELS = [
   // Le premier panneau est celui que les résultats de recherche montrent en
-  // tête : il dit ce qu'est l'application, en gros, avant de montrer un écran.
-  { shot: "modeles",
-    // Google recommande d'éviter les mots de prix (« Free ») sur ses visuels :
-    // sur Google Play l'accroche dit « sans abonnement », sans « gratuit ».
-    play: {
-      fr: ["Météo marine complète", "AROME, ICON, ECMWF et GFS côte à côte, heure par heure.", "Sans abonnement"],
-      en: ["Complete marine weather", "AROME, ICON, ECMWF and GFS side by side, hour by hour.", "No subscription"],
-      de: ["Das komplette Seewetter", "AROME, ICON, ECMWF und GFS nebeneinander, Stunde für Stunde.", "Ohne Abo"],
-      it: ["Meteo marino completo", "AROME, ICON, ECMWF e GFS fianco a fianco, ora per ora.", "Senza abbonamento"],
-      es: ["Meteo marina completa", "AROME, ICON, ECMWF y GFS lado a lado, hora a hora.", "Sin suscripción"] },
-    fr: ["Météo marine gratuite", "AROME, ICON, ECMWF et GFS côte à côte, heure par heure.", "Sans abonnement"],
-    en: ["Free marine weather", "AROME, ICON, ECMWF and GFS side by side, hour by hour.", "No subscription"],
-    de: ["Seewetter, kostenlos", "AROME, ICON, ECMWF und GFS nebeneinander, Stunde für Stunde.", "Ohne Abo"],
-    it: ["Meteo marino gratuito", "AROME, ICON, ECMWF e GFS fianco a fianco, ora per ora.", "Senza abbonamento"],
-    es: ["Meteo marina gratis", "AROME, ICON, ECMWF y GFS lado a lado, hora a hora.", "Sin suscripción"] },
+  // tête : l'accroche en gros, et une route tracée avec sa météo, pas l'accueil.
+  // Aucun « gratuit » : le message est « sans abonnement » (Google recommande
+  // d'ailleurs d'éviter les mots de prix sur ses visuels).
   { shot: "plan",
-    fr: ["Tracez votre route, lisez votre plan", "Durée, allure, vent et mer pour chaque tronçon, selon votre bateau."],
-    en: ["Draw your route, read your plan", "Duration, point of sail, wind and sea for each leg, for your boat."],
-    de: ["Route zeichnen, Plan lesen", "Dauer, Kurs, Wind und See für jede Teilstrecke, passend zu Ihrem Boot."],
-    it: ["Tracciate la rotta, leggete il piano", "Durata, andatura, vento e mare per ogni tratta, secondo la vostra barca."],
-    es: ["Trace su ruta, lea su plan", "Duración, rumbo, viento y mar en cada tramo, según su barco."] },
+    fr: ["Météo marine complète", "Votre route tracée, avec le vent et la mer de chaque tronçon.", "Sans abonnement"],
+    en: ["Complete marine weather", "Your route drawn, with the wind and sea of every leg.", "No subscription"],
+    de: ["Das komplette Seewetter", "Ihre Route, mit Wind und See für jede Teilstrecke.", "Ohne Abo"],
+    it: ["Meteo marino completo", "La vostra rotta, con il vento e il mare di ogni tratta.", "Senza abbonamento"],
+    es: ["Meteo marina completa", "Su ruta trazada, con el viento y el mar de cada tramo.", "Sin suscripción"] },
+  { shot: "modeles",
+    fr: ["Les grands modèles côte à côte", "AROME, ICON, ECMWF et GFS, heure par heure."],
+    en: ["The major models side by side", "AROME, ICON, ECMWF and GFS, hour by hour."],
+    de: ["Die großen Modelle nebeneinander", "AROME, ICON, ECMWF und GFS, Stunde für Stunde."],
+    it: ["I grandi modelli fianco a fianco", "AROME, ICON, ECMWF e GFS, ora per ora."],
+    es: ["Los grandes modelos, lado a lado", "AROME, ICON, ECMWF y GFS, hora a hora."] },
   { shot: "departs",
     fr: ["Trouvez le bon créneau de départ", "La même route, comparée d'une heure de départ à l'autre."],
     en: ["Find the right time to leave", "The same route, compared from one departure time to the next."],
     de: ["Die beste Abfahrtszeit finden", "Dieselbe Route, von einer Abfahrtszeit zur nächsten verglichen."],
     it: ["Trovate l'orario di partenza giusto", "La stessa rotta, confrontata da un orario di partenza all'altro."],
     es: ["Encuentre la mejor hora de salida", "La misma ruta, comparada de una hora de salida a otra."] },
+  { shot: "variantes",
+    fr: ["Comparez les passages délicats", "Par la passe ou par le large : durée, arrivée et état de la mer, itinéraire par itinéraire."],
+    en: ["Compare tricky passages", "Through the pass or out at sea: duration, arrival and sea state, route by route."],
+    de: ["Knifflige Passagen vergleichen", "Durch die Enge oder außen herum: Dauer, Ankunft und Seegang, Route für Route."],
+    it: ["Confrontate i passaggi difficili", "Dal passaggio o al largo: durata, arrivo e stato del mare, rotta per rotta."],
+    es: ["Compare los pasos delicados", "Por el paso o por fuera: duración, llegada y estado del mar, ruta a ruta."] },
   { shot: "troncon",
     fr: ["Chaque tronçon dans le détail", "Vent, mer, courant et vitesse du bateau, pas à pas."],
     en: ["Every leg in detail", "Wind, sea, current and boat speed, step by step."],
     de: ["Jede Teilstrecke im Detail", "Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt."],
     it: ["Ogni tratta nel dettaglio", "Vento, mare, corrente e velocità della barca, passo dopo passo."],
     es: ["Cada tramo al detalle", "Viento, mar, corriente y velocidad del barco, paso a paso."] },
-  { shot: "courants",
+  // Deux téléphones entiers : la table heure par heure est en bas de l'écran,
+  // un téléphone qui déborde du panneau la couperait.
+  { duo: ["marees", "courants"],
     fr: ["Marées et courants, heure par heure", "Hauteurs d'eau et courants de marée, jusque dans les passes."],
     en: ["Tides and currents, hour by hour", "Water heights and tidal streams, right into the passes."],
     de: ["Gezeiten und Strömungen, Stunde für Stunde", "Wasserstände und Gezeitenströme, bis in die Engstellen."],
@@ -318,17 +333,11 @@ const PANELS = [
     it: ["I vostri spot preferiti fianco a fianco", "Vento e onde dei prossimi giorni, a colpo d'occhio."],
     es: ["Sus spots favoritos, lado a lado", "El viento y las olas de los próximos días, de un vistazo."] },
   { creed: true,
-    play: {
-      fr: [["Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
-      en: [["No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
-      de: [["Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
-      it: [["Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
-      es: [["Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
-    fr: [["Gratuit", "Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
-    en: [["Free", "No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
-    de: [["Kostenlos", "Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
-    it: [["Gratuita", "Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
-    es: [["Gratis", "Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
+    fr: [["Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
+    en: [["No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
+    de: [["Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
+    it: [["Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
+    es: [["Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
 ];
 
 // Rapport hauteur / largeur de chaque format. Les tailles finales sont fixées
@@ -463,7 +472,7 @@ function fitTitle(h1) {
 
 function build(index, wCss) {
   const p = PANELS[index];
-  const [title, sub, badge] = (format === "play" && p.play && p.play[lang]) || p[lang] || p.fr;
+  const [title, sub, badge] = p[lang] || p.fr;
   const hCss = Math.round(wCss * FORMATS[format]);
   const el = document.createElement("section");
   el.className = "panel";
@@ -475,7 +484,7 @@ function build(index, wCss) {
     el.insertAdjacentHTML("beforeend", `<div class="creed">${GLYPH}<ul>${title.map((t) => `<li>${t}</li>`).join("")}</ul><p>${sub}</p><div class="name">OhMyWind</div></div>`);
   } else {
     el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1>${badge ? `<div><span class="badge">${badge}</span></div>` : ""}<p>${sub}</p></div>
-      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
+      <div class="stage${p.duo ? " duo" : ""}">${(p.duo || [p.shot]).map((shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`).join("")}</div>`);
   }
   document.body.append(el);
   fitTitle(el.querySelector("h1"));
@@ -485,7 +494,7 @@ function build(index, wCss) {
 // Image de présentation de Google Play : panels.html?feature=1&lang=fr
 const TAGLINE = { fr: "Vent, vagues, marées, courants", en: "Wind, waves, tides, currents", de: "Wind, Wellen, Gezeiten, Strömungen", it: "Vento, onde, maree, correnti", es: "Viento, olas, mareas, corrientes" };
 function buildFeature() {
-  const [title, , badge] = PANELS[0].play[lang] || PANELS[0].play.fr;
+  const [title, , badge] = PANELS[0][lang] || PANELS[0].fr;
   const phone = (shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`;
   const el = document.createElement("section");
   el.className = "feature";

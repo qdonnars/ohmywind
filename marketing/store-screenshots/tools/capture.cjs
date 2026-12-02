@@ -5,6 +5,8 @@
 //
 //   node capture.cjs fr record     # première langue : enregistre les prévisions
 //   node capture.cjs en            # les suivantes : rejouent le même enregistrement
+//   SCENES=variantes,marees HAR=forecasts-2.har node capture.cjs fr record
+//                                  # quelques scènes, dans un autre enregistrement
 //
 // 390 x 844 points en x3. La première langue enregistre les requêtes de
 // prévision dans forecasts.har (non versionné) ; les autres le rejouent : toutes
@@ -26,7 +28,8 @@ const DEVICES = { phone: [390, 844, 3, 50, "captures"], ipad: [834, 1194, 2, 24,
 const dev = process.env.DEVICE || "phone";
 const [W, H, DSF, INSET_TOP, DIR] = DEVICES[dev] || (([n, w, h, d, t]) => [+w, +h, +d, +t, "captures-" + n])(dev.split(":"));
 const OUT = __dirname + "/../" + DIR + "/" + lang + "/";
-const HAR = __dirname + "/forecasts.har";
+const HAR = __dirname + "/" + (process.env.HAR || "forecasts.har");
+const ONLY = process.env.SCENES ? process.env.SCENES.split(",") : null;
 const BASE = process.env.BASE || "http://127.0.0.1:4319";
 const API = /open-meteo\.com|hf\.space|mcp(-dev)?\.ohmywind\.fr/;
 fs.mkdirSync(OUT, { recursive: true });
@@ -56,6 +59,17 @@ async function drawerTo(page, y844) {
   for (let i = 1; i <= 8; i++) await page.mouse.move(x, y0 + ((y - y0) * i) / 8);
   await page.mouse.up(); await page.waitForTimeout(600);
 }
+async function tideScene(b, tab, name) {
+  const spot = JSON.stringify({ name: "Port-Navalo", latitude: 47.548, longitude: -2.925 });
+  const { page, ctx } = await open(b, { url: BASE + "/?center=47.50,-2.92&zoom=11", ls: { ow_last_spot_v1: spot } });
+  await page.waitForTimeout(8000);
+  await page.getByRole("tab").nth(tab).click({ timeout: 8000 });
+  await page.waitForTimeout(8000);
+  await drawerTo(page, 470).catch((e) => console.log("drawer", e.message.slice(0, 80)));
+  await page.waitForTimeout(1500); await shot(page, name); await ctx.close();
+}
+const FINISH = { fr: /Terminer et comparer/, en: /Finish and compare/, de: /vergleichen/i, it: /confronta/i, es: /compar/i };
+const COMPUTING = "calcul en cours|computing|wird berechnet|calcolo in corso|calculando|en cálculo";
 const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(700); await page.screenshot({ path: OUT + name + ".png" }); console.log(lang, "shot", name); };
 const scenes = {
   async plan(b) {
@@ -84,14 +98,31 @@ const scenes = {
     const { page, ctx } = await open(b, { url: BASE + "/?center=47.60,-3.30&zoom=9", ls: { ow_last_spot_v1: spot } });
     await page.waitForTimeout(9000); await shot(page, "modeles"); await ctx.close();
   },
-  async courants(b) {
-    const spot = JSON.stringify({ name: "Port-Navalo", latitude: 47.548, longitude: -2.925 });
-    const { page, ctx } = await open(b, { url: BASE + "/?center=47.56,-2.90&zoom=11", ls: { ow_last_spot_v1: spot } });
-    await page.waitForTimeout(8000);
-    await page.getByRole("tab").nth(2).click({ timeout: 8000 }).catch((e) => console.log("tab 2", e.message.slice(0, 80)));
-    await page.waitForTimeout(6000);
-    await page.getByRole("tab").nth(3).click({ timeout: 8000 }).catch((e) => console.log("tab 3", e.message.slice(0, 80)));
-    await page.waitForTimeout(8000); await shot(page, "courants"); await ctx.close();
+  // Marées puis courants au même endroit, le tiroir remonté : le bas de
+  // l'application (la table heure par heure) est ce qu'il faut voir.
+  async marees(b) { await tideScene(b, 2, "marees"); },
+  async courants(b) { await tideScene(b, 3, "courants"); },
+  // Deux itinéraires entre Port-Crouesty et Le Palais, même départ : par la
+  // Teignouse (le plan) ou entre Houat et Hoëdic (la variante, posée à la main).
+  async variantes(b) {
+    const A = [47.540, -2.905], B = [47.350, -3.150];
+    const { page, ctx } = await open(b, { url: `${BASE}/plan?wpts=${A};47.435,-3.035;${B}&departure=2026-12-03T10%3A00&archetype=cruiser_30ft` });
+    await page.waitForSelector("[data-plan-actions]", { timeout: 90000 }); await page.waitForTimeout(3000);
+    await page.locator("[data-plan-actions] button[aria-haspopup=menu]").click(); await page.waitForTimeout(500);
+    await page.getByRole("menuitem").nth(1).click(); await page.waitForTimeout(1500);
+    // Le départ et l'arrivée sont les deux repères : longitude linéaire,
+    // latitude en Mercator, la carte ne bouge pas pendant le tracé.
+    const m = await page.$$eval(".leaflet-marker-icon", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+    const p1 = m[0], p3 = m[m.length - 1];
+    const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    for (const [la, lo] of [[47.42, -2.86], [47.365, -2.91], [47.31, -3.01]]) {
+      await page.touchscreen.tap(p1[0] + ((lo - A[1]) / (B[1] - A[1])) * (p3[0] - p1[0]), p1[1] + ((merc(la) - merc(A[0])) / (merc(B[0]) - merc(A[0]))) * (p3[1] - p1[1]));
+      await page.waitForTimeout(700);
+    }
+    await page.getByRole("button", { name: FINISH[lang] }).click();
+    await page.waitForTimeout(3000);
+    await page.waitForFunction((re) => !new RegExp(re, "i").test(document.body.innerText), COMPUTING, { timeout: 120000 });
+    await page.waitForTimeout(2500); await shot(page, "variantes"); await ctx.close();
   },
   async spots(b) {
     const spots = JSON.stringify([{ name: "Île de Groix", latitude: 47.64, longitude: -3.42 }, { name: "Port-Louis", latitude: 47.70, longitude: -3.36 }, { name: "Étel", latitude: 47.64, longitude: -3.22 }, { name: "Port-Haliguen", latitude: 47.49, longitude: -3.09 }, { name: "Sauzon", latitude: 47.38, longitude: -3.22 }, { name: "Le Palais", latitude: 47.35, longitude: -3.14 }, { name: "Île d'Houat", latitude: 47.39, longitude: -2.95 }, { name: "Hoëdic", latitude: 47.34, longitude: -2.87 }]);
@@ -101,7 +132,7 @@ const scenes = {
 };
 (async () => {
   const browser = await chromium.launch({ channel: "chromium" });
-  for (const [k, f] of Object.entries(scenes)) { try { await f(browser); } catch (e) { console.log(lang, k, "FAILED", e.message.split("\n")[0]); } }
+  for (const [k, f] of Object.entries(scenes)) { if (ONLY && !ONLY.includes(k)) continue; try { await f(browser); } catch (e) { console.log(lang, k, "FAILED", e.message.split("\n")[0]); } }
   await browser.close();
   console.log(lang, "api requests seen:", net);
 })();

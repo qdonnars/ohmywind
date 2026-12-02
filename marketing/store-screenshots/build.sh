@@ -20,7 +20,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="file://$HERE/panels.html"
 LANGS="${LANGS:-fr}"
-PANELS=7
+PANELS=8
 
 find_chrome() {
   if [[ -n "${CHROME:-}" ]]; then echo "$CHROME"; return; fi
@@ -71,11 +71,11 @@ for lang in $LANGS; do
   done
   echo "→ out/$lang/play/feature.png"
   shoot 1024 500 "$HERE/out/$lang/play/feature.png" "$SRC?feature=1&lang=$lang"
-  # Planche : 7 panneaux de 400 px, 14 px entre eux, 28 px de marge.
+  # Planche : 8 panneaux de 400 px, 14 px entre eux, 28 px de marge.
   echo "→ preview/$lang-play.png"
-  shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 1920 / 1080 + 56)) "$HERE/preview/$lang-play.png" "$SRC?sheet=1&w=400&format=play&lang=$lang"
-  shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 2796 / 1290 + 56)) "$HERE/preview/$lang-ios.png" "$SRC?sheet=1&w=400&format=ios&lang=$lang"
-  shoot $((7 * 400 + 6 * 14 + 56)) $((400 * 2732 / 2048 + 56)) "$HERE/preview/$lang-ipad.png" "$SRC?sheet=1&w=400&format=ipad&lang=$lang"
+  shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 1920 / 1080 + 56)) "$HERE/preview/$lang-play.png" "$SRC?sheet=1&w=400&format=play&lang=$lang"
+  shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 2796 / 1290 + 56)) "$HERE/preview/$lang-ios.png" "$SRC?sheet=1&w=400&format=ios&lang=$lang"
+  shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 2732 / 2048 + 56)) "$HERE/preview/$lang-ipad.png" "$SRC?sheet=1&w=400&format=ipad&lang=$lang"
 done
 
 ls -la "$HERE/preview"
