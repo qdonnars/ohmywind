@@ -185,18 +185,10 @@
   [data-format="ipad"] .creed { gap: calc(22 * var(--u)); padding-bottom: calc(60 * var(--u)); }
   [data-format="ipad"] .creed .glyph { width: calc(170 * var(--u)); margin-bottom: calc(20 * var(--u)); }
 
-  /* Deux téléphones entiers, le second un peu plus bas. */
-  .stage.duo { gap: calc(30 * var(--u)); padding-top: calc(64 * var(--u)); }
-  .stage.duo .phone { height: auto; width: calc(470 * var(--u)); }
-  .stage.duo .phone:nth-child(2) { margin-top: calc(150 * var(--u)); }
-  /* iPhone : le panneau est plus haut, les téléphones grandissent et se
-     chevauchent, le second devant. */
-  [data-format="ios"] .stage.duo { gap: 0; }
-  [data-format="ios"] .stage.duo .phone { width: calc(570 * var(--u)); }
-  [data-format="ios"] .stage.duo .phone:nth-child(1) { margin-right: calc(-110 * var(--u)); }
-  [data-format="ios"] .stage.duo .phone:nth-child(2) { margin-top: calc(230 * var(--u)); }
-  [data-format="ipad"] .stage.duo .phone { width: calc(480 * var(--u)); }
-  [data-format="ipad"] .stage.duo .phone:nth-child(2) { margin-top: calc(90 * var(--u)); }
+  /* Téléphone entier, sans débord : le bas de l'écran reste visible. */
+  .stage.fit { padding-bottom: calc(64 * var(--u)); }
+  .stage.fit .phone { height: min(100%, calc(880 * var(--u) * 866 / 412)); }
+  [data-format="ipad"] .stage.fit .phone { height: min(100%, calc(850 * var(--u) * 1238 / 878)); }
 
   /* Dernier panneau : pas de téléphone, ce que l'application est. */
   .creed {
@@ -318,15 +310,23 @@ const PANELS = [
     de: ["Jede Teilstrecke im Detail", "Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt."],
     it: ["Ogni tratta nel dettaglio", "Vento, mare, corrente e velocità della barca, passo dopo passo."],
     es: ["Cada tramo al detalle", "Viento, mar, corriente y velocidad del barco, paso a paso."] },
-  // Deux téléphones entiers : la table heure par heure est en bas de l'écran,
-  // un téléphone qui déborde du panneau la couperait.
-  { duo: ["marees", "courants"],
-    fr: ["Marées et courants, heure par heure", "Hauteurs d'eau et courants de marée, jusque dans les passes."],
-    en: ["Tides and currents, hour by hour", "Water heights and tidal streams, right into the passes."],
-    de: ["Gezeiten und Strömungen, Stunde für Stunde", "Wasserstände und Gezeitenströme, bis in die Engstellen."],
-    it: ["Maree e correnti, ora per ora", "Altezze d'acqua e correnti di marea, fin dentro i passaggi."],
-    es: ["Mareas y corrientes, hora a hora", "Alturas de agua y corrientes de marea, hasta en los pasos."] },
-  { shot: "spots",
+  // Marées puis courants, chacun sur un téléphone entier (fit) : la table
+  // heure par heure est en bas de l'écran, un téléphone qui déborde du
+  // panneau la couperait.
+  { shot: "marees", fit: true,
+    fr: ["Les marées, heure par heure", "Hauteur d'eau au-dessus du zéro des cartes, pleine mer et basse mer."],
+    en: ["Tides, hour by hour", "Water height above chart datum, high and low water."],
+    de: ["Gezeiten, Stunde für Stunde", "Wasserstand über Seekartennull, Hoch- und Niedrigwasser."],
+    it: ["Le maree, ora per ora", "Altezza d'acqua sullo zero delle carte, alta e bassa marea."],
+    es: ["Las mareas, hora a hora", "Altura de agua sobre el cero de las cartas, pleamar y bajamar."] },
+  { shot: "courants", fit: true,
+    fr: ["Les courants de marée, pris en compte", "Rarement intégrés ailleurs, ils comptent dans votre temps de passage, heure par heure."],
+    en: ["Tidal streams, taken into account", "Rarely included elsewhere, they count in your passage time, hour by hour."],
+    de: ["Gezeitenströme, mit eingerechnet", "Anderswo selten berücksichtigt, fließen sie Stunde für Stunde in Ihre Fahrzeit ein."],
+    it: ["Le correnti di marea, considerate", "Raramente incluse altrove, entrano nel vostro tempo di navigazione, ora per ora."],
+    es: ["Las corrientes de marea, en el cálculo", "Rara vez incluidas en otras apps, cuentan en su tiempo de travesía, hora a hora."] },
+  // Google Play n'accepte que 8 captures : les spots n'y vont pas.
+  { shot: "spots", skip: ["play"],
     fr: ["Vos spots favoris côte à côte", "Le vent et les vagues des prochains jours, d'un coup d'œil."],
     en: ["Your favourite spots side by side", "Wind and waves for the coming days, at a glance."],
     de: ["Ihre Lieblingsspots nebeneinander", "Wind und Wellen der nächsten Tage auf einen Blick."],
@@ -349,6 +349,8 @@ const lang = q.get("lang") || "fr";
 const format = FORMATS[q.get("format")] ? q.get("format") : "play";
 const sheet = q.has("sheet");
 const only = Number(q.get("panel")) || 0;
+// Les panneaux de ce format (Google Play en prend 8 au plus).
+const LIST = PANELS.filter((p) => !(p.skip || []).includes(format));
 
 // ---------------------------------------------------------------------------
 // Fond : une carte isobarique unique, large comme toute la suite de panneaux.
@@ -471,7 +473,7 @@ function fitTitle(h1) {
 }
 
 function build(index, wCss) {
-  const p = PANELS[index];
+  const p = LIST[index];
   const [title, sub, badge] = p[lang] || p.fr;
   const hCss = Math.round(wCss * FORMATS[format]);
   const el = document.createElement("section");
@@ -484,7 +486,7 @@ function build(index, wCss) {
     el.insertAdjacentHTML("beforeend", `<div class="creed">${GLYPH}<ul>${title.map((t) => `<li>${t}</li>`).join("")}</ul><p>${sub}</p><div class="name">OhMyWind</div></div>`);
   } else {
     el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1>${badge ? `<div><span class="badge">${badge}</span></div>` : ""}<p>${sub}</p></div>
-      <div class="stage${p.duo ? " duo" : ""}">${(p.duo || [p.shot]).map((shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`).join("")}</div>`);
+      <div class="stage${p.fit ? " fit" : ""}">${[p.shot].map((shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`).join("")}</div>`);
   }
   document.body.append(el);
   fitTitle(el.querySelector("h1"));
@@ -514,9 +516,9 @@ document.fonts.ready.then(() => {
   } else if (sheet) {
     document.body.classList.add("sheet");
     const w = Number(q.get("w")) || 360;
-    PANELS.forEach((_, i) => build(i, w));
+    LIST.forEach((_, i) => build(i, w));
   } else {
-    build(Math.min(PANELS.length, Math.max(1, only || 1)) - 1, window.innerWidth);
+    build(Math.min(LIST.length, Math.max(1, only || 1)) - 1, window.innerWidth);
   }
   document.body.dataset.ready = "1";
 });

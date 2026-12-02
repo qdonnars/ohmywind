@@ -20,7 +20,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="file://$HERE/panels.html"
 LANGS="${LANGS:-fr}"
-PANELS=8
+# Panneaux par format : Google Play en accepte 8, l'App Store 10.
+declare -A COUNT=([play]=8 [ios]=9 [ipad]=9)
 
 find_chrome() {
   if [[ -n "${CHROME:-}" ]]; then echo "$CHROME"; return; fi
@@ -60,22 +61,22 @@ shoot() { # largeur hauteur sortie url
 
 for lang in $LANGS; do
   mkdir -p "$HERE/out/$lang/play" "$HERE/out/$lang/ios" "$HERE/out/$lang/ipad" "$HERE/preview"
-  for i in $(seq 1 "$PANELS"); do
-    n="$(printf '%02d' "$i")"
-    echo "→ out/$lang/play/$n.png"
-    shoot 1080 1920 "$HERE/out/$lang/play/$n.png" "$SRC?panel=$i&format=play&lang=$lang"
-    echo "→ out/$lang/ios/$n.png"
-    shoot 1290 2796 "$HERE/out/$lang/ios/$n.png" "$SRC?panel=$i&format=ios&lang=$lang"
-    echo "→ out/$lang/ipad/$n.png"
-    shoot 2048 2732 "$HERE/out/$lang/ipad/$n.png" "$SRC?panel=$i&format=ipad&lang=$lang"
+  rm -f "$HERE/out/$lang"/{play,ios,ipad}/[0-9][0-9].png
+  for f in play ios ipad; do
+    case $f in play) W=1080 H=1920;; ios) W=1290 H=2796;; ipad) W=2048 H=2732;; esac
+    for i in $(seq 1 "${COUNT[$f]}"); do
+      n="$(printf '%02d' "$i")"
+      echo "→ out/$lang/$f/$n.png"
+      shoot $W $H "$HERE/out/$lang/$f/$n.png" "$SRC?panel=$i&format=$f&lang=$lang"
+    done
   done
   echo "→ out/$lang/play/feature.png"
   shoot 1024 500 "$HERE/out/$lang/play/feature.png" "$SRC?feature=1&lang=$lang"
-  # Planche : 8 panneaux de 400 px, 14 px entre eux, 28 px de marge.
+  # Planche : un panneau de 400 px par capture, 14 px entre eux, 28 px de marge.
   echo "→ preview/$lang-play.png"
   shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 1920 / 1080 + 56)) "$HERE/preview/$lang-play.png" "$SRC?sheet=1&w=400&format=play&lang=$lang"
-  shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 2796 / 1290 + 56)) "$HERE/preview/$lang-ios.png" "$SRC?sheet=1&w=400&format=ios&lang=$lang"
-  shoot $((8 * 400 + 7 * 14 + 56)) $((400 * 2732 / 2048 + 56)) "$HERE/preview/$lang-ipad.png" "$SRC?sheet=1&w=400&format=ipad&lang=$lang"
+  shoot $((9 * 400 + 8 * 14 + 56)) $((400 * 2796 / 1290 + 56)) "$HERE/preview/$lang-ios.png" "$SRC?sheet=1&w=400&format=ios&lang=$lang"
+  shoot $((9 * 400 + 8 * 14 + 56)) $((400 * 2732 / 2048 + 56)) "$HERE/preview/$lang-ipad.png" "$SRC?sheet=1&w=400&format=ipad&lang=$lang"
 done
 
 ls -la "$HERE/preview"
