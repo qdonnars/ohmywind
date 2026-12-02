@@ -32,6 +32,15 @@ bord une fois coupé).
 Pour un imprimeur qui veut un fichier à l'unité, `pdf/flyer-a5.pdf` est le même
 flyer au format A5 seul.
 
+Deux variantes, mêmes noms suivis de `-clair` : la version sombre (en-tête
+noir) pour l'imprimeur et le PDF à partager, la version **claire** (en-tête
+blanc, titre noir, « payer » en teal) pour les clubs et capitaineries qui
+impriment eux-mêmes : le noir plein consomme l'encre et bave sur une
+imprimante de bureau. `flyer.html?theme=clair` l'ouvre dans le navigateur.
+
+En bas à gauche, un cadre pointillé reçoit le tampon du club ou de la
+capitainerie qui affiche le flyer.
+
 ### Modifier
 
 Le flyer est une page HTML, `flyer-ecoles-de-voile/flyer.html`. Le texte se
@@ -70,15 +79,15 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
 - `assets/capture-previsions-fr.png` : téléphone, 1080 × 2340 (viewport
   360 × 780 en ×3, mobile et tactile), page Explorer sur la passe des Grottes
   (`/?center=43.02,6.17&zoom=11` avec `ow_last_spot_v1` sur ce point).
-- `assets/capture-plan-ipad-fr.png` : tablette en paysage, 2360 × 1640
-  (viewport 1180 × 820 en ×2, tactile), page Planifier Saint-Malo vers Chausey
-  (`/plan?wpts=48.66,-2.02;48.72,-1.95;48.87,-1.83&departure=2026-11-23T11:00`).
-  La route est ajustée par le serveur (« Route ajustée pour rester en mer »,
-  replié en une ligne), c'est attendu.
-  Choisir une route et une heure sans avertissement : ils sont générés en
-  français côté serveur et s'affichent tels quels ; sonder `POST
-  /api/v1/passage` sur le Space dev jusqu'à ce que `passage.warnings` et
-  `complexity.warnings` soient vides.
+  C'est le seul écran du flyer (la tablette a été retirée le 2026-12-02 :
+  illisible une fois imprimée), dans une colonne à droite, avec trois
+  annotations (« Heure par heure », « AROME 1,3 km », « Rafales ») calées sur
+  les lignes du tableau : si la capture change, recaler leurs `top` (formule en
+  commentaire dans `flyer.html`). N'annoter que ce que la capture montre, et
+  jamais un « départ conseillé » : l'app ne recommande pas de créneau.
+- L'encadré « Exemple » décrit ce que fait l'outil sur un trajet, sans
+  chiffres : un calcul réel (Marseille → Porquerolles, samedi 5 décembre 2026)
+  donnait un temps calme, une phrase chiffrée aurait été inventée.
 - `assets/qr-app.svg` : le seul QR des applications, vers
   `https://ohmywind.fr/app` (Pages Function `functions/app.ts`) : l'App Store
   sur iPhone, Google Play sur Android, le site sur ordinateur. Version 2,

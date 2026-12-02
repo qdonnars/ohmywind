@@ -13,6 +13,7 @@
   marge de sécurité de 6 mm.
 
   Ouvert tel quel : une page A5.
+  Ouvert avec ?theme=clair : en-tête blanc, pour l'impression maison.
   Ouvert avec ?sheet=a4 : deux exemplaires côte à côte sur un A4 paysage,
   avec deux repères de coupe dans la marge. C'est ce que build.sh imprime.
 
@@ -104,7 +105,7 @@
   }
 
   /* Bandeau : le fond du site, encadré et non à fond perdu. Le titre prend
-     toute la largeur, l'accroche reste à gauche, la tablette vient se poser
+     toute la largeur, l'accroche reste à gauche, le téléphone vient se poser
      sur la droite et déborde sur la page. */
   .hero {
     position: relative;
@@ -112,7 +113,7 @@
     color: #fff;
     border-radius: 3.5mm;
     padding: 6mm 6mm 5mm;
-    height: 60mm;
+    height: 53mm;
     flex: none;
     overflow: hidden;
   }
@@ -151,62 +152,100 @@
   }
   .hero h1 em { font-style: normal; color: var(--teal); }
   .hero .lead {
-    margin-top: 4.4mm;
-    max-width: 62mm;
-    font-size: 9pt;
+    margin-top: 3.6mm;
+    max-width: 82mm;
+    font-size: 8.8pt;
     line-height: 1.36;
     color: #b9c2d2;
   }
   .hero .lead strong { color: #fff; font-weight: 600; }
 
-  /* Les deux appareils. Positions dans le repère du flyer (marge comprise) :
-     la tablette naît dans le bandeau et en sort, le téléphone se pose devant
-     son coin bas droit. */
+  /* Un seul écran, le tableau horaire du téléphone : c'est lui qui se lit
+     une fois imprimé. Il naît dans le bandeau et descend dans une colonne à
+     droite, sur toute la hauteur des quatre promesses ; le texte garde une
+     colonne fixe à gauche et ne passe jamais dessous. */
   .device {
     position: absolute;
     background: var(--navy-2);
     box-shadow: 0 3mm 8mm rgba(3, 7, 18, 0.30), 0 0.4mm 1mm rgba(3, 7, 18, 0.35);
   }
-  .device img {
-    display: block;
-    width: 100%;
-    object-fit: cover;
-    background: #fff;
-  }
-  .tablet {
-    top: 44mm;
-    right: 7mm;
-    width: 64mm;
-    padding: 2.2mm;
-    border-radius: 4.2mm;
-    z-index: 1;
-  }
-  .tablet img { aspect-ratio: 1180 / 820; border-radius: 2.4mm; }
+  .device img { display: block; width: 100%; object-fit: cover; background: #fff; }
   .phone {
-    top: 66mm;
-    right: 6.5mm;
-    width: 26mm;
+    top: 40mm;
+    right: 7mm;
+    width: 40mm;
     padding: 1.1mm;
-    border-radius: 4mm;
+    border-radius: 5mm;
     z-index: 2;
   }
-  .phone img { aspect-ratio: 9 / 19.5; border-radius: 3.1mm; }
+  .phone img { aspect-ratio: 1080 / 2340; border-radius: 4.1mm; }
+
+  /* Annotations : une pastille dans la gouttière, un trait jusqu'à la ligne
+     du tableau qu'elle nomme. Positions calées sur la capture (fraction de
+     sa hauteur), dans le repère du flyer. */
+  .note {
+    position: absolute;
+    right: calc(7mm + 40mm - 2.6mm);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    transform: translateY(-50%);
+  }
+  .note span {
+    padding: 0.5mm 1.5mm 0.6mm;
+    border-radius: 2mm;
+    background: var(--teal-deep);
+    color: #fff;
+    font-size: 6.2pt;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .note i {
+    display: block;
+    width: 5mm;
+    height: 0.35mm;
+    background: var(--teal-deep);
+    position: relative;
+  }
+  .note i::after {
+    content: '';
+    position: absolute;
+    right: -0.6mm;
+    top: 50%;
+    width: 1.3mm;
+    height: 1.3mm;
+    border-radius: 50%;
+    background: var(--teal-deep);
+    transform: translateY(-50%);
+  }
+
+  /* ?theme=clair : en-tête blanc, pour les clubs et capitaineries qui
+     impriment eux-mêmes (le noir plein consomme l'encre et bave sur une
+     imprimante de bureau). Titre noir, « payer » en teal foncé. */
+  html[data-theme="clair"] .hero {
+    background: var(--paper);
+    color: var(--ink);
+    border: 0.35mm solid var(--line);
+  }
+  html[data-theme="clair"] .hero::after { display: none; }
+  html[data-theme="clair"] .brand svg { stroke: var(--teal-deep); }
+  html[data-theme="clair"] .brand .name b,
+  html[data-theme="clair"] .hero h1 em { color: var(--teal-deep); }
+  html[data-theme="clair"] .hero .lead { color: var(--ink-2); }
+  html[data-theme="clair"] .hero .lead strong { color: var(--ink); }
 
   /* ---- Les quatre promesses ----------------------------------------- */
   .features {
-    margin-top: 3mm;
+    margin-top: 4mm;
     flex: none;
+    width: 72mm;
   }
-  /* Deux réserves à droite, l'une sous l'autre : la tablette, puis le
-     téléphone qui dépasse plus bas mais moins large. Le texte s'écoule à
-     gauche et reprend toute la largeur en dessous. */
-  .space-tablet { float: right; clear: right; width: 68mm; height: 23mm; }
-  .space-phone  { float: right; clear: right; width: 29mm; height: 29mm; }
   .feature {
     display: flex;
     gap: 3mm;
     align-items: flex-start;
-    margin-bottom: 2.8mm;
+    margin-bottom: 2.2mm;
     break-inside: avoid;
   }
   .feature:last-child { margin-bottom: 0; }
@@ -222,15 +261,15 @@
   }
   .feature .ico svg { width: 4.8mm; height: 4.8mm; color: var(--teal-deep); }
   .feature h2 {
-    font-size: 10.2pt;
+    font-size: 9.8pt;
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.01em;
   }
   .feature p {
-    margin-top: 0.9mm;
-    font-size: 8.4pt;
-    line-height: 1.36;
+    margin-top: 0.7mm;
+    font-size: 7.9pt;
+    line-height: 1.3;
     color: var(--ink-2);
   }
   .feature p b { color: var(--ink); font-weight: 600; }
@@ -261,8 +300,8 @@
   .cta .stores { flex-direction: column; gap: 2.5mm; align-items: center; }
   .qr {
     flex: none;
-    width: 22mm;
-    height: 22mm;
+    width: 19mm;
+    height: 19mm;
     padding: 1.4mm;             /* zone de silence, blanche */
     background: #fff;
     border-radius: 1.8mm;
@@ -310,14 +349,57 @@
     margin: calc(var(--badge-h) * -29 / 192) 0;
   }
 
+  /* ---- Un cas concret ------------------------------------------- */
+  .case {
+    flex: none;
+    margin-top: 3mm;
+    padding: 2.4mm 3.6mm;
+    border-radius: 3mm;
+    border-left: 1.2mm solid var(--teal-deep);
+    background: var(--teal-soft);
+  }
+  .case .label {
+    font-size: 6.4pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal-deep);
+  }
+  .case p.text { margin-top: 0.8mm; font-size: 8.4pt; line-height: 1.36; color: var(--ink-2); }
+  .case p.text b { color: var(--ink); font-weight: 600; }
+
+  /* ---- Le pied : le tampon du club à gauche, les mentions à droite -- */
+  .foot {
+    flex: none;
+    margin-top: 2.4mm;
+    display: grid;
+    grid-template-columns: 44mm 1fr;
+    gap: 3.6mm;
+    align-items: center;
+  }
+  .stamp {
+    height: 15mm;
+    border: 0.35mm dashed #9aa1ad;
+    border-radius: 2.4mm;
+    display: grid;
+    place-items: end center;
+    padding-bottom: 1.4mm;
+    font-size: 5.8pt;
+    color: var(--ink-3);
+    text-align: center;
+    line-height: 1.2;
+  }
+
   /* ---- Mentions --------------------------------------------------- */
   /* Les assistants IA : une ligne, pas un encart ni un second QR. Le flyer
      va aux écoles et aux capitaineries, l'application reste le seul appel. */
-  .fine .assistants { margin-bottom: 1.2mm; font-size: 7.4pt; color: var(--ink-2); }
+  .fine .sponsors { margin-bottom: 1.2mm; font-size: 7.2pt; line-height: 1.3; color: var(--ink); }
+  .fine .sponsors b { color: var(--ink); font-weight: 700; }
+  .fine .sponsors a { color: var(--teal-deep); font-weight: 600; }
+  .fine .assistants { margin-bottom: 1mm; font-size: 6.8pt; color: var(--ink-2); }
   .fine .assistants a { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--teal-deep); }
   .fine {
-    text-align: center;
-    margin-top: 1.8mm;
+    text-align: left;
     font-size: 6pt;
     line-height: 1.3;
     color: var(--ink-3);
@@ -357,17 +439,15 @@
     </p>
   </header>
 
-  <aside class="device tablet" aria-label="Aperçu sur tablette">
-    <img src="assets/capture-plan-ipad-fr.png" alt="OhMyWind sur tablette : une route Saint-Malo vers Chausey tracée sur la carte, et à droite distance, durée, heure d'arrivée et le détail par tronçon.">
-  </aside>
   <aside class="device phone" aria-label="Aperçu sur téléphone">
-    <img src="assets/capture-previsions-fr.png" alt="OhMyWind sur téléphone : la carte de Hyères à Porquerolles, les flèches de vent des quatre modèles et le tableau des prévisions heure par heure.">
+    <img src="assets/capture-previsions-fr.png" alt="OhMyWind sur téléphone : la carte de Hyères à Porquerolles, les flèches de vent des modèles et le tableau des prévisions heure par heure, rafales comprises.">
   </aside>
+  <!-- y = 40 + 1,1 + fraction de la capture × 81,9 mm (hauteur de l'écran). -->
+  <div class="note" style="top: 101.1mm" aria-hidden="true"><span>Heure par heure</span><i></i></div>
+  <div class="note" style="top: 107.0mm" aria-hidden="true"><span>AROME 1,3 km</span><i></i></div>
+  <div class="note" style="top: 112.4mm; right: calc(7mm + 40mm - 9.6mm)" aria-hidden="true"><span>Rafales</span><i style="width: 12mm"></i></div>
 
   <section class="features">
-    <div class="space-tablet" aria-hidden="true"></div>
-    <div class="space-phone" aria-hidden="true"></div>
-
     <div class="feature">
       <span class="ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -414,9 +494,9 @@
     <div class="feature">
       <span class="ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="7.5" height="16" rx="1.5"/>
-          <rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/>
-          <path d="M5.5 9h2.5M5.5 12.5h2.5M16 9h2.5M16 12.5h2.5M16 16h2.5"/>
+          <path d="M8 21s-5-4.6-5-9a5 5 0 0 1 10 0c0 4.4-5 9-5 9Z"/>
+          <circle cx="8" cy="12" r="1.8"/>
+          <path d="M15.2 7.2A4 4 0 0 1 21 10.6c0 3.4-4 7-4 7"/>
         </svg>
       </span>
       <div>
@@ -424,6 +504,11 @@
         <p>Vos plans d'eau favoris comparés&#8239;: <b>où le vent sera bon ce week-end</b>, en un coup d'œil.</p>
       </div>
     </div>
+  </section>
+
+  <section class="case">
+    <p class="label">Exemple</p>
+    <p class="text"><b>Marseille → Porquerolles, 7 h ou 9 h&#8239;?</b> OhMyWind calcule les deux départs avec votre bateau&#8239;: durée, arrivée, vent et mer au cap Sicié, alertes comprises.</p>
   </section>
 
   <section class="cta">
@@ -443,11 +528,14 @@
   </section>
 
 
-  <footer class="fine">
-    <p class="assistants">Vous utilisez Claude, ChatGPT ou Vibe&#8239;? OhMyWind s'y branche aussi&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>
-    <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
-    <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0)</p>
-  </footer>
+  <div class="foot">
+    <div class="stamp">Tampon du club<br>ou de la capitainerie</div>
+    <footer class="fine">
+      <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
+      <p class="assistants">Vous utilisez Claude, ChatGPT ou Vibe&#8239;? OhMyWind s'y branche aussi&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>
+      <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0)</p>
+    </footer>
+  </div>
 
 </article>
 </div>
@@ -455,6 +543,7 @@
 <script>
   const params = new URLSearchParams(location.search);
   if (params.get('screen') === 'raw') document.documentElement.dataset.raw = '';
+  if (params.get('theme') === 'clair') document.documentElement.dataset.theme = 'clair';
   // ?sheet=a4 : deux exemplaires côte à côte, format A4 paysage.
   if (params.get('sheet') === 'a4') {
     document.documentElement.dataset.sheet = 'a4';
