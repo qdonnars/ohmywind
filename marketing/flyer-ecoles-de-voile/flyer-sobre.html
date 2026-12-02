@@ -130,13 +130,11 @@
   .phone img {
     display: block;
     width: 100%;
-    /* Captures en 1290 × 2796 (430 × 932 points en ×3) : le haut
-       (barre de recherche) est rogné, le bas des tableaux reste entier ;
-       l'écran des spots, dont le tableau s'arrête avant le bas, est rogné
-       des deux côtés. */
-    aspect-ratio: 1290 / 2600;
+    /* Captures en 1290 × 2796 (430 × 932 points en ×3), prises sans la
+       bande de la barre d'état : l'écran commence à la barre de l'app. */
+    aspect-ratio: 1290 / 2796;
     object-fit: cover;
-    object-position: center bottom;
+    object-position: center top;
     border-radius: 2.8mm;
     background: #fff;
   }
@@ -287,7 +285,7 @@
     <figure class="shot">
       <h2>Courant et marées</h2>
       <div class="phone"><img src="assets/ecrans/courant.png" alt="Le courant de marée dans le Goulet de Brest, heure par heure."></div>
-      <p>Marées et courants de marée, souvent payants ailleurs.</p>
+      <p>Marées et courants de marée, souvent payants ailleurs. En France, bientôt en Europe.</p>
     </figure>
     <figure class="shot">
       <h2>Comparer des navs</h2>
@@ -296,7 +294,7 @@
     </figure>
     <figure class="shot">
       <h2>Comparer des spots</h2>
-      <div class="phone"><img style="object-position: center 40%" src="assets/ecrans/spots.png" alt="Cinq spots du Morbihan comparés, vent et vagues par tranche de trois heures."></div>
+      <div class="phone"><img src="assets/ecrans/spots.png" alt="Cinq spots du Morbihan comparés, vent et vagues par tranche de trois heures."></div>
       <p>Voile légère&#8239;: comparez vos spots préférés en un clin d'œil, pour savoir où partir.</p>
     </figure>
   </section>

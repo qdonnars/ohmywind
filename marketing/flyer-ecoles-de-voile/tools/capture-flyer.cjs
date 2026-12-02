@@ -3,7 +3,7 @@
 //
 // Les quatre écrans du flyer sobre (flyer-sobre.html), pris pour l'impression :
 // un grand téléphone (430 × 932 points en ×3) pour avoir plus de cases
-// dans les tableaux ; flyer-sobre.html en rogne le haut (carte, recherche).
+// dans les tableaux, sans la bande de la barre d'état.
 //
 //   node tools/capture-flyer.cjs record   # enregistre les prévisions (HAR)
 //   node tools/capture-flyer.cjs          # rejoue l'enregistrement
@@ -13,7 +13,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_DIR || "playwright");
 const fs = require("fs");
 const record = process.argv[2] === "record";
-const W = 430, H = 932, DSF = 3, INSET_TOP = 50;
+const W = 430, H = 932, DSF = 3, INSET_TOP = 0;
 const OUT = __dirname + "/../assets/ecrans/";
 const HAR = __dirname + "/flyer.har";
 const BASE = process.env.BASE || "http://127.0.0.1:4319";
@@ -40,10 +40,9 @@ async function drawerTo(page, y) {
   for (let i = 1; i <= 8; i++) await page.mouse.move(x, y0 + ((y - y0) * i) / 8);
   await page.mouse.up(); await page.waitForTimeout(800);
 }
-// La barre du haut (menu, recherche, réglages) n'apprend rien sur un flyer :
-// elle est masquée juste avant la prise, l'écran garde toute sa hauteur.
-const HIDE_CHROME = ".ow-chrome-left,.ow-chrome-search,.ow-chrome-end,.ow-chrome-bar,.ow-statusbar-veil{visibility:hidden!important}";
-const shot = async (page, name) => { await page.addStyleTag({ content: HIDE_CHROME }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800); await page.screenshot({ path: OUT + name + ".png" }); console.log("shot", name); };
+// Pas de marge de barre d'état (INSET_TOP = 0) : le flyer ne dessine ni
+// heure ni batterie, l'écran commence à la barre de l'app.
+const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800); await page.screenshot({ path: OUT + name + ".png" }); console.log("shot", name); };
 
 const scenes = {
   async vent(b) {
@@ -91,11 +90,12 @@ const scenes = {
     await page.waitForTimeout(1500);
     await page.waitForFunction(() => document.querySelectorAll('[role="radio"]').length > 20, null, { timeout: 180000 });
     await page.waitForTimeout(2500);
-    await drawerTo(page, 150).catch((e) => console.log("drawer", e.message.slice(0, 80)));
+    // Le tiroir au tiers de l'écran : la route reste lisible sur la carte.
+    await drawerTo(page, 290).catch((e) => console.log("drawer", e.message.slice(0, 80)));
     // Faire défiler la liste jusqu'aux créneaux du samedi.
     // La liste commence à 6 h : 6 h, 9 h et 14 h, les trois départs de
     // l'exemple du flyer, sont à l'écran.
-    await page.evaluate(() => { const r = document.querySelectorAll('[role="radio"]')[0]; let el = r && r.parentElement; while (el && el.scrollHeight <= el.clientHeight + 4) el = el.parentElement; if (el) el.scrollTop += r.getBoundingClientRect().top - el.getBoundingClientRect().top - 34; });
+    await page.evaluate(() => { const r = document.querySelectorAll('[role="radio"]')[0]; let el = r && r.parentElement; while (el && el.scrollHeight <= el.clientHeight + 4) el = el.parentElement; if (el) el.scrollTop += r.getBoundingClientRect().top - el.getBoundingClientRect().top - 4; });
     await page.waitForTimeout(1200); await shot(page, "navs"); await ctx.close();
   },
   async spots(b) {
