@@ -1,0 +1,24 @@
+name = "ohmywind-app-link"
+main = "src/index.js"
+compatibility_date = "2026-08-01"
+
+# go.ohmywind.fr, the address of the QR code printed on the flyers. A custom
+# domain: on deploy, Cloudflare creates the DNS record and the certificate of
+# the hostname itself, nothing to set up by hand in the zone.
+#
+# Why a hostname of its own and not ohmywind.fr/app: a visitor who has opened
+# ohmywind.fr before has the web app's service worker, which answers every
+# navigation on that origin from its cache, before any request reaches
+# Cloudflare. An old copy of the app does not know /app and shows its 404. No
+# service worker has ever been registered on go.ohmywind.fr, so every scan
+# really reaches this Worker.
+routes = [
+  { pattern = "go.ohmywind.fr", custom_domain = true },
+]
+
+# No logs. The Worker reads the User-Agent and Accept-Language headers and
+# nothing else, and keeps nothing: there is nothing for the privacy policy on
+# ohmywind.fr to declare. Turning logs on changes that: update the policy in
+# the same change.
+[observability]
+enabled = false
