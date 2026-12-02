@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 //
-// Les quatre écrans du flyer sobre (flyer-sobre.html), pris pour l'impression :
+// Les quatre écrans du flyer (flyer.html), pris pour l'impression :
 // un grand téléphone (430 × 932 points en ×3) pour avoir plus de cases
 // dans les tableaux, sans la bande de la barre d'état.
 //

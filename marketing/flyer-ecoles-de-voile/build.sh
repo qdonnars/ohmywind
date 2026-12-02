@@ -50,38 +50,22 @@ COMMON=(
   --run-all-compositor-stages-before-draw
 )
 
-# Deux variantes : sombre (l'imprimeur, le PDF à partager) et clair, en-tête
-# blanc, pour les clubs et capitaineries qui impriment eux-mêmes.
-for variant in sombre clair; do
-  suffix=""; theme=""
-  if [[ $variant == clair ]]; then suffix="-clair"; theme="theme=clair&"; fi
+echo "→ pdf/flyer-a5.pdf"
+"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer \
+  --print-to-pdf="$OUT_PDF/flyer-a5.pdf" "$SRC" 2>/dev/null
 
-  echo "→ pdf/flyer-a5$suffix.pdf"
-  "$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer \
-    --print-to-pdf="$OUT_PDF/flyer-a5$suffix.pdf" "$SRC?$theme" 2>/dev/null
+echo "→ pdf/flyer-a4-2-par-page.pdf"
+"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer \
+  --print-to-pdf="$OUT_PDF/flyer-a4-2-par-page.pdf" "$SRC?sheet=a4" 2>/dev/null
 
-  echo "→ pdf/flyer-a4-2-par-page$suffix.pdf"
-  "$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer \
-    --print-to-pdf="$OUT_PDF/flyer-a4-2-par-page$suffix.pdf" "$SRC?${theme}sheet=a4" 2>/dev/null
+# Aperçus à 2× (96 dpi × 2) : A5 = 559 × 794 px, A4 paysage = 1123 × 794 px.
+# --print-to-pdf et --screenshot ne se combinent pas, d'où les deux passes.
+echo "→ preview/flyer-a5.png"
+"$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 \
+  --window-size=559,794 --screenshot="$OUT_PNG/flyer-a5.png" "$SRC?screen=raw" 2>/dev/null
 
-  # Aperçus à 2× (96 dpi × 2) : A5 = 559 × 794 px, A4 paysage = 1123 × 794 px.
-  # --print-to-pdf et --screenshot ne se combinent pas, d'où les deux passes.
-  echo "→ preview/flyer-a5$suffix.png"
-  "$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 \
-    --window-size=559,794 --screenshot="$OUT_PNG/flyer-a5$suffix.png" "$SRC?${theme}screen=raw" 2>/dev/null
-
-  echo "→ preview/flyer-a4-2-par-page$suffix.png"
-  "$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 \
-    --window-size=1123,794 --screenshot="$OUT_PNG/flyer-a4-2-par-page$suffix.png" "$SRC?${theme}sheet=a4&screen=raw" 2>/dev/null
-done
-
-# Variante sobre : fond blanc, quatre écrans côte à côte (flyer-sobre.html).
-SOBRE="file://$HERE/flyer-sobre.html"
-echo "→ pdf/flyer-sobre-a5.pdf"
-"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer --print-to-pdf="$OUT_PDF/flyer-sobre-a5.pdf" "$SOBRE" 2>/dev/null
-echo "→ pdf/flyer-sobre-a4-2-par-page.pdf"
-"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer --print-to-pdf="$OUT_PDF/flyer-sobre-a4-2-par-page.pdf" "$SOBRE?sheet=a4" 2>/dev/null
-echo "→ preview/flyer-sobre-a5.png"
-"$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 --window-size=559,794 --screenshot="$OUT_PNG/flyer-sobre-a5.png" "$SOBRE?screen=raw" 2>/dev/null
+echo "→ preview/flyer-a4-2-par-page.png"
+"$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 \
+  --window-size=1123,794 --screenshot="$OUT_PNG/flyer-a4-2-par-page.png" "$SRC?sheet=a4&screen=raw" 2>/dev/null
 
 ls -la "$OUT_PDF" "$OUT_PNG"
