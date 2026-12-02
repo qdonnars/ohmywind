@@ -127,12 +127,15 @@ const scenes = {
   async spots(b) {
     // Quatre spots de voile légère autour de la baie de Quiberon.
     const spots = JSON.stringify([{ name: "Carnac", latitude: 47.568, longitude: -3.075 }, { name: "La Trinité-sur-Mer", latitude: 47.565, longitude: -3.02 }, { name: "Penthièvre", latitude: 47.53, longitude: -3.155 }, { name: "Port-Navalo", latitude: 47.545, longitude: -2.925 }]);
-    const { page, ctx } = await open(b, { url: BASE + "/comparer", ls: { ohmywind_custom_spots: spots } });
-    await page.waitForTimeout(14000); await shot(page, "spots"); await ctx.close();
+    const { page, ctx } = await open(b, { url: BASE + "/comparer", ls: { ohmywind_custom_spots: spots, ow_compare_v1: JSON.stringify({ sheet: 50, wave: true }) } });
+    // Tiroir à 50 % (78 par défaut) : juste les quatre lignes, plus de carte.
+    await page.waitForTimeout(14000);
+    await page.waitForTimeout(4000);
+    await shot(page, "spots"); await ctx.close();
   },
 };
 (async () => {
-  const browser = await chromium.launch({ channel: "chromium" });
+  const browser = await chromium.launch({ channel: "chromium", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   for (const [k, f] of Object.entries(scenes)) { if (ONLY && !ONLY.includes(k)) continue; try { await f(browser); } catch (e) { console.log(lang, k, "FAILED", e.message.split("\n")[0]); } }
   await browser.close();
   console.log(lang, "api requests seen:", net);

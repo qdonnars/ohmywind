@@ -1,17 +1,17 @@
 {
   "fr-FR": {
-    "shortDescription": "Météo marine sans abonnement : vent, mer, marées et courants sur votre route."
+    "shortDescription": "Météo marine sans abonnement : comparez les modèles, préparez votre navigation."
   },
   "en-US": {
-    "shortDescription": "Marine weather, no subscription: wind, sea, tides and currents on your route."
+    "shortDescription": "Marine weather, no subscription: compare the models, plan your passage."
   },
   "de-DE": {
-    "shortDescription": "Seewetter ohne Abo: Wind, See, Gezeiten und Strömung auf Ihrer Route."
+    "shortDescription": "Seewetter ohne Abo: Modelle vergleichen, Ihren Törn vorbereiten."
   },
   "it": {
-    "shortDescription": "Meteo marino senza abbonamento: vento, mare, maree e correnti sulla rotta."
+    "shortDescription": "Meteo marino senza abbonamento: confrontate i modelli, preparate l'uscita."
   },
   "es-ES": {
-    "shortDescription": "Meteo marina sin suscripción: viento, mar, mareas y corrientes en su ruta."
+    "shortDescription": "Meteo marina sin suscripción: compare los modelos, prepare su navegación."
   }
 }

@@ -25,14 +25,14 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 
 ### App Store
 
-- **Sous-titre** (30/30) : Vent, mer et courants en route
+- **Sous-titre** (30/30) : Vent, vagues, marées, courants
 - **Texte promotionnel** (169/170) : Ici, on ne vous demandera pas de vous abonner. Comparez les modèles météo, estimez votre temps de passage et repérez le vent contre courant avant de larguer les amarres.
 - **Mots-clés** (98/100) : météo marine,voile,courant,marée,navigation,vent,voilier,vagues,houle,bateau,croisière,AROME,ECMWF
 - **Nouveautés** : L'expérience a été revue de bout en bout. Quelques boutons ont changé de place : ils suivent désormais les usages les plus courants, pour que tout tombe sous le doigt. Comparer des départs, ouvrir un tronçon, recalculer une route : plus simple, plus rapide.
 
 ### Google Play
 
-- **Description courte** (77/80) : Météo marine sans abonnement : vent, mer, marées et courants sur votre route.
+- **Description courte** (79/80) : Météo marine sans abonnement : comparez les modèles, préparez votre navigation.
 
 ### Panneaux
 
@@ -67,14 +67,14 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 
 ### App Store
 
-- **Sous-titre** (28/30) : Wind, sea, currents en route
+- **Sous-titre** (28/30) : Wind, waves, tides, currents
 - **Texte promotionnel** (145/170) : Here, nobody will ask you to subscribe. Compare the weather models, estimate your passage time and spot wind against current before you cast off.
 - **Mots-clés** (93/100) : sailing,sailboat,wind,waves,tides,currents,swell,forecast,AROME,ECMWF,GFS,ICON,marine,skipper
 - **Nouveautés** : The experience has been reworked from end to end. A few buttons have moved: they now follow the most common conventions, so everything falls under your thumb. Comparing departures, opening a leg, recalculating a route: simpler, faster.
 
 ### Google Play
 
-- **Description courte** (77/80) : Marine weather, no subscription: wind, sea, tides and currents on your route.
+- **Description courte** (71/80) : Marine weather, no subscription: compare the models, plan your passage.
 
 ### Panneaux
 
@@ -109,14 +109,14 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 
 ### App Store
 
-- **Sous-titre** (28/30) : Wind, See, Strömung auf Törn
+- **Sous-titre** (29/30) : Wind, Wellen, Gezeiten, Strom
 - **Texte promotionnel** (148/170) : Hier wird niemand Sie um ein Abo bitten. Wettermodelle vergleichen, Fahrzeit schätzen und Wind gegen Strom erkennen, bevor Sie die Leinen loswerfen.
 - **Mots-clés** (97/100) : Segeln,Wind,Gezeiten,Seewetter,Strömung,Segelboot,Wellen,Dünung,Törn,Navigation,Yacht,AROME,ECMWF
 - **Nouveautés** : Die Bedienung wurde von Grund auf überarbeitet. Einige Schaltflächen sitzen jetzt an anderer Stelle: Sie folgen den gängigen Gewohnheiten, damit alles gut erreichbar ist. Abfahrten vergleichen, einen Abschnitt öffnen, eine Route neu berechnen: einfacher und schneller.
 
 ### Google Play
 
-- **Description courte** (69/80) : Seewetter ohne Abo: Wind, See, Gezeiten und Strömung auf Ihrer Route.
+- **Description courte** (64/80) : Seewetter ohne Abo: Modelle vergleichen, Ihren Törn vorbereiten.
 
 ### Panneaux
 
@@ -151,14 +151,14 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 
 ### App Store
 
-- **Sous-titre** (30/30) : Vento, mare, correnti in rotta
+- **Sous-titre** (28/30) : Vento, onde, maree, correnti
 - **Texte promotionnel** (155/170) : Qui nessuno vi chiederà di abbonarvi. Confrontate i modelli meteo, stimate il tempo di navigazione e individuate il vento contro corrente prima di salpare.
 - **Mots-clés** (93/100) : vela,barca,vento,onde,maree,correnti,meteo marino,AROME,ECMWF,GFS,ICON,crociera,skipper,rotta
 - **Nouveautés** : L'esperienza è stata rivista da cima a fondo. Alcuni pulsanti hanno cambiato posto: seguono ora le abitudini più diffuse, perché tutto sia a portata di dito. Confrontare le partenze, aprire una tratta, ricalcolare una rotta: più semplice, più rapido.
 
 ### Google Play
 
-- **Description courte** (74/80) : Meteo marino senza abbonamento: vento, mare, maree e correnti sulla rotta.
+- **Description courte** (74/80) : Meteo marino senza abbonamento: confrontate i modelli, preparate l'uscita.
 
 ### Panneaux
 
@@ -193,14 +193,14 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 
 ### App Store
 
-- **Sous-titre** (30/30) : Viento, mar, corriente en ruta
+- **Sous-titre** (30/30) : Viento, olas, marea, corriente
 - **Texte promotionnel** (155/170) : Aquí nadie le pedirá que se suscriba. Compare los modelos meteo, estime su tiempo de travesía y detecte el viento contra corriente antes de largar amarras.
 - **Mots-clés** (93/100) : vela,velero,viento,olas,mareas,corrientes,oleaje,AROME,ECMWF,GFS,ICON,crucero,patrón,travesía
 - **Nouveautés** : La experiencia se ha revisado de principio a fin. Algunos botones han cambiado de sitio: ahora siguen los usos más habituales, para que todo quede a mano. Comparar salidas, abrir un tramo, recalcular una ruta: más sencillo, más rápido.
 
 ### Google Play
 
-- **Description courte** (74/80) : Meteo marina sin suscripción: viento, mar, mareas y corrientes en su ruta.
+- **Description courte** (73/80) : Meteo marina sin suscripción: compare los modelos, prepare su navegación.
 
 ### Panneaux
 
