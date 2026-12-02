@@ -113,7 +113,7 @@
     color: #fff;
     border-radius: 3.5mm;
     padding: 6mm 6mm 5mm;
-    height: 53mm;
+    height: 56mm;
     flex: none;
     overflow: hidden;
   }
@@ -161,7 +161,7 @@
   html[data-theme="clair"] .hero .reassure { color: var(--teal-deep); }
   .hero .lead {
     margin-top: 2.6mm;
-    max-width: 82mm;
+    max-width: 88mm;
     font-size: 8.8pt;
     line-height: 1.36;
     color: #b9c2d2;
@@ -179,7 +179,7 @@
   }
   .device img { display: block; width: 100%; object-fit: cover; background: #fff; }
   .phone {
-    top: 40mm;
+    top: 43mm;
     right: 7mm;
     width: 40mm;
     padding: 1.1mm;
@@ -190,7 +190,7 @@
   /* Ce que montre l'écran, en légende sous le téléphone. */
   .phone-caption {
     position: absolute;
-    top: 127mm;
+    top: 130mm;
     right: 7mm;
     width: 40mm;
     font-size: 6.6pt;
@@ -261,10 +261,11 @@
   }
   .feature p b { color: var(--ink); font-weight: 600; }
 
-  /* ---- L'appel : un seul QR (ohmywind.fr/app, qui choisit la boutique ou
-     le site selon l'appareil) à gauche, les deux badges officiels à droite
+  /* ---- L'appel : à gauche le nom, les deux badges officiels côte à côte
      (l'App Store en premier, comme le demandent les règles d'usage
-     d'Apple). ---------------------------------------------------------- */
+     d'Apple) et le site pour l'ordinateur ; à droite un grand QR
+     (ohmywind.fr/app, qui choisit la boutique ou le site selon
+     l'appareil). -------------------------------------------------------- */
   .cta {
     flex: none;
     margin-top: 1.8mm;
@@ -275,20 +276,16 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 3mm;
+    gap: 4mm;
   }
-  .cta .col {
-    display: flex;
-    align-items: center;
-    gap: 2.6mm;
-  }
+  .cta-title { font-size: 10.2pt; font-weight: 700; letter-spacing: -0.01em; }
   /* 2,5 mm entre les deux boutiques : le quart de la hauteur des badges,
      leur zone de dégagement à tous les deux. */
-  .cta .stores { flex-direction: column; gap: 2.5mm; align-items: center; }
+  .cta .stores { display: flex; gap: 2.5mm; align-items: center; margin-top: 2.2mm; }
   .qr {
     flex: none;
-    width: 19mm;
-    height: 19mm;
+    width: 25mm;
+    height: 25mm;
     padding: 1.4mm;             /* zone de silence, blanche */
     background: #fff;
     border-radius: 1.8mm;
@@ -300,9 +297,10 @@
   a { color: inherit; text-decoration: none; }
   a.qr, a.url { display: block; }
   .cta .url {
+    display: inline;
     font-family: 'JetBrains Mono', monospace;
-    font-weight: 500;
-    font-size: 13pt;
+    font-weight: 600;
+    font-size: 9pt;
     letter-spacing: -0.02em;
     color: var(--teal-deep);
     line-height: 1;
@@ -316,7 +314,7 @@
     color: var(--teal-deep);
   }
   .cta .how {
-    margin-top: 1.2mm;
+    margin-top: 2mm;
     font-size: 7.2pt;
     line-height: 1.32;
     color: var(--ink-2);
@@ -470,8 +468,8 @@
         </svg>
       </span>
       <div>
-        <h2>Ça passe ou pas&#8239;?</h2>
-        <p>Tracez la route, choisissez le bateau&#8239;: <b>durée, heure d'arrivée</b> et alertes, tronçon par tronçon. Vous savez avant de larguer.</p>
+        <h2>À quelle heure partir&#8239;?</h2>
+        <p>Votre route et votre bateau, départ par départ&#8239;: <b>durée, heure d'arrivée</b> et alertes côte à côte. Vous voyez <b>quand ça bascule</b>, le courant qui renverse, le vent qui tombe.</p>
       </div>
     </div>
 
@@ -496,19 +494,17 @@
   </section>
 
   <section class="cta">
-    <div class="col">
-      <a class="qr" href="https://ohmywind.fr/app">
-        <img src="assets/qr-app.svg" alt="QR code vers ohmywind.fr/app : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur">
-      </a>
-      <div>
-        <a class="url" href="https://ohmywind.fr/app">ohmywind.fr</a>
-        <p class="how">Sur iPhone, Android ou ordinateur, le QR vous mène au bon endroit.</p>
+    <div class="cta-text">
+      <p class="cta-title">OhMyWind sur votre téléphone</p>
+      <div class="stores">
+        <a href="https://apps.apple.com/app/id6838474525"><img class="badge badge-apple" src="assets/app-store-badge-fr.svg" alt="Télécharger dans l'App Store"></a>
+        <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge badge-play" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
       </div>
+      <p class="how">Sur ordinateur&#8239;: <a class="url" href="https://ohmywind.fr">ohmywind.fr</a></p>
     </div>
-    <div class="col stores">
-      <a href="https://apps.apple.com/app/id6838474525"><img class="badge badge-apple" src="assets/app-store-badge-fr.svg" alt="Télécharger dans l'App Store"></a>
-      <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge badge-play" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
-    </div>
+    <a class="qr" href="https://ohmywind.fr/app">
+      <img src="assets/qr-app.svg" alt="QR code vers ohmywind.fr/app : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur">
+    </a>
   </section>
 
 
@@ -516,7 +512,7 @@
     <div class="stamp">Tampon du club ou de la capitainerie</div>
     <footer class="fine">
       <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
-      <p class="assistants">Vous utilisez Claude, ChatGPT ou Vibe&#8239;? OhMyWind s'y branche aussi&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>
+      <p class="assistants">Claude, ChatGPT ou Vibe&#8239;? OhMyWind s'y branche&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>
       <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0)</p>
     </footer>
   </div>
