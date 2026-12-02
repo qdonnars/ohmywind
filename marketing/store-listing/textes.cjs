@@ -21,7 +21,8 @@ for (const [loc, a] of Object.entries(A)) {
   out += `### App Store\n\n- **Sous-titre** (${a.subtitle.length}/30) : ${a.subtitle}\n- **Texte promotionnel** (${a.promotionalText.length}/170) : ${a.promotionalText}\n- **Mots-clés** (${a.keywords.length}/100) : ${a.keywords}\n- **Nouveautés** : ${a.whatsNew}\n\n`;
   out += `### Google Play\n\n- **Description courte** (${P[loc].shortDescription.length}/80) : ${P[loc].shortDescription}\n\n### Panneaux\n\n`;
   PANELS.forEach((p, i) => {
-    const [t, sub, badge] = p[k];
+    const [t0, sub, badge] = p[k];
+    const t = p.creed ? t0 : t0.replaceAll("|", " ");
     if (p.creed) out += `${i + 1}. **${t.join(" / ")}** · ${sub}\n`;
     else out += `${i + 1}. **${t}**${badge ? ` · pastille « ${badge} »` : ""} · ${sub}${p.skip ? " *(App Store seulement)*" : ""}\n`;
   });

@@ -41,7 +41,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 3. **Trouvez le bon créneau de départ** · La même route, comparée d'une heure de départ à l'autre.
 4. **Comparez les passages délicats** · Par la passe ou par le large : durée, arrivée et état de la mer, itinéraire par itinéraire.
 5. **Chaque tronçon dans le détail** · Vent, mer, courant et vitesse du bateau, pas à pas.
-6. **Les marées, heure par heure** · Hauteur d'eau au-dessus du zéro des cartes, pleine mer et basse mer.
+6. **Pleine mer, basse mer, hauteur d'eau** · Les marées heure par heure, au-dessus du zéro des cartes.
 7. **Les courants de marée, pris en compte** · Rarement intégrés ailleurs, ils comptent dans votre temps de passage, heure par heure.
 8. **Le bon spot pour voler ou planer** · Pensé pour la voile légère : le vent et les vagues des prochains jours, spot par spot. *(App Store seulement)*
 9. **Sans abonnement / Sans compte / Sans traqueur / Open source** · Une météo marine portée par une association, pour préparer vos navigations.
@@ -82,8 +82,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 2. **Compare the models side by side** · Most of them: AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic.
 3. **Find the right time to leave** · The same route, compared from one departure time to the next.
 4. **Compare tricky passages** · Through the pass or out at sea: duration, arrival and sea state, route by route.
-5. **Every leg in detail** · Wind, sea, current and boat speed, step by step.
-6. **Tides, hour by hour** · Water height above chart datum, high and low water.
+5. **Every leg in full detail** · Wind, sea, current and boat speed, step by step.
+6. **High water, low water, water height** · Tides hour by hour, above chart datum.
 7. **Tidal streams, taken into account** · Rarely included elsewhere, they count in your passage time, hour by hour.
 8. **The right spot to fly or plane** · Built for dinghy sailing: wind and waves for the coming days, spot by spot. *(App Store seulement)*
 9. **No subscription / No account / No tracker / Open source** · Marine weather run by a non-profit, to prepare your time at sea.
@@ -125,8 +125,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 3. **Die beste Abfahrtszeit finden** · Dieselbe Route, von einer Abfahrtszeit zur nächsten verglichen.
 4. **Knifflige Passagen vergleichen** · Durch die Enge oder außen herum: Dauer, Ankunft und Seegang, Route für Route.
 5. **Jede Teilstrecke im Detail** · Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt.
-6. **Gezeiten, Stunde für Stunde** · Wasserstand über Seekartennull, Hoch- und Niedrigwasser.
-7. **Gezeitenströme, mit eingerechnet** · Anderswo selten berücksichtigt, fließen sie Stunde für Stunde in Ihre Fahrzeit ein.
+6. **Hochwasser, Niedrigwasser, Wasserstand** · Gezeiten Stunde für Stunde, über Seekartennull.
+7. **Gezeitenströme werden eingerechnet** · Anderswo selten berücksichtigt, fließen sie Stunde für Stunde in Ihre Fahrzeit ein.
 8. **Der richtige Spot zum Foilen oder Gleiten** · Für Jollen gedacht: Wind und Wellen der nächsten Tage, Spot für Spot. *(App Store seulement)*
 9. **Ohne Abo / Ohne Konto / Ohne Tracker / Open Source** · Seewetter, getragen von einem Verein, für Ihre Törnplanung.
 
@@ -167,7 +167,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 3. **Trovate l'orario di partenza giusto** · La stessa rotta, confrontata da un orario di partenza all'altro.
 4. **Confrontate i passaggi difficili** · Dal passaggio o al largo: durata, arrivo e stato del mare, rotta per rotta.
 5. **Ogni tratta nel dettaglio** · Vento, mare, corrente e velocità della barca, passo dopo passo.
-6. **Le maree, ora per ora** · Altezza d'acqua sullo zero delle carte, alta e bassa marea.
+6. **Alta marea, bassa marea, altezza d'acqua** · Le maree ora per ora, sullo zero delle carte.
 7. **Le correnti di marea, considerate** · Raramente incluse altrove, entrano nel vostro tempo di navigazione, ora per ora.
 8. **Lo spot giusto per volare o planare** · Pensato per la vela leggera: vento e onde dei prossimi giorni, spot per spot. *(App Store seulement)*
 9. **Senza abbonamento / Senza account / Senza tracker / Open source** · Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite.
@@ -209,7 +209,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 3. **Encuentre la mejor hora de salida** · La misma ruta, comparada de una hora de salida a otra.
 4. **Compare los pasos delicados** · Por el paso o por fuera: duración, llegada y estado del mar, ruta a ruta.
 5. **Cada tramo al detalle** · Viento, mar, corriente y velocidad del barco, paso a paso.
-6. **Las mareas, hora a hora** · Altura de agua sobre el cero de las cartas, pleamar y bajamar.
+6. **Pleamar, bajamar, altura de agua** · Las mareas hora a hora, sobre el cero de las cartas.
 7. **Las corrientes de marea, en el cálculo** · Rara vez incluidas en otras apps, cuentan en su tiempo de travesía, hora a hora.
 8. **El spot ideal para volar o planear** · Pensado para la vela ligera: viento y olas de los próximos días, spot a spot. *(App Store seulement)*
 9. **Sin suscripción / Sin cuenta / Sin rastreadores / Código abierto** · Una meteorología marina impulsada por una asociación, para preparar sus navegaciones.
