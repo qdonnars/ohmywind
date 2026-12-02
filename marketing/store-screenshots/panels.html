@@ -8,6 +8,7 @@
 
     panels.html?panel=1&format=play&lang=fr   un panneau, plein cadre
     panels.html?sheet=1&format=play&lang=fr   tous les panneaux côte à côte
+    panels.html?feature=1&lang=fr             l'image de présentation de Google Play (1024 × 500)
 
   Les textes sont dans PANELS ci-dessous. Les captures sont dans
   captures/<langue>/, prises à 390 × 844 points en ×3 (voir README).
@@ -62,22 +63,38 @@
 
   .copy {
     position: relative;
+    flex: none;
     width: 100%;
-    padding: calc(92 * var(--u)) calc(64 * var(--u)) 0;
+    padding: calc(96 * var(--u)) calc(56 * var(--u)) 0;
     text-align: center;
   }
   .copy h1 {
-    font-size: calc(82 * var(--u));
-    line-height: 1.04;
+    /* Dans les résultats de recherche un panneau fait un quart d'écran de
+       large : le titre doit s'y lire seul. Trois lignes au plus, la taille
+       baisse d'elle-même pour les langues aux mots longs (voir fitTitle). */
+    font-size: calc(116 * var(--u));
+    line-height: 1.02;
     font-weight: 800;
-    letter-spacing: -0.028em;
+    letter-spacing: -0.034em;
     text-wrap: balance;
   }
+  .copy .badge {
+    display: inline-block;
+    margin-top: calc(36 * var(--u));
+    padding: calc(16 * var(--u)) calc(46 * var(--u)) calc(20 * var(--u));
+    border-radius: calc(80 * var(--u));
+    white-space: nowrap;
+    background: #5eead4;
+    color: #06312f;
+    font-size: calc(88 * var(--u));
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
   .copy p {
-    margin-top: calc(26 * var(--u));
-    font-size: calc(35 * var(--u));
+    margin-top: calc(28 * var(--u));
+    font-size: calc(38 * var(--u));
     line-height: 1.3;
-    min-height: 2.6em;                 /* deux lignes : le téléphone garde la même taille partout */
     font-weight: 500;
     color: var(--sub);
     text-wrap: balance;
@@ -91,14 +108,17 @@
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding: calc(58 * var(--u)) 0 calc(72 * var(--u));
+    padding: calc(56 * var(--u)) 0 calc(64 * var(--u));
   }
   /* .phone porte la taille et sert de repère : les mesures de la coque et de
      l'écran sont en cqw, des centièmes de la largeur du téléphone. */
   .phone {
     position: relative;
-    height: 100%;
-    max-width: calc(880 * var(--u));
+    /* Entier, à la même taille sur tous les panneaux : le bloc de texte a
+       partout la même hauteur (voir copyHeight), le téléphone prend toute la
+       place qui reste, bas de l'écran compris. */
+    flex: none;
+    height: min(100%, calc(880 * var(--u) * 866 / 412));   /* 880 de large au plus */
     aspect-ratio: 412 / 866;           /* écran 390 × 844 + 11 de coque de chaque côté */
     container-type: size;
   }
@@ -149,6 +169,33 @@
   }
   [data-format="play"] .camera { width: 3.3cqw; height: 3.3cqw; top: 4.6cqw; border-radius: 50%; }
 
+  /* Google Play : panneau moins haut que sur iPhone, le texte se resserre
+     pour laisser au téléphone, entier, le plus de place possible. */
+  [data-format="play"] .copy { padding-top: calc(72 * var(--u)); }
+  [data-format="play"] .copy h1 { font-size: calc(104 * var(--u)); }
+  [data-format="play"] .copy .badge { font-size: calc(80 * var(--u)); margin-top: calc(28 * var(--u)); }
+  [data-format="play"] .copy p { font-size: calc(36 * var(--u)); margin-top: calc(22 * var(--u)); }
+  [data-format="play"] .stage { padding: calc(44 * var(--u)) 0 calc(48 * var(--u)); }
+
+  /* iPad : panneau 3 × 4, moins haut. Titre sur deux lignes, tablette en
+     portrait (écran 834 × 1194 + 22 de coque), sans encoche. */
+  [data-format="ipad"] .copy { padding-top: calc(74 * var(--u)); }
+  [data-format="ipad"] .copy h1 { font-size: calc(92 * var(--u)); }
+  [data-format="ipad"] .copy .badge { font-size: calc(66 * var(--u)); margin-top: calc(24 * var(--u)); }
+  [data-format="ipad"] .copy p { font-size: calc(32 * var(--u)); margin-top: calc(20 * var(--u)); }
+  [data-format="ipad"] .stage { padding-top: calc(44 * var(--u)); }
+  [data-format="ipad"] .phone { height: min(100%, calc(850 * var(--u) * 1238 / 878)); aspect-ratio: 878 / 1238; }
+  [data-format="ipad"] .shell { padding: 2.5cqw; border-radius: 5.4cqw; }
+  [data-format="ipad"] .screen { border-radius: 3cqw; }
+  [data-format="ipad"] .status { height: 2.75cqw; padding: 0.3cqw 3.4cqw 0 3.4cqw; font-size: 1.55cqw; }
+  [data-format="ipad"] .status svg { height: 1.15cqw; }
+  [data-format="ipad"] .status .icons { gap: 0.6cqw; }
+  [data-format="ipad"] .camera { display: none; }
+  [data-format="ipad"] .creed li { font-size: calc(82 * var(--u)); }
+  [data-format="ipad"] .creed { gap: calc(22 * var(--u)); padding-bottom: calc(60 * var(--u)); }
+  [data-format="ipad"] .creed .glyph { width: calc(170 * var(--u)); margin-bottom: calc(20 * var(--u)); }
+
+
   /* Dernier panneau : pas de téléphone, ce que l'application est. */
   .creed {
     position: relative;
@@ -159,13 +206,14 @@
     align-items: center;
     justify-content: center;
     gap: calc(34 * var(--u));
-    padding: 0 calc(72 * var(--u)) calc(120 * var(--u));
+    padding: 0 calc(48 * var(--u)) calc(120 * var(--u));
     text-align: center;
   }
   .creed .glyph { width: calc(210 * var(--u)); height: auto; margin-bottom: calc(40 * var(--u)); }
   .creed li {
     list-style: none;
-    font-size: calc(104 * var(--u));
+    font-size: calc(90 * var(--u));
+    white-space: nowrap;
     line-height: 1.02;
     font-weight: 800;
     letter-spacing: -0.032em;
@@ -181,6 +229,50 @@
   }
   .creed .name { font-size: calc(46 * var(--u)); font-weight: 800; letter-spacing: -0.02em; margin-top: calc(26 * var(--u)); }
 
+  /* Image de présentation de Google Play, 1024 × 500 : la marque, l'accroche
+     et trois écrans. Mesures en px, l'image n'a qu'une taille. Google peut
+     rogner les bords et poser des éléments d'interface dessus : rien
+     d'important à moins de 60 px d'un bord. */
+  .feature {
+    position: relative;
+    overflow: hidden;
+    width: 1024px;
+    height: 500px;
+    background: linear-gradient(120deg, var(--sea-top), var(--sea-bottom));
+    color: var(--title);
+  }
+  .feature > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .feature .text {
+    position: absolute;
+    left: 68px; top: 0; bottom: 0;
+    width: 440px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .feature .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  .feature .brand .glyph { width: 40px; height: auto; }
+  .feature h1 { font-size: 62px; line-height: 1; font-weight: 800; letter-spacing: -0.034em; text-wrap: balance; }
+  .feature .badge {
+    margin-top: 20px;
+    padding: 7px 22px 10px;
+    border-radius: 40px;
+    background: #5eead4;
+    color: #06312f;
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .feature p { margin-top: 18px; font-size: 21px; font-weight: 500; color: var(--sub); }
+  .feature .phones { position: absolute; right: 40px; top: 0; width: 476px; height: 100%; }
+  .feature .phone { position: absolute; width: 176px; height: auto; flex: none; aspect-ratio: 412 / 866; }
+  .feature .phone:nth-child(1) { left: 0; top: 148px; }
+  .feature .phone:nth-child(2) { left: 150px; top: 64px; z-index: 1; }
+  .feature .phone:nth-child(3) { left: 300px; top: 148px; }
+
   /* Planche : tous les panneaux côte à côte, pour relire la suite d'un coup. */
   body.sheet { display: flex; gap: 14px; padding: 28px; width: max-content; height: auto; align-items: flex-start; }
 </style>
@@ -190,59 +282,80 @@
 // Textes des panneaux. Une entrée par panneau, dans l'ordre de la fiche.
 // `shot` est le nom de la capture dans captures/<langue>/.
 const PANELS = [
+  // Le premier panneau est celui que les résultats de recherche montrent en
+  // tête : l'accroche en gros, et une route tracée avec sa météo, pas l'accueil.
+  // Aucun « gratuit » : le message est « sans abonnement » (Google recommande
+  // d'ailleurs d'éviter les mots de prix sur ses visuels).
   { shot: "plan",
-    fr: ["Tracez votre route, lisez votre plan", "Durée, allure, vent et mer pour chaque tronçon, selon votre bateau."],
-    en: ["Draw your route, read your plan", "Duration, point of sail, wind and sea for each leg, for your boat."],
-    de: ["Route zeichnen, Plan lesen", "Dauer, Kurs, Wind und See für jede Teilstrecke, passend zu Ihrem Boot."],
-    it: ["Tracciate la rotta, leggete il piano", "Durata, andatura, vento e mare per ogni tratta, secondo la vostra barca."],
-    es: ["Trace su ruta, lea su plan", "Duración, rumbo, viento y mar en cada tramo, según su barco."] },
+    fr: ["Météo marine complète", "Votre route tracée, avec le vent et la mer de chaque tronçon.", "Sans abonnement"],
+    en: ["Complete marine weather", "Your route drawn, with the wind and sea of every leg.", "No subscription"],
+    de: ["Das komplette Seewetter", "Ihre Route, mit Wind und See für jede Teilstrecke.", "Ohne Abo"],
+    it: ["Meteo marino completo", "La vostra rotta, con il vento e il mare di ogni tratta.", "Senza abbonamento"],
+    es: ["Meteo marina completa", "Su ruta trazada, con el viento y el mar de cada tramo.", "Sin suscripción"] },
+  // La liste en petit : l'app en propose plus que les quatre grands.
   { shot: "modeles",
-    fr: ["Les modèles météo côte à côte", "AROME, ICON, ECMWF et GFS, heure par heure, là où vous naviguez."],
-    en: ["Weather models side by side", "AROME, ICON, ECMWF and GFS, hour by hour, where you sail."],
-    de: ["Die Wettermodelle nebeneinander", "AROME, ICON, ECMWF und GFS, Stunde für Stunde, dort, wo Sie segeln."],
-    it: ["I modelli meteo fianco a fianco", "AROME, ICON, ECMWF e GFS, ora per ora, là dove navigate."],
-    es: ["Los modelos meteorológicos, lado a lado", "AROME, ICON, ECMWF y GFS, hora a hora, allí donde navega."] },
+    fr: ["Comparez|les modèles|côte à côte", "La plupart des modèles : AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic."],
+    en: ["Compare|the models|side by side", "Most of them: AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic."],
+    de: ["Modelle|nebeneinander|vergleichen", "Fast alle Modelle: AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic."],
+    it: ["Confrontate|i modelli|fianco a fianco", "Quasi tutti i modelli: AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic."],
+    es: ["Compare|los modelos,|lado a lado", "La mayoría de los modelos: AROME, ARPEGE, ICON, ICON-D2, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE, MET Nordic."] },
   { shot: "departs",
-    fr: ["Trouvez le bon créneau de départ", "La même route, comparée d'une heure de départ à l'autre."],
-    en: ["Find the right time to leave", "The same route, compared from one departure time to the next."],
-    de: ["Die beste Abfahrtszeit finden", "Dieselbe Route, von einer Abfahrtszeit zur nächsten verglichen."],
-    it: ["Trovate l'orario di partenza giusto", "La stessa rotta, confrontata da un orario di partenza all'altro."],
-    es: ["Encuentre la mejor hora de salida", "La misma ruta, comparada de una hora de salida a otra."] },
+    fr: ["Trouvez le|bon créneau|de départ", "La même route, comparée d'une heure de départ à l'autre."],
+    en: ["Find|the right time|to leave", "The same route, compared from one departure time to the next."],
+    de: ["Die beste|Abfahrtszeit|finden", "Dieselbe Route, von einer Abfahrtszeit zur nächsten verglichen."],
+    it: ["Trovate|l'orario di|partenza giusto", "La stessa rotta, confrontata da un orario di partenza all'altro."],
+    es: ["Encuentre|la mejor hora|de salida", "La misma ruta, comparada de una hora de salida a otra."] },
+  { shot: "variantes",
+    fr: ["Comparez|les passages|délicats", "Par la passe ou par le large : durée, arrivée et état de la mer, itinéraire par itinéraire."],
+    en: ["Compare|tricky|passages", "Through the pass or out at sea: duration, arrival and sea state, route by route."],
+    de: ["Knifflige|Passagen|vergleichen", "Durch die Enge oder außen herum: Dauer, Ankunft und Seegang, Route für Route."],
+    it: ["Confrontate|i passaggi|difficili", "Dal passaggio o al largo: durata, arrivo e stato del mare, rotta per rotta."],
+    es: ["Compare|los pasos|delicados", "Por el paso o por fuera: duración, llegada y estado del mar, ruta a ruta."] },
   { shot: "troncon",
-    fr: ["Chaque tronçon dans le détail", "Vent, mer, courant et vitesse du bateau, pas à pas."],
-    en: ["Every leg in detail", "Wind, sea, current and boat speed, step by step."],
-    de: ["Jede Teilstrecke im Detail", "Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt."],
-    it: ["Ogni tratta nel dettaglio", "Vento, mare, corrente e velocità della barca, passo dopo passo."],
-    es: ["Cada tramo al detalle", "Viento, mar, corriente y velocidad del barco, paso a paso."] },
+    fr: ["Chaque|tronçon dans|le détail", "Vent, mer, courant et vitesse du bateau, pas à pas."],
+    en: ["Every leg|in full|detail", "Wind, sea, current and boat speed, step by step."],
+    de: ["Jede|Teilstrecke|im Detail", "Wind, See, Strömung und Bootsgeschwindigkeit, Schritt für Schritt."],
+    it: ["Ogni|tratta nel|dettaglio", "Vento, mare, corrente e velocità della barca, passo dopo passo."],
+    es: ["Cada|tramo al|detalle", "Viento, mar, corriente y velocidad del barco, paso a paso."] },
+  // Marées puis courants : la table heure par heure est en bas de l'écran.
+  { shot: "marees",
+    fr: ["Pleine mer,|basse mer,|hauteur d'eau", "Les marées heure par heure, au-dessus du zéro des cartes."],
+    en: ["High water,|low water,|water height", "Tides hour by hour, above chart datum."],
+    de: ["Hochwasser,|Niedrigwasser,|Wasserstand", "Gezeiten Stunde für Stunde, über Seekartennull."],
+    it: ["Alta marea,|bassa marea,|altezza d'acqua", "Le maree ora per ora, sullo zero delle carte."],
+    es: ["Pleamar,|bajamar,|altura de agua", "Las mareas hora a hora, sobre el cero de las cartas."] },
   { shot: "courants",
-    fr: ["Marées et courants, heure par heure", "Hauteurs d'eau et courants de marée, jusque dans les passes."],
-    en: ["Tides and currents, hour by hour", "Water heights and tidal streams, right into the passes."],
-    de: ["Gezeiten und Strömungen, Stunde für Stunde", "Wasserstände und Gezeitenströme, bis in die Engstellen."],
-    it: ["Maree e correnti, ora per ora", "Altezze d'acqua e correnti di marea, fin dentro i passaggi."],
-    es: ["Mareas y corrientes, hora a hora", "Alturas de agua y corrientes de marea, hasta en los pasos."] },
-  { shot: "spots",
-    fr: ["Vos spots favoris côte à côte", "Le vent et les vagues des prochains jours, d'un coup d'œil."],
-    en: ["Your favourite spots side by side", "Wind and waves for the coming days, at a glance."],
-    de: ["Ihre Lieblingsspots nebeneinander", "Wind und Wellen der nächsten Tage auf einen Blick."],
-    it: ["I vostri spot preferiti fianco a fianco", "Vento e onde dei prossimi giorni, a colpo d'occhio."],
-    es: ["Sus spots favoritos, lado a lado", "El viento y las olas de los próximos días, de un vistazo."] },
+    fr: ["Les courants|de marée,|pris en compte", "Rarement intégrés ailleurs, ils comptent dans votre temps de passage, heure par heure."],
+    en: ["Tidal streams,|taken into|account", "Rarely included elsewhere, they count in your passage time, hour by hour."],
+    de: ["Gezeitenströme|werden|eingerechnet", "Anderswo selten berücksichtigt, fließen sie Stunde für Stunde in Ihre Fahrzeit ein."],
+    it: ["Le correnti|di marea,|considerate", "Raramente incluse altrove, entrano nel vostro tempo di navigazione, ora per ora."],
+    es: ["Las corrientes|de marea,|en el cálculo", "Rara vez incluidas en otras apps, cuentan en su tiempo de travesía, hora a hora."] },
+  // Google Play n'accepte que 8 captures : les spots n'y vont pas.
+  { shot: "spots", skip: ["play"],
+    fr: ["Le bon spot|pour voler|ou planer", "Pensé pour la voile légère : le vent et les vagues des prochains jours, spot par spot."],
+    en: ["The right|spot to fly|or plane", "Built for dinghy sailing: wind and waves for the coming days, spot by spot."],
+    de: ["Der richtige|Spot zum Foilen|oder Gleiten", "Für Jollen gedacht: Wind und Wellen der nächsten Tage, Spot für Spot."],
+    it: ["Lo spot giusto|per volare|o planare", "Pensato per la vela leggera: vento e onde dei prossimi giorni, spot per spot."],
+    es: ["El spot ideal|para volar|o planear", "Pensado para la vela ligera: viento y olas de los próximos días, spot a spot."] },
   { creed: true,
-    fr: [["Gratuit", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
-    en: [["Free", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
-    de: [["Kostenlos", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
-    it: [["Gratuita", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
-    es: [["Gratis", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
+    fr: [["Sans abonnement", "Sans compte", "Sans traqueur", "Open source"], "Une météo marine portée par une association, pour préparer vos navigations."],
+    en: [["No subscription", "No account", "No tracker", "Open source"], "Marine weather run by a non-profit, to prepare your time at sea."],
+    de: [["Ohne Abo", "Ohne Konto", "Ohne Tracker", "Open Source"], "Seewetter, getragen von einem Verein, für Ihre Törnplanung."],
+    it: [["Senza abbonamento", "Senza account", "Senza tracker", "Open source"], "Un meteo marino sostenuto da un'associazione, per preparare le vostre uscite."],
+    es: [["Sin suscripción", "Sin cuenta", "Sin rastreadores", "Código abierto"], "Una meteorología marina impulsada por una asociación, para preparar sus navegaciones."] },
 ];
 
 // Rapport hauteur / largeur de chaque format. Les tailles finales sont fixées
 // par build.sh (fenêtre de capture), la page ne connaît que le rapport.
-const FORMATS = { play: 1920 / 1080, ios: 2796 / 1290 };
+const FORMATS = { play: 1920 / 1080, ios: 2796 / 1290, ipad: 2732 / 2048 };
 
 const q = new URLSearchParams(location.search);
 const lang = q.get("lang") || "fr";
 const format = FORMATS[q.get("format")] ? q.get("format") : "play";
 const sheet = q.has("sheet");
 const only = Number(q.get("panel")) || 0;
+// Les panneaux de ce format (Google Play en prend 8 au plus).
+const LIST = PANELS.filter((p) => !(p.skip || []).includes(format));
 
 // ---------------------------------------------------------------------------
 // Fond : une carte isobarique unique, large comme toute la suite de panneaux.
@@ -352,9 +465,27 @@ const STATUS = `<div class="status"><span>9:41</span><span class="icons">
   <svg viewBox="0 0 27 12" aria-hidden="true"><rect x=".6" y=".6" width="22.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.3" y="2.3" width="19.4" height="7.4" rx="1.8" fill="currentColor"/><rect x="24.6" y="4" width="1.8" height="4" rx=".9" fill="currentColor" fill-opacity=".45"/></svg>
 </span></div><div class="camera"></div>`;
 
+// Trois lignes au plus (deux sur iPad) : au-delà, le titre baisse par pas de 4 % jusqu'à y
+// tenir (allemand, espagnol).
+function fitTitle(h1) {
+  if (!h1) return;
+  const lines = format === "ipad" ? 2.1 : 3.1;
+  for (let i = 0; i < 10; i++) {
+    const cs = getComputedStyle(h1);
+    if (h1.offsetHeight / parseFloat(cs.lineHeight) <= lines) break;
+    h1.style.fontSize = parseFloat(cs.fontSize) * 0.96 + "px";
+  }
+}
+
+// Les titres des téléphones tiennent sur trois lignes, coupées à la main
+// (« | ») pour que tous les panneaux s'alignent ; sur iPad, plus large, la
+// coupure redevient une espace et le titre tient sur deux lignes.
+const lines = (t) => (format === "ipad" ? t.replaceAll("|", " ") : t.split("|").join("<br>"));
+
 function build(index, wCss) {
-  const p = PANELS[index];
-  const [title, sub] = p[lang] || p.fr;
+  const p = LIST[index];
+  const [rawTitle, sub, badge] = p[lang] || p.fr;
+  const title = p.creed ? rawTitle : lines(rawTitle);
   const hCss = Math.round(wCss * FORMATS[format]);
   const el = document.createElement("section");
   el.className = "panel";
@@ -365,21 +496,66 @@ function build(index, wCss) {
   if (p.creed) {
     el.insertAdjacentHTML("beforeend", `<div class="creed">${GLYPH}<ul>${title.map((t) => `<li>${t}</li>`).join("")}</ul><p>${sub}</p><div class="name">OhMyWind</div></div>`);
   } else {
-    el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1><p>${sub}</p></div>
-      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
+    el.insertAdjacentHTML("beforeend", `<div class="copy"><h1>${title}</h1>${badge ? `<div><span class="badge">${badge}</span></div>` : ""}<p>${sub}</p></div>
+      <div class="stage"><div class="phone"><div class="shell"><div class="screen"><img src="captures${format === "ipad" ? "-ipad" : ""}/${lang}/${p.shot}.png" alt="">${STATUS}</div></div></div></div>`);
   }
   document.body.append(el);
+  fitTitle(el.querySelector("h1"));
+  const copy = el.querySelector(".copy");
+  if (copy) copy.style.height = copyHeight(wCss) + "px";
   drawIsobars(canvas, index, wCss, hCss);
+}
+
+// La hauteur du plus haut bloc de texte de la suite, dans ce format et cette
+// langue : chaque panneau la prend, les téléphones ont tous la même taille et
+// la même place, que le titre tienne sur deux lignes ou sur trois.
+const copyHeights = {};
+function copyHeight(wCss) {
+  if (copyHeights[wCss]) return copyHeights[wCss];
+  let max = 0;
+  for (const p of LIST) {
+    if (p.creed) continue;
+    const [rawTitle, sub, badge] = p[lang] || p.fr;
+    const title = lines(rawTitle);
+    const el = document.createElement("section");
+    el.className = "panel";
+    el.dataset.format = format;
+    el.style.cssText = `--u:${wCss / 1080}px;width:${wCss}px;position:absolute;visibility:hidden`;
+    el.innerHTML = `<div class="copy"><h1>${title}</h1>${badge ? `<div><span class="badge">${badge}</span></div>` : ""}<p>${sub}</p></div>`;
+    document.body.append(el);
+    fitTitle(el.querySelector("h1"));
+    max = Math.max(max, el.querySelector(".copy").offsetHeight);
+    el.remove();
+  }
+  return (copyHeights[wCss] = max);
+}
+
+// Image de présentation de Google Play : panels.html?feature=1&lang=fr
+const TAGLINE = { fr: "Vent, vagues, marées, courants", en: "Wind, waves, tides, currents", de: "Wind, Wellen, Gezeiten, Strömungen", it: "Vento, onde, maree, correnti", es: "Viento, olas, mareas, corrientes" };
+function buildFeature() {
+  const [title, , badge] = PANELS[0][lang] || PANELS[0].fr;
+  const phone = (shot) => `<div class="phone"><div class="shell"><div class="screen"><img src="captures/${lang}/${shot}.png" alt="">${STATUS}</div></div></div>`;
+  const el = document.createElement("section");
+  el.className = "feature";
+  el.dataset.format = "ios";
+  const canvas = document.createElement("canvas");
+  el.append(canvas);
+  el.insertAdjacentHTML("beforeend", `<div class="text"><div class="brand">${GLYPH}<span>OhMyWind</span></div><h1>${title}</h1><div class="badge">${badge}</div><p>${TAGLINE[lang] || TAGLINE.fr}</p></div>
+    <div class="phones">${phone("modeles")}${phone("plan")}${phone("spots")}</div>`);
+  document.body.append(el);
+  drawIsobars(canvas, 0.35, 1024, 500);
 }
 
 document.documentElement.lang = lang;
 document.fonts.ready.then(() => {
-  if (sheet) {
+  if (q.has("feature")) {
+    buildFeature();
+  } else if (sheet) {
     document.body.classList.add("sheet");
     const w = Number(q.get("w")) || 360;
-    PANELS.forEach((_, i) => build(i, w));
+    LIST.forEach((_, i) => build(i, w));
   } else {
-    build(Math.min(PANELS.length, Math.max(1, only || 1)) - 1, window.innerWidth);
+    build(Math.min(LIST.length, Math.max(1, only || 1)) - 1, window.innerWidth);
   }
   document.body.dataset.ready = "1";
 });
