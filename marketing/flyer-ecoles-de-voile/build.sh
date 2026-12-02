@@ -11,7 +11,7 @@
 # Pour refaire un QR code (si l'adresse change) :
 #   uvx --from segno segno --error M --border 0 --scale 1 --dark '#030712' \
 #       --light transparent --no-xmldecl --no-classes --no-size \
-#       --output assets/qr-app.svg "https://ohmywind.fr/app"
+#       --output assets/qr-go.svg "https://go.ohmywind.fr"
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

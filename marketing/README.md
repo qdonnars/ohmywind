@@ -44,7 +44,7 @@ aux PDF.
 - Une bulle de BD dont la pointe monte vers l'écran « Comparer des navs » :
   Brest → Camaret par le Goulet, le courant qui s'inverse, et une conclusion
   concrète (6 h si vous êtes du matin, sinon 14 h pour arriver avant la nuit).
-- L'appel : un seul QR (`ohmywind.fr/app`), l'adresse en clair, les deux
+- L'appel : un seul QR (`go.ohmywind.fr`), l'adresse ohmywind.fr en clair, les deux
   badges officiels, et un cadre pointillé pour le tampon du club ou de la
   capitainerie.
 - Le pied : la recherche de partenaires, le connecteur pour les assistants
@@ -101,11 +101,14 @@ sort pas de l'outil.
 
 ### Ressources
 
-- `assets/qr-app.svg` : le seul QR, vers `https://ohmywind.fr/app` (Pages
-  Function `functions/app.ts`) : l'App Store sur iPhone, Google Play sur
-  Android, le site sur ordinateur. Version 2, correction M, vérifié décodable
-  sur un rendu à 4×. À refaire si l'adresse change (commande en tête de
-  `build.sh`). Ne pas remettre de QR par boutique ou par assistant.
+- `assets/qr-go.svg` : le seul QR, vers `https://go.ohmywind.fr` (Worker
+  `packages/app-link`) : l'App Store sur iPhone, Google Play sur Android, une
+  page à trois boutons sinon. Pas `ohmywind.fr/app` : chez qui a déjà ouvert
+  ohmywind.fr, le service worker de l'app intercepte la navigation et une
+  copie ancienne affiche une 404. L'adresse imprimée reste ohmywind.fr.
+  **N'imprimer qu'une fois go.ohmywind.fr en ligne.** Correction M, vérifié
+  décodable sur un rendu à 4× ; à refaire si l'adresse change (commande en tête
+  de `build.sh`). Ne pas remettre de QR par boutique ou par assistant.
 - `assets/app-store-badge-fr.svg` : badge officiel « Télécharger dans l'App
   Store », tel que fourni par Apple. Ne pas le modifier, 9 mm de haut au
   moins, placé avant celui de Google Play.
