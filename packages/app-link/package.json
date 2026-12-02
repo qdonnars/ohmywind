@@ -1,0 +1,11 @@
+{
+  "name": "@ohmywind/app-link",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "Cloudflare Worker on go.ohmywind.fr: the one link of the flyers, to the store of the phone or to a page with three buttons. Dependency-free: tests run on the Node test runner.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
