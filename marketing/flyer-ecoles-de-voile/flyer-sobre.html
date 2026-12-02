@@ -75,7 +75,7 @@
   .flyer {
     width: 148mm;
     height: 210mm;
-    padding: 7mm 7mm 6mm;
+    padding: 6mm 7mm 6mm;
     display: flex;
     flex-direction: column;
     background: var(--paper);
@@ -96,6 +96,7 @@
   .top .org { font-size: 7.2pt; color: var(--ink-3); }
 
   h1 {
+    text-align: center;
     margin-top: 4.6mm;
     font-size: 20pt;
     font-weight: 800;
@@ -103,6 +104,8 @@
     letter-spacing: -0.025em;
   }
   .intro {
+    text-align: center;
+    text-wrap: balance;
     margin-top: 2.4mm;
     font-size: 8.6pt;
     line-height: 1.4;
@@ -111,17 +114,18 @@
 
   /* ---- Quatre écrans, chacun avec sa description ------------------- */
   .shots {
-    margin-top: 5mm;
+    margin-top: 4mm;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 3.4mm;
   }
   .shot { margin: 0; }
   .phone {
-    padding: 0.9mm;
-    border-radius: 3.6mm;
-    background: var(--bezel);
-    box-shadow: 0 1.2mm 3mm rgba(3, 7, 18, 0.18);
+    padding: 0.6mm;
+    border-radius: 3.4mm;
+    background: #fff;
+    border: 0.25mm solid #d5dae2;
+    box-shadow: 0 0.8mm 2.4mm rgba(3, 7, 18, 0.10);
   }
   .phone img {
     display: block;
@@ -132,43 +136,60 @@
     border-radius: 2.8mm;
     background: #fff;
   }
+  .shot { text-align: center; }
   .shot h2 {
-    margin-top: 2.6mm;
+    min-height: 7mm;
+    margin-bottom: 1.8mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.9mm;
     font-size: 8.4pt;
     font-weight: 700;
     line-height: 1.2;
     color: var(--teal-deep);
   }
   .shot p {
-    margin-top: 0.8mm;
-    font-size: 6.9pt;
-    line-height: 1.38;
+    margin-top: 1.8mm;
+    margin-bottom: 5mm;
+    font-size: 6.7pt;
+    line-height: 1.34;
     color: var(--ink-2);
-  }
-  .shot .n {
-    display: inline-grid;
-    place-items: center;
-    width: 3.6mm;
-    height: 3.6mm;
-    margin-right: 0.8mm;
-    border-radius: 50%;
-    background: var(--teal-deep);
-    color: #fff;
-    font-size: 6pt;
-    font-weight: 700;
-    vertical-align: 0.2mm;
   }
 
   /* ---- L'exemple, lu sur l'écran 3 ---------------------------------- */
+  /* Une bulle de BD dont la queue monte vers l'écran 3 : centre de la
+     troisième colonne = 2 × (colonne + écart) + demi-colonne, soit 84,2 mm
+     depuis le bord intérieur (colonnes de 30,95 mm, écarts de 3,4 mm). */
   .example {
+    position: relative;
     margin-top: auto;
-    padding: 2.6mm 0;
-    border-top: 0.3mm solid var(--line);
-    border-bottom: 0.3mm solid var(--line);
-    display: grid;
-    grid-template-columns: 19mm 1fr;
-    gap: 2mm;
-    align-items: baseline;
+    padding: 2mm 5mm 2.2mm;
+    border: 0.4mm solid var(--ink);
+    border-radius: 6mm;
+    background: #fff;
+    text-align: center;
+  }
+  .example::before,
+  .example::after {
+    content: '';
+    position: absolute;
+    left: 84.2mm;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    transform: translateX(-50%) skewX(-18deg);
+  }
+  .example::before {
+    top: -4.4mm;
+    border-width: 0 2.6mm 4.4mm 2.6mm;
+    border-color: transparent transparent var(--ink) transparent;
+  }
+  .example::after {
+    top: -3.75mm;
+    border-width: 0 2.05mm 3.8mm 2.05mm;
+    border-color: transparent transparent #fff transparent;
   }
   .example .label {
     font-size: 6.6pt;
@@ -177,13 +198,14 @@
     text-transform: uppercase;
     color: var(--teal-deep);
   }
+  .example .label { margin-bottom: 0.8mm; }
   .example p { font-size: 8pt; line-height: 1.4; color: var(--ink-2); }
   .example p b { color: var(--ink); font-weight: 600; }
 
   /* ---- L'appel : QR, adresse, badges, tampon ------------------------ */
   .cta {
-    margin-top: 3.4mm;
-    padding: 3mm;
+    margin-top: 3mm;
+    padding: 2.6mm 3mm;
     border-radius: 3mm;
     background: var(--paper-2);
     display: grid;
@@ -192,9 +214,9 @@
     align-items: center;
   }
   .qr {
-    width: 22mm;
-    height: 22mm;
-    padding: 1.3mm;
+    width: 20mm;
+    height: 20mm;
+    padding: 1.2mm;
     background: #fff;
     border-radius: 1.6mm;
     display: block;
@@ -219,7 +241,7 @@
   }
 
   /* ---- Mentions ----------------------------------------------------- */
-  .fine { margin-top: 2.6mm; font-size: 6.4pt; line-height: 1.5; color: var(--ink-3); }
+  .fine { text-align: center; margin-top: 2.2mm; font-size: 6.4pt; line-height: 1.5; color: var(--ink-3); }
   .fine b { color: var(--ink); font-weight: 700; }
   .fine .partners { color: var(--ink-2); }
   .fine a { color: var(--teal-deep); }
@@ -253,30 +275,29 @@
 
   <section class="shots">
     <figure class="shot">
+      <h2>Courants de marée</h2>
       <div class="phone"><img src="../store-screenshots/captures/fr/courants.png" alt="Le courant de marée à Port-Navalo, heure par heure : vitesse et sens."></div>
-      <h2><span class="n">1</span>Courants de marée</h2>
       <p>Atlas du SHOM et de l'Ifremer, intégrés à l'heure d'arrivée. Souvent payants ailleurs.</p>
     </figure>
     <figure class="shot">
+      <h2>Les modèles, heure par heure</h2>
       <div class="phone"><img src="../store-screenshots/captures/fr/modeles.png" alt="Le vent à l'île de Groix, quatre modèles côte à côte, heure par heure."></div>
-      <h2><span class="n">2</span>Les modèles, heure par heure</h2>
       <p>Plusieurs modèles côte à côte, dont AROME à 1,3&nbsp;km, qui voit les brises thermiques.</p>
     </figure>
     <figure class="shot">
+      <h2>À quelle heure partir&#8239;?</h2>
       <div class="phone"><img src="../store-screenshots/captures/fr/departs.png" alt="D'autres départs pour Lorient vers Le Palais : 7 h, 10 h et 13 h comparés."></div>
-      <h2><span class="n">3</span>À quelle heure partir&#8239;?</h2>
-      <p>Votre route et votre bateau, départ par départ&#8239;: durée, heure d'arrivée, vent, mer et alertes.</p>
+      <p>Votre route et votre bateau, départ par départ&#8239;: durée, arrivée, vent, mer, alertes.</p>
     </figure>
     <figure class="shot">
+      <h2>Vos plans d'eau</h2>
       <div class="phone"><img src="../store-screenshots/captures/fr/spots.png" alt="Quatre spots de la baie de Quiberon comparés, vent et vagues par tranche de trois heures."></div>
-      <h2><span class="n">4</span>Vos plans d'eau</h2>
-      <p>Vos spots favoris comparés, pour savoir où le vent sera bon ce week-end.</p>
+      <p>Vos spots favoris comparés&#8239;: où le vent sera bon ce week&#8209;end.</p>
     </figure>
   </section>
 
   <section class="example">
-    <p class="label">Écran 3</p>
-    <p><b>Lorient → Le Palais, 22 milles&#8239;: 7&nbsp;h, 10&nbsp;h ou 13&nbsp;h&#8239;?</b> La durée change peu, autour de 6&nbsp;h&nbsp;40, mais le vent monte de 11-16 à 18-19 nœuds dans la journée. À vous de choisir, en connaissant la suite.</p>
+    <p><b>Lorient → Le Palais, 22 milles&#8239;: 7&nbsp;h, 10&nbsp;h ou 13&nbsp;h&#8239;?</b> La durée change peu, autour de 6&nbsp;h&nbsp;40, mais le vent monte de 11-16 à 18-19 nœuds dans la journée.</p>
   </section>
 
   <section class="cta">
