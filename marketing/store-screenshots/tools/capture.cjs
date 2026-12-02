@@ -125,7 +125,8 @@ const scenes = {
     await page.waitForTimeout(2500); await shot(page, "variantes"); await ctx.close();
   },
   async spots(b) {
-    const spots = JSON.stringify([{ name: "Île de Groix", latitude: 47.64, longitude: -3.42 }, { name: "Port-Louis", latitude: 47.70, longitude: -3.36 }, { name: "Étel", latitude: 47.64, longitude: -3.22 }, { name: "Port-Haliguen", latitude: 47.49, longitude: -3.09 }, { name: "Sauzon", latitude: 47.38, longitude: -3.22 }, { name: "Le Palais", latitude: 47.35, longitude: -3.14 }, { name: "Île d'Houat", latitude: 47.39, longitude: -2.95 }, { name: "Hoëdic", latitude: 47.34, longitude: -2.87 }]);
+    // Quatre spots de voile légère autour de la baie de Quiberon.
+    const spots = JSON.stringify([{ name: "Carnac", latitude: 47.568, longitude: -3.075 }, { name: "La Trinité-sur-Mer", latitude: 47.565, longitude: -3.02 }, { name: "Penthièvre", latitude: 47.53, longitude: -3.155 }, { name: "Port-Navalo", latitude: 47.545, longitude: -2.925 }]);
     const { page, ctx } = await open(b, { url: BASE + "/comparer", ls: { ohmywind_custom_spots: spots } });
     await page.waitForTimeout(14000); await shot(page, "spots"); await ctx.close();
   },
