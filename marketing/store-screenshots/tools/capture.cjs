@@ -93,6 +93,18 @@ const scenes = {
     await drawerTo(page, 300);
     await page.locator('[role="radio"]').nth(2).click(); await page.waitForTimeout(800); await shot(page, "departs"); await ctx.close();
   },
+  // Brest → Camaret par le Goulet, samedi 5 décembre 2026 : le courant de
+  // marée fait l'écart d'un départ à l'autre (6 h : 2 h 24, 9 h : 3 h 57).
+  async "departs-brest"(b) {
+    const W = "48.362,-4.492;48.350,-4.538;48.335,-4.585;48.322,-4.620;48.295,-4.625;48.292,-4.599;48.283,-4.597";
+    const { page, ctx } = await open(b, { url: `${BASE}/plan?wpts=${W}&departure=2026-12-05T06%3A00&archetype=cruiser_30ft` });
+    await page.waitForSelector("[data-plan-actions]", { timeout: 90000 }); await page.waitForTimeout(2500);
+    await page.locator("[data-plan-actions] button[aria-haspopup=menu]").click(); await page.waitForTimeout(500);
+    await page.getByRole("menuitem").first().click();
+    await page.waitForSelector('[role="radio"]', { timeout: 180000 }); await page.waitForTimeout(2500);
+    await drawerTo(page, 250).catch((e) => console.log("drawer", e.message.slice(0, 80)));
+    await page.waitForTimeout(1500); await shot(page, "departs-brest"); await ctx.close();
+  },
   async modeles(b) {
     const spot = JSON.stringify({ name: "Île de Groix", latitude: 47.64, longitude: -3.42 });
     const { page, ctx } = await open(b, { url: BASE + "/?center=47.60,-3.30&zoom=9", ls: { ow_last_spot_v1: spot } });

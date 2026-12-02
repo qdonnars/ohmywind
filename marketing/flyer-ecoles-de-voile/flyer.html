@@ -8,17 +8,17 @@
   Support de communication OhMyWind : nom, logo et identité visuelle relèvent
   de TRADEMARK.md, pas de la licence du code.
 
-  Flyer A5 (148 × 210 mm), recto seul, fond blanc : il se tire sur n'importe
-  quelle imprimante de bureau sans bord perdu. Tout le contenu tient dans une
-  marge de sécurité de 6 mm.
+  Flyer A5 (148 × 210 mm) des écoles de voile, clubs et capitaineries : fond
+  blanc, quatre écrans du téléphone côte à côte, chacun avec son titre
+  au-dessus et sa description dessous, et une bulle d'exemple qui pointe vers
+  le troisième (Comparer des navs), pour que l'image et le texte disent la
+  même chose.
 
-  Ouvert tel quel : une page A5.
-  Ouvert avec ?sheet=a4 : deux exemplaires côte à côte sur un A4 paysage,
-  avec deux repères de coupe dans la marge. C'est ce que build.sh imprime.
+  Les captures sont dans assets/ecrans/, faites pour ce flyer par
+  tools/capture-flyer.cjs (430 × 932 points en ×3).
 
-  Les polices sont celles du site (Inter, JetBrains Mono), lues directement
-  dans packages/web : le flyer reste dans l'identité de l'app sans dupliquer
-  les fichiers.
+  Ouvert tel quel : une page A5. Avec ?sheet=a4 : deux exemplaires sur un A4
+  paysage, avec deux repères de coupe.
 -->
 <style>
   @font-face {
@@ -35,32 +35,19 @@
     src: url('../../packages/web/src/assets/fonts/inter-latin-ext.woff2') format('woff2');
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
   }
-  @font-face {
-    font-family: 'JetBrains Mono';
-    font-style: normal;
-    font-weight: 400 500;
-    src: url('../../packages/web/src/assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
-  }
 
-  /* Couleurs du site (packages/web/src/design/tokens.css). Le teal clair
-     #2dd4bf ne tient pas sur blanc : sur fond clair on prend le teal du thème
-     clair, #0f766e, comme l'app. */
   :root {
-    --navy: #030712;
-    --navy-2: #0d1117;
     --ink: #0d1117;
     --ink-2: #3a4250;
     --ink-3: #6b7280;
-    --teal: #2dd4bf;
     --teal-deep: #0f766e;
-    --teal-soft: rgba(15, 118, 110, 0.10);
     --paper: #ffffff;
     --paper-2: #f4f6fb;
     --line: rgba(0, 0, 0, 0.10);
+    --bezel: #0d1117;
   }
 
   @page { size: 148mm 210mm; margin: 0; }
-
   html, body { margin: 0; padding: 0; background: var(--paper); }
   body {
     font-family: 'Inter', system-ui, sans-serif;
@@ -68,17 +55,14 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: 'ss01', 'cv11';
   }
   *, *::before, *::after { box-sizing: border-box; }
-  p, h1, h2, h3, ul { margin: 0; }
+  p, h1, h2, h3 { margin: 0; }
+  a { color: inherit; text-decoration: none; }
 
-  /* ---- La feuille ------------------------------------------------------ */
   .sheet { display: flex; width: 148mm; height: 210mm; }
-  html[data-sheet="a4"] .sheet { width: 297mm; height: 210mm; position: relative; }
+  html[data-sheet="a4"] .sheet { width: 297mm; position: relative; }
   html[data-sheet="a4"] .flyer { width: 148.5mm; }
-  /* Repères de coupe : deux traits de 5 mm dans la marge, en tête et en pied.
-     Rien entre les deux, pour ne rien laisser sur le bord après la coupe. */
   html[data-sheet="a4"] .sheet::after {
     content: '';
     position: absolute;
@@ -86,307 +70,191 @@
     top: 0;
     width: 0.3mm;
     height: 100%;
-    z-index: 3;
     background: linear-gradient(to bottom, #9aa1ad 0 5mm, transparent 5mm calc(100% - 5mm), #9aa1ad calc(100% - 5mm) 100%);
   }
 
-  /* ---- Le flyer -------------------------------------------------------- */
   .flyer {
-    position: relative;
     width: 148mm;
     height: 210mm;
-    padding: 6mm;
-    overflow: hidden;
-    background: var(--paper);
+    padding: 6mm 7mm 6mm;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    background: var(--paper);
   }
 
-  /* Bandeau : le fond du site, encadré et non à fond perdu. Le titre prend
-     toute la largeur, l'accroche reste à gauche, la tablette vient se poser
-     sur la droite et déborde sur la page. */
-  .hero {
-    position: relative;
-    background: var(--navy);
-    color: #fff;
-    border-radius: 3.5mm;
-    padding: 6mm 6mm 5mm;
-    height: 60mm;
-    flex: none;
-    overflow: hidden;
-  }
-  .hero::after {
-    content: '';
-    position: absolute;
-    right: -6mm;
-    top: -8mm;
-    width: 80mm;
-    height: 80mm;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(45, 212, 191, 0.22), rgba(45, 212, 191, 0));
-    pointer-events: none;
-  }
-  .brand {
+  /* ---- En-tête : la marque, l'association, un filet ---------------- */
+  .top {
     display: flex;
     align-items: center;
-    gap: 2.4mm;
-    height: 8mm;
+    justify-content: space-between;
+    padding-bottom: 3mm;
+    border-bottom: 0.3mm solid var(--line);
   }
-  .brand svg { width: 8mm; height: 8mm; flex: none; }
-  .brand .name {
-    font-weight: 700;
-    font-size: 15.5pt;
-    letter-spacing: -0.01em;
-    line-height: 1;
-  }
-  .brand .name b { color: var(--teal); font-weight: 700; }
-  .hero h1 {
-    margin-top: 5.6mm;
-    font-weight: 800;
-    font-size: 22pt;
-    line-height: 1.04;
-    letter-spacing: -0.025em;
-    white-space: nowrap;
-  }
-  .hero h1 em { font-style: normal; color: var(--teal); }
-  .hero .lead {
-    margin-top: 4.4mm;
-    max-width: 62mm;
-    font-size: 9pt;
-    line-height: 1.36;
-    color: #b9c2d2;
-  }
-  .hero .lead strong { color: #fff; font-weight: 600; }
+  .brand { display: flex; align-items: center; gap: 2mm; }
+  .brand svg { width: 6.6mm; height: 6.6mm; }
+  .brand span { font-size: 13pt; font-weight: 700; letter-spacing: -0.01em; }
+  .brand b { color: var(--teal-deep); font-weight: 700; }
+  .top .org { font-size: 7.2pt; color: var(--ink-3); }
 
-  /* Les deux appareils. Positions dans le repère du flyer (marge comprise) :
-     la tablette naît dans le bandeau et en sort, le téléphone se pose devant
-     son coin bas droit. */
-  .device {
-    position: absolute;
-    background: var(--navy-2);
-    box-shadow: 0 3mm 8mm rgba(3, 7, 18, 0.30), 0 0.4mm 1mm rgba(3, 7, 18, 0.35);
+  h1 {
+    text-align: center;
+    margin-top: 4.6mm;
+    font-size: 20pt;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
   }
-  .device img {
+  .intro {
+    text-align: center;
+    text-wrap: balance;
+    margin-top: 2mm;
+    font-size: 8.6pt;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+
+  /* ---- Quatre écrans, chacun avec sa description ------------------- */
+  .shots {
+    margin-top: 2.8mm;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3.4mm;
+  }
+  .shot { margin: 0; }
+  .phone {
+    padding: 0.6mm;
+    border-radius: 3.4mm;
+    background: #fff;
+    border: 0.25mm solid #d5dae2;
+    box-shadow: 0 0.8mm 2.4mm rgba(3, 7, 18, 0.10);
+  }
+  .phone img {
     display: block;
     width: 100%;
+    /* Captures en 1290 × 2796 (430 × 932 points en ×3), prises sans la
+       bande de la barre d'état : l'écran commence à la barre de l'app. */
+    aspect-ratio: 1290 / 2796;
     object-fit: cover;
+    object-position: center top;
+    border-radius: 2.8mm;
     background: #fff;
   }
-  .tablet {
-    top: 44mm;
-    right: 7mm;
-    width: 64mm;
-    padding: 2.2mm;
-    border-radius: 4.2mm;
-    z-index: 1;
-  }
-  .tablet img { aspect-ratio: 1180 / 820; border-radius: 2.4mm; }
-  .phone {
-    top: 66mm;
-    right: 6.5mm;
-    width: 26mm;
-    padding: 1.1mm;
-    border-radius: 4mm;
-    z-index: 2;
-  }
-  .phone img { aspect-ratio: 9 / 19.5; border-radius: 3.1mm; }
-
-  /* ---- Les quatre promesses ----------------------------------------- */
-  .features {
-    margin-top: 3mm;
-    flex: none;
-  }
-  /* Deux réserves à droite, l'une sous l'autre : la tablette, puis le
-     téléphone qui dépasse plus bas mais moins large. Le texte s'écoule à
-     gauche et reprend toute la largeur en dessous. */
-  .space-tablet { float: right; clear: right; width: 68mm; height: 23mm; }
-  .space-phone  { float: right; clear: right; width: 29mm; height: 29mm; }
-  .feature {
-    display: flex;
-    gap: 3mm;
-    align-items: flex-start;
-    margin-bottom: 2.8mm;
-    break-inside: avoid;
-  }
-  .feature:last-child { margin-bottom: 0; }
-  .feature .ico {
-    flex: none;
-    width: 8mm;
-    height: 8mm;
-    border-radius: 50%;
-    background: var(--teal-soft);
-    display: grid;
-    place-items: center;
-    margin-top: 0.2mm;
-  }
-  .feature .ico svg { width: 4.8mm; height: 4.8mm; color: var(--teal-deep); }
-  .feature h2 {
-    font-size: 10.2pt;
-    font-weight: 700;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-  }
-  .feature p {
-    margin-top: 0.9mm;
-    font-size: 8.4pt;
-    line-height: 1.36;
-    color: var(--ink-2);
-  }
-  .feature p b { color: var(--ink); font-weight: 600; }
-
-  /* ---- L'appel : le site à gauche, les deux boutiques à droite, chacune
-     avec son QR et son badge dessous (l'App Store en premier, comme le
-     demandent les règles d'usage d'Apple). ------------------------------ */
-  .cta {
-    flex: none;
-    margin-top: 1.8mm;
-    padding: 2.2mm 3.6mm;
-    border-radius: 3.5mm;
-    background: var(--paper-2);
-    border: 0.3mm solid var(--line);
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 3mm;
-  }
-  .cta .col {
-    display: flex;
-    align-items: center;
-    gap: 2.6mm;
-  }
-  /* 2,5 mm entre les deux boutiques : le quart de la hauteur des badges,
-     leur zone de dégagement à tous les deux. */
-  .cta .stores { gap: 2.5mm; align-items: flex-start; }
-  .store {
-    margin: 0;
-    flex: none;
+  .shot { text-align: center; }
+  .shot h2 {
+    height: 7.6mm;
+    margin-bottom: 1.8mm;
     display: flex;
     flex-direction: column;
     align-items: center;
-  }
-  .store .qr { width: 16mm; height: 16mm; padding: 1.1mm; }
-  .qr {
-    flex: none;
-    width: 22mm;
-    height: 22mm;
-    padding: 1.4mm;             /* zone de silence, blanche */
-    background: #fff;
-    border-radius: 1.8mm;
-    border: 0.3mm solid var(--line);
-  }
-  .qr img { display: block; width: 100%; height: 100%; }
-  /* Liens cliquables dans le PDF (QR, adresse, badge) : invisibles à
-     l'impression, pas de soulignement ni de couleur de lien. */
-  a { color: inherit; text-decoration: none; }
-  a.qr, a.url { display: block; }
-  .cta .url {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 500;
-    font-size: 13pt;
-    letter-spacing: -0.02em;
+    justify-content: center;
+    gap: 0.9mm;
+    font-size: 8.4pt;
+    font-weight: 700;
+    line-height: 1.2;
     color: var(--teal-deep);
-    line-height: 1;
-    margin-top: 0.6mm;
   }
-  .cta .promise {
+  .shot p {
     margin-top: 1.6mm;
-    font-size: 7.2pt;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--teal-deep);
-  }
-  .cta .how {
-    margin-top: 1.2mm;
-    font-size: 7.2pt;
-    line-height: 1.32;
+    margin-bottom: 3.2mm;
+    font-size: 6.7pt;
+    line-height: 1.34;
     color: var(--ink-2);
   }
-  .cta .how b { color: var(--ink); font-weight: 600; }
-  /* Badges officiels, non modifiés, à la même hauteur visible (--badge-h) :
-     10 mm, le minimum qu'Apple demande à l'impression. Celui de l'App Store
-     est un SVG sans marge. Celui de Google Play est un PNG de 646 × 250 où
-     le badge occupe toute la largeur et 192 px de haut, 29 px de vide
-     au-dessus et au-dessous : l'image est donc plus haute que le badge, et
-     les marges négatives reprennent ce vide. */
-  .cta { --badge-h: 10mm; }
-  .badge { display: block; }
-  .badge-apple { height: var(--badge-h); margin-top: 1.3mm; }
-  .badge-play {
-    height: calc(var(--badge-h) * 250 / 192);
-    margin: calc(1.3mm - var(--badge-h) * 29 / 192) 0 calc(var(--badge-h) * -29 / 192);
-  }
 
-  /* ---- Avec votre assistant IA : le texte à gauche, un QR par
-     assistant à droite (Claude, ChatGPT, puis mcp.ohmywind.fr pour les
-     autres). Même cadre que l'appel, en plus discret. -------------- */
-  .ai {
-    flex: none;
-    margin-top: 2mm;
-    padding: 2mm 3mm 1.6mm 4mm;
-    border-radius: 3.5mm;
-    border: 0.3mm solid var(--line);
-    border-left: 1.2mm solid var(--teal-deep);
-    display: flex;
-    align-items: center;
-    gap: 2.6mm;
+  /* ---- L'exemple, lu sur l'écran 3 ---------------------------------- */
+  /* Une bulle de BD dont la queue monte vers l'écran 3 : centre de la
+     troisième colonne = 2 × (colonne + écart) + demi-colonne, soit 84,2 mm
+     depuis le bord intérieur (colonnes de 30,95 mm, écarts de 3,4 mm). */
+  .example {
+    position: relative;
+    margin-top: 1.6mm;
+    margin-bottom: 1.8mm;
+    padding: 1.8mm 5mm 2mm;
+    border: 0.4mm solid var(--ink);
+    border-radius: 6mm;
+    background: #fff;
+    text-align: center;
   }
-  .ai-text { flex: 1 1 auto; }
-  .ai .label {
+  .example::before,
+  .example::after {
+    content: '';
+    position: absolute;
+    left: 84.2mm;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    transform: translateX(-50%) skewX(-18deg);
+  }
+  .example::before {
+    top: -4.4mm;
+    border-width: 0 2.6mm 4.4mm 2.6mm;
+    border-color: transparent transparent var(--ink) transparent;
+  }
+  /* Le triangle blanc descend sous la bordure de la bulle et l'efface :
+     la pointe s'ouvre sur l'intérieur, sans trait à sa base. */
+  .example::after {
+    top: -3.75mm;
+    border-width: 0 2.05mm 4.6mm 2.05mm;
+    border-color: transparent transparent #fff transparent;
+  }
+  .example .label {
     font-size: 6.6pt;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--teal-deep);
   }
-  .ai .title {
-    margin-top: 0.8mm;
-    font-size: 10.2pt;
-    font-weight: 700;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-  }
-  .ai .how {
-    margin-top: 0.9mm;
-    font-size: 7.2pt;
-    line-height: 1.32;
-    color: var(--ink-2);
-  }
-  .ai-qr { margin: 0; flex: none; width: 16mm; text-align: center; }
-  .ai-qr .qr { width: 16mm; height: 16mm; padding: 1.1mm; }
-  /* Les logos des éditeurs, repris des boutons de mcp.ohmywind.fr. */
-  .ai-qr figcaption svg { width: 2.8mm; height: 2.8mm; flex: none; fill: var(--ink); }
-  .ai-qr figcaption svg.claude { fill: #D97757; }
-  .ai-qr figcaption svg.other { fill: none; stroke: var(--teal-deep); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .ai-qr figcaption {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.7mm;
-    white-space: nowrap;
-    margin-top: 0.8mm;
-    font-size: 6.2pt;
-    font-weight: 600;
-    line-height: 1.15;
-    color: var(--ink);
-  }
+  .example .label { margin-bottom: 0.8mm; }
+  .example p { font-size: 8pt; line-height: 1.4; color: var(--ink-2); }
+  .example p b { color: var(--ink); font-weight: 600; }
 
-  /* ---- Mentions --------------------------------------------------- */
-  .fine {
-    text-align: center;
-    margin-top: 1.8mm;
-    font-size: 6pt;
-    line-height: 1.3;
+  /* ---- L'appel : QR, adresse, badges, tampon ------------------------ */
+  .cta {
+    margin-top: auto;
+    padding: 2.6mm 3mm;
+    border-radius: 3mm;
+    background: var(--paper-2);
+    display: grid;
+    grid-template-columns: auto 1fr auto 31mm;
+    gap: 3.4mm;
+    align-items: center;
+  }
+  .qr {
+    width: 20mm;
+    height: 20mm;
+    padding: 1.2mm;
+    background: #fff;
+    border-radius: 1.6mm;
+    display: block;
+  }
+  .qr img { display: block; width: 100%; height: 100%; }
+  .cta .url { font-size: 13pt; font-weight: 700; letter-spacing: -0.01em; }
+  .cta .how { margin-top: 1.2mm; font-size: 7pt; line-height: 1.35; color: var(--ink-2); }
+  /* Badges officiels à la même hauteur visible, 9 mm. Le PNG de Google Play
+     a 29 px de vide sur 250 au-dessus et au-dessous du badge. */
+  .stores { display: flex; flex-direction: column; gap: 2mm; align-items: center; }
+  .stores img { display: block; }
+  .badge-apple { height: 9mm; }
+  .badge-play { height: calc(9mm * 250 / 192); margin: calc(9mm * -29 / 192) 0; }
+  .stamp {
+    align-self: stretch;
+    border: 0.35mm dashed #9aa1ad;
+    border-radius: 2mm;
+    padding: 1.2mm 1.6mm;
+    font-size: 5.6pt;
+    line-height: 1.25;
     color: var(--ink-3);
   }
-  .fine p + p { margin-top: 0.3mm; }
-  .fine b { color: var(--ink-2); font-weight: 600; }
 
-  /* Écran : on centre la feuille sur un fond gris pour la relecture. */
+  /* ---- Mentions ----------------------------------------------------- */
+  .fine { text-align: center; margin-top: 1.8mm; font-size: 6.4pt; line-height: 1.5; color: var(--ink-3); }
+  .fine b { color: var(--ink); font-weight: 700; }
+  .fine .partners { color: var(--ink-2); }
+  .fine a { color: var(--teal-deep); }
+
   @media screen {
     body { background: #d9dde5; padding: 12mm; }
     .sheet { margin: 0 auto; box-shadow: 0 4mm 14mm rgba(0, 0, 0, 0.18); }
-    /* ?screen=raw : la feuille seule, bord à bord, pour les aperçus PNG. */
     html[data-raw] body { background: #fff; padding: 0; }
     html[data-raw] .sheet { margin: 0; box-shadow: none; }
   }
@@ -396,151 +264,72 @@
 <div class="sheet">
 <article class="flyer">
 
-  <header class="hero">
+  <header class="top">
     <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
         <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
         <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
       </svg>
-      <span class="name">Oh<b>My</b>Wind</span>
+      <span>Oh<b>My</b>Wind</span>
     </div>
-
-    <h1>Vous aimez <em>payer</em> votre météo&#8239;?</h1>
-    <p class="lead">
-      Météo-France et ses voisins publient leurs prévisions gratuitement.
-      Les apps vous les font payer. <strong>Nous sommes une association à but
-      non lucratif&#8239;: on vous les repartage, c'est tout.</strong>
-    </p>
+    <p class="org">Libramer, association loi 1901</p>
   </header>
 
-  <aside class="device tablet" aria-label="Aperçu sur tablette">
-    <img src="assets/capture-plan-ipad-fr.png" alt="OhMyWind sur tablette : une route Saint-Malo vers Chausey tracée sur la carte, et à droite distance, durée, heure d'arrivée et le détail par tronçon.">
-  </aside>
-  <aside class="device phone" aria-label="Aperçu sur téléphone">
-    <img src="assets/capture-previsions-fr.png" alt="OhMyWind sur téléphone : la carte de Hyères à Porquerolles, les flèches de vent des quatre modèles et le tableau des prévisions heure par heure.">
-  </aside>
+  <h1>Météo marine sans abonnement,<br>par une association de marins.</h1>
+  <p class="intro">Météo-France et les services météo européens publient leurs prévisions gratuitement. Nous les rassemblons dans OhMyWind, une application gratuite et sans compte.</p>
 
-  <section class="features">
-    <div class="space-tablet" aria-hidden="true"></div>
-    <div class="space-phone" aria-hidden="true"></div>
+  <section class="shots">
+    <figure class="shot">
+      <h2>Le vent</h2>
+      <div class="phone"><img src="assets/ecrans/vent.png" alt="Le vent à Groix : quatre modèles en désaccord sur la force et la direction."></div>
+      <p>Tous les modèles heure par heure&#8239;: AROME, ARPEGE, ICON, ECMWF, AIFS, GFS, UKMO, GEM, HARMONIE…</p>
+    </figure>
+    <figure class="shot">
+      <h2>Courant et marées</h2>
+      <div class="phone"><img src="assets/ecrans/courant.png" alt="Le courant de marée dans le Goulet de Brest, heure par heure."></div>
+      <p>Marées et courants de marée, souvent payants ailleurs. En France et dans une grande partie de l'Europe.</p>
+    </figure>
+    <figure class="shot">
+      <h2>Comparer des navs</h2>
+      <div class="phone"><img src="assets/ecrans/navs.png" alt="D'autres départs pour Brest vers Camaret : 6 h, 9 h, 12 h et 15 h comparés."></div>
+      <p>Comparez des heures de départ ou des routes, en tenant compte des bascules et des molles.</p>
+    </figure>
+    <figure class="shot">
+      <h2>Comparer des spots</h2>
+      <div class="phone"><img src="assets/ecrans/spots.png" alt="Cinq spots du Morbihan comparés, vent et vagues par tranche de trois heures."></div>
+      <p>Voile légère&#8239;: comparez vos spots préférés en un clin d'œil, pour savoir où partir.</p>
+    </figure>
+  </section>
 
-    <div class="feature">
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
-          <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
-          <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
-        </svg>
-      </span>
-      <div>
-        <h2>Heure par heure, sans payer</h2>
-        <p>Le détail horaire que d'autres réservent au premium est <b>gratuit ici</b>. Quatre modèles, dont <b>AROME à 1,3 km</b> qui voit les thermiques.</p>
-      </div>
-    </div>
-
-    <div class="feature">
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-          <path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-          <path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
-        </svg>
-      </span>
-      <div>
-        <h2>Les courants de marée, pour de vrai</h2>
-        <p>Courants et hauteur d'eau heure par heure. Sur les passes de l'Atlantique, ce sont <b>les atlas du SHOM et de l'Ifremer</b>, pas un modèle global à grosses mailles.</p>
-      </div>
-    </div>
-
-    <div class="feature">
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="5" cy="19" r="2.2"/>
-          <path d="M6.6 17.4C9 14 12 15 13.5 11.5S16 6 18 5"/>
-          <path d="M18 3v8"/>
-          <path d="M18 3h4l-1.3 2L22 7h-4"/>
-        </svg>
-      </span>
-      <div>
-        <h2>Ça passe ou pas&#8239;?</h2>
-        <p>Tracez la route, choisissez le bateau&#8239;: <b>durée, heure d'arrivée</b> et alertes, tronçon par tronçon. Vous savez avant de larguer.</p>
-      </div>
-    </div>
-
-    <div class="feature">
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="7.5" height="16" rx="1.5"/>
-          <rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/>
-          <path d="M5.5 9h2.5M5.5 12.5h2.5M16 9h2.5M16 12.5h2.5M16 16h2.5"/>
-        </svg>
-      </span>
-      <div>
-        <h2>Le bon spot, du premier coup</h2>
-        <p>Vos plans d'eau côte à côte&#8239;: <b>où naviguer</b>, en un coup d'œil.</p>
-      </div>
-    </div>
+  <section class="example">
+    <p><b>Brest → Camaret, 9 milles par le Goulet, un samedi de décembre.</b> Vers 8&nbsp;h, le courant s'inverse et rentre dans le Goulet, jusqu'à 2,4 nœuds contre vous&#8239;; il ressort vers 15&nbsp;h. À 9&nbsp;h, comptez 4&nbsp;h&nbsp;04. <b>Conclusion&#8239;: si vous êtes du matin, partez à 6&nbsp;h</b> (2&nbsp;h&nbsp;19 de route). <b>Sinon, partez à 14&nbsp;h</b>&#8239;: 3&nbsp;h&nbsp;07, arrivée à 17&nbsp;h&nbsp;07, avant la nuit.</p>
   </section>
 
   <section class="cta">
-    <div class="col">
-      <a class="qr" href="https://ohmywind.fr">
-        <img src="assets/qr-ohmywind.svg" alt="QR code vers ohmywind.fr">
-      </a>
-      <div>
-        <a class="url" href="https://ohmywind.fr">ohmywind.fr</a>
-        <p class="how">Le site, tout simplement, que vous pouvez ajouter à votre écran d'accueil.</p>
-      </div>
+    <a class="qr" href="https://go.ohmywind.fr"><img src="assets/qr-go.svg" alt="QR code vers go.ohmywind.fr : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur"></a>
+    <div>
+      <a class="url" href="https://go.ohmywind.fr">ohmywind.fr</a>
+      <p class="how">Sur iPhone, Android ou ordinateur, le QR vous mène au bon endroit.</p>
     </div>
-    <div class="col stores">
-      <figure class="store">
-        <a class="qr" href="https://apps.apple.com/app/id6838474525">
-          <img src="assets/qr-app-store.svg" alt="QR code vers l'application OhMyWind sur l'App Store">
-        </a>
-        <a href="https://apps.apple.com/app/id6838474525"><img class="badge badge-apple" src="assets/app-store-badge-fr.svg" alt="Télécharger dans l'App Store"></a>
-      </figure>
-      <figure class="store">
-        <a class="qr" href="https://play.google.com/store/apps/details?id=fr.ohmywind.app">
-          <img src="assets/qr-google-play.svg" alt="QR code vers l'application OhMyWind sur Google Play">
-        </a>
-        <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge badge-play" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
-      </figure>
+    <div class="stores">
+      <a href="https://apps.apple.com/app/id6838474525"><img class="badge-apple" src="assets/app-store-badge-fr.svg" alt="Télécharger dans l'App Store"></a>
+      <a href="https://play.google.com/store/apps/details?id=fr.ohmywind.app"><img class="badge-play" src="assets/google-play-badge-fr.png" alt="Disponible sur Google Play"></a>
     </div>
-  </section>
-
-  <section class="ai">
-    <div class="ai-text">
-      <p class="label">Avec votre assistant IA</p>
-      <p class="title">Demandez-lui&#8239;: «&#8239;ça passe demain&#8239;?&#8239;»</p>
-      <p class="how">Branchez OhMyWind sur votre assistant en un clic&#8239;: il compare les heures de départ et trace la route.</p>
-    </div>
-    <figure class="ai-qr">
-      <a class="qr" href="https://chatgpt.com/plugins/ohmywind"><img src="assets/qr-chatgpt.svg" alt="QR code pour ajouter OhMyWind à ChatGPT"></a>
-      <figcaption><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>ChatGPT</figcaption>
-    </figure>
-    <figure class="ai-qr">
-      <a class="qr" href="https://claude.ai/directory/ohmywind"><img src="assets/qr-claude.svg" alt="QR code pour ajouter OhMyWind à Claude"></a>
-      <figcaption><svg class="claude" viewBox="0 0 24 24" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>Claude</figcaption>
-    </figure>
-    <figure class="ai-qr">
-      <a class="qr" href="https://mcp.ohmywind.fr"><img src="assets/qr-mcp.svg" alt="QR code vers mcp.ohmywind.fr, pour Vibe et les autres assistants"></a>
-      <figcaption><svg class="other" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>Les autres</figcaption>
-    </figure>
+    <div class="stamp">Tampon du club ou de la capitainerie</div>
   </section>
 
   <footer class="fine">
-    <p class="sponsors"><b>Entreprises, clubs, écoles&#8239;:</b> nous cherchons des sponsors pour garder cette météo gratuite, et sans publicité. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
-    <p>Porté par l'association Libramer, sans actionnaires · Projet open source (AGPL-3.0)</p>
+    <p class="partners"><b>Clubs, écoles, entreprises&#8239;:</b> nous cherchons des partenaires. <a href="mailto:contact@ohmywind.fr">contact@ohmywind.fr</a></p>
+    <p>Avec Claude, ChatGPT ou Vibe, OhMyWind s'utilise aussi comme connecteur&#8239;: <a href="https://mcp.ohmywind.fr">mcp.ohmywind.fr</a></p>
+    <p>Libramer, association loi 1901 · RNA W751285736 · JO du 25 août 2026 · code ouvert (AGPL-3.0)</p>
   </footer>
 
 </article>
 </div>
-
 <script>
   const params = new URLSearchParams(location.search);
   if (params.get('screen') === 'raw') document.documentElement.dataset.raw = '';
-  // ?sheet=a4 : deux exemplaires côte à côte, format A4 paysage.
   if (params.get('sheet') === 'a4') {
     document.documentElement.dataset.sheet = 'a4';
     const flyer = document.querySelector('.flyer');
