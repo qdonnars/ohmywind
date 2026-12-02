@@ -84,14 +84,12 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
   sur iPhone, Google Play sur Android, le site sur ordinateur. Version 2,
   correction M. L'adresse imprimée en clair reste `ohmywind.fr`, les deux
   badges officiels sont à côté.
-- `assets/qr-mcp.svg` : le seul QR de l'encart « Avec votre assistant IA »,
-  vers `https://mcp.ohmywind.fr`, la page qui explique OhMyWind et mène à
-  chaque assistant (Claude, ChatGPT, Vibe, les autres). Les logos des
-  éditeurs, repris des boutons de cette page, sont sous le QR.
-- Un seul QR par usage, pour toute la communication : ne pas remettre de QR
-  par boutique ou par assistant. Les deux sont vérifiés décodables sur un
-  rendu à 4× ; à refaire si une adresse change (commande en tête de
-  `build.sh`).
+- Les assistants IA n'ont ni encart ni QR : une ligne en pied renvoie à
+  `mcp.ohmywind.fr`. Le flyer va aux écoles et aux capitaineries, l'appel
+  reste l'application (choix du 2026-12-02).
+- Un seul QR pour toute la communication : ne pas remettre de QR par
+  boutique ou par assistant. Vérifié décodable sur un rendu à 4× ; à refaire
+  si l'adresse change (commande en tête de `build.sh`).
 - `assets/app-store-badge-fr.svg` : badge officiel « Télécharger dans l'App
   Store », en français, tel que fourni par Apple
   (`tools.applemediaservices.com`). Ne pas le modifier. Apple demande 10 mm

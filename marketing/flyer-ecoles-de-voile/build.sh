@@ -12,8 +12,6 @@
 #   uvx --from segno segno --error M --border 0 --scale 1 --dark '#030712' \
 #       --light transparent --no-xmldecl --no-classes --no-size \
 #       --output assets/qr-app.svg "https://ohmywind.fr/app"
-# Même commande pour celui des assistants : assets/qr-mcp.svg
-# (https://mcp.ohmywind.fr).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
