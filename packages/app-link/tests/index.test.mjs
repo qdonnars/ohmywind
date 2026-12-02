@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
-import worker, { STORE_URLS, SITE_URL, languageFor, storeFor } from "../src/index.js";
+import worker, { APPLE_APP_SITE_ASSOCIATION, STORE_URLS, SITE_URL, languageFor, storeFor } from "../src/index.js";
 
 const UA = {
   android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
@@ -86,5 +86,19 @@ describe("fetch", () => {
     assert.equal((await get(UA.windows, "fr", "POST")).status, 405);
     const robots = await get(UA.windows, "fr", "GET", "/robots.txt");
     assert.equal(await robots.text(), "User-agent: *\nDisallow: /\n");
+  });
+
+  test("the iOS app finds its universal link file, for the prod app and the root only", async () => {
+    const r = await get(UA.iphone, "fr", "GET", "/.well-known/apple-app-site-association");
+    assert.equal(r.status, 200, "served even to an iPhone, before the redirect");
+    assert.equal(r.headers.get("content-type"), "application/json");
+    const body = await r.json();
+    assert.deepEqual(body, APPLE_APP_SITE_ASSOCIATION);
+    assert.deepEqual(body.applinks.details[0].appIDs, ["Z2M67M742P.fr.ohmywind.app"]);
+  });
+
+  test("the iOS app claims go.ohmywind.fr", () => {
+    const ent = readFileSync(new URL("../../mobile/ios/App/App/App.entitlements", import.meta.url), "utf8");
+    assert.ok(ent.includes("<string>applinks:go.ohmywind.fr</string>"));
   });
 });

@@ -12,6 +12,19 @@ imprimée.
   navigateur. Un petit script y renvoie quand même un iPad déguisé en Mac vers
   l'App Store ; sans JavaScript, les trois boutons restent des liens.
 
+## L'application déjà installée sur iPhone
+
+Le Worker sert aussi `/.well-known/apple-app-site-association`, qui confie la
+racine de go.ohmywind.fr à l'application iOS de prod, et l'application réclame
+le domaine (`applinks:go.ohmywind.fr` dans
+`packages/mobile/ios/App/App/App.entitlements`). Avec une version qui porte ce
+réglage, le scan ouvre l'application au lieu de sa fiche de l'App Store ; sans
+l'application, rien ne change. Vérifier après un déploiement :
+
+```sh
+curl -s https://go.ohmywind.fr/.well-known/apple-app-site-association
+```
+
 ## Pourquoi une adresse à part
 
 `ohmywind.fr/app` fait la même chose (Pages Function `functions/app.ts`),
