@@ -189,9 +189,11 @@
     border-width: 0 2.6mm 4.4mm 2.6mm;
     border-color: transparent transparent var(--ink) transparent;
   }
+  /* Le triangle blanc descend sous la bordure de la bulle et l'efface :
+     la pointe s'ouvre sur l'intérieur, sans trait à sa base. */
   .example::after {
     top: -3.75mm;
-    border-width: 0 2.05mm 3.8mm 2.05mm;
+    border-width: 0 2.05mm 4.6mm 2.05mm;
     border-color: transparent transparent #fff transparent;
   }
   .example .label {
