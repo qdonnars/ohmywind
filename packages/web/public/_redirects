@@ -15,6 +15,10 @@
 # aucune route de l'application. Chacune doit aussi figurer dans
 # navigateFallbackDenylist (vite.config.ts), sinon le service worker sert
 # l'application a sa place.
+#
+# /app (le lien unique vers les boutiques) n'est pas ici : il depend du
+# telephone, c'est une Pages Function (functions/app.ts a la racine du depot), elle aussi dans
+# navigateFallbackDenylist.
 
 # Chaine YouTube, l'adresse a donner dans la copy et le communique.
 /youtube  https://www.youtube.com/@OhMyWind0  302

@@ -1,0 +1,42 @@
+{
+  "fr-FR": {
+    "k": "fr",
+    "name": "OhMyWind : météo marine",
+    "subtitle": "Vent, vagues, marées, courants",
+    "keywords": "météo marine,voile,courant,marée,navigation,vent,voilier,vagues,houle,bateau,croisière,AROME,ECMWF",
+    "promotionalText": "Ici, on ne vous demandera pas de vous abonner. Comparez les modèles météo, estimez votre temps de passage et repérez le vent contre courant avant de larguer les amarres.",
+    "whatsNew": "L'expérience a été revue de bout en bout. Quelques boutons ont changé de place : ils suivent désormais les usages les plus courants, pour que tout tombe sous le doigt. Comparer des départs, ouvrir un tronçon, recalculer une route : plus simple, plus rapide."
+  },
+  "en-US": {
+    "k": "en",
+    "name": "OhMyWind: sailing weather",
+    "subtitle": "Wind, waves, tides, currents",
+    "keywords": "sailing,sailboat,wind,waves,tides,currents,swell,forecast,AROME,ECMWF,GFS,ICON,marine,skipper",
+    "promotionalText": "Here, nobody will ask you to subscribe. Compare the weather models, estimate your passage time and spot wind against current before you cast off.",
+    "whatsNew": "The experience has been reworked from end to end. A few buttons have moved: they now follow the most common conventions, so everything falls under your thumb. Comparing departures, opening a leg, recalculating a route: simpler, faster."
+  },
+  "de-DE": {
+    "k": "de",
+    "name": "OhMyWind: Segelwetter",
+    "subtitle": "Wind, Wellen, Gezeiten, Strom",
+    "keywords": "Segeln,Wind,Gezeiten,Seewetter,Strömung,Segelboot,Wellen,Dünung,Törn,Navigation,Yacht,AROME,ECMWF",
+    "promotionalText": "Hier wird niemand Sie um ein Abo bitten. Wettermodelle vergleichen, Fahrzeit schätzen und Wind gegen Strom erkennen, bevor Sie die Leinen loswerfen.",
+    "whatsNew": "Die Bedienung wurde von Grund auf überarbeitet. Einige Schaltflächen sitzen jetzt an anderer Stelle: Sie folgen den gängigen Gewohnheiten, damit alles gut erreichbar ist. Abfahrten vergleichen, einen Abschnitt öffnen, eine Route neu berechnen: einfacher und schneller."
+  },
+  "it": {
+    "k": "it",
+    "name": "OhMyWind: meteo velica",
+    "subtitle": "Vento, onde, maree, correnti",
+    "keywords": "vela,barca,vento,onde,maree,correnti,meteo marino,AROME,ECMWF,GFS,ICON,crociera,skipper,rotta",
+    "promotionalText": "Qui nessuno vi chiederà di abbonarvi. Confrontate i modelli meteo, stimate il tempo di navigazione e individuate il vento contro corrente prima di salpare.",
+    "whatsNew": "L'esperienza è stata rivista da cima a fondo. Alcuni pulsanti hanno cambiato posto: seguono ora le abitudini più diffuse, perché tutto sia a portata di dito. Confrontare le partenze, aprire una tratta, ricalcolare una rotta: più semplice, più rapido."
+  },
+  "es-ES": {
+    "k": "es",
+    "name": "OhMyWind: meteo náutica",
+    "subtitle": "Viento, olas, marea, corriente",
+    "keywords": "vela,velero,viento,olas,mareas,corrientes,oleaje,AROME,ECMWF,GFS,ICON,crucero,patrón,travesía",
+    "promotionalText": "Aquí nadie le pedirá que se suscriba. Compare los modelos meteo, estime su tiempo de travesía y detecte el viento contra corriente antes de largar amarras.",
+    "whatsNew": "La experiencia se ha revisado de principio a fin. Algunos botones han cambiado de sitio: ahora siguen los usos más habituales, para que todo quede a mano. Comparar salidas, abrir un tramo, recalcular una ruta: más sencillo, más rápido."
+  }
+}

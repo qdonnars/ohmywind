@@ -4,6 +4,17 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.16.2 · 2026-12-02 · One link to the app
+
+### New
+
+- ohmywind.fr/app takes you to the right place: the App Store on an iPhone, Google Play on Android, the site on a computer. It is the link and the QR code on our flyers (#650).
+
+### Behind the scenes
+
+- The App Store and Google Play listings are reworked: nine visuals, the drawn route first, tidal streams, route comparison and a shorter description (#652).
+- The apps move to 2.0.2, to carry the new App Store listing (#651).
+
 ## 1.16.1 · 2026-12-01 · The plan rethought on a phone, and a short card in your assistant
 
 ### New

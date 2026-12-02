@@ -4,6 +4,17 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.16.2 · 2026-12-02 · Un seul lien vers l'application
+
+### Nouveautés
+
+- ohmywind.fr/app vous mène au bon endroit : l'App Store sur iPhone, Google Play sur Android, le site sur ordinateur. C'est le lien et le QR code de nos flyers (#650).
+
+### Coulisses
+
+- Les fiches de l'App Store et de Google Play sont revues : neuf visuels, la route tracée en premier, les courants de marée, la comparaison d'itinéraires et une description plus courte (#652).
+- Les applications passent en 2.0.2, pour porter la nouvelle fiche de l'App Store (#651).
+
 ## 1.16.1 · 2026-12-01 · Le plan repensé sur téléphone, et une carte courte dans votre assistant
 
 ### Nouveautés
