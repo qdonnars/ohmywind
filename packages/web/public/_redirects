@@ -17,7 +17,7 @@
 # l'application a sa place.
 #
 # /app (le lien unique vers les boutiques) n'est pas ici : il depend du
-# telephone, c'est une Pages Function (functions/app.ts), elle aussi dans
+# telephone, c'est une Pages Function (functions/app.ts a la racine du depot), elle aussi dans
 # navigateFallbackDenylist.
 
 # Chaine YouTube, l'adresse a donner dans la copy et le communique.

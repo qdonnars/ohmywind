@@ -5,7 +5,7 @@
  * ohmywind.fr/app, the one link (and the one QR code) of every flyer,
  * sticker and post: the App Store on an iPhone, Google Play on Android, the
  * site anywhere else. The redirection itself is a Cloudflare Pages Function
- * (`functions/app.ts`); the choice lives here so it can be tested.
+ * (`functions/app.ts`, à la racine du dépôt); the choice lives here so it can be tested.
  *
  * Only the user agent is known on the server. An iPad that presents itself
  * as a Mac lands on the site, which already invites it to install the app
