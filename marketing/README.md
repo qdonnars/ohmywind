@@ -79,25 +79,19 @@ webfont Noto Color Emoji en repli de `--ow-font-ui` avant la capture.
   français côté serveur et s'affichent tels quels ; sonder `POST
   /api/v1/passage` sur le Space dev jusqu'à ce que `passage.warnings` et
   `complexity.warnings` soient vides.
-- `assets/qr-ohmywind.svg` : QR code vers `https://ohmywind.fr`, version 2,
-  correction M. `assets/qr-google-play.svg` : QR code vers la fiche Google
-  Play (`fr.ohmywind.app`), version 4, correction M. Les deux sont vérifiés
-  décodables sur l'aperçu rendu. À refaire si une adresse change (commande en
-  tête de `build.sh`).
-- `assets/qr-claude.svg`, `assets/qr-chatgpt.svg`, `assets/qr-mcp.svg` : les
-  trois QR de l'encart « Avec votre assistant IA », dans cet ordre (ChatGPT
-  d'abord, le plus utilisé) : la fiche ChatGPT
-  (`https://chatgpt.com/plugins/ohmywind`), la fiche de l'annuaire de Claude
-  (`https://claude.ai/directory/ohmywind`) et la page du serveur MCP pour les
-  autres assistants (`https://mcp.ohmywind.fr`). Chaque légende porte le logo
-  de l'éditeur, repris des boutons de cette page. Mêmes adresses que
-  les boutons de cette page ; à refaire si l'une change. Imprimés à 16 mm,
-  trop fins pour l'aperçu PNG à 2× : les vérifier sur un rendu à 4×.
-- `assets/qr-app-store.svg` : QR code vers la fiche App Store
-  (`https://apps.apple.com/app/id6838474525`, l'adresse sans pays, qu'Apple
-  renvoie vers la boutique du lecteur), version 3, correction M. Imprimé à
-  16 mm comme celui de Google Play depuis le 30 novembre 2026 ; les deux sont
-  vérifiés décodables sur un rendu à 4×.
+- `assets/qr-app.svg` : le seul QR des applications, vers
+  `https://ohmywind.fr/app` (Pages Function `functions/app.ts`) : l'App Store
+  sur iPhone, Google Play sur Android, le site sur ordinateur. Version 2,
+  correction M. L'adresse imprimée en clair reste `ohmywind.fr`, les deux
+  badges officiels sont à côté.
+- `assets/qr-mcp.svg` : le seul QR de l'encart « Avec votre assistant IA »,
+  vers `https://mcp.ohmywind.fr`, la page qui explique OhMyWind et mène à
+  chaque assistant (Claude, ChatGPT, Vibe, les autres). Les logos des
+  éditeurs, repris des boutons de cette page, sont sous le QR.
+- Un seul QR par usage, pour toute la communication : ne pas remettre de QR
+  par boutique ou par assistant. Les deux sont vérifiés décodables sur un
+  rendu à 4× ; à refaire si une adresse change (commande en tête de
+  `build.sh`).
 - `assets/app-store-badge-fr.svg` : badge officiel « Télécharger dans l'App
   Store », en français, tel que fourni par Apple
   (`tools.applemediaservices.com`). Ne pas le modifier. Apple demande 10 mm
