@@ -75,4 +75,13 @@ for variant in sombre clair; do
     --window-size=1123,794 --screenshot="$OUT_PNG/flyer-a4-2-par-page$suffix.png" "$SRC?${theme}sheet=a4&screen=raw" 2>/dev/null
 done
 
+# Variante sobre : fond blanc, quatre écrans côte à côte (flyer-sobre.html).
+SOBRE="file://$HERE/flyer-sobre.html"
+echo "→ pdf/flyer-sobre-a5.pdf"
+"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer --print-to-pdf="$OUT_PDF/flyer-sobre-a5.pdf" "$SOBRE" 2>/dev/null
+echo "→ pdf/flyer-sobre-a4-2-par-page.pdf"
+"$CHROME_BIN" "${COMMON[@]}" --no-pdf-header-footer --print-to-pdf="$OUT_PDF/flyer-sobre-a4-2-par-page.pdf" "$SOBRE?sheet=a4" 2>/dev/null
+echo "→ preview/flyer-sobre-a5.png"
+"$CHROME_BIN" "${COMMON[@]}" --force-device-scale-factor=2 --window-size=559,794 --screenshot="$OUT_PNG/flyer-sobre-a5.png" "$SOBRE?screen=raw" 2>/dev/null
+
 ls -la "$OUT_PDF" "$OUT_PNG"
