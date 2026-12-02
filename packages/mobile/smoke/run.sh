@@ -85,6 +85,10 @@ case "$platform" in
     install_app() {
       sim uninstall "$UDID" "$app_id" >/dev/null 2>&1 || true
       sim install "$UDID" "${APP_PATH:?APP_PATH is not set}"
+      # Location granted up front: otherwise /plan raises iOS's « Allow …
+      # to use your location? » over the app, and the screenshots of the
+      # stage show the alert instead of the page.
+      sim privacy "$UDID" grant location "$app_id"
     }
     launch() {
       sim launch --terminate-running-process --stdout="$out/$stage.stdout.txt" --stderr="$out/$stage.stderr.txt" \
