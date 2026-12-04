@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { PRESS_ARTICLES, PRESS_RELEASES, releaseLead, type PressArticle, type PressRelease } from "../content/press";
 import { inStoreApp } from "../install/platform";
+import { STORE_URLS } from "../install/stores";
 import { LANG_NAMES, LOCALE_BY_LANG, rich, useT, type Lang } from "../i18n";
 import "./press.css";
 
@@ -147,6 +148,26 @@ function ReleaseCard({ release }: { release: PressRelease }) {
   );
 }
 
+/** The official store badges, in the reader's language and as Apple and
+    Google supply them (public/badges/, not to be redrawn or recoloured),
+    Apple's first. Never inside a store app: Apple refuses an iOS app that
+    names Google Play, and the apps carry no store mention either way (see
+    install/storeMentions.ts). */
+function StoreBadges({ lang }: { lang: Lang }) {
+  const { t } = useT();
+  if (inStoreApp()) return null;
+  return (
+    <nav className="press-stores" aria-label={t("press.stores.label")}>
+      <a href={STORE_URLS.ios} {...EXTERNAL}>
+        <img className="press-badge-ios" src={`/badges/app-store-${lang}.svg`} alt={t("press.stores.ios")} />
+      </a>
+      <a href={STORE_URLS.android} {...EXTERNAL}>
+        <img className="press-badge-play" src={`/badges/google-play-${lang}.png`} alt={t("press.stores.android")} />
+      </a>
+    </nav>
+  );
+}
+
 /**
  * The press page: what the sailing press has written about the project,
  * newest first, under our own release, and who to write to for the next
@@ -171,6 +192,7 @@ export function PressPage() {
         <p className="press-eyebrow">{t("press.eyebrow")}</p>
         <h1 className="press-title">{t("press.title")}</h1>
         <p className="press-intro">{t("press.intro")}</p>
+        <StoreBadges lang={lang} />
 
         <ReleaseCard release={PRESS_RELEASES[lang]} />
 

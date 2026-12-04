@@ -31,6 +31,9 @@ export const PRECACHE_GLOB_IGNORES = [
   "methodologie/**",
   // The example polar offered for download from /config.
   "polars/**",
+  // The store badges of /presse: links to the stores, of no use offline,
+  // where the page shows their text instead.
+  "badges/**",
   // The HTML copies of the legal pages (plugins/legalPages.ts) only serve
   // crawlers without JavaScript. Once the app is installed, navigateFallback
   // serves index.html for every navigation and the page's chunk shows the

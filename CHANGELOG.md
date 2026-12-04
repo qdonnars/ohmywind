@@ -4,6 +4,17 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.16.3 · Prochaine version · Les badges des boutiques sur la page presse
+
+### Nouveautés
+
+- La page presse porte les badges officiels de l'App Store et de Google Play, dans votre langue.
+
+### Coulisses
+
+- Le QR code de nos flyers ouvrira directement l'application sur iPhone quand elle est installée, à partir de sa prochaine version (#657).
+- Le test automatique sur simulateur iPhone repasse au vert (#659).
+
 ## 1.16.2 · 2026-12-02 · Un seul lien vers l'application
 
 ### Nouveautés
