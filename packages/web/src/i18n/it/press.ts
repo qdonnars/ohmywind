@@ -21,4 +21,9 @@ export const press: Record<keyof typeof frPress, string> = {
     "State preparando un articolo su OhMyWind? Scrivete a <a>contact@ohmywind.fr</a>. Codice, metodologia e schermate sono pubblici: tutto può essere citato.",
   "press.contact.methodology": "Leggi la metodologia",
   "press.contact.github": "Vedi il codice sorgente",
+
+  // Badges des boutiques (textes officiels d'Apple et de Google)
+  "press.stores.label": "Scarica l'app",
+  "press.stores.ios": "Scarica su App Store",
+  "press.stores.android": "Disponibile su Google Play",
 };

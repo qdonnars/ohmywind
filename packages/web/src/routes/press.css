@@ -37,11 +37,36 @@
   letter-spacing: -0.01em;
 }
 .press-intro {
-  margin: 0 0 2.25rem;
+  margin: 0 0 1.25rem;
   max-width: 38rem;
   font-size: 0.95rem;
   line-height: 1.6;
   color: var(--ow-fg-1);
+}
+
+/* The store badges under the intro. Both show 40 px of badge: Apple's SVG
+   is exactly that tall, Google's PNG carries a transparent margin of 29 px
+   above and below its 192 px badge (out of 250), taken back by negative
+   margins so the two line up. */
+.press-stores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 0 0 2.25rem;
+}
+.press-stores a {
+  display: inline-flex;
+  line-height: 0;
+}
+.press-badge-ios {
+  height: 40px;
+  width: auto;
+}
+.press-badge-play {
+  height: calc(40px * 250 / 192);
+  width: auto;
+  margin: calc(40px * -29 / 192) 0;
 }
 
 /* Our release, above the articles: same card, the accent's border. */

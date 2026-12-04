@@ -26,4 +26,9 @@ export const press = {
     "Vous préparez un sujet sur OhMyWind ? Écrivez à <a>contact@ohmywind.fr</a>. Le code, la méthodologie et les captures d'écran sont publics : tout peut être cité.",
   "press.contact.methodology": "Lire la méthodologie",
   "press.contact.github": "Voir le code source",
+
+  // Badges des boutiques (textes officiels d'Apple et de Google)
+  "press.stores.label": "Télécharger l'application",
+  "press.stores.ios": "Télécharger dans l'App Store",
+  "press.stores.android": "Disponible sur Google Play",
 } as const;
