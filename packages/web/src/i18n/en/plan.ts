@@ -120,6 +120,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.serverStatus": "Server error {status}",
   "plan.api.errors.forecastHorizon":
     "The weather service could not cover this period. Pick a closer date (up to about 10 days, depending on the model). To keep your planning, do not reload the page until you have adjusted the date.",
+  "plan.api.errors.noModelCovered":
+    "No weather model provides wind over part of this route, which probably lies outside their coverage. Check where the waypoints are, then run the calculation again.",
   "plan.api.errors.tooFewWaypoints":
     "Place at least 2 waypoints on the map to compute a route.",
   "plan.api.errors.waypointOutOfRange":

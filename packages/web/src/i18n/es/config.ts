@@ -7,22 +7,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.lang.label": "Idioma",
 
   "config.keepAwake.label": "Mantener la pantalla encendida",
-  "config.keepAwake.hint":
-    "Mientras se muestra un plan calculado, la pantalla no se apaga, si el dispositivo lo permite.",
-  "config.keepAwake.on": "Activado",
-  "config.keepAwake.off": "Desactivado",
-
-  "config.header.title": "Configuración",
-  "config.reset": "Restablecer",
-  "config.saved": "· guardado",
-  "config.storageNote":
-    "OhMyWind no ofrece cuentas de usuario de forma deliberada: no se envía ningún dato a un servidor para identificar quién es usted. Sus preferencias (modelos, polar personalizada) quedan guardadas en este dispositivo. Si cambia de dispositivo o de navegador, o si borra los datos de OhMyWind en este dispositivo, esos ajustes se perderán.",
 
   "config.models.title": "Modelos meteorológicos",
-  "config.models.intro":
-    "Los {limit} primeros modelos se muestran en la tabla de previsiones, en este orden. Arrastre y suelte para reordenar (en móvil, mantenga pulsada una fila, o use directamente el tirador ⋮⋮). Esta configuración no afecta a las planificaciones de la travesía.",
-  "config.models.zoneActive": "Usados en la app",
-  "config.models.zoneIgnored": "Ignorados",
   "config.models.horizonHours": "{hours} h",
   "config.models.horizonDays": "{days} d",
 
@@ -63,8 +49,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.models.metnoNordic.coverage": "Escandinavia + mar del Norte",
 
   "config.boat.title": "Barco",
-  "config.boat.intro":
-    "Describa su barco: estos ajustes alimentan todas sus planificaciones de la travesía. Con lo esencial basta para empezar bien; el bloque Avanzado permite importar su propia polar y afinar el comportamiento en ceñida y con spinnaker.",
   "config.boat.resetAll": "Restablecer todo",
 
   "config.boat.archetype.cruiser20ft": "Crucero de 20 pies",
@@ -115,7 +99,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.advanced.exampleFile":
     "<a>Descargar un archivo de ejemplo (.csv)</a>: la polar del crucero de 30 pies, para abrir en una hoja de cálculo y sustituir por los valores de su barco.",
   "config.boat.advanced.minUpwind": "Ángulo de ceñida mínimo",
-  "config.boat.advanced.minUpwindPlaceholder": "auto ({deg}°)",
   "config.boat.advanced.minUpwindAuto": "Auto",
   "config.boat.advanced.minUpwindHint":
     "Por debajo de este ángulo del viento, el barco ya no ciñe: el simulador da bordos al ángulo de VMG óptimo y el diagrama grisea la zona muerta. Auto = valor del tipo de barco ({archetype}), o primer ángulo del archivo importado. Un ángulo más cerrado que los datos de la polar prolonga la curva a VMG constante, sin mejorar las velocidades simuladas.",
@@ -150,7 +133,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.polar.curveEditable": "Curva editable (TWS)",
   "config.polar.diagram": "Diagrama polar: {title}",
   "config.polar.handle": "TWA {twa}° · {speed} kn",
-  "config.polar.handleEditable": "TWA {twa}° · {speed} kn (arrastre para ajustar)",
 
   "config.polarImport.defaultName": "Polar importada",
   "config.polarImport.ok": "«{name}» importada ({tws} velocidades de viento × {twa} ángulos).",

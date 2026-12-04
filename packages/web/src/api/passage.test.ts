@@ -181,6 +181,13 @@ describe("fetchArchetypes", () => {
 describe("error contract: code first, English text as fallback", () => {
   const cases: { code: string; text: string; expect: RegExp }[] = [
     { code: "forecast_horizon", text: "forecast horizon exceeded", expect: /date plus proche/ },
+    {
+      code: "no_model_covered",
+      text:
+        "no model in chain ['AROME', 'ICON_EU'] returned wind data for point (61.000, -3.000) " +
+        "at 2026-11-24T10:00:00+00:00; likely off-coverage (AROME France only; ICON-D2 DE/CH/AT only)",
+      expect: /Aucun modèle météo ne fournit de vent/,
+    },
     { code: "too_few_waypoints", text: "at least 2 waypoints required", expect: /au moins 2 waypoints/ },
     {
       code: "waypoint_out_of_range",

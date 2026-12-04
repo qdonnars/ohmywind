@@ -7,22 +7,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.lang.label": "Sprache",
 
   "config.keepAwake.label": "Bildschirm eingeschaltet lassen",
-  "config.keepAwake.hint":
-    "Solange ein berechneter Plan angezeigt wird, schaltet sich der Bildschirm nicht ab, sofern das Gerät es zulässt.",
-  "config.keepAwake.on": "Ein",
-  "config.keepAwake.off": "Aus",
-
-  "config.header.title": "Konfiguration",
-  "config.reset": "Zurücksetzen",
-  "config.saved": "· gespeichert",
-  "config.storageNote":
-    "OhMyWind bietet bewusst keine Benutzerkonten: Es werden keine Daten an einen Server gesendet, um Sie zu identifizieren. Ihre Einstellungen (Modelle, eigene Polare) bleiben auf diesem Gerät gespeichert. Wenn Sie das Gerät oder den Browser wechseln oder die Daten von OhMyWind auf diesem Gerät löschen, gehen diese Anpassungen verloren.",
 
   "config.models.title": "Wettermodelle",
-  "config.models.intro":
-    "Die ersten {limit} Modelle erscheinen in dieser Reihenfolge in der Vorhersagetabelle. Zum Umsortieren ziehen und ablegen (mobil: eine Zeile gedrückt halten oder direkt den Griff ⋮⋮ nutzen). Diese Einstellung wirkt sich nicht auf die Törnpläne aus.",
-  "config.models.zoneActive": "In der App genutzt",
-  "config.models.zoneIgnored": "Ignoriert",
   "config.models.horizonHours": "{hours} h",
   "config.models.horizonDays": "{days} T",
 
@@ -64,8 +50,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.models.metnoNordic.coverage": "Skandinavien + Nordsee",
 
   "config.boat.title": "Boot",
-  "config.boat.intro":
-    "Beschreiben Sie Ihr Boot: Diese Einstellungen fließen in jede Törnplanung ein. Für den Anfang genügt das Wesentliche; über die Kachel Erweitert importieren Sie Ihr eigenes Polardiagramm und verfeinern das Verhalten am Wind und unter Spinnaker.",
   "config.boat.resetAll": "Alles zurücksetzen",
 
   "config.boat.archetype.cruiser20ft": "20-Fuß-Fahrtenyacht",
@@ -116,7 +100,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.advanced.exampleFile":
     "<a>Beispieldatei herunterladen (.csv)</a>: die Polare der 30-Fuß-Fahrtenyacht, zum Öffnen in einer Tabellenkalkulation und Ersetzen durch die Werte Ihres Bootes.",
   "config.boat.advanced.minUpwind": "Kleinster Am-Wind-Winkel",
-  "config.boat.advanced.minUpwindPlaceholder": "auto ({deg}°)",
   "config.boat.advanced.minUpwindAuto": "Auto",
   "config.boat.advanced.minUpwindHint":
     "Unterhalb dieses Windwinkels geht das Boot nicht mehr höher an den Wind: Der Simulator kreuzt im besten VMG-Winkel und das Diagramm graut die Totzone aus. Auto = Wert des Bootstyps ({archetype}) oder erster Winkel der importierten Datei. Ein Winkel enger als die Daten der Polare verlängert die Kurve bei konstantem VMG, ohne die simulierten Geschwindigkeiten zu verbessern.",
@@ -152,7 +135,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.polar.curveEditable": "Bearbeitbare Kurve (TWS)",
   "config.polar.diagram": "Polardiagramm: {title}",
   "config.polar.handle": "TWA {twa}° · {speed} kn",
-  "config.polar.handleEditable": "TWA {twa}° · {speed} kn (zum Anpassen ziehen)",
 
   "config.polarImport.defaultName": "Importierte Polare",
   "config.polarImport.ok": "„{name}“ importiert ({tws} Windgeschwindigkeiten × {twa} Winkel).",

@@ -54,10 +54,12 @@ const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
 
 /** Departure · arrival · duration · point of sail · wind · sea · chevron.
     The fixed tracks hold their widest value (« 0,4–1,4 », the duration
-    pill); the point of sail takes what is left and wraps. */
+    pill); the point of sail takes what is left and wraps, never narrower
+    than its longest word that cannot be hyphenated (« Portant » came out
+    « Por-tant », `.ow-sail-cell`). */
 const SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 50px 62px minmax(0,1fr) 46px 46px 8px",
+  gridTemplateColumns: "42px 50px 62px minmax(min-content,1fr) 46px 46px 8px",
   columnGap: 5,
 };
 
@@ -68,7 +70,7 @@ const SUB_LINE_INDENT = 42 + 5;
     columns tighten a little to leave the point of sail some width. */
 const PHONE_SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 48px 60px minmax(0,1fr) 44px 44px",
+  gridTemplateColumns: "42px 48px 60px minmax(min-content,1fr) 44px 44px",
   columnGap: 4,
 };
 const PHONE_RADIO_GAP = 8;
@@ -247,7 +249,7 @@ function SlotRow({
         {arrival}
       </span>
       <DurationPill>{duration}</DurationPill>
-      <span className="min-w-0 text-xs leading-tight break-words hyphens-auto" style={{ color: "var(--ow-fg-1)" }}>
+      <span className="ow-sail-cell min-w-0 text-xs leading-tight" style={{ color: "var(--ow-fg-1)" }}>
         {sailText}
       </span>
       <span className="flex items-center gap-[5px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>

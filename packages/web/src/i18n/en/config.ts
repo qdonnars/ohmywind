@@ -7,22 +7,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.lang.label": "Language",
 
   "config.keepAwake.label": "Keep the screen on",
-  "config.keepAwake.hint":
-    "While a computed plan is shown, the screen does not go to sleep, if the device allows it.",
-  "config.keepAwake.on": "On",
-  "config.keepAwake.off": "Off",
-
-  "config.header.title": "Configuration",
-  "config.reset": "Reset",
-  "config.saved": "· saved",
-  "config.storageNote":
-    "OhMyWind deliberately offers no user accounts: no data is sent to a server to identify who you are. Your preferences (models, custom polar) stay saved on this device. If you change device or browser, or clear OhMyWind's data on this device, those settings will be lost.",
 
   "config.models.title": "Weather models",
-  "config.models.intro":
-    "The first {limit} models are shown in the forecast table, in this order. Drag and drop to reorder (on mobile, press and hold a row, or use the ⋮⋮ handle directly). This setting does not affect passage plans.",
-  "config.models.zoneActive": "Used in the app",
-  "config.models.zoneIgnored": "Ignored",
   "config.models.horizonHours": "{hours} h",
   "config.models.horizonDays": "{days} d",
 
@@ -61,8 +47,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.models.metnoNordic.coverage": "Scandinavia + North Sea",
 
   "config.boat.title": "Boat",
-  "config.boat.intro":
-    "Describe your boat: these settings feed every passage plan you make. The essentials are enough to get started; the Advanced tile lets you import your own polar and fine-tune upwind and spinnaker behaviour.",
   "config.boat.resetAll": "Reset everything",
 
   "config.boat.archetype.cruiser20ft": "20 ft cruiser",
@@ -113,7 +97,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.advanced.exampleFile":
     "<a>Download an example file (.csv)</a>: the 30 ft cruiser polar, to open in a spreadsheet and fill with your own boat's values.",
   "config.boat.advanced.minUpwind": "Minimum upwind angle",
-  "config.boat.advanced.minUpwindPlaceholder": "auto ({deg}°)",
   "config.boat.advanced.minUpwindAuto": "Auto",
   "config.boat.advanced.minUpwindHint":
     "Below this wind angle the boat no longer points: the simulator tacks at the best VMG angle and the diagram shades the no-go zone. Auto = the archetype's value ({archetype}), or the first angle in the imported file. An angle tighter than the polar's data extends the curve at constant VMG, without improving the simulated speeds.",
@@ -149,7 +132,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.polar.curveEditable": "Editable curve (TWS)",
   "config.polar.diagram": "Polar diagram: {title}",
   "config.polar.handle": "TWA {twa}° · {speed} kn",
-  "config.polar.handleEditable": "TWA {twa}° · {speed} kn (drag to tune)",
 
   "config.polarImport.defaultName": "Imported polar",
   "config.polarImport.ok": "“{name}” imported ({tws} wind speeds × {twa} angles).",

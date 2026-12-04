@@ -120,6 +120,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.serverStatus": "Serverfehler {status}",
   "plan.api.errors.forecastHorizon":
     "Der Wetterdienst konnte diesen Zeitraum nicht abdecken. Wählen Sie ein näheres Datum (bis etwa 10 Tage, je nach Modell). Damit Ihre Planung erhalten bleibt, laden Sie die Seite erst neu, wenn Sie das Datum angepasst haben.",
+  "plan.api.errors.noModelCovered":
+    "Kein Wettermodell liefert Wind für einen Teil dieser Route, die vermutlich außerhalb ihres Abdeckungsgebiets liegt. Prüfen Sie die Lage der Wegpunkte und starten Sie die Berechnung dann erneut.",
   "plan.api.errors.tooFewWaypoints":
     "Setzen Sie mindestens 2 Wegpunkte auf die Karte, um eine Route zu berechnen.",
   "plan.api.errors.waypointOutOfRange":

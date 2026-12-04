@@ -124,6 +124,8 @@ export const plan = {
   "plan.api.errors.serverStatus": "Erreur serveur {status}",
   "plan.api.errors.forecastHorizon":
     "Le service météo n'a pas pu couvrir cette période. Choisissez une date plus proche (jusqu'à environ 10 jours selon le modèle). Pour préserver votre planification, ne rechargez pas la page tant que vous n'avez pas ajusté la date.",
+  "plan.api.errors.noModelCovered":
+    "Aucun modèle météo ne fournit de vent sur une partie de cette route, qui sort sans doute de leur zone de couverture. Vérifiez la position des waypoints, puis relancez le calcul.",
   "plan.api.errors.tooFewWaypoints":
     "Placez au moins 2 waypoints sur la carte pour calculer une route.",
   "plan.api.errors.waypointOutOfRange":
