@@ -8,7 +8,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Nouveautés
 
-- La page presse porte les badges officiels de l'App Store et de Google Play, dans votre langue.
+- La page presse porte les badges officiels de l'App Store et de Google Play, dans votre langue (#660).
 
 ### Coulisses
 

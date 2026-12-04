@@ -8,7 +8,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### New
 
-- The press page carries the official App Store and Google Play badges, in your language.
+- The press page carries the official App Store and Google Play badges, in your language (#660).
 
 ### Behind the scenes
 
