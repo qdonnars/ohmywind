@@ -124,6 +124,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.serverStatus": "Errore del server {status}",
   "plan.api.errors.forecastHorizon":
     "Il servizio meteo non ha potuto coprire questo periodo. Scegliere una data più vicina (fino a circa 10 giorni a seconda del modello). Per non perdere la pianificazione, non ricaricare la pagina prima di aver corretto la data.",
+  "plan.api.errors.noModelCovered":
+    "Nessun modello meteo fornisce il vento su una parte di questa rotta, che probabilmente esce dalla loro area di copertura. Controllare la posizione dei waypoint, poi rilanciare il calcolo.",
   "plan.api.errors.tooFewWaypoints":
     "Posizionare almeno 2 waypoint sulla mappa per calcolare una rotta.",
   "plan.api.errors.waypointOutOfRange":

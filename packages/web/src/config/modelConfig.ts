@@ -232,6 +232,18 @@ export const MODEL_META: Record<ModelName, ModelMeta> = {
   },
 };
 
+/**
+ * The short human name of a model, for the places where room is tight: the
+ * forecast table on a phone and the captions of the wind arrows on the map.
+ * Falls back on the full label, then on the name itself for a model this
+ * build does not know, so an internal name such as « ARPEGE_EU » never
+ * reaches the screen for a known model.
+ */
+export function modelShortLabel(name: string): string {
+  const meta = MODEL_META[name as ModelName] as ModelMeta | undefined;
+  return meta?.shortLabel ?? meta?.label ?? name;
+}
+
 function isModelName(x: unknown): x is ModelName {
   return typeof x === "string" && (ALL_MODELS as readonly string[]).includes(x);
 }

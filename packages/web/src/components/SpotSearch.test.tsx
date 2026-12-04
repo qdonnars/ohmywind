@@ -52,6 +52,29 @@ describe("SpotSearch", () => {
     expect(searchPlaces).toHaveBeenCalledTimes(2);
     expect(searchPlaces.mock.calls[1][1].near).toEqual({ lat: 43.2, lon: 5.3 });
   });
+
+  it("sends no search after a result is picked, only once the field is used again (#623)", async () => {
+    searchPlaces.mockResolvedValue([
+      { id: "p1", name: "Port-Louis", latitude: 47.71, longitude: -3.36, context: "Morbihan", source: "photon" },
+    ]);
+    const onSelect = vi.fn();
+    render(<SpotSearch onSelect={onSelect} nearLat={47.64} nearLon={-3.45} />);
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "Port-Louis" } });
+    await settle();
+    expect(searchPlaces).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("option", { name: /Port-Louis/ }));
+    await settle();
+    expect(onSelect).toHaveBeenCalledWith({ name: "Port-Louis", latitude: 47.71, longitude: -3.36 });
+    expect(searchPlaces).toHaveBeenCalledTimes(1);
+
+    // Back in the field: the name is searched from the place picked.
+    fireEvent.focus(field);
+    await settle();
+    expect(searchPlaces).toHaveBeenCalledTimes(2);
+    expect(searchPlaces.mock.calls[1][1].near).toEqual({ lat: 47.71, lon: -3.36 });
+  });
 });
 
 describe("SpotSearch, full screen", () => {
@@ -116,6 +139,21 @@ describe("SpotSearch, full screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(trigger());
+  });
+
+  it("sends no search after a result is picked (#623)", async () => {
+    searchPlaces.mockResolvedValue([
+      { id: "p2", name: "Port-Pin", latitude: 43.2, longitude: 5.5, context: "Cassis", source: "photon" },
+    ]);
+    const onSelect = mount();
+    fireEvent.click(trigger());
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Port-Pin" } });
+    await settle();
+    expect(searchPlaces).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("option", { name: /Port-Pin/ }));
+    await settle();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(searchPlaces).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape", () => {

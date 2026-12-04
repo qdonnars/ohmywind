@@ -1317,3 +1317,18 @@ path.ow-spot-marker:focus-visible {
   align-items: center;
   justify-content: center;
 }
+
+/* ── Point of sail in « D'autres départs » ───────────────────────
+   plan/compare/SlotList.tsx. A long word (« Raumschots ») is hyphenated in
+   its language rather than cut anywhere, but a short one (« Portant »,
+   « Travers ») stays whole: no break with fewer than four letters on either
+   side. The column's track never shrinks below the word that remains
+   (`minmax(min-content, 1fr)`), which the browser measures with these
+   hyphenation rules. WebKit only reads the prefixed limits. */
+.ow-sail-cell {
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 8 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}

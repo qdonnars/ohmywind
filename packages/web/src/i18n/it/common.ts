@@ -58,7 +58,7 @@ export const common: Record<keyof typeof frCommon, string> = {
 
   "common.install.title": "OhMyWind in versione app",
   "common.install.body":
-    "Aprite la mappa con un tocco dalla schermata Home, a schermo intero e senza barra degli indirizzi. Gratuita, senza account e open source.",
+    "Apra la mappa con un tocco dalla schermata Home, a schermo intero e senza barra degli indirizzi. Gratuita, senza account e open source.",
   "common.install.open.android": "Aprire Google Play",
   "common.install.open.ios": "Aprire l'App Store",
   "common.install.later": "Più tardi",

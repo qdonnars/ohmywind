@@ -7,22 +7,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.lang.label": "Lingua",
 
   "config.keepAwake.label": "Mantenere lo schermo acceso",
-  "config.keepAwake.hint":
-    "Finché è visualizzato un piano calcolato, lo schermo non va in standby, se il dispositivo lo consente.",
-  "config.keepAwake.on": "Attivo",
-  "config.keepAwake.off": "Disattivato",
-
-  "config.header.title": "Configurazione",
-  "config.reset": "Reimpostare",
-  "config.saved": "· salvato",
-  "config.storageNote":
-    "OhMyWind non prevede volutamente account utente: nessun dato viene inviato a un server per identificare chi la utilizza. Le sue preferenze (modelli, polare personalizzata) restano memorizzate su questo dispositivo. Se cambia dispositivo o browser, oppure se cancella i dati di OhMyWind su questo dispositivo, queste impostazioni andranno perse.",
 
   "config.models.title": "Modelli meteo",
-  "config.models.intro":
-    "I primi {limit} modelli sono visualizzati nella tabella delle previsioni, in quest'ordine. Trascinare e rilasciare per riordinare (su mobile, tenere premuta una riga, oppure usare direttamente la maniglia ⋮⋮). Questa configurazione non incide sulle pianificazioni della traversata.",
-  "config.models.zoneActive": "Usati nell'app",
-  "config.models.zoneIgnored": "Ignorati",
   "config.models.horizonHours": "{hours} h",
   "config.models.horizonDays": "{days} gg",
 
@@ -64,8 +50,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.models.metnoNordic.coverage": "Scandinavia + Mare del Nord",
 
   "config.boat.title": "Barca",
-  "config.boat.intro":
-    "Descrivere la propria barca: queste impostazioni alimentano tutte le pianificazioni della traversata. L'essenziale basta per iniziare bene; il riquadro Avanzato permette di importare la propria polare e di affinare il comportamento in bolina e sotto spinnaker.",
   "config.boat.resetAll": "Reimpostare tutto",
 
   "config.boat.archetype.cruiser20ft": "Crociera 20 piedi",
@@ -116,7 +100,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.advanced.exampleFile":
     "<a>Scaricare un file di esempio (.csv)</a>: la polare della crociera 30 piedi, da aprire in un foglio di calcolo e da riempire con i valori della propria barca.",
   "config.boat.advanced.minUpwind": "Angolo di bolina minimo",
-  "config.boat.advanced.minUpwindPlaceholder": "auto ({deg}°)",
   "config.boat.advanced.minUpwindAuto": "Auto",
   "config.boat.advanced.minUpwindHint":
     "Al di sotto di questo angolo del vento la barca non stringe più: il simulatore bordeggia all'angolo di VMG ottimale e il diagramma ombreggia la zona morta. Auto = valore del tipo di barca ({archetype}), oppure primo angolo del file importato. Un angolo più stretto dei dati della polare prolunga la curva a VMG costante, senza migliorare le velocità simulate.",
@@ -152,7 +135,6 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.polar.curveEditable": "Curva modificabile (TWS)",
   "config.polar.diagram": "Diagramma polare: {title}",
   "config.polar.handle": "TWA {twa}° · {speed} kn",
-  "config.polar.handleEditable": "TWA {twa}° · {speed} kn (trascinare per regolare)",
 
   "config.polarImport.defaultName": "Polare importata",
   "config.polarImport.ok": "«{name}» importata ({tws} velocità del vento × {twa} angoli).",

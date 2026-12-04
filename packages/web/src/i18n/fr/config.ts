@@ -8,23 +8,9 @@ export const config = {
 
   // Réglage « écran allumé » (voir native/keepAwake.ts).
   "config.keepAwake.label": "Garder l'écran allumé",
-  "config.keepAwake.hint":
-    "Tant qu'un plan calculé est affiché, l'écran ne se met pas en veille, si l'appareil le permet.",
-  "config.keepAwake.on": "Activé",
-  "config.keepAwake.off": "Désactivé",
 
-  "config.header.title": "Configuration",
-  "config.reset": "Réinitialiser",
-  "config.saved": "· enregistré",
-  "config.storageNote":
-    "OhMyWind ne propose volontairement pas de comptes utilisateurs : aucune donnée n'est envoyée sur un serveur pour identifier qui vous êtes. Vos préférences (modèles, polaire perso) restent enregistrées sur cet appareil. Si vous changez d'appareil ou de navigateur, ou si vous effacez les données d'OhMyWind sur cet appareil, ces ajustements seront perdus.",
-
-  // Onglet « Modèles météo » : intro, bracket des zones, horizon.
+  // Vue « Modèles météo » : titre et horizon.
   "config.models.title": "Modèles météo",
-  "config.models.intro":
-    "Les {limit} premiers modèles sont affichés dans la table de prévision, dans cet ordre. Glissez-déposez pour réordonner (sur mobile, appui maintenu sur une ligne, ou directement la poignée ⋮⋮). Cette configuration ne touche pas les plans de passage.",
-  "config.models.zoneActive": "Utilisé dans l'app",
-  "config.models.zoneIgnored": "Ignorés",
   "config.models.horizonHours": "{hours} h",
   "config.models.horizonDays": "{days} j",
 
@@ -62,10 +48,8 @@ export const config = {
     "Modèle norvégien très haute résolution sur la Mer du Nord.",
   "config.models.metnoNordic.coverage": "Scandinavie + Mer du Nord",
 
-  // Onglet « Bateau » : intro et tuiles de réglage.
+  // Vue « Bateau » : titre et tuiles de réglage.
   "config.boat.title": "Bateau",
-  "config.boat.intro":
-    "Décrivez votre bateau : ces réglages nourrissent tous vos plans de passage. L'essentiel suffit pour bien commencer ; la tuile Avancé permet d'importer votre propre polaire et d'affiner le comportement au près et sous spi.",
   "config.boat.resetAll": "Tout réinitialiser",
 
   // Les archétypes livrés avec l'app (polarConfig.ARCHETYPE_LABELS).
@@ -121,7 +105,6 @@ export const config = {
   "config.boat.advanced.exampleFile":
     "<a>Télécharger un fichier d'exemple (.csv)</a> : la polaire du croiseur 30 pieds, à ouvrir dans un tableur et remplacer par les valeurs de votre bateau.",
   "config.boat.advanced.minUpwind": "Angle de près minimal",
-  "config.boat.advanced.minUpwindPlaceholder": "auto ({deg}°)",
   "config.boat.advanced.minUpwindAuto": "Auto",
   "config.boat.advanced.minUpwindHint":
     "En dessous de cet angle du vent, le bateau ne remonte plus : le simulateur tire des bords à l'angle de VMG optimal et le diagramme grise la zone morte. Auto = valeur de l'archétype ({archetype}), ou premier angle du fichier importé. Un angle plus serré que les données de la polaire prolonge la courbe à VMG constant, sans améliorer les vitesses simulées.",
@@ -158,7 +141,6 @@ export const config = {
   "config.polar.curveEditable": "Courbe éditable (TWS)",
   "config.polar.diagram": "Diagramme polaire : {title}",
   "config.polar.handle": "TWA {twa}° · {speed} kn",
-  "config.polar.handleEditable": "TWA {twa}° · {speed} kn (glisser pour ajuster)",
 
   // Import d'un fichier de polaire : ce que l'utilisateur lit en retour.
   "config.polarImport.defaultName": "Polaire importée",
