@@ -10,6 +10,7 @@ import {
   routeLengthNm,
   serverAlignedCorridor,
   serverSegmentLengthNm,
+  etaWindowMs,
   singleWindowMs,
   sweepWindowMs,
   CACHE_MODEL_SLUGS,
@@ -436,6 +437,37 @@ describe("assembleForecastCache window coverage", () => {
   it("refuses a passage that runs past the last fetched hour", () => {
     const window = singleWindowMs(route, WEEK_START_MS + (7 * 24 - 3) * HOUR_MS);
     expect(() => assembleForecastCache(weekSamples(), window)).toThrow(/does not cover/);
+  });
+
+  // A foul stream can hold the boat well under the 2 kn the window allows for:
+  // 3.7 NM through the Fromveur took 7 h, on a current frozen at the last hour
+  // posted while the real one had turned.
+  it.each([
+    ["single", (r: [number, number][], t: number) => singleWindowMs(r, t)],
+    ["sweep", (r: [number, number][], t: number) => sweepWindowMs(r, t - 6 * HOUR_MS, t)],
+  ])("posts the hours a crossing slower than 2 kn runs into (%s)", (_, windowOf) => {
+    const short: [number, number][] = [[48.47, -5.005], [48.43, -5.075]];
+    const departure = WEEK_START_MS + 30 * HOUR_MS;
+    const axis = assembleForecastCache(weekSamples(), windowOf(short, departure)).times_ms;
+    const slowestMs = (routeLengthNm(short) / 0.5) * HOUR_MS;
+    expect(axis[axis.length - 1]).toBeGreaterThanOrEqual(departure + slowestMs);
+  });
+
+  it("posts the hours before a slow crossing timed on its arrival", () => {
+    const short: [number, number][] = [[48.47, -5.005], [48.43, -5.075]];
+    const arrival = WEEK_START_MS + 30 * HOUR_MS;
+    const axis = assembleForecastCache(weekSamples(), etaWindowMs(short, arrival)).times_ms;
+    expect(axis[0]).toBeLessThanOrEqual(arrival - (routeLengthNm(short) / 0.5) * HOUR_MS);
+  });
+
+  it("adds a day at most, and never asks for it", () => {
+    const departure = WEEK_START_MS + 30 * HOUR_MS;
+    const window = singleWindowMs(route, departure);
+    const axis = assembleForecastCache(weekSamples(), window).times_ms;
+    expect(axis[axis.length - 1]).toBeLessThanOrEqual(window.endMs! + 24 * HOUR_MS);
+    // The fetched days end inside the extra hours: the cache still answers.
+    const late = WEEK_START_MS + 7 * 24 * HOUR_MS - (routeLengthNm(route) / 2) * HOUR_MS - HOUR_MS;
+    expect(() => assembleForecastCache(weekSamples(), singleWindowMs(route, late))).not.toThrow();
   });
 
   it("refuses a comparison that starts before the first fetched hour (#262)", () => {

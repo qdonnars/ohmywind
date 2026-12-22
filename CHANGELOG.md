@@ -32,6 +32,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).
 - Le vent, la mer et le courant de chaque étape sont ceux de l'heure où vous y passez. Sur une route lente, le courant d'un raz pouvait être lu plusieurs heures trop tôt, parfois dans le mauvais sens, et la durée s'en trouvait faussée. Le courant est désormais suivi heure par heure : s'il s'inverse en route, la durée en tient compte (#691).
 - Un courant qui traverse la route la rallonge : le bateau compense pour rester sur son tracé, et la durée en tient compte. Si le courant est plus fort que le bateau, un avertissement le dit. La durée est prudente quand le courant s'inverse en route (#693).
+- Sur le site et dans l'application, un courant contraire qui ralentit beaucoup le bateau, comme au Fromveur, n'est plus prolongé tel quel jusqu'à l'arrivée : la durée tient compte de la renverse (#695).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
