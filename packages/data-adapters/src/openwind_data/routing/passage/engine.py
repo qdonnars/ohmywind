@@ -48,7 +48,7 @@ from openwind_data.routing.passage.sampling import (
     _sample_route,
     _weather_between,
 )
-from openwind_data.routing.sea_state import sea_flag, sea_level
+from openwind_data.routing.sea_state import as_printed, sea_flag, sea_level
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +58,10 @@ class _Sailing:
     twa: float
     opt_twa: float
     polar_speed: float
+    # Toward the destination: what the tacks make good, when beating.
     effective_polar: float
+    # Through the water: the polar at the angle sailed.
+    sailed_polar: float
 
 
 def _sailing(seg: Segment, polar: BoatPolar, wp: WindPoint) -> _Sailing:
@@ -68,16 +71,15 @@ def _sailing(seg: Segment, polar: BoatPolar, wp: WindPoint) -> _Sailing:
         # The best upwind angle is at most 90: off the wind it changes neither
         # the speed nor the angle the sea is met at, and searching for it is
         # the costliest thing a sweep does.
-        return _Sailing(twa, twa, polar_speed, polar_speed)
+        return _Sailing(twa, twa, polar_speed, polar_speed, polar_speed)
     opt_twa, opt_polar_speed = best_vmg_upwind(polar, wp.speed_kn)
     if twa < opt_twa:
         # Sailor tacks at optimal VMG angle; effective speed toward destination:
         #   v_eff = polar(opt) * cos(opt - twa)
         # At twa=0 reduces to VMG_pure_upwind; at twa->opt transitions smoothly.
         effective_polar = opt_polar_speed * math.cos(math.radians(opt_twa - twa))
-    else:
-        effective_polar = polar_speed
-    return _Sailing(twa, opt_twa, polar_speed, effective_polar)
+        return _Sailing(twa, opt_twa, polar_speed, effective_polar, opt_polar_speed)
+    return _Sailing(twa, opt_twa, polar_speed, polar_speed, polar_speed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +94,9 @@ class _Crossing:
     # Mean speed over ground, ``None`` when no current is known here.
     sog: float | None
     duration: timedelta
+    # The strongest current met that the boat could not hold the route
+    # against (`physics._apply_current`), ``None`` when it held it throughout.
+    overpowered_kn: float | None
 
 
 class _SegmentWalker:
@@ -181,7 +186,11 @@ class _SegmentWalker:
         # post-derate sail speed, the value the user actually sees in the UI,
         # so it is the one the threshold should refer to.
         boat_speed, motor_used = _apply_motor(self._polar, sail_speed)
-        hours, sog = self._follow_the_current(anchor, boat_speed, backward=backward)
+        # Under engine the boat heads where it wants: no tacks, one speed.
+        sailed = boat_speed if motor_used else sailing.sailed_polar * self._efficiency * derate
+        hours, sog, overpowered_kn = self._follow_the_current(
+            anchor, boat_speed, sailed, backward=backward
+        )
         return _Crossing(
             wind=wp,
             sailing=sailing,
@@ -190,15 +199,18 @@ class _SegmentWalker:
             motor_used=motor_used,
             sog=sog,
             duration=timedelta(hours=hours),
+            overpowered_kn=overpowered_kn,
         )
 
     def _follow_the_current(
-        self, anchor: datetime, boat_speed: float, *, backward: bool
-    ) -> tuple[float, float | None]:
+        self, anchor: datetime, boat_speed: float, sailed: float, *, backward: bool
+    ) -> tuple[float, float | None, float | None]:
         """Follow the current from ``anchor`` until the segment is behind.
 
-        Return the hours it takes and the mean speed over ground, ``None``
-        when no current is known on the way.
+        Return the hours it takes, the mean speed over ground (``None`` when
+        no current is known on the way) and the strongest current the boat
+        could not hold the route against (``None`` when it always could).
+
         Each step sails in the current of its middle, so a stream that turns
         while the boat is in it slows it first and helps it after, and one that
         stops it lets it go when it eases.
@@ -206,16 +218,22 @@ class _SegmentWalker:
         left = self.seg.distance_nm
         step_h = CURRENT_STEP.total_seconds() / 3600.0
         hours, current_met = 0.0, False
+        overpowered_kn: float | None = None
         while True:
             middle = timedelta(hours=hours + min(step_h, left / boat_speed) / 2)
             at = anchor - middle if backward else anchor + middle
-            sog = _apply_current(boat_speed, self.seg.bearing_deg, *self.current_at(at))
-            speed = sog if sog is not None else boat_speed
-            current_met = current_met or sog is not None
+            cur_kn, cur_to = self.current_at(at)
+            over_ground = _apply_current(
+                boat_speed, self.seg.bearing_deg, cur_kn, cur_to, sailed_speed_kn=sailed
+            )
+            speed, held = over_ground if over_ground is not None else (boat_speed, True)
+            current_met = current_met or over_ground is not None
+            if not held and cur_kn is not None:
+                overpowered_kn = max(cur_kn, overpowered_kn or 0.0)
             if left <= speed * step_h:
                 total = hours + left / speed
                 mean = speed if hours == 0.0 else self.seg.distance_nm / total
-                return total, mean if current_met else None
+                return total, mean if current_met else None, overpowered_kn
             left -= speed * step_h
             hours += step_h
 
@@ -408,6 +426,30 @@ def _tidal_gap_warnings(segments: list[SegmentReport]) -> list[Notice]:
     return out
 
 
+def _overpowered_warnings(met: list[tuple[SegmentReport, float]]) -> list[Notice]:
+    """The notice for the legs where the current was stronger than the boat.
+
+    A fact about the hour, not a verdict on the passage: the drawn route cannot
+    be held while that current lasts, and the time spent in it is the floor's
+    speed, not a boat's. ``met`` pairs each leg concerned with the current.
+    """
+    if not met:
+        return []
+
+    def spread(values: list[float]) -> str:
+        low, high = as_printed(min(values), 1), as_printed(max(values), 1)
+        return f"{low:.1f}" if low == high else f"{low:.1f}-{high:.1f}"
+
+    return [
+        notice(
+            "currents.overpowered",
+            current_range=spread([current for _, current in met]),
+            speed_range=spread([s.boat_speed_kn for s, _ in met]),
+            nm=f"{sum(s.distance_nm for s, _ in met):.0f}",
+        )
+    ]
+
+
 def _collect_warnings(
     sampling: RouteSampling,
     *,
@@ -519,6 +561,7 @@ async def _estimate_with_model(
     anchor = anchor_utc
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
+    overpowered: list[tuple[SegmentReport, float]] = []
     for i in order:
         walker = _SegmentWalker(
             sampling.segments[i],
@@ -534,6 +577,8 @@ async def _estimate_with_model(
         start_time = anchor - crossing.duration if backward else anchor
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
+        if crossing.overpowered_kn is not None:
+            overpowered.append((seg_report, crossing.overpowered_kn))
         max_gap = max(max_gap, _reading_gap(crossing, start_time))
         speed_guess_kn = crossing.sog if crossing.sog is not None else crossing.boat_speed
         anchor = seg_report.start_time if backward else seg_report.end_time
@@ -551,6 +596,7 @@ async def _estimate_with_model(
         min_boat_speed_kn=min_boat_speed,
         model=model,
     )
+    warnings.extend(_overpowered_warnings(overpowered))
     warnings.extend(_tidal_gap_warnings(reports))
 
     departure = anchor if backward else anchor_utc

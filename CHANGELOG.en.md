@@ -30,6 +30,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the installed app, a link to a trip opens even when a plan is already on screen (#684).
 - At the back of harbours where the current is unknown, such as Vannes or Ars-en-Ré, the height of water comes from the tidal atlas, no longer from the global model, which was metres off (#688).
 - The wind, the sea and the current of each step are those of the hour you are there. On a slow route, the current of a tidal race could be read several hours too early, sometimes the wrong way round, and the duration was wrong as a result. The current is now followed hour by hour: if it turns on the way, the duration takes it into account (#691).
+- A current across the route makes it longer: the boat corrects its heading to stay on the drawn line, and the duration takes it into account. If the current is stronger than the boat, a warning says so. The duration is prudent when the current turns on the way.
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

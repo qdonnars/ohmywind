@@ -162,19 +162,33 @@ Cette modélisation est volontairement simple : pas de gestion de carburant, pas
 
 ### 6. Vitesse au sol (SOG), courant et durée
 
-La vitesse au sol (**SOG** = Speed Over Ground, vitesse par rapport au fond) ajoute la projection du courant sur le cap :
+La vitesse au sol (**SOG** = Speed Over Ground, vitesse par rapport au fond) vient du triangle des courants. Le courant a deux effets : une part porte dans l'axe de la route, l'autre en travers. Pour rester sur la route tracée, le bateau compense la part en travers en corrigeant son cap, et ce qu'il y consacre ne le fait plus avancer :
 
 $$
-\text{SOG} = \text{STW} + V_{\text{courant}} \cdot \cos(\text{cap} - \theta_{\text{courant}})
+\text{SOG} = \sqrt{\text{STW}^2 - V_{\text{travers}}^2} + V_{\text{axe}}
 $$
 
-La direction du courant $\theta_{\text{courant}}$ est en convention océanographique ("vers où il porte"), donc un courant aligné avec le cap s'ajoute, un courant opposé se retranche. La SOG est plafonnée à un minimum de $0{,}5$ nœud pour éviter une durée infinie en cas de courant très contraire.
+$$
+V_{\text{axe}} = V_{\text{courant}} \cdot \cos(\text{route} - \theta_{\text{courant}})
+$$
+
+$$
+V_{\text{travers}} = V_{\text{courant}} \cdot \sin(\text{route} - \theta_{\text{courant}})
+$$
+
+La direction du courant $\theta_{\text{courant}}$ est en convention océanographique ("vers où il porte") : un courant dans le sens de la route s'ajoute, un courant opposé se retranche, un courant de travers ralentit toujours. À $5$ nœuds dans l'eau, $3$ nœuds de courant plein travers laissent $4$ nœuds sur le fond.
+
+- **Au louvoyage**, le bateau va plus vite dans l'eau qu'il ne progresse vers sa destination. Il compense le travers en allongeant un bord et en raccourcissant l'autre, sans perte de temps, jusqu'à la limite de ce que ses bords permettent.
+- **Au moteur**, la vitesse dans l'eau est la vitesse moteur que vous avez réglée.
+- **Si le courant est plus fort que le bateau**, aucun cap ne permet de tenir la route tracée. Un avertissement le dit, avec les chiffres. La durée y est approximative : la SOG est celle que donne le courant dans l'axe, avec un minimum de $0{,}5$ nœud pour éviter une durée infinie.
 
 Le courant change pendant que le bateau avance. OhMyWind parcourt donc le sous-segment par pas d'une heure, chacun avec le courant du moment, interpolé entre deux heures de prévision, jusqu'à ce que la distance soit couverte. Un courant contraire qui s'inverse en route ralentit le bateau, puis l'aide. La durée du sous-segment est la somme de ces pas, tels que :
 
 $$
 \sum \text{SOG}(t) \cdot \Delta t = \text{distance}
 $$
+
+**La durée est prudente quand le courant de travers s'inverse en route.** Le calcul suppose que le bateau reste sur la route à tout instant, et compense donc le courant dans un sens, puis dans l'autre. Sur une longue traversée, un équipage peut se laisser dériver et laisser les deux marées se compenser : il arrive alors plus tôt, en s'écartant de la route tracée.
 
 La vitesse sur le fond affichée est la moyenne sur le sous-segment, le courant affiché est celui du milieu du passage. La durée totale du passage est la somme des durées des sous-segments.
 
