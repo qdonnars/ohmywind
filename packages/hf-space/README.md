@@ -175,7 +175,7 @@ next push. The workflow stays red until this Space runs the pushed commit and
 answers `/healthz`, the landing page and an MCP `initialize`.
 
 The wrapper is about a hundred lines: it reads the environment, allows the
-Space's own hostnames through FastMCP's DNS-rebinding guard, and runs uvicorn
+Space's own hostnames through the MCP SDK's DNS-rebinding guard, and runs uvicorn
 with the proxy flags HF's TLS edge requires. Everything else lives upstream in
 three packages that know nothing about Hugging Face: `openwind-api` (the HTTP
 surface, landing page, CORS, rate limiting), `openwind-mcp-core` (the five

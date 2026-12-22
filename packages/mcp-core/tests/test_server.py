@@ -8,7 +8,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 from openwind_data.adapters.base import (
     ForecastBundle,
@@ -59,16 +59,10 @@ class StubAdapter:
         )
 
 
-async def _call(server: FastMCP, name: str, args: dict) -> object:
+async def _call(server: MCPServer, name: str, args: dict) -> object:
     result = await server.call_tool(name, args)
-    # FastMCP.call_tool returns (content, structured_or_dict), or the
-    # CallToolResult itself when the tool builds one: plan_passage does, to
-    # carry a _meta for its widget.
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    if isinstance(result, tuple):
-        return result[1]
-    return result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 _BASE_PLAN_ARGS: dict = {
@@ -79,9 +73,9 @@ _BASE_PLAN_ARGS: dict = {
 
 
 class TestBuildServer:
-    def test_returns_fastmcp(self) -> None:
+    def test_returns_an_mcp_server(self) -> None:
         server = build_server(adapter=StubAdapter())
-        assert isinstance(server, FastMCP)
+        assert isinstance(server, MCPServer)
 
     async def test_lists_five_tools(self) -> None:
         # Four functional tools + read_me for methodology Q&A.
@@ -240,7 +234,7 @@ class TestPlanPassage:
         # must still get the schema they validate structuredContent against.
         server = build_server(adapter=StubAdapter())
         tool = next(t for t in await server.list_tools() if t.name == "plan_passage")
-        assert tool.outputSchema is not None
+        assert tool.output_schema is not None
 
     async def test_single_mode_needs_no_meta(self) -> None:
         # The passage already carries its segments; only a sweep needs _meta.
@@ -248,7 +242,7 @@ class TestPlanPassage:
         server = build_server(adapter=StubAdapter())
         result = await server.call_tool("plan_passage", _BASE_PLAN_ARGS)
         assert result.meta is None
-        assert json.loads(result.content[0].text) == result.structuredContent
+        assert json.loads(result.content[0].text) == result.structured_content
 
     async def test_waypoints_echoed_for_the_map(self) -> None:
         # The widget's map marks the model's own waypoints, not the 10 nm
@@ -343,7 +337,7 @@ class TestPlanPassageSweep:
 
         server = build_server(adapter=StubAdapter())
         result = await server.call_tool("plan_passage", _SWEEP_ARGS)
-        out = result.structuredContent
+        out = result.structured_content
         legs = result.meta[PLAN_UI_LEGS_META_KEY]
         assert json.loads(result.content[0].text) == out
         assert PLAN_UI_LEGS_META_KEY not in result.content[0].text
@@ -376,7 +370,7 @@ class TestPlanPassageSweep:
             "target_eta": datetime(2026, 5, 1, 14, 0, tzinfo=UTC).isoformat(),
         }
         result = await server.call_tool("plan_passage", args)
-        windows = result.structuredContent["windows"]
+        windows = result.structured_content["windows"]
         rows = result.meta[PLAN_UI_LEGS_META_KEY]["windows"]
         assert [r[-1][0] for r in rows] == [w["arrival"] for w in windows]
 
@@ -567,7 +561,7 @@ class TestGetMarineForecast:
         assert isinstance(result, CallToolResult)
         text = result.content[0].text
         assert "\n" not in text
-        assert json.loads(text) == result.structuredContent
+        assert json.loads(text) == result.structured_content
 
     async def test_common_model_names_are_understood(self) -> None:
         server = build_server(adapter=StubAdapter())
@@ -679,7 +673,7 @@ class TestAlternatives:
             "plan_passage",
             {**_SWEEP_ARGS, "alternatives": [{"waypoints": _SOUTH_OF_THE_ISLAND}]},
         )
-        out = result.structuredContent
+        out = result.structured_content
         [alt] = out["alternatives"]
         assert alt["label"] == "Variante B"
         assert out["route_label"] == "Variante A"

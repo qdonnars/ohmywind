@@ -14,7 +14,7 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from openwind_data.adapters.base import (
     ForecastBundle,
     SeaSeries,
@@ -26,6 +26,7 @@ from openwind_mcp_core import build_server
 from openwind_mcp_core.guards import (
     DEFAULT_TOOL_TIMEOUT_S,
     ToolTimeoutError,
+    guarded,
     tool_timeout_from_env,
 )
 
@@ -87,6 +88,22 @@ async def test_a_slow_plan_is_stopped_with_a_hint_for_the_sweep() -> None:
     server = build_server(adapter=_RecordingAdapter(delay=5), tool_timeout_s=0.2)
     with pytest.raises(ToolError, match="sweep_interval_hours"):
         await server.call_tool("plan_passage", PLAN_ARGS)
+
+
+@pytest.mark.parametrize("timeout_s", [0, 5], ids=["no deadline", "deadline"])
+async def test_the_message_of_any_exception_survives(timeout_s: float) -> None:
+    """The SDK withholds the text of what is not a ``ToolError``.
+
+    The model would read "Error executing tool plan_passage" where the tool
+    said which argument to correct.
+    """
+
+    async def refuse() -> None:
+        raise ValueError("lat 99 out of range [-90, 90]")
+
+    with pytest.raises(ToolError, match=r"^lat 99 out of range") as caught:
+        await guarded(refuse, timeout_s=timeout_s)()
+    assert isinstance(caught.value.__cause__, ValueError)
 
 
 @pytest.mark.parametrize(

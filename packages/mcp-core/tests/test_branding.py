@@ -5,7 +5,7 @@
 
 Written after the 2026-08-01 cosmetic rebrand shipped with the server name
 still on the old brand. The sweep that renamed everything else matched
-``OpenWind`` and ``openwind.fr``; ``FastMCP("openwind")`` is lowercase and
+``OpenWind`` and ``openwind.fr``; ``MCPServer("openwind")`` is lowercase and
 bare, so it slipped through, and nothing failed. The commit message and the PR
 both claimed it was done.
 

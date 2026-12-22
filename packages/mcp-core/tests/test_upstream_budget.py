@@ -3,7 +3,7 @@
 
 """Our own Open-Meteo budget, as the model reads it over MCP.
 
-FastMCP hands the model the message of whatever a tool raised, so the
+The model reads the message of whatever a tool raised (see guards.py), so the
 refusal has to say, in words, what happened, how long to wait and what
 still works.
 """
@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from openwind_data.adapters.base import ForecastBundle, UpstreamBudgetExhaustedError
 
 from openwind_mcp_core import build_server

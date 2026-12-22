@@ -1,6 +1,6 @@
 # openwind-mcp-core
 
-Cloud-agnostic FastMCP server for OhMyWind. Exposes 5 tools:
+Cloud-agnostic MCP server for OhMyWind. Exposes 5 tools:
 
 - `list_boat_archetypes` descriptive list, no server-side mapping
 - `get_marine_forecast` wind + sea around a point/window, plus current and tide where they matter

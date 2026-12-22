@@ -10,7 +10,7 @@ Ce fichier donne les règles et dit où chercher. Il ne recopie pas ce que le co
 |---|---|
 | `packages/data-adapters` | Le moteur, en Python pur : météo, courants, marées, polaires, calcul de passage, réparation de route |
 | `packages/api` | API REST (Starlette) et page d'accueil du serveur. N'importe jamais `mcp` |
-| `packages/mcp-core` | Serveur MCP (FastMCP), indépendant de l'hébergeur |
+| `packages/mcp-core` | Serveur MCP (SDK Python `mcp` 2, `MCPServer`), indépendant de l'hébergeur |
 | `packages/hf-space` | Emballage Docker pour Hugging Face Spaces, seul endroit où `huggingface_hub` est permis |
 | `packages/web` | React 19, TypeScript, Vite. Cloudflare Pages |
 | `packages/mobile` | Coquille Capacitor Android et iOS, charge le site en direct |

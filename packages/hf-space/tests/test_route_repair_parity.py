@@ -78,7 +78,7 @@ async def test_rest_and_mcp_repair_a_route_into_the_same_points(services) -> Non
             "archetype": "cruiser_30ft",
         },
     )
-    mcp = result.structuredContent
+    mcp = result.structured_content
 
     # Same points, to the bit, and the same ones marked as the server's.
     repaired = rest["repaired_route"]
@@ -149,7 +149,7 @@ async def test_by_default_neither_shell_repairs_the_route(monkeypatch) -> None:
             "archetype": "cruiser_30ft",
         },
     )
-    mcp = result.structuredContent
+    mcp = result.structured_content
     assert "route_changes" not in mcp
     assert [(p["lat"], p["lon"]) for p in mcp["waypoints"]] == [MARSEILLE, PORQUEROLLES]
     assert not any(p.get("by_server") for p in mcp["waypoints"])

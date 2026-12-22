@@ -5,15 +5,18 @@ name = "openwind-mcp-core"
 # build time, so a deployment builds this package from a checkout that has
 # packages/web/package.json next to it (the Space's Dockerfile copies it).
 dynamic = ["version"]
-description = "Cloud-agnostic FastMCP server for OhMyWind: sailing planner tools."
+description = "Cloud-agnostic MCP server for OhMyWind: sailing planner tools."
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
-    # MCP Apps support requires:
-    # - 1.19.0+ for `meta=` kwarg on @tool / @resource (PR #1463)
-    # - 1.23.3+ for the `text/html;profile=mcp-app` MIME validator (PR #1755)
-    # - <1.28 to avoid the FastMCP -> MCPServer rename (post-1.27 HEAD)
-    "mcp[cli]>=1.23.3,<1.28",
+    # One minor version of the SDK at a time, because the Space installs with
+    # pip, without a lockfile: whatever this window allows is what the next
+    # deployment runs.
+    # - >=2.4 for the Skills extension (mcp.extensions.skills)
+    # - <2.5 because the SDK marks that extension provisional: "this API may
+    #   change in a 2.x minor release"
+    # Widening it means replaying the wire tests of both packages.
+    "mcp[cli]>=2.4.0,<2.5",
     "openwind-data",
 ]
 

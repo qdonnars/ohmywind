@@ -117,7 +117,7 @@ class TestPlanPassageBounds:
         # Guard against the validation being too strict for real input.
         server = build_server(adapter=StubAdapter())
         out = await server.call_tool("plan_passage", _BASE_PLAN_ARGS)
-        payload = out.structuredContent
+        payload = out.structured_content
         assert "passage" in payload
 
 
