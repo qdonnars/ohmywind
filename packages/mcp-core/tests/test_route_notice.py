@@ -29,9 +29,8 @@ async def _plan(**args) -> dict:
         {"waypoints": ROUTE, "departure": DEPARTURE.isoformat(), "archetype": "cruiser_30ft"}
         | args,
     )
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    return result[1] if isinstance(result, tuple) else result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 async def test_single_and_sweep_carry_the_route_notice() -> None:

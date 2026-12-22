@@ -91,7 +91,7 @@ async def _structured(server, args: dict) -> dict:
     result = await server.call_tool("plan_passage", args)
     # plan_passage builds its own CallToolResult (to carry the widget's
     # _meta); the golden is the structured part, as before.
-    return result.structuredContent
+    return result.structured_content
 
 
 async def test_single_mode(server) -> None:

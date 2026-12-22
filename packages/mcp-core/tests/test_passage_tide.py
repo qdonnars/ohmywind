@@ -56,9 +56,8 @@ async def _plan(server, **args) -> dict:
         "plan_passage",
         {"departure": DEPARTURE.isoformat(), "archetype": "cruiser_30ft", **args},
     )
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    return result[1] if isinstance(result, tuple) else result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 async def test_each_window_has_the_tide_at_both_ends(server) -> None:

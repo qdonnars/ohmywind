@@ -109,9 +109,8 @@ def _rows(table: dict) -> list[dict]:
 
 async def _stream(server, **args) -> dict:
     result = await server.call_tool("get_tidal_stream", {"start": START, "end": END, **args})
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    return result[1] if isinstance(result, tuple) else result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 def _server_with_atlas(atlas_dir: Path) -> tuple[object, StubAdapter]:

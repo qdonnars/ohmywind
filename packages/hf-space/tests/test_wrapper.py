@@ -16,7 +16,6 @@ import contextlib
 import importlib.util
 import logging
 import pathlib
-import types
 
 import pytest
 from starlette.responses import PlainTextResponse
@@ -36,7 +35,7 @@ def _load_app():
 
 
 class _StubMcpApp:
-    """Stands in for FastMCP's streamable-http app: a route and a lifespan."""
+    """Stands in for the MCP SDK's streamable-http app: a route and a lifespan."""
 
     class _Router:
         @staticmethod
@@ -89,7 +88,7 @@ def test_settings_point_at_the_shipped_media(wrapper) -> None:
 
 
 def test_the_space_hostnames_are_allowed_through_the_rebinding_guard(wrapper) -> None:
-    # FastMCP refuses any Host outside localhost by default; on HF that is a
+    # The MCP SDK refuses any Host outside localhost by default; on HF that is a
     # 421 on every request, which is how this was found the first time.
     assert "mcp.ohmywind.fr" in wrapper.ALLOWED_HOSTS
 
@@ -107,10 +106,8 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
     captured: dict = {}
 
     class _StubServer:
-        settings = types.SimpleNamespace(transport_security=None)
-
         @staticmethod
-        def streamable_http_app():
+        def streamable_http_app(**_transport):
             return _StubMcpApp()
 
     def _fake_build_server(*, adapter=None, land_mask=None, repair_pool=None):
@@ -160,9 +157,13 @@ def test_the_transport_library_never_logs_a_waypoint(wrapper, caplog) -> None:
     deployment is where the level is set, so the deployment is where it is
     muted.
     """
-    logging.getLogger("httpx").setLevel(logging.NOTSET)
+    # Same rule for the MCP SDK, which logs the message of a failed tool call
+    # at INFO: a refused coordinate, an upstream URL.
+    for name in ("httpx", "mcp.server.mcpserver.server"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
     wrapper.configure_logging()
-    assert logging.getLogger("httpx").getEffectiveLevel() == logging.WARNING
+    for name in ("httpx", "mcp.server.mcpserver.server"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING, name
 
 
 def test_the_log_level_is_a_space_variable(wrapper, monkeypatch) -> None:

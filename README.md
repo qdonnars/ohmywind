@@ -126,7 +126,7 @@ silently get the structured payload + the `openwind_url` deep-link.
 packages/
 ├── data-adapters/   # pure domain logic (forecast adapters, polars, routing, complexity)
 ├── api/             # REST API as a Starlette app: create_app(settings, mcp_app=None)
-├── mcp-core/        # FastMCP server (cloud-agnostic, no Gradio, no HF deps)
+├── mcp-core/        # MCP server (cloud-agnostic, no Gradio, no HF deps)
 ├── hf-space/        # Docker wrapper for Hugging Face Spaces (~100 lines + Dockerfile)
 └── web/             # React 19 + Vite app deployed to Cloudflare Pages (ohmywind.fr)
 ```

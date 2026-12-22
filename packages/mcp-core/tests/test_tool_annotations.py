@@ -48,7 +48,7 @@ async def test_only_the_feedback_tool_writes(tools) -> None:
     hosts run it unprompted. Failing here forces that to be a conscious choice
     rather than an omission.
     """
-    writing = {t.name for t in tools if t.annotations and t.annotations.readOnlyHint is False}
+    writing = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is False}
     assert writing == WRITING_TOOLS
 
 
@@ -58,7 +58,7 @@ async def test_open_world_marks_the_tools_that_call_out(tools) -> None:
     ``list_boat_archetypes`` and ``read_me`` are constants of this server;
     the other two reach Open-Meteo, whose availability we do not control.
     """
-    by_name = {t.name: t.annotations.openWorldHint for t in tools}
+    by_name = {t.name: t.annotations.open_world_hint for t in tools}
     assert by_name["get_marine_forecast"] is True
     assert by_name["plan_passage"] is True
     assert by_name["list_boat_archetypes"] is False
@@ -79,7 +79,7 @@ async def test_all_four_hints_are_explicit_booleans(tools) -> None:
         f"{tool.name}.{hint}"
         for tool in tools
         for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
-        if not isinstance(getattr(tool.annotations, hint, None), bool)
+        if not isinstance(tool.annotations.model_dump(by_alias=True).get(hint), bool)
     )
     assert gaps == []
 
@@ -94,7 +94,7 @@ async def test_read_only_tools_are_harmless_to_repeat(tools) -> None:
     incoherent = sorted(
         tool.name
         for tool in tools
-        if tool.annotations.readOnlyHint
-        and not (tool.annotations.destructiveHint is False and tool.annotations.idempotentHint)
+        if tool.annotations.read_only_hint
+        and not (tool.annotations.destructive_hint is False and tool.annotations.idempotent_hint)
     )
     assert incoherent == []

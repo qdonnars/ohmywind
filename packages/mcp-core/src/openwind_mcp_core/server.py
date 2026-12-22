@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""FastMCP server factory.
+"""MCP server factory.
 
-`build_server()` returns a `FastMCP` instance with all tools registered. It is
+`build_server()` returns an `MCPServer` instance with all tools registered. It is
 cloud-agnostic: no Gradio, no `huggingface_hub`. The HF Spaces wrapper, the
 local stdio runner, and any future deployment all import this same factory.
 
@@ -50,7 +50,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from importlib.metadata import version as distribution_version
 from typing import Annotated, Any, TypedDict
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from openwind_data.adapters.base import (
     CURRENT_RELEVANCE_THRESHOLD_KN,
@@ -132,13 +132,13 @@ PLAN_UI_RESOURCE_URI = "ui://openwind/plan-passage"
 PLAN_UI_MIME = "text/html;profile=mcp-app"
 
 # The name clients display for this server. Named rather than inlined into the
-# FastMCP() call so a test can assert it: the cosmetic rebrand shipped with this
+# MCPServer() call so a test can assert it: the cosmetic rebrand shipped with this
 # value still on the old brand, because the sweep that renamed everything else
 # matched "OpenWind" and "openwind.fr" and this one is lowercase and bare.
 SERVER_NAME = "ohmywind"
 
 # The version clients and directories display. Left unset, the SDK reports
-# its own (``mcp`` 1.27.2 is what the directories showed). OhMyWind has one
+# none (its own before mcp 2: the directories showed 1.27.2). OhMyWind has one
 # version for the site and this server, bumped in packages/web/package.json
 # only (docs/releases.md); hatchling builds this package under that version,
 # so the package metadata is where it is read, never a second copy.
@@ -2793,10 +2793,10 @@ def _tool_result(
     *,
     tz: tzinfo | None = None,
 ) -> CallToolResult:
-    """The result FastMCP would build from ``structured``, compact, plus a ``_meta``.
+    """The result the SDK would build from ``structured``, compact, plus a ``_meta``.
 
     Every instant goes out in ``tz``, the offset the caller sent (see
-    ``_in_zone``). The text block is the JSON without FastMCP's two-space
+    ``_in_zone``). The text block is the JSON without the SDK's two-space
     indent, a third of the characters the model reads; the ``_meta`` goes to
     the widget.
     """
@@ -2804,7 +2804,7 @@ def _tool_result(
     meta = _in_zone(meta, tz) if meta else meta
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))],
-        structuredContent=structured,
+        structured_content=structured,
         _meta=meta,
     )
 
@@ -2815,8 +2815,8 @@ def build_server(
     land_mask: LandMask | None = None,
     tool_timeout_s: float | None = None,
     repair_pool: RepairPool | None = None,
-) -> FastMCP:
-    """Build a FastMCP server with all OhMyWind tools registered.
+) -> MCPServer:
+    """Build an MCP server with all OhMyWind tools registered.
 
     Args:
         adapter: optional `MarineDataAdapter` used by data-fetching tools.
@@ -2850,32 +2850,18 @@ def build_server(
             the API's, so the web app and the connector repair a route with
             one code path, one set of grids and one worker.
     """
-    # ``stateless_http=True`` disables the in-memory session table that
-    # otherwise tracks an ``mcp-session-id`` per client across requests.
-    # All OhMyWind tools are idempotent point-in-time fetches with no
-    # cross-call state, so stateless is strictly correct AND removes a
-    # whole class of intermittent failures: any restart of the HF Space
-    # process (cold-start after sleep, sync redeploy, OOM) wipes the
-    # session table, and clients still holding an old session-id from a
-    # prior process life get a JSON-RPC ``-32600 "Session not found"``.
-    # With the flag on this can't happen.
+    # The transport is chosen where the server is mounted, not here: over HTTP
+    # it has to be stateless and answer in JSON (see hf-space/app.py).
     #
-    # ``json_response=True`` switches the streamable-http response type
-    # from SSE chunks to a single JSON envelope. We don't emit progress
-    # notifications, so SSE buys nothing here. JSON also plays nicer
-    # with intermediaries (HF's edge proxy, browser fetch, Postman).
-    #
-    # Per the official MCP Python SDK README, this combo is the
-    # recommended config for production deployments.
-    server: FastMCP = FastMCP(
+    # No subscriptions: the tools and resources are fixed for the life of the
+    # process. Left on, the server invites every client of the 2026-07-28
+    # protocol to hold a stream open for a change that never comes.
+    server: MCPServer = MCPServer(
         SERVER_NAME,
         instructions=SERVER_INSTRUCTIONS,
-        stateless_http=True,
-        json_response=True,
+        version=SERVER_VERSION,
+        subscriptions=False,
     )
-    # FastMCP takes no ``version`` below mcp 1.28 (the pin window); the
-    # low-level server it wraps does, and fills serverInfo from it.
-    server._mcp_server.version = SERVER_VERSION
     marc_dir = os.environ.get("MARC_ATLAS_DIR")
     shom_dir = os.environ.get("SHOM_C2D_DIR")
     # Read only when something below is built from them: a deployment that
@@ -3474,8 +3460,8 @@ def build_server(
         failing model and suggests longer-range alternatives.
 
         """
-        # Same guards, same wording as the REST layer. FastMCP turns any
-        # exception raised in a tool into an isError result carrying str(exc),
+        # Same guards, same wording as the REST layer. ``guarded`` turns
+        # any exception raised here into an isError result carrying str(exc),
         # so the LLM reads the identical message a browser client would get.
         pts = parse_waypoints(waypoints)
 
@@ -3715,7 +3701,7 @@ def build_server(
     return server
 
 
-def _inline_schema_refs(server: FastMCP, tool_name: str) -> None:
+def _inline_schema_refs(server: MCPServer, tool_name: str) -> None:
     """Replace each ``$ref`` of a tool's input schema by what it points at.
 
     A typed argument (``PolarGrid``) makes pydantic emit ``$defs`` and a

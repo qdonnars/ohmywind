@@ -17,7 +17,7 @@ on the server.
         └────────────┬─────────────────────────────────┘
                      │ MCP (stdio | SSE)
         ┌────────────▼─────────────────────────────────┐
-        │  openwind-mcp-core   (FastMCP, cloud-agnostic)│
+        │  openwind-mcp-core (MCPServer, cloud-agnostic)│
         │   ┌── list_boat_archetypes                    │
         │   ├── get_marine_forecast                     │
         │   ├── get_tidal_stream (atlases, no request)  │

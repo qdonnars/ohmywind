@@ -2,7 +2,7 @@
 
 Pure Python domain logic for OhMyWind: marine data adapters, polars, routing, complexity scoring.
 
-Cloud-agnostic no dependency on Gradio, FastMCP, or any deployment runtime. Reused by `openwind-mcp-core` and any future deployment wrapper.
+Cloud-agnostic no dependency on Gradio, the MCP SDK, or any deployment runtime. Reused by `openwind-mcp-core` and any future deployment wrapper.
 
 ## Install (dev)
 
