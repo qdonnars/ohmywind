@@ -67,10 +67,6 @@ def _resolve_web_base() -> str:
 
 
 WEB_BASE = _resolve_web_base()
-# Bare host for display, e.g. "dev.ohmywind.fr". The widget names the site it
-# is about to send you to, and naming production while linking to dev would be
-# worse than not naming it at all.
-WEB_HOST = urlsplit(WEB_BASE).netloc
 
 
 # ``plan_passage``'s ``efficiency`` default, the tool signature reads it from

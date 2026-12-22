@@ -22,8 +22,8 @@ Tools exposed (V1):
 
 ``plan_passage`` declares ``_meta.ui.resourceUri`` pointing at
 ``ui://openwind/plan-passage`` — a sandboxed HTML resource that renders the
-plan inline: the figures, a map of the route the model drew, and the per-leg
-table. Hosts that support the MCP Apps spec (Claude,
+plan inline: the routes and departures compared, the figures of the one chosen
+and a map of the route the model drew. Hosts that support the MCP Apps spec (Claude,
 Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman, MCPJam — see the
 `extension client matrix`_) render the widget inline. Hosts that do NOT
 support MCP Apps (Cursor, Le Chat, terminal, …) silently fall back to the
@@ -118,7 +118,6 @@ from .plan_card import PLAN_CARD_HTML
 from .render import (
     DEFAULT_EFFICIENCY,
     WEB_BASE,
-    WEB_HOST,
     build_explore_url,
     build_ohmywind_url,
 )
@@ -329,28 +328,10 @@ OSM_TILE_URL = OSM_TILE_ORIGIN + "/{z}/{x}/{y}.png"
 # the route map.
 PLAN_UI_RESOURCE_DOMAINS = ["https://unpkg.com", OSM_TILE_ORIGIN]
 
-# Where the widget finds the legs of each sweep window: in the tool result's
-# ``_meta``, which MCP Apps hands to the widget and keeps out of the model's
-# context. A sweep row is compact on purpose (see ``window_view``): the legs of
-# every window would put up to 336 times the segment count in front of the
-# model, for a table only the widget draws.
-PLAN_UI_LEGS_META_KEY = "ohmywind.fr/legs"
-# The same, one entry per alternative route, in the order of ``alternatives``.
-PLAN_UI_ALT_LEGS_META_KEY = "ohmywind.fr/alternatives_legs"
-
 # Routes compared in one plan_passage call besides the main one. Two is the
 # question sailors ask ("north or south of the Fromveur", "Ré or Aix"); each
 # route costs its own requests, so the cap also bounds the call.
 MAX_ALTERNATIVES = 2
-_LEG_FIELDS = (
-    "end_time",
-    "tws_kn",
-    "twa_deg",
-    "hs_m",
-    "boat_speed_kn",
-    "current_kn",
-    "current_to_deg",
-)
 
 
 def _archetype_lines(indent: str) -> str:
@@ -1280,41 +1261,6 @@ def _tidal_stream_view(
     return out
 
 
-def _legs_meta(reports: list[Any], windows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The legs of every listed sweep window, for the widget only.
-
-    The geometry travels once: every window sails the same polyline, cut into
-    the same segments. The rows follow ``windows``, after any target-ETA
-    filter, matched on the departure each window reports.
-    """
-    first = reports[0].segments if reports else ()
-    if not first:
-        return None
-    by_departure = {
-        r.departure_time.isoformat(): [
-            [
-                s.end_time.isoformat(),
-                round(s.tws_kn, 1),
-                round(s.twa_deg),
-                None if s.hs_m is None else round(s.hs_m, 2),
-                round(s.boat_speed_kn, 2),
-                None if s.current_speed_kn is None else round(s.current_speed_kn, 2),
-                None if s.current_direction_to_deg is None else round(s.current_direction_to_deg),
-            ]
-            for s in r.segments
-        ]
-        for r in reports
-    }
-    return {
-        PLAN_UI_LEGS_META_KEY: {
-            "geometry": [[first[0].start.lat, first[0].start.lon]]
-            + [[s.end.lat, s.end.lon] for s in first],
-            "fields": list(_LEG_FIELDS),
-            "windows": [by_departure[w["departure"]] for w in windows],
-        }
-    }
-
-
 def _tool_result(
     structured: dict[str, Any],
     meta: dict[str, Any] | None = None,
@@ -1454,21 +1400,18 @@ def build_server(
 
         Receives the tool's ``structuredContent`` over postMessage (per the
         MCP Apps spec — the host pushes results to the iframe via a
-        JSON-RPC dialect on the postMessage channel) and renders, in one
-        skeleton, the choice of departure or route, the summary of the one
-        chosen, its alerts and a map of the route from ``waypoints``. The map
-        is optional: without Leaflet or tiles, the rest still renders.
+        JSON-RPC dialect on the postMessage channel) and renders the choice
+        of route and departure, then the figures of the one chosen, its
+        alerts and a map of the route from ``waypoints``; one route at one
+        departure is a small card, without choices nor map. The map is
+        optional: without Leaflet or tiles, the rest still renders.
         """
         # Substituted at serve time: the widget's fallback CTA has to name the
         # same environment the deep-links point at, or a plan rendered on dev
         # would hand the tester a link to production. The tile URL comes from
         # the constant the CSP is derived from, so the two cannot drift.
-        return (
-            PLAN_CARD_HTML.replace("__WEB_BASE__", WEB_BASE)
-            .replace("__WEB_HOST__", WEB_HOST)
-            .replace("__TILE_URL__", OSM_TILE_URL)
-            .replace("__LEGS_META_KEY__", PLAN_UI_LEGS_META_KEY)
-            .replace("__ALT_LEGS_META_KEY__", PLAN_UI_ALT_LEGS_META_KEY)
+        return PLAN_CARD_HTML.replace("__WEB_BASE__", WEB_BASE).replace(
+            "__TILE_URL__", OSM_TILE_URL
         )
 
     # Every tool below spells out all four hints, including the two the spec
@@ -1899,12 +1842,12 @@ def build_server(
         Code Copilot, Goose, Postman, MCPJam), the response is automatically
         accompanied by an interactive widget served via the
         ``ui://openwind/plan-passage`` resource declared on this tool's
-        ``_meta``. In compare-windows mode it lists the departures; the one
-        the user selects (the earliest at first) drives a map of the route
-        you drew, coloured by its wind, and its per-leg detail. In single
-        mode it shows the figures, the map and the per-leg detail. The user
-        sees your waypoints on that map, one more reason to keep every leg at
-        sea.
+        ``_meta``. When there are departures or routes to compare it lists
+        them; the one the user selects (the earliest, on the main route, at
+        first) drives its figures, its alerts and a map of the route you
+        drew: the user sees your waypoints, one more reason to keep every leg
+        at sea. One route at one departure shows its figures on a small card.
+        The legs are not in the widget: ``openwind_url`` opens them.
 
         On hosts without MCP Apps support (Cursor, Le Chat, terminal), no
         widget renders; the payload and ``openwind_url`` carry the plan.
@@ -2097,7 +2040,7 @@ def build_server(
                     motor_speed_kn=motor_speed_kn,
                 )
 
-            reports, windows, effective_interval, meta_notices = await sweep_route(
+            _, windows, effective_interval, meta_notices = await sweep_route(
                 pts, _route_view(pts, main_added)
             )
             body = sweep_view(
@@ -2109,11 +2052,10 @@ def build_server(
             ) | {"waypoints": _route_view(pts, main_added)}
             route_notes: list[str] = []
             body["windows"] = _model_windows(body["windows"], route_notes, dep.tzinfo)
-            meta = _legs_meta(reports, windows)
             if alts:
-                alt_entries, alt_legs = [], []
+                alt_entries = []
                 for (label, alt_pts), alt_added in zip(alts, alts_added, strict=True):
-                    alt_reports, alt_windows, _, _ = await sweep_route(
+                    _, alt_windows, _, _ = await sweep_route(
                         alt_pts, _route_view(alt_pts, alt_added)
                     )
                     alt_entries.append(
@@ -2123,17 +2065,9 @@ def build_server(
                             "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
                         }
                     )
-                    alt_legs.append(
-                        (_legs_meta(alt_reports, alt_windows) or {}).get(PLAN_UI_LEGS_META_KEY)
-                    )
                 body |= {"route_label": main_label, "alternatives": alt_entries}
-                meta = (meta or {}) | {PLAN_UI_ALT_LEGS_META_KEY: alt_legs}
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
-            return _tool_result(
-                _drop_notices(body | closing),
-                meta,
-                tz=dep.tzinfo,
-            )
+            return _tool_result(_drop_notices(body | closing), tz=dep.tzinfo)
 
         # --- SINGLE MODE ---
         report = await _estimate_passage(
