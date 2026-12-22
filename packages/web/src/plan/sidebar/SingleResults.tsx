@@ -20,7 +20,7 @@ import { RepairStats } from "./RepairStats";
 import { RouteRepairRow } from "./RouteRepairRow";
 import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StalePlaceholder } from "./parts";
 import { DepartureRow } from "./DepartureRow";
-import { DepartureWater } from "./WaterLevel";
+import { DepartureWater, WaterCaution } from "./WaterLevel";
 import { isRouteStale } from "../session/reducer";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
@@ -136,6 +136,9 @@ export function SingleResults({
           />
         </>
       )}
+
+      {/* What the heights of water are worth in a harbour, next to them. */}
+      {!isStale && <WaterCaution ends={ends} />}
 
       {/* The link's engine and efficiency, when this plan runs on them. */}
       <LinkSettingsRow />

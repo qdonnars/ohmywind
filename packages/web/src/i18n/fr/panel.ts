@@ -223,6 +223,7 @@ export const panel = {
   // around the mean level, no height to add to a sounding.
   "panel.water.atDeparture": "au départ :",
   "panel.water.unknown": "hauteur d'eau inconnue",
+  "panel.water.caution": "Hauteurs d'eau calculées\u00a0: elles peuvent être fausses dans un port. Vérifiez l'annuaire des marées.",
   "panel.water.chart.rising": "hauteur d'eau {height}\u00a0m, montante",
   "panel.water.chart.falling": "hauteur d'eau {height}\u00a0m, descendante",
   "panel.water.mean.above.rising": "eau à {height}\u00a0m au-dessus du niveau moyen, montante",

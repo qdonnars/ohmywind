@@ -220,6 +220,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   // around the mean level, no height to add to a sounding.
   "panel.water.atDeparture": "a la salida:",
   "panel.water.unknown": "altura del agua desconocida",
+  "panel.water.caution": "Alturas del agua calculadas: pueden ser erróneas dentro de un puerto. Compruébelas en la tabla de mareas.",
   "panel.water.chart.rising": "altura del agua {height}\u00a0m, creciente",
   "panel.water.chart.falling": "altura del agua {height}\u00a0m, vaciante",
   "panel.water.mean.above.rising": "agua a {height}\u00a0m sobre el nivel medio, creciente",

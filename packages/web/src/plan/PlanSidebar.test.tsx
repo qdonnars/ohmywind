@@ -1114,6 +1114,27 @@ describe("height of water", () => {
   });
   const lines = () => screen.queryAllByTestId("water-level").map((e) => e.textContent?.replace(/\u00a0/g, " "));
 
+  it("says once that a height can be wrong inside a harbour, on a phone and from lg up", () => {
+    const warning = () => screen.queryAllByTestId("water-caution").map((e) => e.textContent);
+    const said = ["Hauteurs d'eau calculées\u00a0: elles peuvent être fausses dans un port. Vérifiez l'annuaire des marées."];
+    for (const setup of [() => {}, asDesktop]) {
+      setup();
+      mount({ passage: withTides(tide(), tide()), complexity: complexity() });
+      expect(warning()).toEqual(said);
+      cleanup();
+      // One end is enough; no figure, no warning.
+      mount({ passage: withTides(null, tide()), complexity: complexity() });
+      expect(warning()).toEqual(said);
+      cleanup();
+      mount({ passage: withTides(null, { unknown: "no_datum" } as PassageTide), complexity: complexity() });
+      expect(warning()).toEqual([]);
+      cleanup();
+      mount({ passage: withTides(tide({ range_m: 0.3 }), null), complexity: complexity() });
+      expect(warning()).toEqual([]);
+      cleanup();
+    }
+  });
+
   it("sits under the departure and under the arrival, on a phone and from lg up", () => {
     const p = withTides(tide({ height_m: 5.9, trend: "falling" }), tide());
     mount({ passage: p, complexity: complexity() });

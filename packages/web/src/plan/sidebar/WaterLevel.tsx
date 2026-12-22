@@ -93,6 +93,42 @@ export function WaterLevel({
 }
 
 /**
+ * What the figures above are worth, said once for the two ends: the atlases
+ * compute the open coast, and the water inside a harbour can be metres away
+ * from it. Shown with a figure only.
+ */
+export function WaterCaution({ ends }: { ends: PassageReport["ends"] }) {
+  const { t } = useT();
+  const shown = [ends?.departure.tide, ends?.arrival.tide].some(
+    (tide) => tide && !("unknown" in tide) && waterLine(tide) !== null,
+  );
+  if (!shown) return null;
+  return (
+    <p
+      data-testid="water-caution"
+      className="flex items-start gap-2 px-4 py-2 text-xs font-medium leading-snug"
+      style={{ color: "var(--ow-warn-ink)", borderBottom: "1px solid var(--ow-line)" }}
+    >
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="shrink-0 mt-px"
+      >
+        <path d="M12 3.5 22 20.5H2zM12 10v5M12 17.8v.2" />
+      </svg>
+      <span>{t("panel.water.caution")}</span>
+    </p>
+  );
+}
+
+/**
  * The water at the departure, on the line that says the departure. A plan
  * anchored on its arrival shows the arrival's date there: the height then
  * says which end it is for.

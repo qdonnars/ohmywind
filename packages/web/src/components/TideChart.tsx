@@ -418,7 +418,7 @@ export function TideChart({
           would be the very confusion it is here to prevent (#388). */}
       {marine.atlas_unreachable && <PanelNote>{t("explore.marineTable.unreachable.tide")}</PanelNote>}
       <PanelNote>
-        {t(useZh ? "explore.tideChart.datum.zh" : "explore.tideChart.datum.msl")}
+        {t(useZh ? "explore.tideChart.datum.zh" : "explore.tideChart.datum.msl")} {t("panel.water.caution")}
       </PanelNote>
     </div>
   );
