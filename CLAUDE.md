@@ -1,90 +1,67 @@
-# OhMyWind — Working Notes
+# OhMyWind : notes de travail
 
-## Mission
+Planificateur de navigation open source (AGPL-3.0-or-later) pour les côtes européennes. Trois portes d'entrée sur un même moteur : l'app web (ohmywind.fr), les apps Android et iOS qui la chargent, et un serveur MCP pour les assistants IA.
 
-Open-source sailing planner for the French coastline (Atlantic + Mediterranean), powered by an MCP server and a public web app.
-The user describes their trip in natural language to an MCP client (e.g. Claude Desktop, or any other).
-The client orchestrates marine data fetches, estimates passage time and complexity via MCP tools,
-and renders a precomputed plan in the standalone web app.
+Ce fichier donne les règles et dit où chercher. Il ne recopie pas ce que le code ou `docs/` disent déjà : quand un chiffre ou une liste compte, lire la source citée.
 
-Primary scope: French Atlantic coast (Manche + Atlantique) and Mediterranean. Both regions are first-class.
+## Où est quoi
 
-The web app is **strictly standalone** — it never proposes "talk to an assistant". Conversational entry happens client-side.
+| Dossier | Rôle |
+|---|---|
+| `packages/data-adapters` | Le moteur, en Python pur : météo, courants, marées, polaires, calcul de passage, réparation de route |
+| `packages/api` | API REST (Starlette) et page d'accueil du serveur. N'importe jamais `mcp` |
+| `packages/mcp-core` | Serveur MCP (FastMCP), indépendant de l'hébergeur |
+| `packages/hf-space` | Emballage Docker pour Hugging Face Spaces, seul endroit où `huggingface_hub` est permis |
+| `packages/web` | React 19, TypeScript, Vite. Cloudflare Pages |
+| `packages/mobile` | Coquille Capacitor Android et iOS, charge le site en direct |
+| `packages/android`, `packages/android-dev` | Ancienne app Android (TWA) |
+| `packages/edge-proxy`, `packages/app-link` | Workers Cloudflare (`mcp.ohmywind.fr`, `go.ohmywind.fr`), déployés à la main par wrangler |
+| `scripts` | Construction des atlas et bancs de mesure, hors ligne |
 
-## Architecture (cible)
+À lire selon le sujet : `docs/architecture.md` (découpage), `docs/methodologie.md` (calculs), `docs/tidal-world/README.md` (sources de courant), `docs/releases.md` (versions, stores), `docs/qa/user-journeys.md` (recette), le `README.md` de chaque paquet.
 
-- `packages/web/` — React 19 + TypeScript + Vite, deployed to **Cloudflare Pages** on **ohmywind.fr** (preview `dev` → **dev.ohmywind.fr**)
-- `packages/data-adapters/` — Python lib, pure domain logic (marine data adapters, polars, routing, complexity)
-- `packages/mcp-core/` — Python lib, FastMCP server definition (cloud-agnostic, redeployable anywhere)
-- `packages/hf-space/` — Wrapper Hugging Face Spaces : app **Starlette + uvicorn** en Docker (aucun Gradio), porte la landing, les endpoints REST, CORS et le rate-limit. Servi aujourd'hui sur `qdonnars-openwind-mcp.hf.space` ; le passage à **mcp.ohmywind.fr** (Worker Cloudflare) est la phase B du plan de rebrand.
+## Branches et déploiement
 
-Plan d'exécution détaillé : `plan/` (local, non-tracké).
+- Partir de `origin/dev`, ouvrir la PR vers `dev`. `dev` déploie dev.ohmywind.fr et le Space de dev.
+- `main` est la production. On n'y arrive que par une PR de promotion `dev` vers `main`, mergée en **merge commit, jamais en squash** : un squash fait diverger les deux branches.
+- Ne merger une PR que sur l'accord du mainteneur pour cette PR.
+- Commits conventionnels (`feat:`, `fix:`, `refacto:`, `docs:`, `chore:`, `test:`), signés DCO. `make hooks` active la signature.
+- Un worktree par chantier : `git worktree add ../open_wind-<sujet> -b <type>/<sujet> origin/dev`. Ne pas en supprimer sans accord. Exception : lecture seule, ou runner de CI.
 
-## Déploiement & règles de push (à respecter)
+## Vérifier avant de proposer
 
-Deux environnements auto-déployés. **Un push détermine où ça ship** :
+- `make check` lance lint, tests et build. La CI ajoute `npm run knip` (dans `packages/web`) et `uv run pyright` (dans `packages/data-adapters` et `packages/api`).
+- Un correctif commence par la reproduction du défaut : un test qui échoue ou une capture.
+- **Tout changement visible se regarde à l'écran**, sur le build de production (`npm run build` puis `npm run preview`) : l'ordre des CSS y diffère du serveur de dev. Regarder un téléphone étroit et un ordinateur, en clair et en sombre.
+- Une surface ancrée en bas de l'écran se vérifie avec une marge système simulée de 48 px (barre Android à trois boutons).
+- Ce qui n'a pas pu être vérifié (vrai téléphone, iOS) se dit dans la PR.
+- Une nouveauté ou un correctif visible s'écrit dans `CHANGELOG.md` et `CHANGELOG.en.md`, selon `docs/releases.md`.
 
-- **`main` = PROD.** Un merge/push sur `main` expédie la prod : build Cloudflare sur `ohmywind.fr` **et** `sync-hf-space.yml` resynchronise le Space prod `qdonnars/openwind-mcp`. Ne jamais pousser directement sur `main` sans intention de shipper ; **toujours passer par une PR**.
-- **`dev` = PREVIEW.** Un push sur `dev` déploie `dev.ohmywind.fr` (preview Cloudflare) et synchronise le Space dev `qdonnars/openwind-mcp-dev`. C'est le bac à sable d'intégration, **isolé de la prod**. Pour tester un changement live avant prod, le faire passer par `dev` d'abord.
-- Le workflow `.github/workflows/sync-hf-space.yml` mappe la branche → Space (`main` → prod, `dev` → dev ; overridable via vars repo `HF_SPACE_ID` / `HF_SPACE_ID_DEV`). Il se déclenche sur push touchant `hf-space/`, `mcp-core/`, `data-adapters/` ou le workflow lui-même.
-- Toujours bosser sur une branche feature → PR vers `main`. `delete_branch_on_merge` est activé (les branches mergées sont supprimées auto côté GitHub).
-- **Web** : l'URL backend est variabilisée via `VITE_API_BASE`, source unique `packages/web/src/api/config.ts`. Ne JAMAIS re-hardcoder l'URL du Space ailleurs. Cloudflare pose `VITE_API_BASE` par environnement (Production → Space prod, Preview → Space dev).
+## Règles du moteur
 
-## Cloud-agnostic principle (non-négociable)
+- Vent en **nœuds**, jamais en km/h. Caps **vrais**. Nommer la convention d'un angle (TWD, TWA, AWA).
+- Modèle `auto` par défaut : AROME d'abord, puis des modèles à plus longue portée (`AUTO_FALLBACK_CHAIN`).
+- Le serveur donne des faits. Pas de `find_best_window` ni de classement chiffré des départs : comparer est le travail du lecteur ou de l'assistant.
+- Pas de table « modèle commercial vers archétype » : l'assistant choisit d'après `list_boat_archetypes()`.
+- Pas de zones d'accélération côtière.
+- L'état de la mer est décidé par le serveur (`routing/sea_state.py`). Le web traduit, il ne reclasse jamais une hauteur de vagues.
+- Les avertissements partent en code et valeurs (`routing/notices.py`), le web compose la phrase dans la langue du lecteur.
+- Courants : servir la valeur la plus proche du réel avec un avertissement, plutôt que rien. La seule erreur dangereuse est le mauvais sens. Les zones documentées comme inconnues le restent.
+- `mcp-core`, `api` et `data-adapters` n'importent ni `gradio`, ni `huggingface_hub`, ni aucun SDK d'hébergeur.
 
-The MCP server core (`mcp-core`) MUST stay deployment-agnostic.
-The `hf-space/` package is a thin wrapper for HF Spaces.
-We could re-deploy on Fly.io, Modal, or self-hosted by writing a different wrapper without touching `mcp-core` or `data-adapters`.
+## Règles de l'interface
 
-→ Concrètement : aucun import de `gradio` ou de `huggingface_hub` dans `mcp-core` ou `data-adapters`. Si tu en vois un, c'est un bug.
+- Cinq langues (`packages/web/src/i18n`), le français fait référence. Un texte ajouté l'est dans les cinq.
+- On **vouvoie**. Pas de tiret cadratin dans les textes destinés aux utilisateurs. Pas de jargon technique (« API », nom de composant).
+- Un réglage n'affiche sa valeur qu'à un endroit. Un texte d'aide ne recopie jamais un défaut en dur.
+- Un contenu à lire est une page avec retour « ← » en haut à gauche, pas une fenêtre modale.
+- L'app couvre l'Europe : pas de fonction qui n'a de sens qu'en France.
+- L'app est autonome : elle ne propose jamais de discuter avec un assistant.
+- L'URL du serveur vient de `src/api/config.ts` (`VITE_API_BASE`), jamais en dur ailleurs.
 
-## Domain knowledge — Sailing
+## Code
 
-- Wind speeds always in **knots**, never km/h
-- Wind directions in TWD/TWA/AWA/AWS conventions, document explicitly when used
-- True heading vs magnetic heading — V1 uses true throughout
-- **AROME** is the default high-resolution model (1.3 km, covers Atlantic French coast + Mediterranean, captures thermal and local winds). When `models` not specified, return AROME first / use AROME for passage estimation.
-- Tides and currents: surfaced from Open-Meteo Marine (SMOC, 8 km global) and reported only when materially relevant per leg (currents ≥ 0.3 kt, tidal range ≥ 0.5 m). High-precision MARC atlases (250 m) for critical Atlantic passes are a later enhancement.
-- Mediterranean specifics:
-  - Tides typically < 40 cm and currents typically < 0.3 kt → most legs will not surface tide/current data, by design
-  - Local wind names: mistral (NW), tramontane (NW), sirocco (SE), marin (SE-S), levante (E), libeccio (SW)
-- Atlantic specifics:
-  - Tidal range can exceed 10 m (Manche), tidal currents > 5 kt in narrow passes (Goulet de Brest, Raz de Sein, Raz Blanchard) — tide and current data are first-class
-  - Open-Meteo SMOC at 8 km is sufficient for open-water planning but **insufficient for narrow passes** — flag this in user-facing copy
-
-## Data sources of record
-
-- **Open-Meteo Forecast API** — wind, multi-model (AROME, ICON, GFS, ECMWF), keyless
-- **Open-Meteo Marine API** — wave height, period, direction, wind wave vs swell, keyless
-- (V2 candidates) Météo-France API for official BMS bulletins
-
-## Conventions
-
-- Python: ruff for lint + format, pytest for tests, uv for env management
-- TypeScript: ESLint flat config (existing)
-- Commits: **conventional commits** (`feat:`, `fix:`, `refacto:`, `docs:`, `chore:`, `test:`)
-- All adapters implement `MarineDataAdapter` Protocol from `adapters/base.py`
-- Async everywhere (httpx, asyncio.gather)
-
-## Failure modes — things to avoid
-
-- ❌ Don't add heavy backend deps to `packages/web/` — must stay GH Pages-deployable
-- ❌ Don't ship API keys in the bundle (Open-Meteo is keyless, keep it that way)
-- ❌ Don't break `main` branch deployment during refactos — work on branches
-- ❌ Don't replace LLM qualitative judgment with numerical scoring (no `find_best_window` in V1)
-- ❌ Don't try to compete with real routing tools (Predict Wind, qtVlm) on optimization
-- ❌ Don't couple `mcp-core` to Gradio or HF Spaces — those belong only in `hf-space/`
-- ❌ Don't make the web app propose to chat with an assistant — it stays standalone
-- ❌ Don't réintroduire les zones d'accélération côtière (retiré V1)
-- ❌ Don't shipper de mapping "Sun Odyssey 32 → cruiser_30ft" en dur côté serveur — le LLM décide à partir des descriptions de `list_boat_archetypes()`
-
-## Workflow
-
-- Local `plan/` files (gitignored) are the source of truth for scope and decisions
-- Tests must pass before commit
-- **Isolation par worktree** : au début de toute session qui va modifier du code, créer un worktree dédié pour éviter qu'une autre session Claude qui tournerait en parallèle sur une autre branche te marche dessus (cf. incident où un commit a atterri sur la mauvaise branche parce que `git checkout` avait été fait par l'autre session).
-  - Naming : `../open_wind-<topic>` (kebab-case, court, descriptif).
-  - Création : `git worktree add ../open_wind-<topic> <branche-existante>` ou `git worktree add ../open_wind-<topic> -b feat/<topic>` pour une nouvelle branche.
-  - `cd` dans le worktree, `npm ci` côté web si besoin (node_modules n'est pas partagé entre worktrees), travailler.
-  - À la fin de la session (après push), **proposer explicitement** à l'utilisateur : « Worktree `../open_wind-<topic>` peut être supprimé via `git worktree remove ../open_wind-<topic>`, je le fais ? » Ne JAMAIS supprimer sans confirmation.
-  - Exceptions où le worktree n'est pas requis : tâches purement read-only (exploration, Q&A, lecture de doc) ou fix ultra-rapide single-file quand on est déjà sur la bonne branche (à vérifier via `git branch --show-current` avant le premier edit).
+- Python : uv, ruff, pytest, async partout. Chaque paquet a son projet et son lockfile.
+- TypeScript : ESLint en budget (`npm run lint:budget`), pas de dépendance serveur dans `packages/web`.
+- En-tête SPDX sur tout nouveau fichier source, comme ses voisins.
+- Aucune clé dans le bundle. Open-Meteo s'utilise sans clé, et son quota est compté par adresse IP : éviter les bancs massifs avant un test en direct.

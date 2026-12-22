@@ -1,0 +1,24 @@
+# Réglages de zizmor, lancé par la CI (étape « Workflows »).
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Les actions de GitHub suivent leur version majeure. Toute autre action
+        # est figée sur un commit, que Dependabot fait avancer.
+        "actions/*": ref-pin
+        "*": hash-pin
+  dangerous-triggers:
+    ignore:
+      # Les deux workflows à commentaires filtrent l'auteur, et leur agent n'a
+      # aucun droit d'écriture. dco-check n'exécute rien de la PR.
+      - claude-fix.yml
+      - claude-triage.yml
+      - dco-check.yml
+  self-repository:
+    disable: true
+  adhoc-packages:
+    ignore:
+      # playwright-core, version exacte, sans script d'installation, dans des
+      # jobs sans droits.
+      - claude-fix.yml
+      - agent-sandbox.yml

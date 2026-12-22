@@ -19,6 +19,9 @@ on:
 # any direct commit there will be overwritten on the next sync.
 # main -> prod Space, dev -> dev Space (resolved per-branch below). The HF_TOKEN
 # secret must have write access to BOTH Spaces (a single qdonnars user token does).
+permissions:
+  contents: read
+
 jobs:
   # Gate. The Space is a production surface and mirroring a broken commit to
   # it used to be entirely possible: nothing ran the suites before this push.
@@ -43,6 +46,8 @@ jobs:
     steps:
       - name: Checkout source repo
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Resolve target Space
         run: |

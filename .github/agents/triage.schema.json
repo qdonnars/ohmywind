@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["labels", "comment", "needs_details", "hints"],
+  "properties": {
+    "labels": { "type": "array", "items": { "type": "string" } },
+    "comment": { "type": "string" },
+    "needs_details": { "type": "boolean" },
+    "hints": { "type": "string" }
+  }
+}
