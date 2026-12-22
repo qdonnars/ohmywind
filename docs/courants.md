@@ -1,0 +1,77 @@
+# Courants et marées : qui répond, et avec quoi
+
+Page de référence pour qui touche aux courants. Les seuils ne sont pas recopiés : chaque règle nomme la constante ou la fonction qui la porte. Sauf mention contraire, les fichiers sont dans `packages/data-adapters/src/openwind_data/currents/`.
+
+## Table de décision
+
+Les règles se lisent dans l'ordre, la première qui s'applique décide.
+
+| # | Condition au point demandé | Réponse | Où dans le code |
+|---|---|---|---|
+| 0 | Le point est à terre | Rien. Appliqué par l'API web seulement, avant la cascade | `land_mask.py`, `api/routes/marine.py` |
+| 1 | Zone documentée comme inconnue (Rance, Seine maritime) | Courant retiré, et la hauteur si la zone le demande | `unknown_zones.py`, `unknown_zones.geojson` |
+| 2 | Un point SHOM C2D est assez proche | SHOM | `ShomC2dRegistry._MAX_NEAREST_KM` |
+| 3 | Un ou plusieurs atlas harmoniques contiennent le point | Le rang le plus élevé, puis la maille la plus fine, parmi ceux que la règle 4 n'écarte pas | `MarcAtlasRegistry.covers` |
+| 4 | L'atlas est retiré, découpé ou confiné ici, n'a pas de cellule assez proche, ou est un atlas de large à marée trop faible | Atlas suivant | `serving_policy.py` (`WITHHELD_ATLASES`, `EXCLUDED_BOXES`, `WEAK_TIDE_KT`), `validity_bbox` des métadonnées |
+| 5 | L'atlas retenu est côtier et n'a que de l'eau morte autour du point | Courant retiré, pas de repli | `DEAD_CURRENT_M2_MS`, `DEAD_HEIGHT_M2_M`, `MarcAtlasRegistry.cell_at` |
+| 6 | Aucun atlas ne répond | Modèle global SMOC, par Open-Meteo | `CompositeMarineAdapter` dans `router.py` |
+
+Sans aucun atlas MARC chargé, il n'y a pas de cascade : tout vient d'Open-Meteo (`compose_marine_adapter`).
+
+Le calcul de passage ajoute deux règles, par tronçon (`routing/passage/engine.py`) :
+
+- à moins de `DEFAULT_UNRESOLVED_RADIUS_KM` d'une passe que la source ne voit pas, le courant du tronçon est retiré et un avis nomme la passe (`unknown_pass_along` dans `tidal_gaps.py`) ;
+- sans source fine près d'une zone de fort courant, la valeur est gardée et un avis la dit probablement trop faible (`tidal_gap_at`).
+
+La confiance (`narrow_pass.py`) est transmise par le serveur avec chaque tronçon. Le site ne l'affiche pas.
+
+### Rangs
+
+| Rang | Sens | Atlas servis |
+|---|---|---|
+| 3 | Estuaire ou passe | BSH Elbe (90 m) |
+| 2 | Côtier | MARC 250 m : FINIS, MANW, MANE, SUDBZH, AQUI |
+| 1 | Plateau | MARC MANGA (700 m) et ATLNE (2 km), BSH baie allemande (926 m) |
+| 0 | Bassin | Copernicus NWS (1,5 km), IBI (3 km), MED (4,2 km) |
+
+Le rang est écrit dans le `metadata.json` de l'atlas, pas déduit de la maille. La liste servie en ce moment se lit sur `/api/v1/marine/marc/coverage`.
+
+### Hauteur d'eau
+
+La hauteur ne suit pas toujours la source du courant. SHOM, BSH et Copernicus n'en ont pas. L'API web renvoie la hauteur de l'atlas retenu au point s'il en a une, sinon le site garde celle d'Open-Meteo. Dans la cascade Python (`router.py`), un point servi par SHOM garde la hauteur d'Open-Meteo.
+
+## Ce que contient chaque source
+
+| Source | Nature | Marée | Circulation générale | Vent | Vagues | Profondeur | Hauteur |
+|---|---|---|---|---|---|---|---|
+| SHOM C2D | Sorties de modèles de 1988 à 2002, ajustées sur quelques mesures, rééchantillonnées. **Pas des mesures** | oui | non | non | non | moyenne sur la colonne d'eau | non |
+| MARC PREVIMER | Constantes harmoniques du modèle MARS 2D, rejeu 2008-2009 | oui | non | non | non | moyenne sur la colonne d'eau | oui |
+| BSH | Notre analyse harmonique de prévisions opérationnelles, sur quelques jours | oui | non | non | non | 0 à 5 m | non |
+| Copernicus NWS, IBI, MED | Notre analyse harmonique d'un an de prévisions horaires | oui | non | non | non | surface | non |
+| SMOC (global) | Modèle global, lu en direct par Open-Meteo | oui (FES2014) | oui | oui | oui (dérive de Stokes) | surface | niveau de la mer |
+
+À savoir :
+
+- **Le courant moyen des atlas n'est pas servi.** MARC publie un `Z0` de courant, nos analyses un `z0_u_ms` : le prédicteur les ignore (`harmonic.py`, `docs/harmonic_atlas_format.md`). Un atlas donne la marée seule.
+- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison de `WEAK_TIDE_KT` et du découpage de Gibraltar.
+- **SHOM à 500 m ne veut pas dire SHOM fin.** Environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus. Le seuil borne la distance au point, pas la finesse du modèle.
+
+Le banc derrière l'ordre SHOM puis MARC : [`bench/currents_resolution_2026-09-12_1347.md`](bench/currents_resolution_2026-09-12_1347.md). Les autres sources étudiées : [`tidal-world/README.md`](tidal-world/README.md). Le format des atlas : [`harmonic_atlas_format.md`](harmonic_atlas_format.md).
+
+## Coefficient de marée
+
+Il est calculé à Brest par `ShomC2dRegistry.tide_coefficient` (`shom_c2d_registry.py`), à partir du marnage prédit. C'est une approximation du coefficient officiel. SHOM C2D s'en sert pour interpoler entre mortes-eaux (45) et vives-eaux (95).
+
+## Licences et mentions
+
+Les mentions exactes, avec leurs liens, sont dans le tableau « Sources et licences » de la [méthodologie du site](../packages/web/src/content/methodologie.md). Une source ajoutée à la cascade s'ajoute aux deux tableaux.
+
+| Source | Licence | Obligation | Redistribuer nos données dérivées |
+|---|---|---|---|
+| SHOM C2D, édition 2005 | [Licence Ouverte 2.0](https://www.data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-atlantique-produit-numerique-1) | Citer la source, « Ne pas utiliser pour la navigation » | Oui |
+| BSH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), `ftp://ftp.bsh.de/Stroemungsvorhersagen/LICENSE.txt` | Mention, lien vers la licence, signaler les modifications | Oui |
+| Copernicus NWS, IBI, MED, global | [Licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | « Generated using E.U. Copernicus Marine Service Information » et DOI de chaque produit | Oui |
+| Open-Meteo | [CC BY 4.0](https://open-meteo.com/en/licence) | Lien à côté des données. L'accès gratuit est réservé à un usage non commercial | Sans objet, lu en direct |
+| MARC PREVIMER | Conditions d'accès PREVIMER (2015) | Citer [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) | **À confirmer**, voir ci-dessous |
+
+**MARC : un accord reste à obtenir.** Les conditions PREVIMER (2015) interdisent de redistribuer les fichiers d'origine. Elles ne disent rien de la diffusion d'un dérivé, comme nos tuiles ou les valeurs servies par l'API. Tant que l'Ifremer n'a pas donné son accord, les tuiles restent dans le jeu de données privé et rien ne permet d'écrire que le dérivé est autorisé.

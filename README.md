@@ -250,16 +250,28 @@ and [`docs/bench/currents_resolution_2026-09-12_1347.md`](docs/bench/currents_re
 
 ## Credits
 
-Tidal currents on the French Atlantic coast: SHOM Atlas C2D and MARC PREVIMER
-(Ifremer). The prebuilt atlases live in a **private** HF dataset, and stay
-private: the raw MARC NetCDF is used under a no-redistribution commitment, so
-the Space pulls them with a read token rather than shipping them here. Building
-without that token is supported and falls back to the global current model.
+Tidal currents (tide only, all modified by OhMyWind):
 
-Wind & sea: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Hosting:
+- SHOM Atlas C2D, 2005 edition, [Licence Ouverte 2.0](https://www.data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-atlantique-produit-numerique-1). Not to be used for navigation.
+- MARC PREVIMER (Ifremer, SHOM): [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/).
+- Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Generated using E.U. Copernicus Marine Service Information: [NWS](https://doi.org/10.48670/moi-00054), [IBI](https://doi.org/10.48670/moi-00027), [MED](https://doi.org/10.48670/mds-00359).
+
+The prebuilt atlases live in a **private** HF dataset, and stay private: the
+PREVIMER terms forbid redistributing the original MARC files and say nothing
+of derived ones, so the Space pulls them with a read token rather than
+shipping them here. Building without that token is supported and falls back to
+the global current model.
+
+Wind & sea: [Weather data by Open-Meteo.com](https://open-meteo.com/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Its global
+currents, sea level and waves are generated using E.U. Copernicus Marine
+Service Information ([currents and sea level](https://doi.org/10.48670/moi-00016),
+[waves](https://doi.org/10.48670/moi-00017)). Hosting:
 [Hugging Face Spaces](https://huggingface.co/spaces). Map tiles on
-[ohmywind.fr](https://ohmywind.fr): [CARTO](https://carto.com/) /
-[OpenStreetMap](https://www.openstreetmap.org/copyright).
+[ohmywind.fr](https://ohmywind.fr): [OpenFreeMap](https://openfreemap.org/),
+© [OpenMapTiles](https://openmaptiles.org/), data ©
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 Shoreline of the route repair: © OpenStreetMap contributors,
 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), rasterised into the
 grids under `packages/data-adapters/src/openwind_data/routing/auto_route/grids/`
@@ -284,7 +296,7 @@ Forks are welcome. Publish them under your own name and your own icons. The
 full policy, and what counts as a technical figure rather than brand identity,
 is in [TRADEMARK.md](TRADEMARK.md).
 
-Data is licensed separately by each provider: Open-Meteo forecasts under
-CC BY 4.0, SHOM Atlas C2D under Licence Ouverte Etalab 2.0, MARC PREVIMER under
-a no-redistribution commitment on the raw NetCDF. The per-source table lives in
-[docs/methodologie.md](docs/methodologie.md).
+Data is licensed separately by each provider, see [Credits](#credits). Which
+source answers where, what each one contains and what its licence asks for:
+[docs/courants.md](docs/courants.md) (in French). The table shown to users is on
+[ohmywind.fr/methodologie](https://ohmywind.fr/methodologie).
