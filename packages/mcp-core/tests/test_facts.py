@@ -452,6 +452,17 @@ def test_an_evening_departure_is_told_by_the_sunset() -> None:
     assert fact.text == "Départ de nuit, soleil couché à 17:13"
 
 
+def test_an_early_arrival_is_told_by_the_sunrise() -> None:
+    d = _departure(
+        2,
+        arrives_at_night=True,
+        sunset=DAY.replace(hour=17, minute=6),
+        lands_before_sunrise=DAY.replace(hour=9, minute=8),
+    )
+    [night] = [f.text for f in _card([d])[0].by_departure[d.key]]
+    assert night == "Arrivée de nuit à 05:00, soleil levé à 09:08"
+
+
 def test_what_is_true_everywhere_is_said_once() -> None:
     facts, _ = _card([_departure(h, level=5, gust_max_kn=38.0) for h in (6, 10, 14)])
     assert not any(facts.by_departure.values())

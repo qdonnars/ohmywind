@@ -97,6 +97,8 @@ class Departure:
     nights_at_sea: tuple[tuple[datetime, datetime], ...] = ()
     # Sunset at the departure, for one that leaves in the evening.
     left_after_sunset: datetime | None = None
+    # Sunrise at the arrival, for one that lands before it.
+    lands_before_sunrise: datetime | None = None
     extra: tuple[Fact, ...] = ()
 
 
@@ -317,10 +319,11 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
     elif d.nights_at_sea:
         night.append(f"{len(d.nights_at_sea)} nuits entières en mer")
     if d.arrives_at_night:
-        night.append(
-            f"arrivée de nuit à {clock(d.arrival)}"
-            + (f", soleil couché à {clock(d.sunset)}" if d.sunset else "")
-        )
+        if d.lands_before_sunrise:
+            light = f", soleil levé à {clock(d.lands_before_sunrise)}"
+        else:
+            light = f", soleil couché à {clock(d.sunset)}" if d.sunset else ""
+        night.append(f"arrivée de nuit à {clock(d.arrival)}" + light)
     if night:
         text = " ; ".join(night)
         # Someone who sails at night has nothing to weigh here.

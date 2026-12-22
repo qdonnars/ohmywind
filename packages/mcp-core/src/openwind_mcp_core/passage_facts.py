@@ -203,6 +203,7 @@ def _departure(
         left_after_sunset=sun_out.sunset
         if sun_out and sun_out.sunset and leaves > sun_out.sunset
         else None,
+        lands_before_sunrise=sun_in.sunrise if sun_in and lands < sun_in.sunrise else None,
     )
 
 
