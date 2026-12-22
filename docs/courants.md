@@ -38,7 +38,15 @@ Le rang est écrit dans le `metadata.json` de l'atlas, pas déduit de la maille.
 
 ### Hauteur d'eau
 
-La hauteur ne suit pas toujours la source du courant : SHOM, BSH et Copernicus n'en ont pas. Sous un point SHOM, elle vient de l'atlas MARC. Elle est lue dans la cellule saine la plus proche, car une cellule qui découvre coupe la marée ; sans cellule saine, elle est rendue inconnue avec sa raison. Le zéro des cartes est recalé sur les niveaux publiés par le Shom (`port_levels.py`). Sans atlas MARC, le site garde la hauteur d'Open-Meteo, autour du niveau moyen.
+La hauteur ne suit pas toujours la source du courant : SHOM, BSH et Copernicus n'en ont pas. Sous un point SHOM, elle vient de l'atlas MARC. Sans atlas MARC, le site garde celle d'Open-Meteo, autour du niveau moyen de la mer.
+
+- **Cellule lue.** Une cellule qui découvre a une marée coupée. La hauteur (jamais le courant) est lue dans la cellule entière la plus proche : signes et seuils dans `serving_policy.py` (`HEIGHT_*`). S'il n'y en a aucune à moins de 5 km, ou si le marnage publié du port la contredit de plus de 20 %, elle est inconnue, avec la raison (`tide_curve.py`).
+- **Zéro.** MARC ne publie pas de zéro : le constructeur prend le minimum prédit sur 19 ans par cellule (`z0_hydro_m`), trop haut de 19 cm en médiane. Il est recalé sur les « Références altimétriques maritimes » du Shom (`port_levels.csv`, 182 ports, construit par `scripts/build_port_levels.py`), interpolées entre les ports à moins de 30 km. Chaque port prédit par les autres seuls : 8 cm en médiane, 24 cm au 90e centile.
+- **Encore sous-estimé**, de 13 à 19 % en amplitude : bassin d'Arcachon, Gironde, Fromentine, Vannes.
+
+### Coefficient de marée
+
+Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m (`ShomC2dRegistry._coefficients`). Contre 68 valeurs publiées, l'écart moyen est de 2,3 points.
 
 ## Ce que contient chaque source
 
@@ -72,6 +80,7 @@ Les mentions exactes, avec leurs liens, sont dans le tableau « Sources et licen
 | BSH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), `ftp://ftp.bsh.de/Stroemungsvorhersagen/LICENSE.txt` | Mention, lien vers la licence, signaler les modifications | Oui |
 | Copernicus NWS, IBI, MED, global | [Licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | « Generated using E.U. Copernicus Marine Service Information » et DOI de chaque produit | Oui |
 | Open-Meteo | [CC BY 4.0](https://open-meteo.com/en/licence) | Lien à côté des données. L'accès gratuit est réservé à un usage non commercial | Sans objet, lu en direct |
+| Références altimétriques maritimes (zéro des ports) | Licence Ouverte 2.0 | Citer Shom, 2025, [doi.org/10.17183/MAREE_COURANTS_RAM](https://doi.org/10.17183/MAREE_COURANTS_RAM) | Oui |
 | MARC PREVIMER | Conditions d'accès PREVIMER (formulaire de 2014) | Citer [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) | Fichiers d'origine : non, voir ci-dessous |
 
 **MARC.** Le formulaire PREVIMER interdit de redistribuer les fichiers d'origine sans accord écrit, et ne parle pas des produits dérivés. Les tuiles que nous en tirons restent dans un jeu de données privé : elles ne se copient ni dans ce dépôt, ni ailleurs.
