@@ -91,9 +91,11 @@ Conséquence concrète : un tronçon de 8 milles reste entier (1 segment, vent p
 
 ### 3. Vent au milieu de chaque sous-segment
 
-Pour chaque sous-segment, on estime d'abord un horaire de passage avec une vitesse heuristique de 6 nœuds. On récupère ensuite le vent **au milieu géographique** (point médian sur le grand cercle) et **au milieu temporel** de la fenêtre. Puis on calcule la vitesse réelle via le polaire interpolé.
+Pour chaque sous-segment, on lit le vent, la mer et le courant **au milieu géographique** (point médian sur le grand cercle) et **à l'heure où le bateau y passe**. Puis on calcule la vitesse réelle via le polaire interpolé.
 
-C'est une approximation non itérative (un seul passage, pas d'itération jusqu'à convergence). Le biais est borné car la fenêtre vent qu'on rate est décalée de quelques heures au pire, ce qui reste dans la longueur de corrélation temporelle de la prévision.
+Cette heure dépend de la durée du sous-segment, qui dépend elle-même du vent et du courant du moment. OhMyWind avance donc sous-segment par sous-segment : il calcule la durée avec le vent d'une heure supposée, en déduit l'heure de passage, et recommence si le vent de cette heure-là n'est pas le même. Le sous-segment suivant part de l'heure ainsi obtenue, si bien que l'écart ne s'accumule pas le long de la route. Pour une arrivée choisie, le même calcul remonte de l'arrivée vers le départ.
+
+Le vent et les vagues sont ceux de l'heure la plus proche dans la prévision. Le courant, lui, peut s'inverser en une heure dans un raz : il est suivi heure par heure tout au long du sous-segment (voir l'[étape 6](#6-vitesse-au-sol-sog-courant-et-durée)). Si le trajet dure plus longtemps que la prévision du modèle de vent, ses dernières heures sont conservées pour la fin de la route.
 
 ### 4. Polaire, angle au vent et tactique au près
 
@@ -168,13 +170,13 @@ $$
 
 La direction du courant $\theta_{\text{courant}}$ est en convention océanographique ("vers où il porte"), donc un courant aligné avec le cap s'ajoute, un courant opposé se retranche. La SOG est plafonnée à un minimum de $0{,}5$ nœud pour éviter une durée infinie en cas de courant très contraire.
 
-La durée du sous-segment vaut alors simplement :
+Le courant change pendant que le bateau avance. OhMyWind parcourt donc le sous-segment par pas d'une heure, chacun avec le courant du moment, interpolé entre deux heures de prévision, jusqu'à ce que la distance soit couverte. Un courant contraire qui s'inverse en route ralentit le bateau, puis l'aide. La durée du sous-segment est la somme de ces pas, tels que :
 
 $$
-\text{durée} = \frac{\text{distance}_{\text{segment}}}{\text{SOG}}
+\sum \text{SOG}(t) \cdot \Delta t = \text{distance}
 $$
 
-et la durée totale du passage est la somme des durées des sous-segments.
+La vitesse sur le fond affichée est la moyenne sur le sous-segment, le courant affiché est celui du milieu du passage. La durée totale du passage est la somme des durées des sous-segments.
 
 ## Comment on note la complexité
 

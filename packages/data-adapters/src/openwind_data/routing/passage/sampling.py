@@ -11,7 +11,8 @@ of the walk does not appear here beyond the sign of one accumulation.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from itertools import pairwise
 
@@ -37,6 +38,7 @@ from openwind_data.routing.passage.constants import (
     MAX_SEG_LENGTH_NM,
     MIN_BOAT_SPEED_KN,
     MIN_SEG_LENGTH_NM,
+    PREWARM_MIN_SPEED_KN,
     WIND_FETCH_WINDOW,
 )
 from openwind_data.routing.passage.models import NoModelCoveredError
@@ -96,17 +98,80 @@ def _closest_sea_hs(points: tuple[SeaPoint, ...], target: datetime) -> float | N
     return min(valid, key=lambda p: abs((p.time - target).total_seconds())).wave_height_m
 
 
-def _closest_sea_point(points: tuple[SeaPoint, ...], target: datetime) -> SeaPoint | None:
-    """Return the SeaPoint closest in time to ``target``, or None if empty.
+def _around(
+    points: tuple[SeaPoint, ...], target: datetime
+) -> tuple[SeaPoint | None, SeaPoint | None]:
+    """The hours on each side of ``target``, the first at or before it.
 
-    Unlike ``_closest_sea_hs``, no per-field filtering: caller reads whichever
-    fields are populated (Hs, currents, tide). Open-Meteo Marine returns all
-    fields together at valid grid points, so the field-by-field None case is a
-    grid-coverage edge (inland, very high lat).
+    One of the two is missing outside the hours in hand, both without data.
     """
-    if not points:
-        return None
-    return min(points, key=lambda p: abs((p.time - target).total_seconds()))
+    before = None
+    for p in points:  # in time order
+        if p.time > target:
+            return before, p
+        before = p
+    return before, None
+
+
+def _closest_sea_point(points: tuple[SeaPoint, ...], target: datetime) -> SeaPoint | None:
+    """The hour closest to ``target``, or ``None`` if empty.
+
+    No per-field filtering: caller reads whichever fields are populated (Hs,
+    currents, tide). Open-Meteo Marine returns all fields together at valid
+    grid points, so the field-by-field None case is a grid-coverage edge
+    (inland, very high lat).
+    """
+    before, after = _around(points, target)
+    if before is None or after is None:
+        return before or after
+    return before if target - before.time <= after.time - target else after
+
+
+def _current_at(
+    points: tuple[SeaPoint, ...], target: datetime
+) -> tuple[float | None, float | None, str | None]:
+    """The current at ``target``, read between the hours: speed, direction to, source.
+
+    A wave height changes slowly enough for the closest hour. A tidal stream
+    does not, a race turns from one hour to the next, so it is interpolated,
+    as a vector. Where the two hours do not come from the same source, or one
+    has no current, the closest one is given as it is.
+    """
+    before, after = _around(points, target)
+    if (
+        before is None
+        or after is None
+        or before.current_source != after.current_source
+        or before.current_speed_kn is None
+        or before.current_direction_to_deg is None
+        or after.current_speed_kn is None
+        or after.current_direction_to_deg is None
+        or before.time == target
+        or (before.current_speed_kn, before.current_direction_to_deg)
+        == (after.current_speed_kn, after.current_direction_to_deg)
+    ):
+        closest = _closest_sea_point(points, target)
+        if closest is None:
+            return None, None, None
+        return closest.current_speed_kn, closest.current_direction_to_deg, closest.current_source
+    w = (target - before.time) / (after.time - before.time)
+    v0, v1 = (1 - w) * before.current_speed_kn, w * after.current_speed_kn
+    a0 = math.radians(before.current_direction_to_deg)
+    a1 = math.radians(after.current_direction_to_deg)
+    east = v0 * math.sin(a0) + v1 * math.sin(a1)
+    north = v0 * math.cos(a0) + v1 * math.cos(a1)
+    return (
+        math.hypot(east, north),
+        math.degrees(math.atan2(east, north)) % 360.0,
+        before.current_source,
+    )
+
+
+def _covers(
+    points: tuple[WindPoint, ...] | tuple[SeaPoint, ...], first: datetime, last: datetime
+) -> bool:
+    """True when ``points`` (in time order) hold hours on both sides of the span."""
+    return bool(points) and points[0].time <= first and last <= points[-1].time
 
 
 def _segment_has_wind(bundle: ForecastBundle | None, model: str, target: datetime) -> bool:
@@ -191,7 +256,8 @@ class RouteSampling:
     segment, the mid-time its weather was sampled at, its mid-point, the
     bundle that came back, and the model that bundle's wind actually came
     from (the primary for most segments, a fallback for the ones the primary
-    could not cover).
+    could not cover). ``adapter`` is the one the bundles came through, for the
+    segments the boat turns out to cross at another hour (`_weather_between`).
     """
 
     segments: list[Segment]
@@ -203,6 +269,46 @@ class RouteSampling:
     # Route length in nm when `_resolve_segment_length` stretched the spacing,
     # `None` when the requested spacing was kept. Feeds the sampling warning.
     capped_route_nm: float | None
+    layout_speed_kn: float
+    adapter: MarineDataAdapter
+
+
+async def _weather_between(
+    sampling: RouteSampling, i: int, first: datetime, last: datetime, held: ForecastBundle
+) -> ForecastBundle:
+    """The weather of segment ``i`` from ``first`` to ``last``: ``held`` if it spans them.
+
+    Reading again is not requesting again. The Open-Meteo adapter holds at
+    least seven days per point from the first request and the browser cache the
+    whole corridor, so this is a slice of what is in memory, plus the atlases,
+    which are local (and memoised during a sweep).
+
+    What cannot be read over the span stays as it was: past the end of a
+    model's run the last hours in hand are kept, rather than one more request
+    per point for the next model of the chain.
+    """
+    model = sampling.models[i]
+    wind = held.wind_by_model.get(model)
+    if (
+        wind is not None
+        and _covers(wind.points, first, last)
+        and (not held.sea.points or _covers(held.sea.points, first, last))
+    ):
+        return held
+    # An hour each side, so that the span falls between hours of the forecast.
+    start, end = first - timedelta(hours=1), last + timedelta(hours=1)
+    point = sampling.mid_points[i]
+    try:
+        fresh = await sampling.adapter.fetch(point.lat, point.lon, start, end, models=[model])
+    except ForecastHorizonError:
+        return held
+    return replace(
+        fresh,
+        wind_by_model=(
+            fresh.wind_by_model if _segment_has_wind(fresh, model, first) else held.wind_by_model
+        ),
+        sea=fresh.sea if fresh.sea.points else held.sea,
+    )
 
 
 def _layout_mid_times(
@@ -210,10 +316,12 @@ def _layout_mid_times(
 ) -> list[datetime]:
     """Lay out one weather-sampling mid-time per segment from a fixed anchor.
 
+    A first guess, for the one parallel fetch: the walk then reads each
+    segment over the hours the boat really takes to cross it (`_weather_between`).
+
     Forward the anchor is the departure and the walk accumulates into the
     future; backward it is the target arrival and the walk accumulates into
-    the past. Both use the same boat-aware cruising estimate, so the same
-    temporal-correlation argument covers them (see the module docstring).
+    the past. Both use the same boat-aware cruising estimate.
     """
     out: list[datetime] = []
     cumulative = timedelta(0)
@@ -289,10 +397,19 @@ async def _sample_route(
     # the gather; for the others this is a pure speedup, one HTTP call for
     # all points instead of one per point.
     if isinstance(fetch_adapter, PrewarmingAdapter):
+        # From the anchor, not from the laid-out times: the walk may cross a
+        # segment earlier than laid out, and an arrival solved backward leaves
+        # that much earlier on a slow boat. The same request, a few hours more.
+        first, last = min(mid_times), max(mid_times)
+        if backward:
+            route_nm = sum(s.distance_nm for s in segments)
+            first = min(first, anchor_utc - timedelta(hours=route_nm / PREWARM_MIN_SPEED_KN))
+        else:
+            first = min(first, anchor_utc)
         await fetch_adapter.prewarm_batch(
             [(pt.lat, pt.lon) for pt in mid_points],
-            min(mid_times) - WIND_FETCH_WINDOW / 2,
-            max(mid_times) + WIND_FETCH_WINDOW / 2,
+            first - WIND_FETCH_WINDOW / 2,
+            last + WIND_FETCH_WINDOW / 2,
             [model],
         )
     bundles = await asyncio.gather(
@@ -357,4 +474,6 @@ async def _sample_route(
         models=seg_models,
         effective_length_nm=effective_length_nm,
         capped_route_nm=capped_route_nm,
+        layout_speed_kn=layout_speed_kn,
+        adapter=fetch_adapter,
     )

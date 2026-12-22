@@ -93,9 +93,11 @@ In practice: an 8-mile leg stays whole (1 segment, wind taken in the middle). A 
 
 ### 3. Wind at the middle of each sub-segment
 
-For each sub-segment, we first estimate a time of passage using a heuristic speed of 6 knots. We then fetch the wind at the **geographic middle** (the midpoint on the great circle) and at the **middle in time** of the window. The actual speed is then computed from the interpolated polar.
+For each sub-segment, we read the wind, the sea and the current at the **geographic middle** (the midpoint on the great circle) and at **the time the boat is there**. The actual speed is then computed from the interpolated polar.
 
-This is a non-iterative approximation (a single pass, no iteration to convergence). The bias is bounded, because the wind window we miss is offset by a few hours at worst, which stays within the temporal correlation length of the forecast.
+That time depends on the duration of the sub-segment, which itself depends on the wind and the current of the moment. So OhMyWind moves forward one sub-segment at a time: it computes the duration in the wind of an assumed hour, works out the time of passage, and starts again if the wind at that time is not the same. The next sub-segment starts from the time obtained this way, so the error does not build up along the route. For a chosen arrival, the same calculation runs back from the arrival to the departure.
+
+The wind and the waves are those of the closest hour of the forecast. The current can reverse within an hour in a tidal race, so it is followed hour by hour all along the sub-segment (see [step 6](#6-speed-over-the-ground-sog-current-and-duration)). If the passage lasts longer than the wind model's forecast, its last hours are kept for the end of the route.
 
 ### 4. Polar, wind angle and upwind tactics
 
@@ -170,13 +172,13 @@ $$
 
 The current direction $\theta_{\text{current}}$ is in the oceanographic convention ("where it sets towards"), so a current aligned with the heading adds to the speed and an opposing one subtracts from it. SOG is floored at a minimum of $0.5$ knot, to avoid an infinite duration when the current is strongly foul.
 
-The duration of the sub-segment is then simply:
+The current changes while the boat is moving. So OhMyWind sails the sub-segment in steps of one hour, each with the current of the moment, interpolated between two hours of the forecast, until the distance is covered. A foul current that turns on the way first slows the boat, then helps it. The duration of the sub-segment is the sum of those steps, such that:
 
 $$
-\text{duration} = \frac{\text{distance}_{\text{segment}}}{\text{SOG}}
+\sum \text{SOG}(t) \cdot \Delta t = \text{distance}
 $$
 
-and the total duration of the passage is the sum of the durations of the sub-segments.
+The speed over the ground shown is the mean over the sub-segment, the current shown is that of the middle of the passage. The total duration of the passage is the sum of the durations of the sub-segments.
 
 ## How complexity is rated
 

@@ -319,8 +319,10 @@ class TestSampleCap:
         )
         assert len(report.segments) <= 11  # may overshoot by 1 due to per-leg ceil
         assert any("trajet long" in w for w in report.warnings)
-        # Each fetch maps to one sampled point — confirms API budget cap holds.
-        assert len(adapter.calls) == len(report.segments)
+        # One sampled point per segment: confirms the API budget cap holds. A
+        # point may be read again at the hour the boat gets there, from the
+        # adapter's cache (test_passage_crossing_time.py counts the requests).
+        assert len({(lat, lon) for lat, lon, _, _ in adapter.calls}) == len(report.segments)
 
     async def test_very_long_route_clamped_at_max_seg(self) -> None:
         # Synthetic ~600 nm leg → target=60 nm > MAX_SEG (30 nm). Effective L=30,
@@ -1161,8 +1163,8 @@ class TestEstimatePassageForArrival:
         assert plan.report.segments[-1].end_time == target
         assert plan.report.segments[0].start_time == plan.report.departure_time
 
-    async def test_one_fetch_per_segment(self) -> None:
-        # Backward solver issues one fetch per segment, no iteration multiplier.
+    async def test_one_sampled_point_per_segment(self) -> None:
+        # Backward solver samples one point per segment, like the forward one.
         adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
         target = datetime(2026, 5, 1, 14, 0, tzinfo=UTC)
         plan = await estimate_passage_for_arrival(
@@ -1172,7 +1174,7 @@ class TestEstimatePassageForArrival:
             adapter=adapter,
             segment_length_nm=10.0,
         )
-        assert len(adapter.calls) == len(plan.report.segments)
+        assert len({(lat, lon) for lat, lon, _, _ in adapter.calls}) == len(plan.report.segments)
 
     async def test_naive_target_rejected(self) -> None:
         adapter = StubAdapter()
@@ -1843,11 +1845,10 @@ class TestBoatAwareLayout:
             adapter=adapter,
             segment_length_nm=10.0,
         )
-        # 10 kn TWS sails slightly under the 12 kn reference layout; the
-        # residual drift must stay well inside the forecast's temporal
-        # correlation length.
+        # 10 kn TWS sails under the 12 kn reference layout, and each segment
+        # is still read at the hour it is crossed.
         assert report.max_sampling_drift_h is not None
-        assert report.max_sampling_drift_h < 2.0
+        assert report.max_sampling_drift_h < 0.1
 
     async def test_explicit_heuristic_still_wins(self) -> None:
         # Pinning heuristic_speed_kn keeps the historical layout even for a

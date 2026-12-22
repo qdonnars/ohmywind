@@ -12,9 +12,15 @@ the drift between them as M1.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from openwind_data.adapters.base import ForecastBundle, ForecastHorizonError, MarineDataAdapter
+from openwind_data.adapters.base import (
+    ForecastBundle,
+    ForecastHorizonError,
+    MarineDataAdapter,
+    WindPoint,
+)
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
 from openwind_data.currents.tidal_gaps import tidal_gap_at, unknown_pass_along
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE, unknown_zone_along
@@ -22,7 +28,9 @@ from openwind_data.routing.archetypes import BoatPolar, get_polar, lookup_polar
 from openwind_data.routing.geometry import Point, Segment, normalize_twa
 from openwind_data.routing.notices import Notice, notice
 from openwind_data.routing.passage.constants import (
+    CURRENT_STEP,
     LIGHT_WIND_THRESHOLD_KN,
+    MAX_WIND_READINGS,
     MIN_BOAT_SPEED_KN,
 )
 from openwind_data.routing.passage.models import PassageReport, SegmentReport
@@ -36,43 +44,31 @@ from openwind_data.routing.passage.sampling import (
     RouteSampling,
     _closest_sea_point,
     _closest_wind_point,
+    _current_at,
     _sample_route,
+    _weather_between,
 )
 from openwind_data.routing.sea_state import sea_flag, sea_level
 
 
-def _segment_report(
-    seg: Segment,
-    *,
-    mid_time: datetime,
-    mid_point: Point,
-    bundle: ForecastBundle,
-    model: str,
-    polar: BoatPolar,
-    efficiency: float,
-    use_wave_correction: bool,
-    anchor: datetime,
-    backward: bool,
-) -> SegmentReport:
-    """Compute one segment: wind, sail geometry, sea, current, duration.
+@dataclass(frozen=True, slots=True)
+class _Sailing:
+    """What the wind alone decides on a segment: the angles and the polar."""
 
-    Pure. ``anchor`` is the end of the segment when walking backward and its
-    start when walking forward, which is the only way the direction of the
-    walk reaches this function: everything else, from the tacking correction
-    to the motor rule, is the same physics either way.
+    twa: float
+    opt_twa: float
+    polar_speed: float
+    effective_polar: float
 
-    Raises:
-        ForecastHorizonError: when ``bundle`` carries no wind for ``model``.
-            The primary returned null and either no chain was supplied or the
-            chain was exhausted; re-raising here preserves the semantics the
-            ``model="auto"`` loop relies on to advance to the next candidate.
-    """
-    wind_series = bundle.wind_by_model.get(model)
-    if wind_series is None or not wind_series.points:
-        raise ForecastHorizonError(model, mid_time)
-    wp = _closest_wind_point(wind_series.points, mid_time)
+
+def _sailing(seg: Segment, polar: BoatPolar, wp: WindPoint) -> _Sailing:
     twa = normalize_twa(twd=wp.direction_deg, course=seg.bearing_deg)
     polar_speed = lookup_polar(polar, wp.speed_kn, twa)
+    if twa >= 90.0:
+        # The best upwind angle is at most 90: off the wind it changes neither
+        # the speed nor the angle the sea is met at, and searching for it is
+        # the costliest thing a sweep does.
+        return _Sailing(twa, twa, polar_speed, polar_speed)
     opt_twa, opt_polar_speed = best_vmg_upwind(polar, wp.speed_kn)
     if twa < opt_twa:
         # Sailor tacks at optimal VMG angle; effective speed toward destination:
@@ -81,79 +77,252 @@ def _segment_report(
         effective_polar = opt_polar_speed * math.cos(math.radians(opt_twa - twa))
     else:
         effective_polar = polar_speed
+    return _Sailing(twa, opt_twa, polar_speed, effective_polar)
 
-    # Always surface Hs and currents from the bundle so callers see sea state
-    # and ground-track corrections, even if wave correction is off.
-    sea_pt = _closest_sea_point(bundle.sea.points, mid_time)
-    hs_m = sea_pt.wave_height_m if sea_pt else None
-    tp_s = sea_pt.wave_period_s if sea_pt else None
-    cur_kn = sea_pt.current_speed_kn if sea_pt else None
-    cur_to = sea_pt.current_direction_to_deg if sea_pt else None
-    cur_src = sea_pt.current_source if sea_pt else None
-    cur_conf = confidence_for_leg(seg.start.lat, seg.start.lon, seg.end.lat, seg.end.lon, cur_src)
-    if cur_src == UNKNOWN_CURRENT_SOURCE:
-        # Withheld by the cascade (dead water in a coastal atlas, a zone).
-        cur_kn, cur_to, cur_conf = None, None, None
-    elif _unknown_current_zone(seg.start, seg.end, cur_src) is not None:
-        # Withheld, not zeroed by mistake: the leg runs at boat speed, the
-        # report says "unknown", and the notice names the place.
-        cur_kn, cur_to, cur_src, cur_conf = None, None, UNKNOWN_CURRENT_SOURCE, None
 
-    # The sea is met at the angle the boat sails, not the angle of the
-    # route: tacking up a course 10° off the wind, the boat sails its
-    # optimal VMG angle, about 45°, and takes the sea there. Reading the
-    # route's angle put a dead-upwind leg in the full head sea.
-    derate = 1.0
-    if use_wave_correction and hs_m is not None:
-        derate = wave_derate(hs_m, max(twa, opt_twa))
-    sail_speed = max(effective_polar * efficiency * derate, MIN_BOAT_SPEED_KN)
-    # Motor kicks in when the user configured a threshold AND the polar
-    # estimate falls below it. The check happens on the post-efficiency /
-    # post-derate sail speed, the value the user actually sees in the UI, so
-    # it is the one the threshold should refer to.
-    boat_speed, motor_used = _apply_motor(polar, sail_speed)
-    sog = _apply_current(boat_speed, seg.bearing_deg, cur_kn, cur_to)
-    ground_speed = sog if sog is not None else boat_speed
-    seg_duration = timedelta(hours=seg.distance_nm / ground_speed)
+@dataclass(frozen=True, slots=True)
+class _Crossing:
+    """One segment sailed from its known end, in the wind of ``wind.time``."""
 
-    start_time = anchor - seg_duration if backward else anchor
-    end_time = anchor if backward else anchor + seg_duration
-    return SegmentReport(
-        start=seg.start,
-        end=seg.end,
-        distance_nm=seg.distance_nm,
-        bearing_deg=seg.bearing_deg,
-        start_time=start_time,
-        end_time=end_time,
-        tws_kn=wp.speed_kn,
-        twd_deg=wp.direction_deg,
-        twa_deg=twa,
-        polar_speed_kn=polar_speed,
-        boat_speed_kn=boat_speed,
-        duration_h=seg_duration.total_seconds() / 3600.0,
-        hs_m=hs_m,
-        # Under engine the sea did not slow the boat (the motoring speed is
-        # taken as is): the report says so rather than the sail's derate.
-        wave_derate_factor=1.0 if motor_used else derate,
-        current_speed_kn=cur_kn,
-        current_direction_to_deg=cur_to,
-        sog_kn=sog,
-        current_source=cur_src,
-        current_confidence=cur_conf,
-        gust_kn=wp.gust_kn,
-        wave_period_s=tp_s,
-        model_used=model,
-        motor_used=motor_used,
-        sea_level=sea_level(hs_m),
-        sea_flag=sea_flag(
+    wind: WindPoint
+    sailing: _Sailing
+    derate: float
+    boat_speed: float
+    motor_used: bool
+    # Mean speed over ground, ``None`` when no current is known here.
+    sog: float | None
+    duration: timedelta
+
+
+class _SegmentWalker:
+    """One segment of the walk: sails it from its known end, then reports it.
+
+    Pure but for ``bundle``, which `_sail_segment` replaces when the boat
+    crosses the segment outside the hours it holds. What does not depend on
+    the instant (whether the current is known here at all) or only on the hour
+    of wind (the search for the best upwind angle, the costly part) is worked
+    out once.
+    """
+
+    def __init__(
+        self,
+        seg: Segment,
+        *,
+        bundle: ForecastBundle,
+        model: str,
+        polar: BoatPolar,
+        efficiency: float,
+        use_wave_correction: bool,
+    ) -> None:
+        self.seg = seg
+        self.bundle = bundle
+        self._model = model
+        self._polar = polar
+        self._efficiency = efficiency
+        self._use_wave_correction = use_wave_correction
+        self._sailings: dict[datetime, _Sailing] = {}
+        self._currents: dict[str | None, tuple[bool, str | None, str | None]] = {}
+
+    def _current_standing(self, source: str | None) -> tuple[bool, str | None, str | None]:
+        """Return ``(known, source, confidence)`` for a current from ``source`` here."""
+        if source not in self._currents:
+            start, end = self.seg.start, self.seg.end
+            # Withheld by the cascade (dead water in a coastal atlas, a zone),
+            # or here. Withheld, not zeroed by mistake: the leg runs at boat
+            # speed, the report says "unknown", and the notice names the place.
+            if (
+                source == UNKNOWN_CURRENT_SOURCE
+                or _unknown_current_zone(start, end, source) is not None
+            ):
+                self._currents[source] = (False, UNKNOWN_CURRENT_SOURCE, None)
+            else:
+                confidence = confidence_for_leg(start.lat, start.lon, end.lat, end.lon, source)
+                self._currents[source] = (True, source, confidence)
+        return self._currents[source]
+
+    def current_at(self, when: datetime) -> tuple[float | None, float | None]:
+        """The current the boat meets, ``(speed, direction_to)``, or ``None`` twice."""
+        speed, to, source = _current_at(self.bundle.sea.points, when)
+        return (speed, to) if self._current_standing(source)[0] else (None, None)
+
+    def wind_at(self, when: datetime) -> WindPoint:
+        """The wind of the hour closest to ``when``.
+
+        Raises:
+            ForecastHorizonError: when the bundle carries no wind for the
+                model. The primary returned null and either no chain was
+                supplied or the chain was exhausted; re-raising here preserves
+                the semantics the ``model="auto"`` loop relies on to advance
+                to the next candidate.
+        """
+        wind_series = self.bundle.wind_by_model.get(self._model)
+        if wind_series is None or not wind_series.points:
+            raise ForecastHorizonError(self._model, when)
+        return _closest_wind_point(wind_series.points, when)
+
+    def cross(self, anchor: datetime, halfway: datetime, *, backward: bool) -> _Crossing:
+        """Sail the segment from ``anchor``, in the wind and sea of ``halfway``."""
+        wp = self.wind_at(halfway)
+        sailing = self._sailings.get(wp.time)
+        if sailing is None:
+            sailing = self._sailings[wp.time] = _sailing(self.seg, self._polar, wp)
+        sea = _closest_sea_point(self.bundle.sea.points, halfway)
+
+        # The sea is met at the angle the boat sails, not the angle of the
+        # route: tacking up a course 10° off the wind, the boat sails its
+        # optimal VMG angle, about 45°, and takes the sea there. Reading the
+        # route's angle put a dead-upwind leg in the full head sea.
+        derate = 1.0
+        if self._use_wave_correction and sea is not None and sea.wave_height_m is not None:
+            derate = wave_derate(sea.wave_height_m, max(sailing.twa, sailing.opt_twa))
+        sail_speed = max(sailing.effective_polar * self._efficiency * derate, MIN_BOAT_SPEED_KN)
+        # Motor kicks in when the user configured a threshold AND the polar
+        # estimate falls below it. The check happens on the post-efficiency /
+        # post-derate sail speed, the value the user actually sees in the UI,
+        # so it is the one the threshold should refer to.
+        boat_speed, motor_used = _apply_motor(self._polar, sail_speed)
+        hours, sog = self._follow_the_current(anchor, boat_speed, backward=backward)
+        return _Crossing(
+            wind=wp,
+            sailing=sailing,
+            derate=derate,
+            boat_speed=boat_speed,
+            motor_used=motor_used,
+            sog=sog,
+            duration=timedelta(hours=hours),
+        )
+
+    def _follow_the_current(
+        self, anchor: datetime, boat_speed: float, *, backward: bool
+    ) -> tuple[float, float | None]:
+        """Follow the current from ``anchor`` until the segment is behind.
+
+        Return the hours it takes and the mean speed over ground, ``None``
+        when no current is known on the way.
+        Each step sails in the current of its middle, so a stream that turns
+        while the boat is in it slows it first and helps it after, and one that
+        stops it lets it go when it eases.
+        """
+        left = self.seg.distance_nm
+        step_h = CURRENT_STEP.total_seconds() / 3600.0
+        hours, current_met = 0.0, False
+        while True:
+            middle = timedelta(hours=hours + min(step_h, left / boat_speed) / 2)
+            at = anchor - middle if backward else anchor + middle
+            sog = _apply_current(boat_speed, self.seg.bearing_deg, *self.current_at(at))
+            speed = sog if sog is not None else boat_speed
+            current_met = current_met or sog is not None
+            if left <= speed * step_h:
+                total = hours + left / speed
+                mean = speed if hours == 0.0 else self.seg.distance_nm / total
+                return total, mean if current_met else None
+            left -= speed * step_h
+            hours += step_h
+
+    def report(self, crossing: _Crossing, start_time: datetime) -> SegmentReport:
+        """The segment as reported, once its crossing is settled.
+
+        The current reported is that of the middle of the crossing, like the
+        wind and the sea. ``sog_kn`` is the mean over the whole of it.
+        """
+        seg, wp, sailing = self.seg, crossing.wind, crossing.sailing
+        halfway = start_time + crossing.duration / 2
+        sea = _closest_sea_point(self.bundle.sea.points, halfway)
+        # Always surface Hs and currents so callers see sea state and
+        # ground-track corrections, even if wave correction is off.
+        hs_m = sea.wave_height_m if sea else None
+        tp_s = sea.wave_period_s if sea else None
+        cur_kn, cur_to = self.current_at(halfway)
+        _, cur_src, cur_conf = self._current_standing(sea.current_source if sea else None)
+        return SegmentReport(
+            start=seg.start,
+            end=seg.end,
+            distance_nm=seg.distance_nm,
+            bearing_deg=seg.bearing_deg,
+            start_time=start_time,
+            end_time=start_time + crossing.duration,
+            tws_kn=wp.speed_kn,
             twd_deg=wp.direction_deg,
-            twa_deg=twa,
+            twa_deg=sailing.twa,
+            polar_speed_kn=sailing.polar_speed,
+            boat_speed_kn=crossing.boat_speed,
+            duration_h=crossing.duration.total_seconds() / 3600.0,
             hs_m=hs_m,
-            wave_period_s=tp_s,
+            # Under engine the sea did not slow the boat (the motoring speed is
+            # taken as is): the report says so rather than the sail's derate.
+            wave_derate_factor=1.0 if crossing.motor_used else crossing.derate,
             current_speed_kn=cur_kn,
             current_direction_to_deg=cur_to,
-        ),
-    )
+            sog_kn=crossing.sog,
+            current_source=cur_src,
+            current_confidence=cur_conf,
+            gust_kn=wp.gust_kn,
+            wave_period_s=tp_s,
+            model_used=self._model,
+            motor_used=crossing.motor_used,
+            sea_level=sea_level(hs_m),
+            sea_flag=sea_flag(
+                twd_deg=wp.direction_deg,
+                twa_deg=sailing.twa,
+                hs_m=hs_m,
+                wave_period_s=tp_s,
+                current_speed_kn=cur_kn,
+                current_direction_to_deg=cur_to,
+            ),
+        )
+
+
+async def _sail_segment(
+    walker: _SegmentWalker,
+    sampling: RouteSampling,
+    i: int,
+    anchor: datetime,
+    *,
+    speed_guess_kn: float,
+    backward: bool,
+) -> _Crossing:
+    """Sail segment ``i`` in the conditions of the hours the boat is there.
+
+    ``anchor``, the end already known, is exact: the previous segment is
+    settled. From there the current is followed hour by hour, and the wind is
+    that of the hour the boat is halfway. That hour depends on the duration,
+    which depends on the wind: sail in the wind of a guessed halfway time, and
+    again if the crossing leads to another hour. Most segments are sailed once
+    or twice, from data in hand.
+
+    Nothing accumulates from one segment to the next, which laying the hours
+    out once at a cruising speed did: 3.8 h at the Raz de Sein, a few segments
+    into a slow passage.
+    """
+
+    def after(duration: timedelta) -> datetime:
+        return anchor - duration if backward else anchor + duration
+
+    async def weather_until(end: datetime) -> ForecastBundle:
+        first, last = (end, anchor) if backward else (anchor, end)
+        return await _weather_between(sampling, i, first, last, walker.bundle)
+
+    duration = timedelta(hours=walker.seg.distance_nm / speed_guess_kn)
+    walker.bundle = await weather_until(after(duration))
+    for _ in range(MAX_WIND_READINGS):
+        crossing = walker.cross(anchor, after(duration / 2), backward=backward)
+        duration = crossing.duration
+        bundle = await weather_until(after(duration))
+        spanned = bundle is walker.bundle
+        walker.bundle = bundle
+        if spanned and walker.wind_at(after(duration / 2)) is crossing.wind:
+            break
+    return crossing
+
+
+def _reading_gap(crossing: _Crossing, start_time: datetime) -> timedelta:
+    """How far the wind a segment was sailed in is from the hour it is crossed.
+
+    Zero when it is the closest hour of the forecast. Past the end of a
+    model's run, the age of the last wind in hand.
+    """
+    gap = abs(crossing.wind.time - (start_time + crossing.duration / 2))
+    return gap if gap > timedelta(minutes=30) else timedelta(0)
 
 
 def _unknown_current_zone(start: Point, end: Point, source: str | None) -> str | None:
@@ -315,13 +484,14 @@ async def _estimate_with_model(
 
     ``anchor_time`` is the departure when ``backward`` is false and the target
     arrival when it is true. Sampling, per-segment physics and warnings are
-    the same code either way (see `_sample_route`, `_segment_report`,
+    the same code either way (see `_sample_route`, `_sail_segment`,
     `_collect_warnings`); what differs is which end of the passage is known,
     and therefore which way the walk chains segment times together. Forward,
     each segment starts where the previous one ended, from the departure.
     Backward, each segment ends where the next one started, from the arrival,
-    so ``report.arrival_time == target_arrival`` exactly by construction and
-    no fixed-point iteration is needed.
+    so ``report.arrival_time == target_arrival`` exactly by construction. Each
+    segment settles its own hour before the next one starts, so its conditions
+    are those of the moment it is crossed.
     """
     polar = polar_override if polar_override is not None else get_polar(boat_archetype)
     anchor_utc = anchor_time.astimezone(UTC)
@@ -347,20 +517,25 @@ async def _estimate_with_model(
         order.reverse()
     walked: list[SegmentReport] = []
     anchor = anchor_utc
+    speed_guess_kn = sampling.layout_speed_kn
+    max_gap = timedelta(0)
     for i in order:
-        seg_report = _segment_report(
+        walker = _SegmentWalker(
             sampling.segments[i],
-            mid_time=sampling.mid_times[i],
-            mid_point=sampling.mid_points[i],
             bundle=sampling.bundles[i],
             model=sampling.models[i],
             polar=polar,
             efficiency=efficiency,
             use_wave_correction=use_wave_correction,
-            anchor=anchor,
-            backward=backward,
         )
+        crossing = await _sail_segment(
+            walker, sampling, i, anchor, speed_guess_kn=speed_guess_kn, backward=backward
+        )
+        start_time = anchor - crossing.duration if backward else anchor
+        seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
+        max_gap = max(max_gap, _reading_gap(crossing, start_time))
+        speed_guess_kn = crossing.sog if crossing.sog is not None else crossing.boat_speed
         anchor = seg_report.start_time if backward else seg_report.end_time
     reports = list(reversed(walked)) if backward else walked
 
@@ -369,13 +544,6 @@ async def _estimate_with_model(
     # in 30 kn made the boat slow enough to be told the wind was light.
     min_boat_speed = min(
         (r.boat_speed_kn / r.wave_derate_factor for r in reports), default=float("inf")
-    )
-    max_drift_h = max(
-        (
-            abs(((r.start_time + (r.end_time - r.start_time) / 2) - mid).total_seconds()) / 3600.0
-            for r, mid in zip(reports, sampling.mid_times, strict=True)
-        ),
-        default=0.0,
     )
     warnings, resolved_model = _collect_warnings(
         sampling,
@@ -397,6 +565,6 @@ async def _estimate_with_model(
         model=resolved_model,
         segments=tuple(reports),
         warnings=tuple(w.message for w in warnings),
-        max_sampling_drift_h=round(max_drift_h, 2),
+        max_sampling_drift_h=round(max_gap.total_seconds() / 3600.0, 2),
         notices=tuple(warnings),
     )

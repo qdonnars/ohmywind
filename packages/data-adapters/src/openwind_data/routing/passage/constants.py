@@ -26,6 +26,18 @@ LAYOUT_REF_TWA_DEG = 110.0
 WIND_FETCH_WINDOW = timedelta(hours=3)
 
 
+# The current is followed along each segment in steps of this length: the pace
+# of the forecast itself. One reading per segment is not enough, a slow boat
+# takes a whole tidal stream to sail ten miles against the wind.
+CURRENT_STEP = timedelta(hours=1)
+
+
+# How many times a segment may be sailed again because the wind it was sailed
+# in is not that of the hour it leads to. Two hours of wind can each point at
+# the other; past this count the last one stands.
+MAX_WIND_READINGS = 4
+
+
 MIN_BOAT_SPEED_KN = 0.5  # floor to avoid division blow-up in extreme stalls
 
 

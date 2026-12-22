@@ -29,6 +29,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
 - Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).
+- Le vent, la mer et le courant de chaque étape sont ceux de l'heure où vous y passez. Sur une route lente, le courant d'un raz pouvait être lu plusieurs heures trop tôt, parfois dans le mauvais sens, et la durée s'en trouvait faussée. Le courant est désormais suivi heure par heure : s'il s'inverse en route, la durée en tient compte.
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
