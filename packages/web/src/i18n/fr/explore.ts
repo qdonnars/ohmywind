@@ -22,6 +22,7 @@ export const explore = {
   "explore.infoPanel.project.title": "Le projet",
   "explore.infoPanel.project.body":
     "OhMyWind rend accessible une météo marine de qualité aux voileux. Les modèles AROME, ICON, GFS, ECMWF et les données de vagues, courants et marées sont publics et gratuits. Cette app les rassemble dans une vue lisible, sans compte ni installation.",
+  "explore.infoPanel.project.link": "Découvrir l'association Libramer",
   "explore.infoPanel.privacy.title": "Vos données",
   "explore.infoPanel.privacy.body":
     "Aucun tracking, aucun compte, aucun fichier vous concernant. Vos spots et vos réglages restent sur votre appareil ; les requêtes météo et les calculs de trajet partent vers les services listés dans la politique de confidentialité.",

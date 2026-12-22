@@ -38,6 +38,7 @@ const loadMethodologieCourants = () =>
 const loadConfidentialite = () =>
   import("./routes/ConfidentialitePage").then((m) => ({ default: m.ConfidentialitePage }));
 const loadConditions = () => import("./routes/ConditionsPage").then((m) => ({ default: m.ConditionsPage }));
+const loadLibramer = () => import("./routes/LibramerPage").then((m) => ({ default: m.LibramerPage }));
 // Le journal des versions tire lui aussi react-markdown et les deux
 // CHANGELOG : meme traitement que les pages de documentation, a la demande.
 const loadWhatsNew = () => import("./routes/WhatsNewPage").then((m) => ({ default: m.WhatsNewPage }));
@@ -131,6 +132,8 @@ export function Routes() {
       return <LazyPageBoundary key={key} load={loadConfidentialite} fallback={<AppPageFallback />} />;
     case "conditions":
       return <LazyPageBoundary key={key} load={loadConditions} fallback={<AppPageFallback />} />;
+    case "libramer":
+      return <LazyPageBoundary key={key} load={loadLibramer} fallback={<AppPageFallback />} />;
     case "about":
       return <LazyPageBoundary key={key} load={loadAbout} fallback={<AppPageFallback />} />;
     case "whats-new":

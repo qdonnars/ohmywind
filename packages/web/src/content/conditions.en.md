@@ -7,7 +7,7 @@ reference in the event of any discrepancy.*
 
 ## Publisher
 
-OhMyWind is published by Libramer, a French non-profit association (loi 1901, RNA
+OhMyWind is published by [Libramer](/libramer), a French non-profit association (loi 1901, RNA
 W751285736), registered at 51 rue Fondary, 75015 Paris, France. Contact:
 [contact@ohmywind.fr](mailto:contact@ohmywind.fr).
 

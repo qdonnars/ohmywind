@@ -11,6 +11,13 @@
  *     the site. A small script on it still sends an iPad dressed as a Mac to
  *     the App Store (a touch screen on a "Macintosh").
  *
+ * With the iOS app installed, the scan does not even reach this Worker: the
+ * app claims go.ohmywind.fr as a universal link (applinks:go.ohmywind.fr in
+ * packages/mobile/ios/App/App/App.entitlements, checked by iOS against
+ * /.well-known/apple-app-site-association served below) and opens. The link
+ * reaches the site as appUrlOpen, and the site, seeing another origin, leaves
+ * the app where it was.
+ *
  * 302 and not 301, and `Cache-Control: no-store`: no browser keeps the answer,
  * so the links can change. The page works without JavaScript: the buttons are
  * plain links.
@@ -26,6 +33,17 @@ export const STORE_URLS = {
 };
 
 export const SITE_URL = "https://ohmywind.fr/";
+
+/**
+ * The prod iOS app only (team Z2M67M742P), and only the root, the QR code's
+ * address. The dev app claims the domain too (one entitlements file for both)
+ * but is not listed here, so iOS does not give it the link.
+ */
+export const APPLE_APP_SITE_ASSOCIATION = {
+  applinks: {
+    details: [{ appIDs: ["Z2M67M742P.fr.ohmywind.app"], components: [{ "/": "/" }] }],
+  },
+};
 
 /** Where a visitor with this User-Agent goes: a store, or null for the page. */
 export function storeFor(userAgent) {
@@ -115,6 +133,11 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/robots.txt") {
       return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    if (url.pathname === "/.well-known/apple-app-site-association") {
+      return new Response(JSON.stringify(APPLE_APP_SITE_ASSOCIATION), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+      });
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });

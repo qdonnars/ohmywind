@@ -7,7 +7,7 @@
 
 ## Editor
 
-OhMyWind es editado por la asociación Libramer (asociación sin ánimo de lucro de derecho
+OhMyWind es editado por la asociación [Libramer](/libramer) (asociación sin ánimo de lucro de derecho
 francés, «loi 1901», RNA W751285736), con sede en 51 rue Fondary, 75015 París, Francia.
 Contacto:
 [contact@ohmywind.fr](mailto:contact@ohmywind.fr).

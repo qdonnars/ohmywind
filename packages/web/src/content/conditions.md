@@ -4,7 +4,7 @@
 
 ## Éditeur
 
-OhMyWind est édité par l'association Libramer (association loi 1901, RNA W751285736),
+OhMyWind est édité par l'association [Libramer](/libramer) (association loi 1901, RNA W751285736),
 dont le siège social est situé 51 rue Fondary, 75015 Paris. Contact : [contact@ohmywind.fr](mailto:contact@ohmywind.fr).
 
 ## Le service

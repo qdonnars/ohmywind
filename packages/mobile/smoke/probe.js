@@ -54,7 +54,10 @@
   // after two frames and not at once: WebKit on iOS answers `scrollY` with
   // the position just asked for, even one the page cannot reach (a document
   // exactly as tall as the screen reported 874 there, 2026-11-24), and only
-  // the settled value says where the page ended up.
+  // the settled value says where the page ended up. On /plan it does not
+  // even settle (2026-11-30 to 2026-12-02, with the WebView's own scrolling
+  // disabled too, the page in place on the screenshot): the echo of the
+  // request stays. `target` is kept to tell it apart, see documentScrolls.
   function settledScroll() {
     return new Promise(function (resolve) {
       var scroller = document.scrollingElement || document.documentElement;
@@ -65,9 +68,10 @@
         done = true;
         var y = window.scrollY;
         window.scrollTo(0, startY);
-        resolve({ y: y });
+        resolve({ y: y, target: target });
       }
-      window.scrollTo(0, scroller.scrollHeight);
+      var target = scroller.scrollHeight;
+      window.scrollTo(0, target);
       window.requestAnimationFrame(function () {
         window.requestAnimationFrame(function () {
           window.setTimeout(finish, 120);
@@ -131,7 +135,13 @@
       // document without overflowing the column (QA of 2026-11-24).
       documentOverflow: scroller.scrollHeight - window.innerHeight,
       documentScrollSettled: settled ? settled.y : null,
-      documentScrolls: scroller.scrollHeight - window.innerHeight > 1 || (!!settled && settled.y > 0),
+      // A page that really scrolls stops at scrollHeight - innerHeight, short
+      // of the target asked for (scrollHeight): a position at the target is
+      // WebKit echoing the request, not a place the page can reach.
+      documentScrollEcho: !!settled && settled.y > 0 && settled.y >= settled.target - 1,
+      documentScrolls:
+        scroller.scrollHeight - window.innerHeight > 1 ||
+        (!!settled && settled.y > 0 && settled.y < settled.target - 1),
       column: column
         ? { clientHeight: column.clientHeight, scrollHeight: column.scrollHeight, scrollTop: column.scrollTop }
         : null,
