@@ -95,6 +95,10 @@ export interface SampledPoint {
 export interface CacheWindow {
   startMs?: number;
   endMs?: number;
+  // Hours a crossing slower than expected runs into, on the side the passage
+  // is not anchored. Posted when they were fetched, never required.
+  slowBeforeMs?: number;
+  slowAfterMs?: number;
 }
 
 // Numeric precision of the serialised cache, field by field. Every float that
@@ -235,14 +239,28 @@ export function planCorridor(waypoints: [number, number][]): GeoPoint[] {
 const MIN_SPEED_KN = 2.0;
 const MARGIN_MS = 90 * 60 * 1000;
 
+// The server follows the current hour by hour down to 0.5 kn over the ground
+// (MIN_BOAT_SPEED_KN there), under the 2 kn above: a foul stream in a pass does
+// it. Past the last hour posted it can only keep repeating it, a contrary
+// current frozen at the hour it was about to turn. A day at most: by then the
+// stream has turned four times, and the payload stays small on a long route.
+const SLOWEST_SPEED_KN = 0.5;
+const MAX_SLOW_MS = 24 * 3600_000;
+
 function worstCaseDurationMs(waypoints: [number, number][]): number {
   return (routeLengthNm(waypoints) / MIN_SPEED_KN) * 3600_000;
+}
+
+function slowExtraMs(waypoints: [number, number][]): number {
+  const slowest = (routeLengthNm(waypoints) / SLOWEST_SPEED_KN) * 3600_000;
+  return Math.min(MAX_SLOW_MS, slowest - worstCaseDurationMs(waypoints));
 }
 
 export function singleWindowMs(waypoints: [number, number][], departureMs: number): CacheWindow {
   return {
     startMs: departureMs - MARGIN_MS,
     endMs: departureMs + worstCaseDurationMs(waypoints) + MARGIN_MS,
+    slowAfterMs: slowExtraMs(waypoints),
   };
 }
 
@@ -254,6 +272,7 @@ export function sweepWindowMs(
   return {
     startMs: earliestMs - MARGIN_MS,
     endMs: latestMs + worstCaseDurationMs(waypoints) + MARGIN_MS,
+    slowAfterMs: slowExtraMs(waypoints),
   };
 }
 
@@ -261,6 +280,7 @@ export function etaWindowMs(waypoints: [number, number][], arrivalMs: number): C
   return {
     startMs: arrivalMs - worstCaseDurationMs(waypoints) - MARGIN_MS,
     endMs: arrivalMs + MARGIN_MS,
+    slowBeforeMs: slowExtraMs(waypoints),
   };
 }
 
@@ -290,8 +310,8 @@ export function assembleForecastCache(
   // 1. Shared time axis: union of every series' timestamps, clamped to window.
   const msSet = new Set<number>();
   const inWindow = (ms: number): boolean =>
-    (window.startMs == null || ms >= window.startMs) &&
-    (window.endMs == null || ms <= window.endMs);
+    (window.startMs == null || ms >= window.startMs - (window.slowBeforeMs ?? 0)) &&
+    (window.endMs == null || ms <= window.endMs + (window.slowAfterMs ?? 0));
   for (const s of samples) {
     for (const mf of s.models) {
       for (const t of mf.hourly.time) {
