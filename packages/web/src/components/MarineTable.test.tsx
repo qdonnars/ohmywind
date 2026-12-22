@@ -179,8 +179,19 @@ describe("MarineTable, currents warning", () => {
     expect(screen.getByRole("button", { name: "Courant inconnu ici" })).toBeTruthy();
   });
 
+  it("keeps the values of an underestimated pass, with the published figure on the line", () => {
+    renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
+    expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
+    const line = screen.getByRole("button", { name: "Courant sous-estimé ici · Barre d'Étel · jusqu'à 6 kt publiés" });
+    fireEvent.click(line);
+    expect(screen.getByText(/le courant publié atteint 6 kt en vive-eau, et notre source n'en voit ici qu'environ 2 %/)).toBeTruthy();
+    cleanup();
+    renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
+    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt publiés/ })).toBeTruthy();
+  });
+
   it("keeps the small print of the source when there is nothing to warn about", () => {
     renderCurrents(MARINE);
-    expect(screen.queryByRole("button", { name: /probablement faux|inconnu/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /probablement faux|inconnu|sous-estimé/ })).toBeNull();
   });
 });

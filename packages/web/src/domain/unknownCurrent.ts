@@ -82,6 +82,7 @@ export function withhold(data: MarineHourly, unknown: UnknownCurrent): MarineHou
     current_source: noCurrent ? "unknown" : data.current_source,
     // A height withheld alone says nothing against the current.
     tidal_gap: noCurrent ? undefined : data.tidal_gap,
+    underestimated: noCurrent ? undefined : data.underestimated,
     current_unknown: noCurrent ? unknown : data.current_unknown,
   };
 }

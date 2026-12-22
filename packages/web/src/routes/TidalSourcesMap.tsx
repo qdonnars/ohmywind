@@ -147,6 +147,11 @@ const STATUS_COLOR: Record<ZoneStatus, string> = {
   blocked: "#7b3fd4",
   unknown: "#d43f3a",
 };
+/** A pass the app serves with a value far under the published current: its
+    own colour, since neither "covered" nor "no source" is true there. */
+const UNDERESTIMATED_COLOR = "#8f6a00";
+const passColor = (p: PassProperties) =>
+  p.underestimated ? UNDERESTIMATED_COLOR : (STATUS_COLOR[p.status] ?? STATUS_COLOR.unknown);
 const OBJECTIVE_COLOR = "#1f2937";
 /** Covered water where the tide is not significant. */
 const NEGLIGIBLE_COLOR = "#3b82c4";
@@ -379,13 +384,16 @@ export function TidalSourcesMap() {
   // Popup text for a known pass; reads the dictionary at click time so a
   // language switch after mount still lands in the right words.
   function passPopup(p: PassProperties): string {
-    const coverage = p.best_source
+    const low = p.underestimated;
+    const coverage = low
+      ? `${esc(low.source)} : ${esc(t("config.methodo.tidal.pass.underestimated", { percent: Math.round(low.ratio * 100) }))}`
+      : p.best_source
       ? `${esc(p.best_source)} : ${esc(t(`config.methodo.tidal.precision.${p.coverage_class}`))}`
       : esc(t("config.methodo.tidal.pass.coverageNone"));
     const candidates = p.candidates?.length ? p.candidates.map(esc).join("<br>") : esc(t("config.methodo.tidal.popup.none"));
     return (
       `<h3 class="methodo-map-popup-title">${esc(p.name)}</h3>` +
-      badge(STATUS_COLOR[p.status] ?? STATUS_COLOR.unknown, statusText(p.status)) +
+      badge(passColor(p), low ? t("config.methodo.tidal.status.underestimated") : statusText(p.status)) +
       `<dl class="methodo-map-popup-grid">` +
       row(t("config.methodo.tidal.pass.published"), p.max_spring_text ? `${esc(p.max_spring_text)} kt` : null) +
       row(t("config.methodo.tidal.pass.confidence"), esc(p.confidence)) +
@@ -765,8 +773,7 @@ export function TidalSourcesMap() {
         L.geoJSON(d.passes, {
           pointToLayer: (f, ll) => {
             const p = (f as Feature<Point, PassProperties>).properties;
-            const color = STATUS_COLOR[p.status] ?? STATUS_COLOR.unknown;
-            return L.circleMarker(ll, { radius: passRadius(p), color: "#ffffff", weight: 1.5, fillColor: color, fillOpacity: 0.95 });
+            return L.circleMarker(ll, { radius: passRadius(p), color: "#ffffff", weight: 1.5, fillColor: passColor(p), fillOpacity: 0.95 });
           },
           onEachFeature: (f, l) => l.bindPopup(passPopup((f as Feature<Point, PassProperties>).properties), popupOptions(map)),
         }).addTo(map);
@@ -922,6 +929,10 @@ export function TidalSourcesMap() {
         <div className="methodo-map-item">
           <span className="methodo-map-swatch is-round" style={{ background: STATUS_COLOR.covered, borderColor: "#fff" }} />
           <span>{t("config.methodo.tidal.legend.passes")}</span>
+        </div>
+        <div className="methodo-map-item">
+          <span className="methodo-map-swatch is-round" style={{ background: UNDERESTIMATED_COLOR, borderColor: "#fff" }} />
+          <span>{t("config.methodo.tidal.legend.underestimated")}</span>
         </div>
         <div className="methodo-map-item">
           <span className="methodo-map-swatch" style={{ background: GENERAL_SEA_COLOR }} />

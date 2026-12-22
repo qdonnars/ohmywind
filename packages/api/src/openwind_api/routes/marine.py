@@ -19,7 +19,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from openwind_data.currents.narrow_pass import source_confidence
-from openwind_data.currents.tidal_gaps import tidal_gap_at, unknown_pass_along
+from openwind_data.currents.tidal_gaps import (
+    tidal_gap_at,
+    underestimated_pass_along,
+    unknown_pass_along,
+)
 from openwind_data.currents.unknown_zones import unknown_zone_at
 from openwind_data.routing.geometry import validate_point
 from starlette.requests import Request
@@ -169,6 +173,22 @@ def _services(request: Request) -> Services:
     return request.app.state.services
 
 
+def _underestimated(lat: float, lon: float, source: str) -> dict[str, Any] | None:
+    """The pass within 1 km whose current ``source`` reads too low, as JSON.
+
+    ``None`` too beside a pass the source cannot see at all: every client
+    withholds the current there, and "too low" would speak of a value nobody
+    shows.
+    """
+    fine = source_confidence(source) == "high"
+    if unknown_pass_along(lat, lon, lat, lon, source, fine=fine) is not None:
+        return None
+    low = underestimated_pass_along(lat, lon, lat, lon, source)
+    if low is None:
+        return None
+    return {"zone": low.zone, "max_spring_kt": low.max_spring_kt, "ratio": low.ratio}
+
+
 def overlay_for_point(
     services: Services,
     lat: float,
@@ -300,6 +320,10 @@ def overlay_for_point(
         atlas_meta = services.marc.atlas_named(cell.atlas_name)
         if atlas_meta is not None:
             payload["current_source"] = atlas_meta.source_label
+    if "current_speed_kn" in payload:
+        low = _underestimated(lat, lon, payload["current_source"])
+        if low is not None:
+            payload["underestimated"] = low
     return payload, 86400
 
 
@@ -360,6 +384,11 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
          "atlas_resolution_m": 250, "z0_hydro_m": -3.85, "times": [...],
          "current_speed_kn": [...], "current_direction_to_deg": [...],
          "tide_height_m": [...]}`` when covered.
+      A covered answer may carry ``"underestimated": {"zone": "Barre
+      d'Étel", "max_spring_kt": 6.0, "ratio": 0.02}``: a known pass within
+      1 km whose published spring current the source reads far too low
+      (``ratio`` of it, measured, under 0.6). The values stand; the client
+      warns and gives the published figure.
 
     Cache: 1 day (predictions are deterministic harmonics, time-series only
     differs per requested ``[start, end, step]``).
@@ -411,6 +440,9 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     decision (``unknown_zone`` for the one a documented zone overrides). ``plan`` says what a passage leg here gets on top: a pass
     within 3 km its source cannot see (the leg reads "unknown"), a strong
     tidal zone within 15 km its source is too coarse for (a warning).
+    ``underestimated``, when present, is the field the overlay carries: a
+    pass within 1 km whose published current the source reads far too low.
+    No passage computation reads it yet.
     """
     base: dict[str, Any] = {"lat": lat, "lon": lon}
     if services.land.is_land(lat, lon):
@@ -494,7 +526,15 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
                     "km": round(gap.distance_km, 1),
                 }
     max_age = 86400 if marc_loaded else 300
-    return {**base, "answer": answer, "atlases": atlases, "shom": shom, "plan": plan}, max_age
+    low = _underestimated(lat, lon, source) if source is not None else None
+    return {
+        **base,
+        "answer": answer,
+        "atlases": atlases,
+        "shom": shom,
+        "plan": plan,
+        **({"underestimated": low} if low is not None else {}),
+    }, max_age
 
 
 async def api_marc_explain(request: Request) -> JSONResponse:

@@ -930,3 +930,45 @@ describe("fetchMarineCorridor", () => {
     expect(calls.coverage).toBe(0);
   });
 });
+
+describe("a spot beside a pass its source reads too low", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The server answers without the field, as one deployed before it does.
+  function stub(overlay: Partial<MarcOverlay>) {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) return json({ atlases: [{ name: "X", source: "marc", bbox: [40, -12, 62, 10] }] });
+      if (url.includes("/marine/marc")) {
+        return json({ covered: true, times: ["2026-06-30T22:00:00+00:00"], current_speed_kn: [0.1], current_direction_to_deg: [90], ...overlay });
+      }
+      return json({ hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [0.2], ocean_current_direction: [10], sea_level_height_msl: [2.4] } });
+    }));
+  }
+
+  it("keeps the values, names the pass, and keeps the currents tab on 0.1 kt", async () => {
+    stub({ current_source: "marc_sudbzh_250m", atlas_resolution_m: 250 });
+    const m = (await fetchMarine(47.64, -3.21))!;
+    expect(m.current_speed_kn).toEqual([0.1]);
+    expect(m.underestimated).toMatchObject({ zone: "Barre d'Étel", max_spring_kt: 6 });
+    expect(m.tidal_gap).toBeUndefined();
+    expect(isCurrentsRelevant(m)).toBe(true);
+  });
+
+  it.each([
+    // Withheld already: a coarse atlas beside a listed pass.
+    ["unknown", 52.785, -4.79, "marc_atlne_2000m", "current_unknown"],
+    // Grey Dogs, 5 km from Corryvreckan: the gap already warns there.
+    ["a tidal gap", 56.2008, -5.6944, "cmems_nws_1500m", "tidal_gap"],
+  ] as const)("leaves the message to %s", async (_, lat, lon, source, field) => {
+    stub({ current_source: source, atlas_resolution_m: source === "cmems_nws_1500m" ? 1500 : 2000 });
+    const m = (await fetchMarine(lat, lon))!;
+    expect(m[field]).toBeDefined();
+    expect(m.underestimated).toBeUndefined();
+  });
+});

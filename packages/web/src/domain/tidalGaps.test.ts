@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { findTidalGap, findUnresolvedPass, tidalGapAt, tidalGapForSource } from "./tidalGaps";
+import points from "../../../data-adapters/tests/currents/underestimated_points.json";
+import { findTidalGap, findUnderestimatedPass, findUnresolvedPass, tidalGapAt, tidalGapForSource, underestimatedPassAt } from "./tidalGaps";
 import gaps from "./tidalGaps.json";
 
 describe("tidal gaps", () => {
@@ -58,5 +59,35 @@ describe("tidal gaps", () => {
     expect(findUnresolvedPass(50.001, 0, "bsh_x_926m", collection)?.zone).toBe("Far, blind");
     expect(findUnresolvedPass(50.001, 0, "bsh_y_90m", collection)).toBeNull();
     expect(findUnresolvedPass(50.06, 0, "bsh_x_926m", collection)).toBeNull();
+  });
+});
+
+describe("underestimated passes", () => {
+  it("names the pass the server names, on the points both read", async () => {
+    expect(points.length).toBeGreaterThan(300);
+    for (const [lat, lon, source, expected] of points as unknown as [number, number, string, { zone: string; kt: number; r: number } | null][]) {
+      const hit = await underestimatedPassAt(lat, lon, source);
+      expect(hit && { zone: hit.zone, kt: hit.maxSpringKt, r: hit.ratio }, `${lat},${lon} ${source}`).toEqual(expected);
+    }
+  });
+
+  it("has nothing to say without a measured source", async () => {
+    expect((await underestimatedPassAt(47.6395, -3.2105, "marc_sudbzh_250m"))?.zone).toBe("Barre d'Étel");
+    expect(await underestimatedPassAt(47.6395, -3.2105, undefined)).toBeNull();
+    expect(await underestimatedPassAt(47.6395, -3.2105, "openmeteo_smoc")).toBeNull();
+  });
+
+  it("prefers the strongest published current, then the nearest pass", () => {
+    const pass = (name: string, kt: number, lat: number) => ({
+      type: "Feature",
+      properties: { kind: "underestimated_pass", name, max_spring_kt: kt, underestimated_by: { a_x_250m: 0.2 } },
+      geometry: { type: "Point", coordinates: [0, lat] },
+    });
+    const collection = {
+      type: "FeatureCollection",
+      features: [pass("Weak, here", 3, 50), pass("Strong, 780 m", 8, 50.007), pass("Strong, 550 m", 8, 49.995), pass("Stronger, 2 km", 9, 50.02)],
+    } as unknown as Parameters<typeof findUnderestimatedPass>[3];
+    expect(findUnderestimatedPass(50, 0, "a_x_250m", collection)?.zone).toBe("Strong, 550 m");
+    expect(findUnderestimatedPass(50, 0, "a_x_250m", collection, 0.3)?.zone).toBe("Weak, here");
   });
 });
