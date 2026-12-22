@@ -18,6 +18,7 @@ from openwind_data.adapters.base import (
     ForecastHorizonError,
     MarineDataAdapter,
     PrewarmingAdapter,
+    SweepableAdapter,
 )
 from openwind_data.adapters.openmeteo import AUTO_FALLBACK_CHAIN, AUTO_MODEL
 from openwind_data.routing.archetypes import BoatPolar
@@ -144,6 +145,10 @@ async def estimate_passage_windows(
     )
 
     fetch_adapter = resolve_fetch_adapter(adapter)
+    # The tidal atlases answer the same at a point whatever the departure:
+    # read them once per point rather than once per window.
+    if isinstance(fetch_adapter, SweepableAdapter):
+        fetch_adapter = fetch_adapter.for_sweep()
     # Simulate the first window to resolve the model (needed before prewarm).
     first = await estimate_passage(
         waypoints,
