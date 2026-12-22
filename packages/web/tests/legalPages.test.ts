@@ -108,6 +108,15 @@ describe("the built legal pages", () => {
     }
   });
 
+  it("gives the association's page its own tab icon, the others the app's", () => {
+    for (const page of LEGAL_PAGES) {
+      const html = readFileSync(join(out, page.file), "utf8");
+      const icon = page.file === "libramer.html" ? "/libramer-favicon.svg" : "/favicon.svg";
+      expect(html.match(/<link rel="icon"[^>]*href="([^"]*)">/)![1], page.file).toBe(icon);
+      expect(existsSync(join(out, icon)), icon).toBe(true);
+    }
+  });
+
   it("keeps them out of the service worker's precache, index.html in", () => {
     const sw = readFileSync(join(out, "sw.js"), "utf8");
     for (const page of LEGAL_PAGES) expect(sw).not.toContain(page.file);

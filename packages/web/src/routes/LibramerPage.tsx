@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 
 import { useT, type Lang } from "../i18n";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useFavicon } from "../hooks/useFavicon";
 import libramerFr from "../content/libramer.md?raw";
 import libramerEn from "../content/libramer.en.md?raw";
 import libramerDe from "../content/libramer.de.md?raw";
@@ -30,6 +31,7 @@ const CONTENT: Record<Lang, string> = {
 export function LibramerPage() {
   const { t, lang } = useT();
   useDocumentTitle(t("config.docs.associationTitle"));
+  useFavicon("/libramer-favicon.svg");
   return (
     <div className="conf-root min-h-screen ow-page-end">
       <header className="conf-header sticky top-0 z-10 border-b backdrop-blur">

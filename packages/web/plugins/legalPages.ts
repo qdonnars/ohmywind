@@ -55,6 +55,8 @@ export interface LegalPage {
   label: string;
   title: string;
   description: string;
+  /** Tab icon, a file of public/; the app's when left out. */
+  icon?: string;
 }
 
 const PRIVACY = {
@@ -91,6 +93,7 @@ const LIBRAMER = {
   description:
     "Libramer est une association loi 1901 de marins et de développeurs bénévoles. Elle édite " +
     "OhMyWind, outil gratuit et open source d'aide à la préparation de navigation.",
+  icon: "/libramer-favicon.svg",
 };
 
 export const LEGAL_PAGES: readonly LegalPage[] = [
@@ -182,6 +185,13 @@ export function buildLegalHtml(
     `<meta name="twitter:description" content="${description}">`,
   );
   html = replaceOnce(html, /<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`);
+  if (page.icon) {
+    html = replaceOnce(
+      html,
+      /<link rel="icon" type="image\/svg\+xml" href="[^"]*">/,
+      `<link rel="icon" type="image/svg+xml" href="${page.icon}">`,
+    );
+  }
   const links =
     cssHrefs.map((href) => `<link rel="stylesheet" crossorigin href="${href}">`).join("") +
     jsHrefs
