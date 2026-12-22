@@ -16,6 +16,7 @@ export const common: Record<keyof typeof frCommon, string> = {
 
   // Forecasts kept on the device (offline): their date, and the warning.
   "common.forecast.dateAtTime": "{day} um {time}",
+  "common.forecast.credit": "Vorhersagen: <om>Open-Meteo.com</om>",
   "common.forecast.from": "Vorhersage vom {when}",
   "common.forecast.stale":
     "Vorhersage älter als {hours} h: Aktualisieren Sie sie, sobald Sie wieder Netz haben.",
@@ -32,7 +33,7 @@ export const common: Record<keyof typeof frCommon, string> = {
   "common.nav.compare.desc": "Meine Favoriten nebeneinander",
   "common.nav.settings": "Einstellungen",
   "common.nav.sourcesNote":
-    "Vorhersagen von Open-Meteo (CC BY 4.0). Das sind keine Beobachtungen: Hören Sie vor dem Auslaufen den Wetterbericht.",
+    "Vorhersagen von <om>Open-Meteo</om> (<cc>CC BY 4.0</cc>). Das sind keine Beobachtungen: Hören Sie vor dem Auslaufen den Wetterbericht.",
 
   "common.version": "Version {version}",
   "common.nav.whatsNew.title": "Neuigkeiten",

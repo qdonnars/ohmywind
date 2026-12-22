@@ -17,6 +17,7 @@ export const common = {
   // Prévisions gardées sur l'appareil (hors connexion) : leur date, et
   // l'avertissement au-delà du seuil de offline/freshness.ts.
   "common.forecast.dateAtTime": "{day} à {time}",
+  "common.forecast.credit": "Prévisions : <om>Open-Meteo.com</om>",
   "common.forecast.from": "Prévisions du {when}",
   "common.forecast.stale":
     "Prévisions vieilles de plus de {hours} h : actualisez-les dès que le réseau revient.",
@@ -33,7 +34,7 @@ export const common = {
   "common.nav.compare.desc": "Mes favoris côte à côte",
   "common.nav.settings": "Réglages",
   "common.nav.sourcesNote":
-    "Prévisions Open-Meteo (CC BY 4.0). Ce ne sont pas des observations : écoutez le bulletin avant de partir.",
+    "Prévisions <om>Open-Meteo</om> (<cc>CC BY 4.0</cc>). Ce ne sont pas des observations : écoutez le bulletin avant de partir.",
 
   // Quoi de neuf : l'entrée du menu, la page /nouveautes et la version
   "common.version": "Version {version}",

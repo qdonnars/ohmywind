@@ -104,13 +104,14 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.unknown.unresolved": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente que la malla de nuestras fuentes no ve. En lugar de una cifra falsa, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",
   "explore.marineTable.unknown.non_tidal": "Corriente desconocida aquí ({zone}): la corriente depende de algo distinto de la marea (caudal, viento), que ninguna de nuestras fuentes describe. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero.",
   "explore.marineTable.unknown.model_edge": "Corriente desconocida aquí: el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa) y ninguna de nuestras otras fuentes las ve. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero o las tablas locales.",
+  "explore.marineTable.sources": "Fuentes",
   "explore.marineTable.currentSource.smoc":
-    "Corriente en malla de 8 km: marea, circulación y olas mezcladas, demasiado gruesa para los pasos.",
-  "explore.marineTable.currentSource.marc": "Solo corriente de marea, malla {res}: viento ignorado.",
-  "explore.marineTable.currentSource.shom": "Solo corriente de marea, tomada a {m} m: viento ignorado.",
-  "explore.marineTable.currentSource.shomClose": "Solo corriente de marea, tomada en el punto: viento ignorado.",
+    "Modelo global, malla de 8 km: marea, circulación, viento y olas juntos, demasiado gruesa para los pasos.",
+  "explore.marineTable.currentSource.marc": "Solo corriente de marea, malla {res}: ni viento ni corriente general.",
+  "explore.marineTable.currentSource.shom": "Solo corriente de marea, calculada (atlas SHOM), punto a {m} m: ni viento ni corriente general.",
+  "explore.marineTable.currentSource.shomClose": "Solo corriente de marea, calculada aquí mismo (atlas SHOM): ni viento ni corriente general.",
   "explore.marineTable.currentSource.shomNoDistance":
-    "Solo corriente de marea, tomada en el punto más cercano del atlas: viento ignorado.",
+    "Solo corriente de marea, calculada en el punto más cercano (atlas SHOM): ni viento ni corriente general.",
 
   // Tide curve
   "explore.tideChart.curve": "Curva de marea",

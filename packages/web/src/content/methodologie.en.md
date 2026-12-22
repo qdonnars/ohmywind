@@ -40,7 +40,7 @@ Speeds always in knots. Directions always in the meteorological **TWD** conventi
 
 ### Waves and sea level
 
-**Open-Meteo Marine API**, a keyless redistribution of the WaveWatch III wave model (NOAA) and of the Copernicus model for sea level:
+**Open-Meteo Marine API**, a keyless redistribution of wave models (among them the one of Météo-France, distributed by Copernicus) and of the Copernicus model for sea level:
 
 - Height, period and direction of the total sea, plus the split into wind waves and swell.
 - Sea level relative to MSL (Mean Sea Level), signed values.
@@ -52,7 +52,7 @@ Enough for open-water planning and for most of the Mediterranean.
 Currents come from the **SMOC product** (Surface Merged Ocean Currents) distributed by the Copernicus Marine Service and exposed through Open-Meteo. SMOC is a physical sum of three components computed at 1/12° resolution (about 8 km):
 
 - The tidal stream predicted by harmonic modelling.
-- The general circulation (from the global Mercator NEMO model = Nucleus for European Modelling of the Ocean, at 1/12°, assimilating satellite SST (Sea Surface Temperature), altimetry and Argo floats).
+- The general circulation, wind included (from the global Mercator NEMO model = Nucleus for European Modelling of the Ocean, at 1/12°, assimilating satellite SST (Sea Surface Temperature), altimetry and Argo floats).
 - The Stokes drift induced by the waves.
 
 Academic reference: **Lellouche, J.-M. et al. (2018)**. *Recent updates to the Copernicus Marine Service global ocean monitoring and forecasting real-time 1/12° high-resolution system*. Ocean Science, 14, 1093 to 1126. [doi.org/10.5194/os-14-1093-2018](https://doi.org/10.5194/os-14-1093-2018)
@@ -248,22 +248,30 @@ By design:
 
 Limitations of the data that we accept:
 
-- **MARC only captures the tide and a mean 2008-2009 residual**, over the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
+- **MARC only captures the tide**, neither the wind nor the general current, over the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
 - **Open-Meteo SMOC at 8 km** is not sufficient in the narrow passes of the Atlantic coast. This is flagged explicitly in the output.
 - **MARC atlases frozen in 2013.** The harmonic amplitudes are stable over time (millimetre-scale variation over 10 years), but no update is carried out.
 
 ## Sources and licences
 
-| Source                        | Licence                                              | Citation                                                        |
-|-------------------------------|------------------------------------------------------|-----------------------------------------------------------------|
-| Open-Meteo Forecast / Marine  | CC BY 4.0                                            | open-meteo.com                                                  |
-| AROME (via Open-Meteo)        | Open Etalab 2.0                                      | Météo-France                                                    |
-| SHOM Atlas C2D                | Licence Ouverte Etalab 2.0                           | SHOM, via data.gouv.fr                                          |
-| Shom maritime altimetric references (port levels) | Licence Ouverte Etalab 2.0 | Shom, 2025, dx.doi.org/10.17183/MAREE_COURANTS_RAM |
-| MARC PREVIMER atlases         | Undertaking not to redistribute the raw NetCDF       | Pineau-Guillou (2013)                                           |
-| REFMAR tide gauges            | Free to use, source must be credited                 | REFMAR, dx.doi.org/10.17183/REFMAR#RONIM                        |
-| Shoreline (route repair)      | ODbL 1.0                                             | © OpenStreetMap contributors                                    |
-| OhMyWind code                 | AGPL-3.0-or-later, excluding the name and visual identity | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+<div class="methodo-credits">
+
+| Source | Licence | Credit and link |
+|---|---|---|
+| Open-Meteo (wind, waves, sea level, currents of the global model) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Weather data by Open-Meteo.com](https://open-meteo.com/) |
+| AROME (via Open-Meteo) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Météo-France |
+| SHOM Atlas C2D, 2005 edition | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | SHOM, [Courants de marée des côtes de France, produit numérique](https://www.data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-atlantique-produit-numerique-1). Data modified by OhMyWind: interpolated in time and by tidal coefficient. Not to be used for navigation. |
+| Shom maritime altimetric references (port levels) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Shom, 2025, [doi.org/10.17183/MAREE_COURANTS_RAM](https://doi.org/10.17183/MAREE_COURANTS_RAM) |
+| MARC PREVIMER (Ifremer, SHOM) | Redistribution of the original files not allowed | [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) |
+| BSH, current forecasts (German Bight, Elbe) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0. Data modified by OhMyWind: harmonic analysis of the forecasts, only the tide is kept. |
+| Copernicus Marine, regional current models | [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information: North-West European Shelf (NWS) [doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), Iberia, Biscay and Ireland (IBI) [doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), Mediterranean (MED) [doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359). Data modified by OhMyWind: harmonic analysis, only the tide is kept. |
+| Copernicus Marine, global models (via Open-Meteo) | [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information: currents and sea level [doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016), waves [doi.org/10.48670/moi-00017](https://doi.org/10.48670/moi-00017) |
+| REFMAR tide gauges (validation) | Free, source must be cited | REFMAR, [doi.org/10.17183/REFMAR#RONIM](https://doi.org/10.17183/REFMAR#RONIM) |
+| Shoreline (route repair) | ODbL 1.0 | © OpenStreetMap contributors |
+| OhMyWind code | AGPL-3.0-or-later, except the name and visual identity | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+
+</div>
+
 
 Academic reference for MARC: Pineau-Guillou Lucia (2013). PREVIMER, Validation des atlas de composantes harmoniques de hauteurs et courants de marée. Ifremer report, 89 pp. [archimer.ifremer.fr/doc/00157/26801](http://archimer.ifremer.fr/doc/00157/26801/)
 

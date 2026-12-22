@@ -14,6 +14,7 @@ import { fetchIsLand, withoutSea } from "./api/land";
 import { useCustomSpots } from "./hooks/useCustomSpots";
 import { MapTopBar } from "./components/MapTopBar";
 import { WindTable } from "./components/WindTable";
+import { ForecastCredit } from "./components/ForecastCredit";
 import { MarineTable } from "./components/MarineTable";
 import { MetricPills } from "./components/MetricPills";
 import { TideChart } from "./components/TideChart";
@@ -440,6 +441,7 @@ function App() {
                     onSelectHour={setSelectedHour}
                   />
                 )}
+                {forecasts.length > 0 && <ForecastCredit />}
               </div>
               {/* The strip the system draws over (the buttons of an Android
                   phone, the iPhone's home indicator): the panel's surface

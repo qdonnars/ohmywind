@@ -104,13 +104,14 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, die das Gitter unserer Quellen nicht erfasst. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.non_tidal": "Strömung hier unbekannt ({zone}): Die Strömung hängt hier von etwas anderem als den Gezeiten ab (Abfluss, Wind), das keine unserer Quellen beschreibt. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.model_edge": "Strömung hier unbekannt: Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), und keine unserer anderen Quellen erfasst es. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
+  "explore.marineTable.sources": "Quellen",
   "explore.marineTable.currentSource.smoc":
-    "Strom auf 8-km-Gitter: Tide, Zirkulation und Wellen zusammengefasst, zu grob für die Passagen.",
-  "explore.marineTable.currentSource.marc": "Nur Gezeitenstrom, Gitter {res}: Wind nicht berücksichtigt.",
-  "explore.marineTable.currentSource.shom": "Nur Gezeitenstrom, {m} m entfernt erfasst: Wind nicht berücksichtigt.",
-  "explore.marineTable.currentSource.shomClose": "Nur Gezeitenstrom, vor Ort erfasst: Wind nicht berücksichtigt.",
+    "Globales Modell, 8-km-Gitter: Tide, Zirkulation, Wind und Wellen zusammen, zu grob für die Passagen.",
+  "explore.marineTable.currentSource.marc": "Nur Gezeitenstrom, Gitter {res}: ohne Wind und allgemeine Strömung.",
+  "explore.marineTable.currentSource.shom": "Nur Gezeitenstrom, berechnet (SHOM-Atlas), Punkt in {m} m: ohne Wind und allgemeine Strömung.",
+  "explore.marineTable.currentSource.shomClose": "Nur Gezeitenstrom, genau hier berechnet (SHOM-Atlas): ohne Wind und allgemeine Strömung.",
   "explore.marineTable.currentSource.shomNoDistance":
-    "Nur Gezeitenstrom, am nächsten Atlaspunkt erfasst: Wind nicht berücksichtigt.",
+    "Nur Gezeitenstrom, am nächsten Punkt berechnet (SHOM-Atlas): ohne Wind und allgemeine Strömung.",
 
   // Tide curve
   "explore.tideChart.curve": "Tidenkurve",
