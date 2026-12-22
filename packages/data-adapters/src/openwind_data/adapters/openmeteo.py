@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
     ForecastBundle,
     ForecastHorizonError,
     RateLimitWindow,
@@ -922,7 +923,7 @@ def _parse_sea(data: dict[str, Any], start: datetime, end: datetime) -> SeaSerie
         cv_kn = None if cv_ is None else float(cv_) * _KMH_TO_KN
         # Tag SMOC currents with provenance so downstream code (router,
         # SegmentReport) can distinguish them from MARC PREVIMER overrides.
-        smoc_source = "openmeteo_smoc" if cv_kn is not None or tide_ is not None else None
+        smoc_source = GLOBAL_CURRENT_SOURCE if cv_kn is not None or tide_ is not None else None
         points.append(
             SeaPoint(
                 time=ts,

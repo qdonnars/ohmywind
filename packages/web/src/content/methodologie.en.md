@@ -93,7 +93,7 @@ In practice: an 8-mile leg stays whole (1 segment, wind taken in the middle). A 
 
 ### 3. Wind at the middle of each sub-segment
 
-For each sub-segment, we read the wind, the sea and the current at the **geographic middle** (the midpoint on the great circle) and at **the time the boat is there**. The actual speed is then computed from the interpolated polar.
+For each sub-segment, we read the wind and the sea at the **geographic middle** (the midpoint on the great circle) and at **the time the boat is there**. The actual speed is then computed from the interpolated polar. The current changes within a mile in a race: where a tidal atlas answers, it is read **every half mile along the route**, at the time the boat is there. On a very long route, the readings are spaced further apart. Elsewhere, it is the global model's, at the middle of the sub-segment.
 
 That time depends on the duration of the sub-segment, which itself depends on the wind and the current of the moment. So OhMyWind moves forward one sub-segment at a time: it computes the duration in the wind of an assumed hour, works out the time of passage, and starts again if the wind at that time is not the same. The next sub-segment starts from the time obtained this way, so the error does not build up along the route. For a chosen arrival, the same calculation runs back from the arrival to the departure.
 
@@ -192,7 +192,7 @@ $$
 
 **The duration is prudent when a current across the route turns on the way.** The calculation assumes the boat stays on the route at every moment, so it offsets the current one way, then the other. On a long crossing, a crew can let the boat drift and let the two tides cancel out: it then arrives earlier, away from the drawn route.
 
-The speed over the ground shown is the mean over the sub-segment, the current shown is that of the middle of the passage. The total duration of the passage is the sum of the durations of the sub-segments.
+The speed over the ground shown is the mean over the sub-segment, the current shown is that of the middle of the passage. The warnings take the strongest current met on the way into account. The total duration of the passage is the sum of the durations of the sub-segments.
 
 ## How complexity is rated
 

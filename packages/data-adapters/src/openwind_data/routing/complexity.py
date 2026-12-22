@@ -82,8 +82,12 @@ def _segment_sea_flag(s: SegmentReport) -> SeaFlag | None:
 
     Recomputed rather than read from ``s.sea_flag``: a report built by hand
     (a test, a caller of this module alone) carries the values but not the
-    engine's stamp, and the two come from the same function anyway.
+    engine's stamp, and the two come from the same function anyway. Except for
+    wind against current, which the engine looks for all along the segment
+    where the report only keeps the current of its middle: its word stands.
     """
+    if s.sea_flag == "wind_against_current":
+        return s.sea_flag
     return sea_flag(
         twd_deg=s.twd_deg,
         twa_deg=s.twa_deg,
@@ -92,6 +96,10 @@ def _segment_sea_flag(s: SegmentReport) -> SeaFlag | None:
         current_speed_kn=s.current_speed_kn,
         current_direction_to_deg=s.current_direction_to_deg,
     )
+
+
+def _strongest_current(s: SegmentReport) -> float | None:
+    return s.current_speed_kn if s.current_max_kn is None else s.current_max_kn
 
 
 def _compact_range(values: list[float], decimals: int) -> str:
@@ -291,7 +299,7 @@ def score_complexity(
     # A flagged segment has a current, a height and a period: the filters
     # only tell the type checker so.
     wac_currents = [
-        cur for i in wac_indices if (cur := passage.segments[i].current_speed_kn) is not None
+        cur for i in wac_indices if (cur := _strongest_current(passage.segments[i])) is not None
     ]
     wind_against_current = bool(wac_indices)
 

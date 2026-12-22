@@ -177,6 +177,7 @@ function makeLeg(overrides: Partial<AggregatedLeg> = {}): AggregatedLeg {
     sea_flag_tp_s: null,
     sea_flag_current_kn: null,
     current_speed_kn: null,
+    current_max_kn: null,
     current_direction_to_deg: null,
     current_relative: null,
     current_unknown: false,
@@ -352,6 +353,28 @@ describe("the server's sea verdict, carried from the segments to the leg", () =>
     expect(l.sea_flag).toBe("wind_against_current");
     expect(l.sea_flag_current_kn).toBe(2.3);
     expect(l.sea_flag_tp_s).toBeNull();
+  });
+
+  it("keeps the race of a segment whose middle is quiet", () => {
+    const l = leg([
+      seg({
+        sea_flag: "wind_against_current",
+        current_speed_kn: 0.2,
+        current_direction_to_deg: 90,
+        current_max_kn: 6.1,
+        current_max_direction_to_deg: 200,
+      }),
+    ]);
+    expect(l.current_speed_kn).toBe(0.2);
+    expect(l.current_max_kn).toBe(6.1);
+    expect(l.current_direction_to_deg).toBeCloseTo(200, 6);
+    expect(l.sea_flag_current_kn).toBe(6.1);
+    expect(legSpread([l]).current_speed_range).toEqual([0.2, 6.1]);
+  });
+
+  it("reads the one current of an older server, and none where it is withheld", () => {
+    expect(leg([seg({ current_speed_kn: 1.4 })]).current_max_kn).toBe(1.4);
+    expect(leg([seg({ current_speed_kn: null, current_source: "unknown" })]).current_max_kn).toBeNull();
   });
 
   it("calls the chop following only when every chop of the leg follows", () => {

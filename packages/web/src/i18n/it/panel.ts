@@ -110,6 +110,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legDetail.currentFoul": "{speed} kn contraria",
   "panel.legDetail.currentAcross": "{speed} kn al traverso",
   "panel.legDetail.currentPlain": "{speed} kn",
+  "panel.legDetail.currentPeak": "{current}, fino a {peak} kn",
   "panel.legDetail.currentUnknown": "sconosciuta",
   "panel.legDetail.buildUpPolar": "{value} polare",
   "panel.legDetail.buildUpSea": "{value} mare",

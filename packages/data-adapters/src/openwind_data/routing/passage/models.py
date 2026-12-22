@@ -37,7 +37,8 @@ class SegmentReport:
     current_direction_to_deg: float | None = None
     # Mean speed over ground of the segment; None when no current data. The
     # current reported above is that of the middle of the crossing, so the
-    # two do not add up exactly on a segment where the stream turns.
+    # two do not add up exactly on a segment where the stream turns, or that
+    # crosses a race: ``current_max_kn`` below is the strongest one met.
     sog_kn: float | None = None
     # Provenance of current/tide data: ``"openmeteo_smoc"`` for the global
     # 8 km Mercator product, the atlas's own label (``"marc_finis_250m"``,
@@ -74,6 +75,12 @@ class SegmentReport:
     # survives.
     sea_level: int | None = None
     sea_flag: str | None = None
+    # The strongest current the boat meets on the segment, and the true
+    # direction it sets to, where a tidal atlas follows it along the route.
+    # ``None`` elsewhere: the global model has one value for the segment, the
+    # one above.
+    current_max_kn: float | None = None
+    current_max_direction_to_deg: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
