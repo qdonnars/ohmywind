@@ -2,9 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { complexityNotice, noticeText, passageNotices } from "../notices";
+import { nightAlerts } from "../night";
 import type { ComplexityScore, ComplexityWarning, Notice, PassageReport } from "../types";
 
-export type AlertKind = "wind" | "sea" | "current" | "other";
+/** What an alert is about, in the order they are read. */
+export const ALERT_KINDS = ["wind", "sea", "current", "night", "other"] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export interface Alert {
   message: string;
@@ -34,18 +37,25 @@ function kindOfNotice(n: Notice): AlertKind {
 }
 
 /** Chop is a state of the sea: the summary line has four words, not five. */
-function kindOfComplexity(w: ComplexityWarning): AlertKind {
+export function kindOfComplexity(w: ComplexityWarning): AlertKind {
   return w.kind === "chop" ? "sea" : w.kind;
 }
 
-/** Every alert of a computed passage, in the reader's language: the score's
-    warnings first, then the engine's. */
-export function alertsOf(passage: PassageReport, complexity: ComplexityScore): Alert[] {
-  return [
+/** Sorted by kind, each kind in the order it came in. */
+export function byKind<T>(list: T[], kindOf: (item: T) => AlertKind): T[] {
+  return [...list].sort((a, b) => ALERT_KINDS.indexOf(kindOf(a)) - ALERT_KINDS.indexOf(kindOf(b)));
+}
+
+/** Every alert of a computed passage, in the reader's language: wind, sea,
+    current, night when the reader avoids it, then the rest. */
+export function alertsOf(passage: PassageReport, complexity: ComplexityScore, avoidNight: boolean): Alert[] {
+  const alerts: Alert[] = [
     ...(complexity.warnings ?? []).map((w) => ({
       message: noticeText(complexityNotice(w)),
       kind: kindOfComplexity(w),
     })),
     ...passageNotices(passage).map((n) => ({ message: noticeText(n), kind: kindOfNotice(n) })),
+    ...(avoidNight ? nightAlerts(passage).map((message) => ({ message, kind: "night" as const })) : []),
   ];
+  return byKind(alerts, (a) => a.kind);
 }

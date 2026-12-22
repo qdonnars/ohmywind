@@ -198,3 +198,58 @@ describe("parseArchetypes", () => {
     expect(() => parseArchetypes(body)).toThrow(ApiShapeError);
   });
 });
+
+// ── The tide and the light at the two ends ───────────────────────────────────
+
+describe("the ends of a passage", () => {
+  const tide = {
+    height_m: 5.9,
+    datum: "ZH",
+    trend: "falling",
+    previous: { type: "high", time: "2026-12-23T05:30:00+01:00", height_m: 11.5 },
+    next: { type: "low", time: "2026-12-23T12:40:00+01:00", height_m: 1.9 },
+    cycle_range_m: 9.63,
+    day_max_range_m: 9.81,
+    coefficient: 88,
+    source: "marc_manw_250m",
+  };
+  const sun = { sunrise: "2026-12-23T08:52:00+01:00", sunset: "2026-12-23T17:09:00+01:00" };
+  const fields = {
+    departure_tide: tide,
+    arrival_tide: { unknown: "no_healthy_cell" },
+    sun: { departure: sun, arrival: null },
+    night: { departure: false, arrival: true },
+  };
+  const ends = {
+    departure: { tide: { height_m: 5.9, datum: "ZH", trend: "falling", range_m: 9.81 }, night: false, sun },
+    arrival: { tide: { unknown: "no_healthy_cell" }, night: true, sun: null },
+  };
+
+  it("lands on the passage", () => {
+    expect(parsePassageResponse({ ...clone(single), ...fields }).passage.ends).toEqual(ends);
+  });
+
+  it("lands on the passage of each window, said once", () => {
+    const body = clone(sweep) as { windows: Record<string, unknown>[] };
+    body.windows = body.windows.map((w) => ({ ...w, passage: clone(single).passage, ...fields }));
+    const [first] = parseMultiWindowResponse(body).windows;
+    expect(first.passage?.ends).toEqual(ends);
+    expect(first).not.toHaveProperty("departure_tide");
+  });
+
+  it("is absent from an older server's body", () => {
+    expect(parsePassageResponse(clone(single)).passage).not.toHaveProperty("ends");
+  });
+
+  it("never costs the plan: what cannot be read is left out", () => {
+    const parsed = parsePassageResponse({
+      ...clone(single),
+      departure_tide: { ...tide, trend: "sideways" },
+      arrival_tide: "high",
+      sun: { departure: { sunrise: "soon", sunset: null } },
+      night: null,
+    });
+    const none = { tide: null, night: false, sun: null };
+    expect(parsed.passage.ends).toEqual({ departure: none, arrival: none });
+  });
+});

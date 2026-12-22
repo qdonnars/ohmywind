@@ -170,6 +170,8 @@ export const plan = {
   "plan.notice.currents.tidal_gap": "courants de marée probablement forts ({zones}) et non résolus par nos sources : les courants annoncés viennent d'une maille de 2 à 8 km qui ne les voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
   "plan.notice.currents.unknown": "courant inconnu ({zones}) : aucune de nos sources n'y décrit le courant réel, l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",
   "plan.notice.currents.unknown_water": "courant inconnu sur {count} tronçon(s) : le modèle de marée ne décrit pas cette eau (rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",
+  "plan.notice.currents.overpowered":
+    "courant plus fort que le bateau : {current_range} kt sur {nm} nm, pour {speed_range} kn dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée y est approximative.",
   "plan.notice.complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",

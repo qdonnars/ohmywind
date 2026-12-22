@@ -14,6 +14,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Un itinéraire comparé que l'application a déplacé pour rester en mer le dit sur sa ligne (#684).
 - Dans Claude et ChatGPT, la carte du trajet est redessinée : les routes et les départs se choisissent en haut, le résultat s'affiche dessous, et un seul bouton ouvre le trajet dans OhMyWind (#686).
 - Avant de calculer un trajet, OhMyWind donne à votre assistant la marée aux deux ports, le lever et le coucher du soleil, et ce qu'il vaut la peine de vérifier ou de vous demander : l'accès au port, votre tirant d'eau, la nuit (#692).
+- Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Rien ne s'affiche là où la marée ne compte pas, comme en Méditerranée (#687).
+- Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul (#687).
+- Une ligne sous « Vitesse seuil » rappelle à quoi sert ce réglage du moteur (#687).
 
 ### Corrections
 
@@ -26,6 +29,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
+- Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).
+- Le vent, la mer et le courant de chaque étape sont ceux de l'heure où vous y passez. Sur une route lente, le courant d'un raz pouvait être lu plusieurs heures trop tôt, parfois dans le mauvais sens, et la durée s'en trouvait faussée. Le courant est désormais suivi heure par heure : s'il s'inverse en route, la durée en tient compte (#691).
+- Un courant qui traverse la route la rallonge : le bateau compense pour rester sur son tracé, et la durée en tient compte. Si le courant est plus fort que le bateau, un avertissement le dit. La durée est prudente quand le courant s'inverse en route (#693).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

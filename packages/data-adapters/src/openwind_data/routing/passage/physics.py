@@ -113,20 +113,42 @@ def _apply_current(
     bearing_deg: float,
     current_speed_kn: float | None,
     current_direction_to_deg: float | None,
-) -> float | None:
-    """SOG = STW + (current projected on bearing). Returns None when current
-    data is absent so callers can preserve no-current semantics.
+    *,
+    sailed_speed_kn: float | None = None,
+) -> tuple[float, bool] | None:
+    """Return ``(SOG, held)``, the speed along the route and whether it can be held.
 
-    Convention: ``current_direction_to_deg`` is "going to" (oceanographic), so a
-    current setting along the bearing adds to STW. Floored at MIN_BOAT_SPEED_KN
-    to keep duration finite when a strong opposing current would otherwise
-    reverse SOG — the wind-against-current warning surfaces the qualitative
-    issue.
+    The boat stays on the route, so it crabs: part of its speed cancels the
+    current across the route, and only the rest makes way along it.
+
+        across = current * sin(angle)     along = current * cos(angle)
+        SOG = sqrt(speed² - across²) + along
+
+    Convention: ``current_direction_to_deg`` is "going to" (oceanographic), so
+    a current setting along the bearing adds to the speed. ``None`` when
+    current data is absent so callers can preserve no-current semantics.
+
+    ``sailed_speed_kn`` is the speed through the water, when it is not
+    ``boat_speed_kn``: beating, ``boat_speed_kn`` is what the tacks make good
+    along the route and the boat sails faster than that. The current across
+    is then paid by making one tack longer than the other, for nothing until
+    it exceeds what the tacks leave to spare, hence the ``min``. At the edge of
+    the no-go zone the two speeds meet and this is the plain triangle.
+
+    ``held`` is false when no heading keeps the boat on the route: a current
+    across faster than the boat, or one ahead that it cannot stem. The speed is
+    then what the current gives along the route, floored at MIN_BOAT_SPEED_KN
+    to keep the duration finite, and the engine says so in a notice.
     """
     if current_speed_kn is None or current_direction_to_deg is None:
         return None
-    along = current_speed_kn * math.cos(math.radians(bearing_deg - current_direction_to_deg))
-    return max(boat_speed_kn + along, MIN_BOAT_SPEED_KN)
+    angle = math.radians(bearing_deg - current_direction_to_deg)
+    along = current_speed_kn * math.cos(angle)
+    across = abs(current_speed_kn * math.sin(angle))
+    sailed = boat_speed_kn if sailed_speed_kn is None else max(sailed_speed_kn, boat_speed_kn)
+    made_good = min(boat_speed_kn, math.sqrt(max(sailed**2 - across**2, 0.0)))
+    sog = made_good + along
+    return max(sog, MIN_BOAT_SPEED_KN), across < sailed and sog > 0.0
 
 
 def _categorize_twa(twa_deg: float) -> str:

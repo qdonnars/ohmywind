@@ -58,6 +58,8 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.link.motor":
     "engine at {speed} kn when sailing below {threshold} kn",
   "panel.link.efficiency": "performance coefficient {percent}%",
+  "panel.link.avoidNight": "night to avoid",
+  "panel.link.nightOk": "night accepted",
   "panel.link.useMine": "Use my settings",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Route adjusted to stay at sea",
@@ -201,7 +203,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "wind",
   "panel.results.alertKind.sea": "sea",
   "panel.results.alertKind.current": "current",
+  "panel.results.alertKind.night": "night",
   "panel.results.alertKind.other": "other",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Departure at night: sunrise at {time}",
+  "panel.results.night.departure.sunset": "Departure at night: sunset at {time}",
+  "panel.results.night.departure.noSun": "Departure at night: the sun does not rise that day",
+  "panel.results.night.arrival.sunrise": "Arrival at night: sunrise at {time}",
+  "panel.results.night.arrival.sunset": "Arrival at night: sunset at {time}",
+  "panel.results.night.arrival.noSun": "Arrival at night: the sun does not rise that day",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "at departure:",
+  "panel.water.unknown": "height of water unknown",
+  "panel.water.chart.rising": "height of water {height}\u00a0m, rising",
+  "panel.water.chart.falling": "height of water {height}\u00a0m, falling",
+  "panel.water.mean.above.rising": "water {height}\u00a0m above mean level, rising",
+  "panel.water.mean.above.falling": "water {height}\u00a0m above mean level, falling",
+  "panel.water.mean.below.rising": "water {height}\u00a0m below mean level, rising",
+  "panel.water.mean.below.falling": "water {height}\u00a0m below mean level, falling",
+
   "panel.window.every": "Every",
   "panel.window.adjustDates": "Adjust the dates",
 };

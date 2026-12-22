@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
+import { fmtClock } from "../domain/datetime";
 import { alertsOf } from "./sidebar/alerts";
 import { localiseParams, noticeText, passageNotices } from "./notices";
 import type { ComplexityScore, PassageReport } from "./types";
@@ -167,7 +168,7 @@ describe("alertsOf", () => {
     await setLang("fr");
   });
 
-  it("lists the score's warnings then the engine's, each translated and sorted by kind", async () => {
+  it("lists the score's warnings and the engine's, each translated, wind before sea", async () => {
     await setLang("de");
     const alerts = alertsOf(
       passage(),
@@ -191,11 +192,12 @@ describe("alertsOf", () => {
           },
         ],
       }),
+      false,
     );
     expect(alerts).toEqual([
+      { kind: "wind", message: "schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
       { kind: "sea", message: "Mäßig bewegte See: Hs 1,2–1,9 m auf 15 nm" },
       { kind: "sea", message: "Mitlaufende Kabbelsee: Hs 0,9 m bei Tp 4 s auf 8 nm" },
-      { kind: "wind", message: "schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
     ]);
   });
 
@@ -205,10 +207,56 @@ describe("alertsOf", () => {
       complexity({
         warnings: [{ kind: "wind", level: 3, message: "Vent soutenu : TWS 18 kn sur 5 nm", affected_segments: [0] }],
       }),
+      false,
     );
     expect(alerts).toEqual([
       { kind: "wind", message: "Vent soutenu : TWS 18 kn sur 5 nm" },
       { kind: "wind", message: "vent faible : vitesse mini 2.6 kn, passage très lent" },
+    ]);
+  });
+
+  // Whole hours in the runner's own zone, like the clock the app writes.
+  const night = (departure: string, arrival: string): PassageReport => ({
+    ...passage({ departure_time: departure, arrival_time: arrival }),
+    ends: {
+      departure: { tide: null, night: true, sun: { sunrise: "2026-12-23T07:52:00Z", sunset: "2026-12-23T16:01:00Z" } },
+      arrival: { tide: null, night: true, sun: { sunrise: "2026-12-23T07:50:00Z", sunset: "2026-12-23T15:59:00Z" } },
+    },
+  });
+
+  it("tells the ends at night with the hour that says so, after the current and before the rest", () => {
+    const report = night("2026-12-23T05:00:00Z", "2026-12-23T18:00:00Z");
+    const alerts = alertsOf(
+      { ...report, warnings: ["trajet long"], notices: undefined },
+      complexity({
+        warnings: [
+          { kind: "current", level: 3, message: "Vent contre courant", affected_segments: [0] },
+          { kind: "wind", level: 4, message: "Vent fort", affected_segments: [0] },
+        ],
+      }),
+      true,
+    );
+    expect(alerts).toEqual([
+      { kind: "wind", message: "Vent fort" },
+      { kind: "current", message: "Vent contre courant" },
+      { kind: "night", message: `Départ de nuit : lever du soleil à ${fmtClock("2026-12-23T07:52:00Z")}` },
+      { kind: "night", message: `Arrivée de nuit : coucher du soleil à ${fmtClock("2026-12-23T15:59:00Z")}` },
+      { kind: "other", message: "trajet long" },
+    ]);
+  });
+
+  it("says nothing of the night to a reader who does not avoid it, nor without the server's word", () => {
+    const kinds = (p: PassageReport, avoid: boolean) => alertsOf(p, complexity({ warnings: [] }), avoid).map((a) => a.kind);
+    expect(kinds(night("2026-12-23T05:00:00Z", "2026-12-23T18:00:00Z"), false)).not.toContain("night");
+    expect(kinds(passage(), true)).not.toContain("night");
+  });
+
+  it("says that the sun does not rise, in the polar night", () => {
+    const report = night("2026-12-23T11:00:00Z", "2026-12-23T18:00:00Z");
+    report.ends!.departure.sun = null;
+    report.ends!.arrival.night = false;
+    expect(alertsOf(report, complexity({ warnings: [] }), true).filter((a) => a.kind === "night")).toEqual([
+      { kind: "night", message: "Départ de nuit : le soleil ne se lève pas ce jour-là" },
     ]);
   });
 });

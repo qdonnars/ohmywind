@@ -88,8 +88,15 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.essentials.coefficientHintImported":
     "Polare auf Ihrem eigenen Boot gemessen? Dann sind 100 % gerechtfertigt.",
 
+  "config.boat.night.legend": "Nacht (optional)",
+  "config.boat.night.avoid": "Nacht vermeiden",
+  "config.boat.night.avoidSubtitle": "Abfahrt und Ankunft",
+  "config.boat.night.hint":
+    "Eine Abfahrt oder Ankunft bei Nacht erscheint dann unter den Warnungen des Plans, mit der Uhrzeit des Sonnenaufgangs oder Sonnenuntergangs. An der Berechnung des Törns ändert sich nichts.",
+
   "config.boat.motor.legend": "Motor (optional)",
   "config.boat.motor.thresholdLabel": "Schwellengeschwindigkeit (kn)",
+  "config.boat.motor.thresholdSubtitle": "Segelt das Boot langsamer als dieser Wert, wird der Motor gestartet",
   "config.boat.motor.speedLabel": "Motorgeschwindigkeit (kn)",
   "config.boat.motor.thresholdPlaceholder": "z. B. 2",
   "config.boat.motor.speedPlaceholder": "z. B. 5",

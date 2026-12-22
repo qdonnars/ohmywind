@@ -17,15 +17,17 @@ import {
   isImportedActive,
 } from "../../config/polarConfig";
 import { usePolarConfig } from "../../config/usePolarConfig";
+import { resetAvoidNight, saveAvoidNight } from "../../config/avoidNightPreference";
+import { useAvoidNightPreference } from "../../config/useAvoidNightPreference";
 import { useT } from "../../i18n";
 import { useSettingsNav } from "../nav";
-import { SettingsGroup, SettingsGroupTitle, SettingsNote } from "../parts";
+import { SettingsGroup, SettingsGroupTitle, SettingsNote, SettingsSwitchRow } from "../parts";
 import { BoatLinkRow, CurveChips } from "./boatParts";
 import { advancedSummary, sentenceCase } from "./useBoatSummary";
 
 /**
  * « Bateau »: what every passage plan sails on. The boat and its
- * performance coefficient, the engine, the way to « Avancé », the polar the
+ * performance coefficient, the night, the engine, the way to « Avancé », the polar the
  * planner will use, and the reset. The rules live in `config/boatEdits`;
  * each change is stored as it is made and re-selects the perso polar on
  * /plan.
@@ -34,6 +36,7 @@ export function BoatView() {
   const { t } = useT();
   const nav = useSettingsNav();
   const cfg = usePolarConfig();
+  const avoidNight = useAvoidNightPreference();
   const importedActive = isImportedActive(cfg);
   // True after a typed motor value was brought back to MOTOR_MAX_KN: the
   // stored config only holds valid values, so the event itself is kept here
@@ -96,6 +99,17 @@ export function BoatView() {
         {importedActive && <> {t("config.boat.essentials.coefficientHintImported")}</>}
       </p>
 
+      <SettingsGroupTitle>{t("config.boat.night.legend")}</SettingsGroupTitle>
+      <SettingsGroup>
+        <SettingsSwitchRow
+          label={t("config.boat.night.avoid")}
+          subtitle={t("config.boat.night.avoidSubtitle")}
+          checked={avoidNight}
+          onChange={saveAvoidNight}
+        />
+      </SettingsGroup>
+      <SettingsNote>{t("config.boat.night.hint")}</SettingsNote>
+
       {/* Both motor fields must be filled for the motor to apply, so with the
           keyboard up the two, and what is said about them, are brought into
           sight together (see viewport/visibleViewport). */}
@@ -104,6 +118,7 @@ export function BoatView() {
         <SettingsGroup>
           <MotorRow
             label={t("config.boat.motor.thresholdLabel")}
+            subtitle={t("config.boat.motor.thresholdSubtitle")}
             placeholder={t("config.boat.motor.thresholdPlaceholder")}
             min={0.1}
             value={cfg.motorThresholdKn}
@@ -166,6 +181,7 @@ export function BoatView() {
           setMotorClamped(false);
           setCurve(0);
           saveBoatEdit(defaultPolarConfig());
+          resetAvoidNight();
         }}
       >
         {t("config.boat.resetAll")}
@@ -174,10 +190,11 @@ export function BoatView() {
   );
 }
 
-/** One motor speed: its label, and the field on the right, in knots with a
+/** One motor speed: its label, what it means, and the field on the right, in knots with a
     decimal keypad. Empty means unset. */
-function MotorRow({ label, placeholder, min, value, onChange }: {
+function MotorRow({ label, subtitle, placeholder, min, value, onChange }: {
   label: string;
+  subtitle?: string;
   placeholder: string;
   min: number;
   value: number | undefined;
@@ -187,10 +204,13 @@ function MotorRow({ label, placeholder, min, value, onChange }: {
   return (
     <div className="ow-settings-row ow-boat-field">
       <label htmlFor={id} className="ow-settings-row-text">
-        {label}
+        <span id={`${id}-l`} className="block">{label}</span>
+        {subtitle && <span id={`${id}-s`} className="ow-settings-row-sub">{subtitle}</span>}
       </label>
       <input
         id={id}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={subtitle ? `${id}-s` : undefined}
         type="number"
         inputMode="decimal"
         step="0.1"

@@ -22,6 +22,9 @@ import type { SweepParams } from "./compare/slots";
 export interface LinkSettings {
   motor: { thresholdKn: number; speedKn: number } | null;
   efficiency: number | null;
+  /** « Éviter la nuit » for this plan, over the reader's own setting. Absent
+      when the link says nothing of it. Changes no figure, unlike the two above. */
+  avoidNight?: boolean;
 }
 
 /**
@@ -104,10 +107,19 @@ export function parseEffParam(raw: string | null): number | null {
   return eff > 0 && eff <= 1 ? eff : null;
 }
 
+/** `night=0`: the night does not suit, avoid it; `night=1`: it does. */
+function parseNightParam(raw: string | null): boolean | undefined {
+  if (raw === "0") return true;
+  if (raw === "1") return false;
+  return undefined;
+}
+
 function parseLinkSettings(p: URLSearchParams): LinkSettings | null {
   const motor = parseMotorParam(p.get("motor"));
   const efficiency = parseEffParam(p.get("eff"));
-  return motor === null && efficiency === null ? null : { motor, efficiency };
+  const avoidNight = parseNightParam(p.get("night"));
+  if (motor === null && efficiency === null && avoidNight === undefined) return null;
+  return { motor, efficiency, ...(avoidNight !== undefined && { avoidNight }) };
 }
 
 /** A date-time of the address, on the reader's clock. "" when unreadable. A
@@ -219,6 +231,7 @@ function linkSettingsQuery(link: LinkSettings | null | undefined): string {
   let q = "";
   if (link.motor) q += `&motor=${link.motor.thresholdKn},${link.motor.speedKn}`;
   if (link.efficiency !== null) q += `&eff=${link.efficiency}`;
+  if (link.avoidNight !== undefined) q += `&night=${link.avoidNight ? 0 : 1}`;
   return q;
 }
 

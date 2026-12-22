@@ -168,11 +168,14 @@ async def estimate_passage_windows(
     # Prewarm cache for the entire sweep horizon so all remaining calls are
     # hits. One batched multi-coordinate call when the adapter supports it
     # (all points in ~2 HTTP requests), else the per-point gather.
+    # From half a fetch window before the first departure, as the estimates do,
+    # so that a departure just after midnight UTC does not ask for a day more.
+    prewarm_start = earliest_utc - WIND_FETCH_WINDOW / 2
     prewarm_end = latest_utc + timedelta(hours=route_nm / PREWARM_MIN_SPEED_KN) + WIND_FETCH_WINDOW
     if isinstance(fetch_adapter, PrewarmingAdapter):
         await fetch_adapter.prewarm_batch(
             [(pt.lat, pt.lon) for pt in seg_mid_points],
-            earliest_utc,
+            prewarm_start,
             prewarm_end,
             [resolved_model],
         )
@@ -180,7 +183,7 @@ async def estimate_passage_windows(
         await asyncio.gather(
             *[
                 fetch_adapter.fetch(
-                    pt.lat, pt.lon, earliest_utc, prewarm_end, models=[resolved_model]
+                    pt.lat, pt.lon, prewarm_start, prewarm_end, models=[resolved_model]
                 )
                 for pt in seg_mid_points
             ]

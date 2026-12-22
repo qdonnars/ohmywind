@@ -14,6 +14,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - A compared route that the app moved to stay at sea now says so on its row (#684).
 - In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the trip in OhMyWind (#686).
 - Before computing a trip, OhMyWind gives your assistant the tide at both harbours, sunrise and sunset, and what is worth checking or asking you: harbour access, your draught, night sailing (#692).
+- Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. Nothing is shown where the tide does not matter, as in the Mediterranean (#687).
+- In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
+- A line under the threshold speed recalls what this engine setting is for (#687).
 
 ### Fixes
 
@@ -26,6 +29,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The sounding shown under a point is the one of that very spot: near a quay or a bank, it could come from the water next to it and announce depth where the ground dries (#683).
 - Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
 - In the installed app, a link to a trip opens even when a plan is already on screen (#684).
+- At the back of harbours where the current is unknown, such as Vannes or Ars-en-Ré, the height of water comes from the tidal atlas, no longer from the global model, which was metres off (#688).
+- The wind, the sea and the current of each step are those of the hour you are there. On a slow route, the current of a tidal race could be read several hours too early, sometimes the wrong way round, and the duration was wrong as a result. The current is now followed hour by hour: if it turns on the way, the duration takes it into account (#691).
+- A current across the route makes it longer: the boat corrects its heading to stay on the drawn line, and the duration takes it into account. If the current is stronger than the boat, a warning says so. The duration is prudent when the current turns on the way (#693).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

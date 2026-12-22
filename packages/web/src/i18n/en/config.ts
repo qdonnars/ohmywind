@@ -85,8 +85,15 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.essentials.coefficientHintImported":
     "Polar measured on your own boat? Then 100% makes sense.",
 
+  "config.boat.night.legend": "Night (optional)",
+  "config.boat.night.avoid": "Avoid the night",
+  "config.boat.night.avoidSubtitle": "Departure and arrival",
+  "config.boat.night.hint":
+    "A departure or an arrival at night then joins the alerts of the plan, with the time of sunrise or sunset. The passage itself is computed the same way.",
+
   "config.boat.motor.legend": "Engine (optional)",
   "config.boat.motor.thresholdLabel": "Threshold speed (kn)",
+  "config.boat.motor.thresholdSubtitle": "Below this speed under sail, the engine goes on",
   "config.boat.motor.speedLabel": "Motoring speed (kn)",
   "config.boat.motor.thresholdPlaceholder": "e.g. 2",
   "config.boat.motor.speedPlaceholder": "e.g. 5",

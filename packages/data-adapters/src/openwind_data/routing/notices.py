@@ -56,6 +56,11 @@ FR_TEMPLATES: dict[str, str] = {
         "(rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée "
         "sans courant. Consultez les instructions nautiques ou les tables locales."
     ),
+    "currents.overpowered": (
+        "courant plus fort que le bateau : {current_range} kt sur {nm} nm, pour {speed_range} kn "
+        "dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée "
+        "y est approximative."
+    ),
     "complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",

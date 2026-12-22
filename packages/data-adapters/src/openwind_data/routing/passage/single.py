@@ -58,7 +58,8 @@ async def estimate_passage(
         model: wind model name. Pass ``"auto"`` to try AROME → ICON → GFS in
             order and use the first one whose horizon covers the passage.
             The model actually used is reported in ``PassageReport.model``.
-        heuristic_speed_kn: layout speed for the single-pass timing estimate.
+        heuristic_speed_kn: layout speed for the hours the weather is first
+            fetched around; each segment is then read over the hours it is crossed.
             Default ``None`` derives it from the boat (`_layout_speed_kn`:
             polar at the reference point x efficiency, through the motor
             rule); pass a float to pin it explicitly.
@@ -136,12 +137,11 @@ async def estimate_passage_for_arrival(
 ) -> EtaPassagePlan:
     """Inverse of `estimate_passage`: solve for a departure given a target arrival.
 
-    Single-pass backward resolution: walks segments from last to first, anchoring
+    Backward resolution: walks segments from last to first, anchoring
     each segment's end_time at the next one's start (or `target_arrival` for the
-    last segment) and computing its actual duration from the wind sampled at a
-    heuristic mid-time. Returns a plan whose `report.arrival_time` equals
-    `target_arrival` exactly by construction, so no iteration / tolerance /
-    convergence logic is needed.
+    last segment) and computing its actual duration from the conditions of the
+    hours it is crossed. Returns a plan whose `report.arrival_time` equals
+    `target_arrival` exactly by construction.
 
     Args:
         waypoints: ordered list of route waypoints (>=2 points).

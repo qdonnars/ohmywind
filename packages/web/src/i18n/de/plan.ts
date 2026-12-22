@@ -163,6 +163,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.currents.tidal_gap": "Wahrscheinlich starke Gezeitenströme ({zones}), die unsere Quellen nicht auflösen: Die angezeigten Strömungen stammen aus einem Gitter von 2 bis 8 km, das sie nicht sieht. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
   "plan.notice.currents.unknown": "Strömung unbekannt ({zones}): Keine unserer Quellen beschreibt dort die tatsächliche Strömung, die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown_water": "Strömung unbekannt auf {count} Abschnitt(en): Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
+  "plan.notice.currents.overpowered":
+    "Strömung stärker als das Boot: {current_range} kn auf {nm} nm, bei {speed_range} kn Fahrt durchs Wasser. Die gezeichnete Route lässt sich nicht halten, solange diese Strömung anhält, die Dauer ist dort nur ungefähr.",
   "plan.notice.complexity.wind.3": "Frischer Wind: TWS {tws_range} kn auf {nm} nm",
   "plan.notice.complexity.wind.4": "Starker Wind: TWS {tws_range} kn auf {nm} nm",
   "plan.notice.complexity.wind.5": "Sehr starker Wind: TWS {tws_range} kn auf {nm} nm",

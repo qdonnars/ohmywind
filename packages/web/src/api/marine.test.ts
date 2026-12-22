@@ -305,6 +305,40 @@ describe("an overlay that knows the current but not the height", () => {
   });
 });
 
+describe("an overlay that knows the height but not the current (a harbour basin)", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    resetMarcBatchSupport();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the atlas height above chart datum and withholds the current", async () => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) return json({ atlases: [MED_BOX] });
+      if (url.includes("/marine/marc")) {
+        return json({
+          covered: true,
+          atlas_resolution_m: null,
+          z0_hydro_m: -2.9,
+          times: ["2026-06-30T22:00:00+00:00"],
+          tide_height_m: [1.3],
+          unknown: { zone: null, reason: "model_edge", fields: ["current"] },
+        });
+      }
+      return json({
+        hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [0.2], sea_level_height_msl: [2.4] },
+      });
+    }));
+    const m = (await fetchMarine(47.65, -5.5))!;
+    expect(m.tide_height_zh_m![0]).toBeCloseTo(4.2, 6);
+    expect(m.current_speed_kn).toEqual([null]);
+    expect(m.current_unknown?.reason).toBe("model_edge");
+  });
+});
+
 describe("isTidesRelevant with MARC ZH", () => {
   it("uses ZH series when present (linear shift, same range)", () => {
     const m = emptyMarine();
