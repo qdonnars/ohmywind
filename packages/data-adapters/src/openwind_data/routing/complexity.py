@@ -11,6 +11,8 @@ V1 design choices:
 - **Sea axis**: derived from per-segment Hs when present on the passage. Callers
   may pass `max_hs_m` explicitly to override (e.g., for tests that build minimal
   passages or to inject a forecast bulletin's worst case).
+- **Gusts**: stated, never scored. They go with the wind warning they belong to
+  and raise one of their own from ``STRONG_GUST_KN``; the level does not move.
 - **Rationale string**: human-readable f-string for the LLM/UI to surface.
 - **Thresholds**: cruising-oriented bands. Documented in `docs/complexity.md`.
 """
@@ -40,6 +42,11 @@ _WIND_BANDS: tuple[tuple[float, int, str], ...] = (
     (25.0, 4, "fort"),
     (float("inf"), 5, "très fort"),
 )
+
+# Gusts from here up raise a warning of their own, whatever the mean wind. 34 kn
+# is the foot of force 8, where a gale warning starts. One threshold for every
+# size of boat.
+STRONG_GUST_KN = 34.0
 
 # The sea's bands, words and flags live in ``routing.sea_state``, which the
 # passage engine reads too: a segment and the passage's score cannot disagree.
@@ -101,6 +108,24 @@ def _compact_range(values: list[float], decimals: int) -> str:
     if len(rounded) == 1:
         return f"{rounded[0]:.{decimals}f}"
     return f"{rounded[0]:.{decimals}f}-{rounded[-1]:.{decimals}f}"
+
+
+def _gusts_above_wind(segments: list[SegmentReport]) -> dict[str, str]:
+    """The ``gust_range`` value of a wind warning, or nothing to add.
+
+    Not every model forecasts gusts, and in light or stable air some give a
+    gust no stronger than the mean. The gusts are stated only where they add
+    something: above the wind of their own segment, and above the strongest
+    wind the warning states.
+    """
+    gusts = [
+        s.gust_kn
+        for s in segments
+        if s.gust_kn is not None and as_printed(s.gust_kn, 0) > as_printed(s.tws_kn, 0)
+    ]
+    if not gusts or as_printed(max(gusts), 0) <= as_printed(max(s.tws_kn for s in segments), 0):
+        return {}
+    return {"gust_range": _compact_range(gusts, 0)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,13 +207,41 @@ def score_complexity(
         )
         affected_nm = sum(passage.segments[i].distance_nm for i in affected)
         tws_range = _compact_range([passage.segments[i].tws_kn for i in affected], 0)
-        n = notice(f"complexity.wind.{wind_level}", tws_range=tws_range, nm=f"{affected_nm:.0f}")
+        n = notice(
+            f"complexity.wind.{wind_level}",
+            tws_range=tws_range,
+            nm=f"{affected_nm:.0f}",
+            **_gusts_above_wind([passage.segments[i] for i in affected]),
+        )
         warnings.append(
             ComplexityWarning(
                 kind="wind",
                 level=wind_level,
                 message=n.message,
                 affected_segments=affected,
+                code=n.code,
+                params=n.params,
+            )
+        )
+    gusts = {
+        i: gust
+        for i, s in enumerate(passage.segments)
+        if (gust := s.gust_kn) is not None and as_printed(gust, 0) >= STRONG_GUST_KN
+    }
+    if gusts:
+        gust_nm = sum(passage.segments[i].distance_nm for i in gusts)
+        n = notice(
+            "strong_gust",
+            gust_range=_compact_range(list(gusts.values()), 0),
+            nm=f"{gust_nm:.0f}",
+        )
+        warnings.append(
+            ComplexityWarning(
+                kind="wind",
+                # The gusts do not bear on the score: the level is the wind's.
+                level=wind_level,
+                message=n.message,
+                affected_segments=tuple(gusts),
                 code=n.code,
                 params=n.params,
             )

@@ -167,6 +167,13 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.wind.3": "Viento fresco: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.4": "Viento fuerte: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.5": "Viento muy fuerte: TWS {tws_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Viento fresco: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Viento fuerte: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Viento muy fuerte: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.strong_gust": "Rachas fuertes: {gust_range} kn en {nm} nm",
   "plan.notice.complexity.sea.3": "Marejada: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.sea.4": "Fuerte marejada: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.sea.5": "Mar gruesa: Hs {hs_range} m en {nm} nm",

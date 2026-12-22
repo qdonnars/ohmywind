@@ -171,6 +171,13 @@ export const plan = {
   "plan.notice.complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Vent soutenu : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Vent fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Vent très fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.strong_gust": "Fortes rafales : {gust_range} kn sur {nm} nm",
   "plan.notice.complexity.sea.3": "Mer formée : Hs {hs_range} m sur {nm} nm",
   "plan.notice.complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
   "plan.notice.complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",

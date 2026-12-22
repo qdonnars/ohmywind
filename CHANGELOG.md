@@ -6,6 +6,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ## 1.17.0 · Prochaine version · La hauteur d'eau au port
 
+### Nouveautés
+
+- Quand la météo annonce des rafales, l'alerte de vent les donne à côté du vent moyen, et une alerte à part vous prévient à partir de 34 nœuds. La difficulté du passage ne change pas.
+
 ### Corrections
 
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#680).

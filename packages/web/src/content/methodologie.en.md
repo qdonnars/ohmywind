@@ -202,7 +202,9 @@ Two distinct signals then **raise the level by +1** (capped at 5) when the sea i
 
 The two signals can coexist on the same passage, but they **share a single bump** (+1 in total): they describe the same physical phenomenon of a broken sea, and they do not stack.
 
-The warnings (strong wind, rough sea, wind against tide, short chop) are attached to the stretch of route concerned and reported as they are. The sea state of each step of the route (its band, a chop, a wind against tide) is decided once, by the server: the app and the assistant read the same decision, in the same words.
+**Gusts** are stated, not scored: the wind band stays that of the mean wind. When the forecast gives them and they exceed the mean wind, they appear in the wind warning, and from 34 knots (force 8) they get a warning of their own, whatever the size of the boat.
+
+The warnings (strong wind, strong gusts, rough sea, wind against tide, short chop) are attached to the stretch of route concerned and reported as they are. The sea state of each step of the route (its band, a chop, a wind against tide) is decided once, by the server: the app and the assistant read the same decision, in the same words.
 
 ## The conventions of the domain
 

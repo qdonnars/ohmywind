@@ -257,6 +257,64 @@ class TestWarnings:
         assert "15 nm" in sea_w[0].message
 
 
+class TestGusts:
+    """Gusts are stated with the wind, warned about from 34 kn, never scored."""
+
+    @staticmethod
+    def _passage(*wind_and_gust: tuple[float, float | None]) -> PassageReport:
+        p = _make_passage([tws for tws, _ in wind_and_gust])
+        segments = tuple(
+            dataclasses.replace(s, gust_kn=gust)
+            for s, (_, gust) in zip(p.segments, wind_and_gust, strict=True)
+        )
+        return dataclasses.replace(p, segments=segments)
+
+    def test_the_wind_warning_states_the_gusts(self) -> None:
+        # The handoff's own case: Saint-Malo to Granville, 20 kn gusting 27.
+        (w,) = score_complexity(self._passage((13.8, 20.0), (19.9, 27.0))).warnings
+        assert w.message == "Vent fort : TWS 20 kn, rafales 27 kn sur 5 nm"
+        assert w.code == "complexity.wind.4"
+        assert w.params == {"tws_range": "20", "gust_range": "27", "nm": "5"}
+
+    def test_gusts_are_a_range_over_the_warned_stretch_only(self) -> None:
+        (w,) = score_complexity(self._passage((12.0, 31.0), (16.0, 22.0), (18.0, 25.0))).warnings
+        assert "TWS 16-18 kn, rafales 22-25 kn sur 10 nm" in w.message
+
+    @pytest.mark.parametrize("gust", [None, 15.0, 18.0, 18.4])
+    def test_unknown_or_no_stronger_gusts_leave_the_sentence_alone(
+        self, gust: float | None
+    ) -> None:
+        # Not every model has gusts, and some give one under the mean wind.
+        (w,) = score_complexity(self._passage((18.0, gust))).warnings
+        assert w.message == "Vent soutenu : TWS 18 kn sur 5 nm"
+        assert w.params == {"tws_range": "18", "nm": "5"}
+
+    def test_gusts_under_the_strongest_wind_stated_are_left_out(self) -> None:
+        # "TWS 16-19 kn, rafales 18 kn" would read as an error: the segment at
+        # 19 kn is the one without a gust.
+        (w,) = score_complexity(self._passage((16.0, 18.0), (19.0, None))).warnings
+        assert w.message == "Vent soutenu : TWS 16-19 kn sur 10 nm"
+
+    @pytest.mark.parametrize(("gust", "warned"), [(33.4, False), (33.5, True), (34.0, True)])
+    def test_strong_gusts_warn_from_34_kn_as_printed(self, gust: float, warned: bool) -> None:
+        s = score_complexity(self._passage((12.0, gust)))
+        assert [w.code for w in s.warnings] == (["strong_gust"] if warned else [])
+
+    def test_strong_gusts_name_their_stretch(self) -> None:
+        s = score_complexity(self._passage((22.0, 33.0), (24.0, 36.0), (23.0, 38.0)))
+        assert [w.code for w in s.warnings] == ["complexity.wind.4", "strong_gust"]
+        w = s.warnings[1]
+        assert w.message == "Fortes rafales : 36-38 kn sur 10 nm"
+        assert (w.kind, w.affected_segments) == ("wind", (1, 2))
+
+    def test_gusts_do_not_move_the_score(self) -> None:
+        for tws in (8.0, 13.0, 18.0, 23.0, 30.0):
+            with_gusts = score_complexity(self._passage((tws, 50.0)))
+            without = score_complexity(self._passage((tws, None)))
+            assert with_gusts.level == without.level
+            assert with_gusts.rationale == without.rationale
+
+
 class TestWindAgainstCurrent:
     """Wind-against-current: when current ≥ 1.5 kt and wind_to vs current_to
     are opposed by ≥ 120°, the leg is flagged ("mer hachée probable") and the
