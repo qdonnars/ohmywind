@@ -186,13 +186,15 @@ def _tide_word(rising: bool | None) -> tuple[str, str]:
 CLOSE_CALL = "à 30 cm près de la limite, à vérifier auprès du port"
 
 
-def _departure_access(a: AccessReading) -> Fact | None:
+def _departure_access(a: AccessReading, leaves: datetime) -> Fact | None:
     name = _place(a.rule, "departure")
     icon, sea = _tide_word(a.rising)
     if a.status == "unknown":
         return None
     if a.status == "closed":
-        opening = f", ouverture vers {clock(_to_five(a.opens_at))}" if a.opens_at else ""
+        # The tide curve is in UTC: the user reads their own clock.
+        opens = a.opens_at and a.opens_at.astimezone(leaves.tzinfo)
+        opening = f", ouverture vers {clock(_to_five(opens))}" if opens else ""
         return Fact("seuil", f"{name} : accès fermé au départ{opening}", (None, "fermé", "bad"))
     if a.margin_m is None:
         if a.over_sill_m is None:
@@ -296,7 +298,7 @@ def _arrival_access(a: AccessReading, arrival: datetime) -> Fact | None:
 def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
     """Everything worth a line about one departure: its harbours, then the sea."""
     out: list[Fact] = []
-    if d.departure_access is not None and (f := _departure_access(d.departure_access)):
+    if d.departure_access is not None and (f := _departure_access(d.departure_access, d.departure)):
         out.append(f)
     if d.arrival_access is not None and (f := _arrival_access(d.arrival_access, d.arrival)):
         out.append(f)

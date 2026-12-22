@@ -16,7 +16,8 @@ import itertools
 import json
 import math
 import re
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +31,7 @@ from openwind_mcp_core.facts import (
     Fact,
     Stream,
     card_view,
+    facts_of,
     labels_of,
     trip_facts,
 )
@@ -550,6 +552,16 @@ def test_hours_around_high_water() -> None:
     # Dahouët's rule is given for 1.50 m: it says nothing of a 1.90 m boat.
     deeper = _read(rule | {"for_draught_m": 1.5}, 7, 1.9)
     assert (deeper.status, deeper.reason) == ("unknown", "deeper_than_rule")
+
+
+def test_the_opening_at_the_departure_is_on_the_user_s_clock() -> None:
+    # The atlases predict in UTC; the opening was once told as "13:50" for 14:50.
+    leaves = datetime(2026, 12, 23, 10, tzinfo=timezone(timedelta(hours=1)))
+    opens = datetime(2026, 12, 23, 13, 50, tzinfo=UTC)
+    shut = AccessReading(AccessRule(source="user", name="Passe sud"), "closed", opens_at=opens)
+    d = replace(_departure(10), departure=leaves, departure_access=shut)
+    [fact] = [f for f in facts_of(d, night_ok=None) if f.kind == "seuil"]
+    assert fact.text == "Passe sud : accès fermé au départ, ouverture vers 14:50"
 
 
 def test_published_hours_hold_for_their_day_only() -> None:
