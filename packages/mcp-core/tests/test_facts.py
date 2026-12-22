@@ -18,6 +18,7 @@ import math
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from openwind_data.currents.tide_facts import TideCurve
@@ -26,10 +27,12 @@ from openwind_mcp_core.access import AccessReading, AccessRule, parse_access, re
 from openwind_mcp_core.facts import (
     Departure,
     Fact,
+    Stream,
     card_view,
     labels_of,
     trip_facts,
 )
+from openwind_mcp_core.passage_facts import _strongest_stream
 
 CASES = Path(__file__).parent / "facts_cases"
 NAMES = (
@@ -330,6 +333,55 @@ def test_every_fact_of_a_departure_is_given() -> None:
         "vent",
         "duree",
     ]
+
+
+@pytest.mark.parametrize(
+    ("speed", "sets_to", "said"),
+    [
+        (3.52, 352.0, "Courant jusqu'à 3,5 kn de face, entre 12:48 et 15:13"),
+        (3.52, 170.0, "Courant jusqu'à 3,5 kn portant, entre 12:48 et 15:13"),
+        (2.0, 275.0, "Courant jusqu'à 2,0 kn de travers, entre 12:48 et 15:13"),
+        (1.9, 352.0, None),
+    ],
+)
+def test_a_strong_stream_is_told_from_the_course(speed, sets_to, said) -> None:
+    """Rounding the Raz de Sein southwards: the wind may be fair and the stream foul."""
+    stream = Stream(
+        speed, sets_to, 185.0, DAY.replace(hour=12, minute=48), DAY.replace(hour=15, minute=13)
+    )
+    departure = _departure(9, stream=stream)
+    facts, _ = _card([departure])
+    texts = [f.text for f in facts.by_departure[departure.key] if f.kind == "courant"]
+    assert texts == ([said] if said else [])
+
+
+def test_the_strongest_stream_of_the_trip_is_read() -> None:
+    def leg(hour: int, **kw) -> SimpleNamespace:
+        base = {
+            "bearing_deg": 180.0,
+            "start_time": DAY.replace(hour=hour),
+            "end_time": DAY.replace(hour=hour + 1),
+            "current_speed_kn": None,
+            "current_direction_to_deg": None,
+            "current_max_kn": None,
+            "current_max_direction_to_deg": None,
+        }
+        return SimpleNamespace(**(base | kw))
+
+    calm = leg(9, current_speed_kn=0.4, current_direction_to_deg=90.0)
+    race = leg(
+        10,
+        current_speed_kn=1.3,
+        current_direction_to_deg=42.0,
+        current_max_kn=3.5,
+        current_max_direction_to_deg=352.0,
+    )
+    withheld = leg(11)
+    stream = _strongest_stream(SimpleNamespace(segments=(calm, race, withheld)), DAY.tzinfo)
+    assert stream is not None
+    assert (stream.speed_kn, stream.side, stream.start.hour) == (3.5, "de face", 10)
+    # No figure where the current is withheld or unknown.
+    assert _strongest_stream(SimpleNamespace(segments=(withheld,)), DAY.tzinfo) is None
 
 
 def test_a_night_accepted_is_not_compared() -> None:

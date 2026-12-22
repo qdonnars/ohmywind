@@ -33,6 +33,8 @@ UNDER_KEEL_M = 1.0
 # needs more than this to pass, most need less.
 OVER_SILL_M = 2.0
 LONG_PASSAGE_H = 10.0
+# Half the speed of a small cruiser: from there the hour at a pass changes the trip.
+STREAM_KN = 2.0
 # Range of the day from which the tide decides whether a harbour is open.
 TIDAL_RANGE_M = 2.0
 _UNKNOWN = {
@@ -52,6 +54,23 @@ class Fact:
 
 
 @dataclass(frozen=True, slots=True)
+class Stream:
+    """The strongest current met on the way, and the leg it is met on."""
+
+    speed_kn: float
+    sets_to_deg: float  # true
+    bearing_deg: float  # of the leg, true
+    start: datetime
+    end: datetime
+
+    @property
+    def side(self) -> str:
+        """Seen from the boat's course, not from the wind."""
+        off = abs((self.sets_to_deg - self.bearing_deg + 180) % 360 - 180)
+        return "portant" if off <= 45 else "de face" if off >= 135 else "de travers"
+
+
+@dataclass(frozen=True, slots=True)
 class Departure:
     """What is read of one computed departure."""
 
@@ -64,6 +83,7 @@ class Departure:
     gust_max_kn: float | None = None
     # The engine's own sentence, when wind stands against current.
     wind_against_current: str | None = None
+    stream: Stream | None = None
     departure_access: AccessReading | None = None
     arrival_access: AccessReading | None = None
     departs_at_night: bool = False
@@ -301,6 +321,15 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
         # Some models give a gust no stronger than the mean: nothing to add.
         gusts = f", rafales {kn}" if kn is not None and kn > round(d.tws_max_kn) else ""
         out.append(Fact("vent", f"Vent fort, {d.tws_max_kn:.0f} kn{gusts}"))
+    if d.stream is not None and d.stream.speed_kn >= STREAM_KN:
+        s = d.stream
+        out.append(
+            Fact(
+                "courant",
+                f"Courant jusqu'à {metres(s.speed_kn)} kn {s.side}, "
+                f"entre {clock(s.start)} et {clock(s.end)}",
+            )
+        )
     if d.wind_against_current:
         out.append(Fact("clapot", d.wind_against_current))
     if d.duration_h >= LONG_PASSAGE_H:

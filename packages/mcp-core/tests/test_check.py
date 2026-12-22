@@ -64,6 +64,7 @@ def test_two_harbours_to_look_up_and_two_questions() -> None:
     assert morning == ["06:00", 11.2] and evening[1] == 11.2
     assert out["departure_end"]["day_max_range_m"] == 9.4
     assert "Search the web" in out["next_step"] and "keel included" in out["next_step"]
+    assert "the whole day costs the same" in out["next_step"]
 
 
 def test_the_mediterranean_asks_nothing() -> None:

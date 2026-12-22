@@ -23,6 +23,7 @@ from .access import AccessRule, read_access
 from .facts import (
     TIDAL_RANGE_M,
     Departure,
+    Stream,
     TripFacts,
     card_view,
     labels_of,
@@ -111,6 +112,28 @@ def _instant(t: datetime, tz: tzinfo | None) -> str:
     return (t.astimezone(tz) if tz is not None else t).isoformat(timespec="minutes")
 
 
+def _strongest_stream(report: Any, tz: tzinfo | None) -> Stream | None:
+    """The strongest current of the trip, ``None`` where none is known."""
+    met = []
+    for s in report.segments:
+        # The strongest along the leg where an atlas follows it, else its middle.
+        speed, sets_to = s.current_max_kn, s.current_max_direction_to_deg
+        if speed is None:
+            speed, sets_to = s.current_speed_kn, s.current_direction_to_deg
+        if speed is not None and sets_to is not None:
+            met.append((speed, sets_to, s))
+    if not met:
+        return None
+    speed, sets_to, leg = max(met, key=lambda m: m[0])
+    return Stream(
+        speed_kn=speed,
+        sets_to_deg=sets_to,
+        bearing_deg=leg.bearing_deg,
+        start=leg.start_time.astimezone(tz),
+        end=leg.end_time.astimezone(tz),
+    )
+
+
 def _departure(
     report: Any,
     row: dict[str, Any],
@@ -142,6 +165,7 @@ def _departure(
         tws_max_kn=max((s.tws_kn for s in report.segments), default=None),
         gust_max_kn=max(gusts, default=None),
         wind_against_current=against,
+        stream=_strongest_stream(report, tz),
         departure_access=reading(limits.departure_access, leaves, curves[0]),
         arrival_access=reading(limits.arrival_access, lands, curves[1]),
         departs_at_night=night_departure(start.lat, start.lon, leaves),

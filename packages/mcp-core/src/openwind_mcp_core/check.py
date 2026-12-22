@@ -175,19 +175,25 @@ def check_view(
         "departure_end": views[0],
         "arrival_end": views[1],
         "suggest": {"look_up_access": look_up, "ask": ask},
-        "next_step": _next_step(look_up, ask, daylight, estimate_h),
+        "next_step": _next_step(look_up, ask, daylight, estimate_h, tide_closes=any(closable)),
     }
 
 
 def _next_step(
-    look_up: list[str], ask: list[str], daylight: dict[str, Any], estimate_h: float
+    look_up: list[str],
+    ask: list[str],
+    daylight: dict[str, Any],
+    estimate_h: float,
+    *,
+    tide_closes: bool,
 ) -> str:
     steps = []
     if look_up:
         which = "both harbours" if len(look_up) == 2 else f"the {look_up[0]} harbour"
         steps.append(
-            f"Search the web for the access rule (sill, gate, lock) of {which}. Never invent "
-            "one: keep its source, and if you find none, tell the user to ask the harbour office."
+            f"Search the web for the access rule (sill, gate, lock, bar) of {which}, and for a bar "
+            "the swell and the tide that close it. Never invent one: keep its source, and if you "
+            "find none, tell the user to ask the harbour office."
         )
     if ask:
         questions = {
@@ -210,4 +216,9 @@ def _next_step(
         "Then call plan_passage with what you learnt (draught_m, night_ok, departure_access, "
         "arrival_access)."
     )
+    if tide_closes:
+        steps.append(
+            "When the user has not set the hour, a range over the whole day costs the same as two "
+            "hours; a short one hides the departures the tide opens later."
+        )
     return " ".join(steps)
