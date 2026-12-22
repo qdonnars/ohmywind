@@ -17,7 +17,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > Tracez votre route, choisissez votre bateau : OhMyWind donne la durée, l'heure d'arrivée et une note de difficulté de 1 à 5 pour chaque tronçon. Comparez plusieurs heures de départ et partez au bon moment.
 >
 > • Vent contre courant, mer formée, part de moteur : signalés avant de larguer les amarres
-> • Courants de marée tirés des atlas officiels là où ils existent, jusque dans les passes
+> • Courants de marée tirés d'atlas détaillés là où ils existent, et comptés dans votre temps de passage
 > • Dernières prévisions lisibles sans réseau
 > • Sans compte, sans traqueur : vos plans restent sur votre téléphone
 >
@@ -59,7 +59,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > Draw your route, pick your boat: OhMyWind gives the duration, the arrival time and a difficulty rating from 1 to 5 for each leg. Compare several departure times and leave at the right moment.
 >
 > • Wind against current, rough sea, time under engine: flagged before you cast off
-> • Tidal streams from the official atlases where they exist, right into the passes
+> • Tidal streams from detailed atlases where they exist, and counted in your passage time
 > • Latest forecasts readable without a connection
 > • No account, no tracker: your plans stay on your phone
 >
@@ -101,7 +101,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > Route zeichnen, Boot wählen: OhMyWind nennt Dauer, Ankunftszeit und eine Schwierigkeitsnote von 1 bis 5 für jeden Abschnitt. Vergleichen Sie mehrere Abfahrtszeiten und laufen Sie im richtigen Moment aus.
 >
 > • Wind gegen Strom, bewegte See, Anteil unter Motor: angezeigt, bevor Sie die Leinen loswerfen
-> • Gezeitenströme aus den amtlichen Atlanten, wo es sie gibt, bis in die Engstellen
+> • Gezeitenströme aus detaillierten Atlanten, wo es sie gibt, und in Ihrer Fahrzeit berücksichtigt
 > • Die letzten Vorhersagen bleiben ohne Netz lesbar
 > • Kein Konto, kein Tracker: Ihre Törns bleiben auf Ihrem Telefon
 >
@@ -143,7 +143,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > Tracciate la rotta, scegliete la barca: OhMyWind indica la durata, l'ora di arrivo e un voto di difficoltà da 1 a 5 per ogni tratta. Confrontate più orari di partenza e partite al momento giusto.
 >
 > • Vento contro corrente, mare mosso, tempo a motore: segnalati prima di mollare gli ormeggi
-> • Correnti di marea dagli atlanti ufficiali dove esistono, fin dentro i passaggi
+> • Correnti di marea da atlanti dettagliati dove esistono, e calcolate nel vostro tempo di traversata
 > • Ultime previsioni leggibili senza rete
 > • Senza account, senza tracker: i vostri piani restano sul vostro telefono
 >
@@ -185,7 +185,7 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > Trace su ruta, elija su barco: OhMyWind da la duración, la hora de llegada y una nota de dificultad de 1 a 5 para cada tramo. Compare varias horas de salida y zarpe en el momento adecuado.
 >
 > • Viento contra corriente, marejada, tiempo a motor: señalados antes de largar amarras
-> • Corrientes de marea de los atlas oficiales donde existen, hasta en los pasos
+> • Corrientes de marea de atlas detallados donde existen, y contadas en su tiempo de travesía
 > • Últimas previsiones legibles sin conexión
 > • Sin cuenta, sin rastreadores: sus planes se quedan en su teléfono
 >
