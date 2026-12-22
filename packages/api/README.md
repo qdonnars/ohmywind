@@ -38,6 +38,8 @@ test asserts it by importing the package with the name `mcp` blocked.
 | `GET /api/v1/marine/marc/coverage` | where it is worth asking at all |
 | `GET /api/v1/_client` | how the deployment sees the caller (rate-limit diagnosis) |
 | `GET /` | the landing page |
+| `GET /how-it-works` | who computes, who advises, who decides, and what to tell one's assistant |
+| `GET /skill/ohmywind-skipper.zip` | the skill to download, when the deployment passes `skill_zip` (404 otherwise) |
 
 ## Layout
 
@@ -52,7 +54,9 @@ test asserts it by importing the package with the name `mcp` blocked.
   The limiter counts per network, `/32` for IPv4 and `/64` for IPv6, because a
   phone picks its own address inside the prefix its carrier assigned.
 - `access.py`: one logfmt line per request, and the `X-Request-Id` header.
-- `static/landing.html`: the landing page. Its media ship with the deployment.
+- `static/`: the landing page and `/how-it-works`, one template each, plus the
+  pieces they share (`{{include:...}}` slots). Their words are in
+  `routes/*_copy.py`, their media ship with the deployment.
 
 Serialising a passage is not here: that is `openwind_data.views`, shared with
 the MCP shell so the two describe the same sailing.

@@ -68,8 +68,10 @@ def _skeleton(html: str) -> list[str]:
 
 
 def _hrefs(html: str) -> Counter[str]:
-    # The picker links to the four other languages, which differ by design.
-    return Counter(h for h in re.findall(r'href="([^"]*)"', html) if not h.startswith("?lang="))
+    # The picker links to the four other languages, which differ by design; a
+    # link to the site's other page carries the language of this one.
+    links = [h for h in re.findall(r'href="([^"]*)"', html) if not h.startswith("?lang=")]
+    return Counter(re.sub(r"\?lang=[a-z]{2}", "?lang=xx", h) for h in links)
 
 
 def _text(html: str) -> str:
@@ -309,13 +311,13 @@ def test_a_missing_translation_stops_the_import(monkeypatch: pytest.MonkeyPatch)
     del broken["claude_cta"]
     monkeypatch.setitem(COPY, "de", broken)
     with pytest.raises(RuntimeError, match=r"missing \['claude_cta'\]"):
-        landing._check_parity()
+        landing.check_parity()
 
 
 def test_a_stray_translation_stops_the_import(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(COPY, "it", {**COPY["it"], "gemini_cta": "Aggiungi a Gemini"})
     with pytest.raises(RuntimeError, match=r"extra \['gemini_cta'\]"):
-        landing._check_parity()
+        landing.check_parity()
 
 
 def test_a_key_the_page_never_uses_stops_the_import(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -32,11 +32,17 @@ deployment, not to a library, so the deployment points
 ``Settings.static_dir`` at it. Without it the page still serves, with a
 poster that finds nothing and a link to the video that still works, which is
 the right degraded state for a redeployment that has not copied it yet.
+
+The site has a second page, ``routes/how_it_works.py``, rendered by the same
+functions: what the two share (colours, font, header, footer, the assistants'
+buttons, the copy buttons) sits in ``static/shared.*``, ``symbols.html`` and
+``assistants.html``, pulled in by ``{{include:<file>}}`` slots.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from importlib import resources
 from pathlib import Path
 
@@ -78,33 +84,44 @@ QUESTIONS = (1, 2, 3)
 DEFAULT_QUESTION = 1
 
 _COPY_SLOT = re.compile(r"\{\{t:([a-z0-9_]+)\}\}")
+_INCLUDE_SLOT = re.compile(r"\{\{include:([a-z.]+)\}\}")
 
 
-def _check_parity() -> None:
+def load_template(name: str) -> str:
+    """``static/<name>`` with the pieces the pages share pulled in."""
+    static = resources.files("openwind_api").joinpath("static")
+
+    def include(match: re.Match[str]) -> str:
+        return static.joinpath(match.group(1)).read_text(encoding="utf-8").rstrip("\n")
+
+    return _INCLUDE_SLOT.sub(include, static.joinpath(name).read_text(encoding="utf-8"))
+
+
+def check_parity(
+    copies: Mapping[str, Mapping[str, str]] = COPY, name: str = "landing_copy"
+) -> None:
     """Every language carries exactly the English keys, no more, no less."""
-    if set(COPY) != set(LANGUAGES) or set(LANGUAGE_NAMES) != set(LANGUAGES):
-        raise RuntimeError("landing_copy languages differ from LANGUAGES")
-    reference = set(COPY[DEFAULT_LANGUAGE])
+    if set(copies) != set(LANGUAGES) or set(LANGUAGE_NAMES) != set(LANGUAGES):
+        raise RuntimeError(f"{name} languages differ from LANGUAGES")
+    reference = set(copies[DEFAULT_LANGUAGE])
     for lang in LANGUAGES:
-        keys = set(COPY[lang])
+        keys = set(copies[lang])
         missing, extra = sorted(reference - keys), sorted(keys - reference)
         if missing or extra:
             raise RuntimeError(
-                f"landing_copy[{lang!r}] is out of step with English: "
-                f"missing {missing}, extra {extra}"
+                f"{name}[{lang!r}] is out of step with English: missing {missing}, extra {extra}"
             )
 
 
-def _alternates() -> str:
+def alternates(url: str = PUBLIC_URL) -> str:
     links = [
-        f'  <link rel="alternate" hreflang="{lang}" href="{PUBLIC_URL}?lang={lang}">'
-        for lang in LANGUAGES
+        f'  <link rel="alternate" hreflang="{lang}" href="{url}?lang={lang}">' for lang in LANGUAGES
     ]
-    links.append(f'  <link rel="alternate" hreflang="x-default" href="{PUBLIC_URL}">')
+    links.append(f'  <link rel="alternate" hreflang="x-default" href="{url}">')
     return "\n".join(links)
 
 
-def _language_switcher(current: str, question: int = DEFAULT_QUESTION) -> str:
+def language_switcher(current: str, question: int = DEFAULT_QUESTION) -> str:
     """Plain links, so the picker works without script and a shared link
     keeps its language; the current language is not a link. A question other
     than the first carries over to the other language.
@@ -129,20 +146,49 @@ def _language_switcher(current: str, question: int = DEFAULT_QUESTION) -> str:
     return '    <nav class="langs" aria-label="{{t:language_nav}}">' + "".join(items) + "</nav>"
 
 
-def render_landing(
-    template: str, lang: str = DEFAULT_LANGUAGE, question: int = DEFAULT_QUESTION
-) -> str:
-    """The landing page in ``lang`` showing example ``question``, every slot filled.
+def fill_page(template: str, lang: str, copy: Mapping[str, str], name: str) -> str:
+    """``template`` with its language, words and links in, every slot filled.
 
     Fails at import rather than serving a page with a ``{{...}}`` in it: a
     slot without its entry is a typo, not a degraded state. So does a copy
     key the template never uses, which is a translation for nothing.
+    ``name`` is the template's, for the error message.
     """
-    copy = COPY[lang]
+    used: set[str] = set()
+
+    def fill(match: re.Match[str]) -> str:
+        key = match.group(1)
+        if key not in copy:
+            raise RuntimeError(f"{name} has a {{{{t:{key}}}}} slot with no entry in COPY")
+        used.add(key)
+        return copy[key]
+
+    html = _COPY_SLOT.sub(fill, template.replace("{{lang}}", lang))
+    # Only on a full page: a fragment (a test, a new block being tried out)
+    # is not expected to use every key.
+    if "<html" in template:
+        unused = sorted(set(copy) - used)
+        if unused:
+            raise RuntimeError(f"{name} never uses these copy keys: {unused}")
+    for directory, url in DIRECTORY_URLS.items():
+        html = html.replace("{{" + directory + "_directory_url}}", url)
+    for link, url in LINKS.items():
+        html = html.replace("{{url:" + link + "}}", url)
+    html = html.replace("{{mcp_url}}", MCP_URL)
+    if "{{" in html:
+        raise RuntimeError(
+            f"{name} has a {{{{...}}}} slot with no entry in DIRECTORY_URLS or LINKS"
+        )
+    return html
+
+
+def render_landing(
+    template: str, lang: str = DEFAULT_LANGUAGE, question: int = DEFAULT_QUESTION
+) -> str:
+    """The landing page in ``lang`` showing example ``question``."""
     html = (
-        template.replace("{{lang}}", lang)
-        .replace("{{alternates}}", _alternates())
-        .replace("{{language_switcher}}", _language_switcher(lang, question))
+        template.replace("{{alternates}}", alternates())
+        .replace("{{language_switcher}}", language_switcher(lang, question))
         .replace("{{q}}", str(question))
     )
     # The question shown is the one asked for; the others wait, hidden, for
@@ -152,39 +198,11 @@ def render_landing(
         html = html.replace(
             f"{{{{q_current:{n}}}}}", ' aria-current="true"' if n == question else ""
         )
-
-    used: set[str] = set()
-
-    def fill(match: re.Match[str]) -> str:
-        key = match.group(1)
-        if key not in copy:
-            raise RuntimeError(f"landing.html has a {{{{t:{key}}}}} slot with no entry in COPY")
-        used.add(key)
-        return copy[key]
-
-    html = _COPY_SLOT.sub(fill, html)
-    # Only on a full page: a fragment (a test, a new block being tried out)
-    # is not expected to use every key.
-    if "<html" in template:
-        unused = sorted(set(copy) - used)
-        if unused:
-            raise RuntimeError(f"landing_copy has keys landing.html never uses: {unused}")
-    for name, url in DIRECTORY_URLS.items():
-        html = html.replace("{{" + name + "_directory_url}}", url)
-    for name, url in LINKS.items():
-        html = html.replace("{{url:" + name + "}}", url)
-    html = html.replace("{{mcp_url}}", MCP_URL)
-    if "{{" in html:
-        raise RuntimeError(
-            "landing.html has a {{...}} slot with no entry in DIRECTORY_URLS or LINKS"
-        )
-    return html
+    return fill_page(html, lang, COPY[lang], "landing.html")
 
 
-_check_parity()
-_TEMPLATE = (
-    resources.files("openwind_api").joinpath("static/landing.html").read_text(encoding="utf-8")
-)
+check_parity()
+_TEMPLATE = load_template("landing.html")
 # Rendered once per language and question at import, so a broken translation
 # stops the deployment rather than one reader's page.
 PAGES = {
@@ -261,17 +279,21 @@ STATIC_ASSETS = {
 }
 
 
-async def index(request: Request) -> HTMLResponse:
-    lang = pick_language(request)
-    question = pick_question(request)
+def page_response(html: str, lang: str) -> HTMLResponse:
+    """One of the site's pages, in ``lang``, with the headers they share."""
     # ``Vary`` because the same URL answers in five languages: a browser or
     # a cache that honours it keys on the header too. Cloudflare's edge cache
     # does not, which is why the Worker in packages/edge-proxy must never put
-    # ``/`` among its CACHEABLE_PATHS.
+    # either page among its CACHEABLE_PATHS.
     return HTMLResponse(
-        PAGES[lang, question],
+        html,
         headers={"Vary": "Accept-Language", "Content-Language": lang},
     )
+
+
+async def index(request: Request) -> HTMLResponse:
+    lang = pick_language(request)
+    return page_response(PAGES[lang, pick_question(request)], lang)
 
 
 async def icon_redirect(request: Request) -> RedirectResponse:
