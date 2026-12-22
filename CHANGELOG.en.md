@@ -22,6 +22,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The press page adds Peter Gustafsson's article on BLUR.SE, which names OhMyWind among the sailing software built with artificial intelligence (#669).
 - Your assistant also sees, for each departure, the strongest stream met on the way and its hours, as in the Raz de Sein, a stream faster than the boat, and a whole night spent at sea (#704).
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
+- Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
 
 ### Fixes
 

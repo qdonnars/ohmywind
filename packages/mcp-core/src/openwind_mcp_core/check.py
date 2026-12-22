@@ -45,6 +45,13 @@ _LITTLE_TIDE = (
 _BIG_TIDE_WITHIN = ((33.2, 35.3, 9.8, 12.0),)
 MAX_DAYS = 3
 
+# For the user, beside every water height the tools give. The atlases describe
+# open water: past a breakwater or up a creek nothing in them says they are off.
+TIDE_NOTICE = (
+    "Water heights are computed, not published: they can be wrong inside a harbour. "
+    "Check the tide table of the port before relying on one."
+)
+
 _CRUISE_TWS_KN = 12.0
 _CRUISE_TWA_DEG = (60.0, 90.0, 120.0, 150.0)
 # No boat named yet: a 30 ft cruiser's figure.
@@ -175,6 +182,11 @@ def check_view(
         "departure_end": views[0],
         "arrival_end": views[1],
         "suggest": {"look_up_access": look_up, "ask": ask},
+        **(
+            {"tide_notice": TIDE_NOTICE}
+            if any(e.curve for e in (departure_end, arrival_end))
+            else {}
+        ),
         "next_step": _next_step(look_up, ask, daylight, estimate_h, tide_closes=any(closable)),
     }
 

@@ -22,6 +22,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La revue de presse accueille l'article de Peter Gustafsson sur BLUR.SE, qui cite OhMyWind parmi les logiciels de voile nés avec l'intelligence artificielle (#669).
 - Votre assistant voit aussi, pour chaque départ, le plus fort courant rencontré et ses heures, comme au raz de Sein, un courant plus fort que le bateau, et une nuit entière passée en mer (#704).
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
+- Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 
 ### Corrections
 

@@ -117,7 +117,7 @@ from openwind_data.views import (
 from pydantic import ConfigDict, Field
 
 from .access import HarbourAccess, parse_access, parse_draught
-from .check import End, check_view, cruise_speed_kn, little_tide
+from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
 from .guards import guarded, tool_timeout_from_env
 from .passage_facts import (
     HOW_TO_READ,
@@ -318,6 +318,15 @@ END_ANSWER_WITH = (
     "One sentence, in the user's language, asking the user to study the route "
     "on the map before relying on the timings (the substance of route_notice)."
 )
+
+
+def _tide_notice(body: dict[str, Any]) -> dict[str, str]:
+    """The warning on water heights, for an answer that gives one."""
+    parts = [body, *body.get("windows", ())]
+    for other in body.get("alternatives", ()):
+        parts += [other, *other.get("windows", ())]
+    given = any("departure_tide" in p or "arrival_tide" in p for p in parts)
+    return {"tide_notice": TIDE_NOTICE} if given else {}
 
 
 def _closing(route_changes: list[str], polar_notice: str | None = None) -> dict[str, str]:
@@ -1802,7 +1811,9 @@ def build_server(
         - ``suggest``: ``look_up_access``, the harbours whose sill, gate or
           lock is worth a web search, and ``ask``, what only the user knows.
           Empty lists: compute at once.
-        - ``next_step``: the same, as one instruction.
+        - ``tide_notice``: with every height, a warning intended for the user:
+          computed heights can be wrong inside a harbour.
+        - ``next_step``: the same as ``suggest``, as one instruction.
         """
         pts = parse_waypoints(waypoints)
         draught = parse_draught(draught_m)
@@ -2014,6 +2025,8 @@ def build_server(
           at both ends" below), only where a tidal atlas covers that end.
         - ``route_notice``: warning about the drawn route, intended for the
           user (see "Waypoints must stay in the water").
+        - ``tide_notice``: with every water height, intended for the user:
+          a computed height can be wrong inside a harbour.
         - ``polar_notice``: only when you passed ``polar``, intended for the
           user.
         - ``disclaimer``: usage warning intended for the user
@@ -2039,7 +2052,8 @@ def build_server(
         - ``route_label`` and ``alternatives[]``, only when you passed
           alternatives: each alternative has its ``label``, ``waypoints``
           and its own ``windows[]``, same departures.
-        - ``route_notice`` and ``polar_notice``: same as in single mode.
+        - ``route_notice``, ``tide_notice`` and ``polar_notice``: same as in
+          single mode.
         - ``disclaimer``: usage warning intended for the user
           (decision-support tool, not a navigation instrument).
 
@@ -2058,8 +2072,11 @@ def build_server(
         boat gets in depends on the harbour and its draught: pass
         ``departure_access``, ``arrival_access`` and ``draught_m`` and the
         server compares them, hour by hour. The prediction is good to about
-        30 cm: closer than that to the limit, the fact carries no
-        figure. On a tidal coast, sweep from early morning so departures that
+        30 cm in open water, and closer than that to the limit the fact
+        carries no figure. Inside a harbour it can be wrong by more, and
+        nothing in the answer shows it: ``tide_notice`` says so, a warning
+        intended for the user. When the height decides the departure, check
+        it against the port's published tide table. On a tidal coast, sweep from early morning so departures that
         arrive with water are compared.
         No key means no atlas at that end (most of the Mediterranean).
 
@@ -2379,7 +2396,7 @@ def build_server(
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
             body["how_to_read"] = HOW_TO_READ
             return _tool_result(
-                _drop_notices(body | closing),
+                _drop_notices(body | _tide_notice(body) | closing),
                 {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
                 tz=dep.tzinfo,
             )
@@ -2448,7 +2465,7 @@ def build_server(
             body |= {"route_label": main_label, "alternatives": alt_entries}
             body |= compare_url(departure, tracks)
         return _tool_result(
-            _drop_notices(body | closing),
+            _drop_notices(body | _tide_notice(body) | closing),
             {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
             tz=dep.tzinfo,
         )

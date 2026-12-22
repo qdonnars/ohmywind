@@ -65,6 +65,7 @@ def test_two_harbours_to_look_up_and_two_questions() -> None:
     assert out["departure_end"]["day_max_range_m"] == 9.4
     assert "Search the web" in out["next_step"] and "keel included" in out["next_step"]
     assert "the whole day costs the same" in out["next_step"]
+    assert "wrong inside a harbour" in out["tide_notice"]
 
 
 def test_the_mediterranean_asks_nothing() -> None:
@@ -73,6 +74,7 @@ def test_the_mediterranean_asks_nothing() -> None:
     assert out["suggest"] == {"look_up_access": [], "ask": []}
     assert out["departure_end"]["tide"] == {"status": "unknown", "reason": "no_atlas"}
     assert out["next_step"].endswith("call plan_passage now.")
+    assert "tide_notice" not in out
 
 
 def test_a_small_tide_asks_nothing() -> None:

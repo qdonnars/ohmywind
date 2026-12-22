@@ -100,4 +100,5 @@ class TestFacts:
 def test_the_height_of_water_is_named_as_such() -> None:
     # The tide is the movement; what is measured is a height of water.
     assert "hauteur d'eau" in _CODE
-    assert "marée" not in _CODE
+    # The one exception is the name of the book to check it against.
+    assert "marée" not in _CODE.replace("l'annuaire des marées", "")

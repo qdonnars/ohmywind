@@ -133,6 +133,7 @@
     .col[aria-checked="true"] .cell{border-color:var(--ow-accent);background:var(--ow-sel)}
     .col:focus-visible{outline:none}
     .col:focus-visible .cell{outline:2px solid var(--c-fg);outline-offset:-5px}
+    .col .t,.col .d{padding:0 3px}
     .col .t{font-size:12.5px;line-height:16px;font-weight:500}
     .col .lvl{width:calc(100% - 4px);height:26px;border-radius:6px;font-size:13px;font-weight:700;
       display:flex;align-items:baseline;justify-content:center;line-height:26px}
@@ -172,6 +173,7 @@
     .what i{flex:none;font-style:normal}
     /* What the plan assumes (draught, daylight) is never cut. */
     .result .what.free{display:block;white-space:normal;text-align:right;line-height:1.3}
+    .tidenote{margin-top:4px;font-size:11.5px;line-height:1.35;color:var(--ow-res-fg2)}
     .ctx{margin:-3px 0 5px;font-size:12px;color:var(--ow-res-fg2);text-align:right}
     .trip{display:flex;align-items:center;gap:10px}
     .trip .h{flex:none;font-size:26px;line-height:30px;font-weight:700;letter-spacing:-.4px}
@@ -649,11 +651,13 @@
 
     // Under the two hours: the height of water, and the days when they differ
     // or when there is no height to show.
+    // The atlases describe open water: inside a harbour a height can be off.
+    const TIDE_NOTE = `<p class="tidenote">Hauteurs d'eau calculées : elles peuvent être fausses dans un port. Vérifiez l'annuaire des marées.</p>`;
     function underBlock(r){
       const f = r.facts, a = waterOf(f.departure_water), b = waterOf(f.arrival_water);
       const line = (x, y) => `<div class="under" aria-hidden="true"><span>${x}</span><span>${y}</span></div>`;
       const water = a || b ? line(a, b) : "", days = [fmtDay(r.departure), fmtDay(r.arrival)];
-      return water && days[0] === days[1] ? water : line(...days) + water;
+      return (water && days[0] === days[1] ? water : line(...days) + water) + (water ? TIDE_NOTE : "");
     }
 
     function summaryBlock(){
@@ -728,6 +732,7 @@
         ${tripLine(r)}
         <div class="under" aria-hidden="true"><span><i class="dot" style="background:${CX_COLORS[lvlOf(r)]}"></i>${lvlOf(r)}/5 ${escapeHtml(wordOf(r))}</span>
           <span>${otherDay ? `arrivée ${fmtDay(r.arrival)}` : ""}</span>${waterOf(r.facts.arrival_water, "hauteur d'eau à l'arrivée")}</div>
+        ${r.facts.arrival_water ? TIDE_NOTE : ""}
         <p class="note" id="ow-note" role="status"></p>
       </div></article>`;
     }
