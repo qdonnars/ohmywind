@@ -5,10 +5,21 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from importlib import resources
+
 import numpy as np
+import pytest
 
 from openwind_data.currents import tidal_gaps
-from openwind_data.currents.tidal_gaps import _in_polygon, tidal_gap_at
+from openwind_data.currents.narrow_pass import confidence_for_leg
+from openwind_data.currents.tidal_gaps import (
+    _in_polygon,
+    tidal_gap_at,
+    underestimated_pass_along,
+    unknown_pass_along,
+)
 
 
 def test_dataset_loads_with_passes_and_at_least_one_mask() -> None:
@@ -252,3 +263,91 @@ async def test_a_week_long_sweep_ray_casts_each_leg_once(monkeypatch) -> None:
     )
     # A leg midpoint sits in at most a handful of ring boxes (outer + holes).
     assert calls <= 20 * legs, calls
+
+
+def _snapshot() -> list[dict]:
+    text = resources.files("openwind_data.currents").joinpath("tidal_gaps.geojson").read_text()
+    return json.loads(text)["features"]
+
+
+def test_the_features_the_engine_reads_are_those_of_2026_10_11() -> None:
+    """The engine reads ``mask`` and ``pass`` features and nothing else.
+
+    A ``pass`` withdraws the current of every coarse source within 3 km, so
+    the list grows only with the rule that serves the value and warns
+    instead. Until then this digest, taken from the snapshot served since
+    2026-10-11, proves that measuring more passes changed no answer. Update
+    it on purpose, with that rule.
+    """
+    read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
+    digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
+    assert len(read) == 76
+    assert digest == "e2be95c95d65c8f48e07be9c0853fd19e8e2ccfa15e82544ea585bac3285d7b3"
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "source", "fine"),
+    [
+        # Listed for their measure alone: coarse source, value still served.
+        (56.125, -5.6083, "cmems_nws_1500m", False),  # Dorus Mor
+        (60.6993, -0.9871, "cmems_nws_1500m", False),  # Bluemull Sound
+        (51.6096, -10.1568, "marc_atlne_2000m", False),  # Dursey Sound
+        (47.276, -1.882, "marc_atlne_2000m", False),  # Loire, Cordemais
+        # Fine sources that miss the pass by far: still served, still high.
+        (47.6395, -3.2105, "marc_sudbzh_250m", True),  # Barre d'Étel
+        (43.5305, -1.5245, "marc_aqui_250m", True),  # Adour
+    ],
+)
+def test_a_pending_pass_withdraws_nothing(lat, lon, source, fine) -> None:
+    leg = (lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01)
+    assert underestimated_pass_along(*leg, source) is not None
+    assert unknown_pass_along(*leg, source, fine=fine) is None
+    assert confidence_for_leg(*leg, source) == ("high" if fine else "medium")
+
+
+def test_underestimated_pass_carries_the_published_current_and_the_ratio() -> None:
+    hit = underestimated_pass_along(47.62, -3.22, 47.65, -3.209, "marc_sudbzh_250m")
+    assert hit is not None and hit.zone == "Barre d'Étel"
+    assert hit.max_spring_kt == 6.0
+    assert hit.ratio < 0.1
+    assert hit.distance_km < 0.5
+    # The Raz de Sein is well held by FINIS, and SMOC is never measured.
+    assert underestimated_pass_along(48.02, -4.77, 48.05, -4.77, "marc_finis_250m") is None
+    assert underestimated_pass_along(47.62, -3.22, 47.65, -3.209, "openmeteo_smoc") is None
+    assert underestimated_pass_along(47.62, -3.22, 47.65, -3.209, None) is None
+
+
+def test_every_measured_ratio_is_under_the_threshold() -> None:
+    measured = [
+        f["properties"] for f in _snapshot() if f["properties"]["kind"] == "underestimated_pass"
+    ]
+    assert len(measured) >= 40
+    for p in measured:
+        assert p["max_spring_kt"] > 0
+        assert p["underestimated_by"]
+        assert all(0 <= r < 0.6 for r in p["underestimated_by"].values()), p["name"]
+
+
+def test_underestimated_pass_picks_the_strongest_within_the_radius(monkeypatch) -> None:
+    none = np.empty(0)
+    gaps = tidal_gaps._Gaps(
+        rings=(),
+        passes=(),
+        pass_lat=none,
+        pass_lon=none,
+        measured=(
+            tidal_gaps._Measured("Weak, on the leg", 50.0, 0.0, 3.0, {"a_x_250m": 0.4}),
+            tidal_gaps._Measured("Strong, 900 m off", 50.0081, 0.05, 8.0, {"a_x_250m": 0.2}),
+            tidal_gaps._Measured("Strong, resolved by it", 50.0, 0.05, 9.0, {"b_x_250m": 0.1}),
+        ),
+    )
+    monkeypatch.setattr(tidal_gaps, "_load", lambda: gaps)
+    leg = (50.0, -0.1, 50.0, 0.1)
+    hit = underestimated_pass_along(*leg, "a_x_250m")
+    assert hit is not None
+    assert (hit.zone, hit.max_spring_kt, hit.ratio) == ("Strong, 900 m off", 8.0, 0.2)
+    assert hit.distance_km == pytest.approx(0.9, abs=0.01)
+    near = underestimated_pass_along(*leg, "a_x_250m", radius_km=0.5)
+    assert near is not None and near.zone == "Weak, on the leg"
+    # The leg, not its line: the pass lies past the end.
+    assert underestimated_pass_along(50.0, -0.1, 50.0, -0.05, "a_x_250m") is None
