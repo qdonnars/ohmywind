@@ -35,6 +35,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from openwind_api import Services, Settings, create_app
 from openwind_api.security import warn_if_edge_secret_missing
 from openwind_mcp_core import build_server
+from openwind_mcp_core.skill import skill_zip_bytes
 
 PORT = 7860
 
@@ -164,6 +165,7 @@ def build_app() -> Any:
         settings,
         mcp_app=build_mcp_app(services.marine, services.land, services.repair),
         services=services,
+        skill_zip=skill_zip_bytes(),
     )
 
 

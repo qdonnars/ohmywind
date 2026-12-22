@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import io
 import logging
 import pathlib
+import zipfile
 
 import pytest
 from starlette.responses import PlainTextResponse
@@ -178,3 +180,14 @@ def test_the_log_level_is_a_space_variable(wrapper, monkeypatch) -> None:
         assert logging.getLogger().getEffectiveLevel() == logging.INFO
     finally:
         logging.getLogger().setLevel(restore)
+
+
+def test_the_skill_downloads_from_the_assembled_app(wrapper) -> None:
+    """The API serves whatever bytes it is handed; only this deployment has them."""
+    with TestClient(wrapper.build_app()) as client:
+        response = client.get("/skill/ohmywind-skipper.zip")
+        page = client.get("/how-it-works?lang=fr")
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["ohmywind-skipper/SKILL.md"]
+    assert "/skill/ohmywind-skipper.zip" in page.text
