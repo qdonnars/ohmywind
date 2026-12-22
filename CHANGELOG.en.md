@@ -13,9 +13,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - While a comparison is on screen, its address keeps it: reload it, save it or send it, and the same comparison opens (#684).
 - A compared route that the app moved to stay at sea now says so on its row (#684).
 - In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the trip in OhMyWind (#686).
-- Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. Nothing is shown where the tide does not matter, as in the Mediterranean.
-- In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation.
-- A line under the threshold speed recalls what this engine setting is for.
+- Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. Nothing is shown where the tide does not matter, as in the Mediterranean (#687).
+- In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
+- A line under the threshold speed recalls what this engine setting is for (#687).
 
 ### Fixes
 

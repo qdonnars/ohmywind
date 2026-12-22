@@ -13,9 +13,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Tant qu'une comparaison est à l'écran, son adresse la garde : vous la rechargez, l'enregistrez ou l'envoyez, et c'est la même comparaison qui s'ouvre (#684).
 - Un itinéraire comparé que l'application a déplacé pour rester en mer le dit sur sa ligne (#684).
 - Dans Claude et ChatGPT, la carte du trajet est redessinée : les routes et les départs se choisissent en haut, le résultat s'affiche dessous, et un seul bouton ouvre le trajet dans OhMyWind (#686).
-- Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Rien ne s'affiche là où la marée ne compte pas, comme en Méditerranée.
-- Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul.
-- Une ligne sous « Vitesse seuil » rappelle à quoi sert ce réglage du moteur.
+- Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Rien ne s'affiche là où la marée ne compte pas, comme en Méditerranée (#687).
+- Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul (#687).
+- Une ligne sous « Vitesse seuil » rappelle à quoi sert ce réglage du moteur (#687).
 
 ### Corrections
 
