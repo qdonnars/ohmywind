@@ -18,6 +18,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La page d'un spot et la carte du plan montrent enfin les courants fins de la mer du Nord, de l'estuaire de l'Elbe, des îles Britanniques et de la Méditerranée. L'application gardait jusqu'ici les valeurs du modèle global, ou affichait « courant inconnu », comme devant Cuxhaven (#679).
 - Dans le canal de Bristol et au nord de la Cornouailles, les courants et les hauteurs d'eau ne sont plus largement sous-estimés (#681).
 - Le coefficient de marée suit la définition officielle : l'écart avec l'annuaire passe de 6 à 2 points en moyenne. Les courants du SHOM, qui en dépendent, y gagnent aussi, surtout après une grande marée (#681).
+- La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
