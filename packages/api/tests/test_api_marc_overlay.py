@@ -213,14 +213,17 @@ class TestDeadWater:
         )
         pl.DataFrame(
             {
-                "lat": [47.30, 47.44],
-                "lon": [-2.30, -2.40],
-                "M2_h_amp": [2.5, 0.0],
-                "M2_h_g": [100.0, 0.0],
-                "M2_u_amp": [0.6, 0.0],
-                "M2_u_g": [100.0, 0.0],
-                "M2_v_amp": [0.2, 0.0],
-                "M2_v_g": [190.0, 0.0],
+                # The open sea, the river, and a harbour basin: a full tide in
+                # height, no current.
+                "lat": [47.30, 47.44, 47.15],
+                "lon": [-2.30, -2.40, -2.15],
+                "M2_h_amp": [2.5, 0.0, 2.4],
+                "M2_h_g": [100.0, 0.0, 101.0],
+                "M2_u_amp": [0.6, 0.0, 0.0],
+                "M2_u_g": [100.0, 0.0, 0.0],
+                "M2_v_amp": [0.2, 0.0, 0.0],
+                "M2_v_g": [190.0, 0.0, 0.0],
+                "z0_hydro_m": [-3.0, None, -2.9],
             }
         ).write_parquet(tile / "data.parquet")
         monkeypatch.setattr(SERVICES, "marc", MarcAtlasRegistry.from_directory(tmp_path))
@@ -235,6 +238,14 @@ class TestDeadWater:
             await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.30", lon="-2.30")))
         )
         assert alive["covered"] is True and alive["current_source"] == "marc_mane_250m"
+        basin = _payload(
+            await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.15", lon="-2.15")))
+        )
+        assert basin["covered"] is True
+        assert basin["unknown"] == {"zone": None, "reason": "model_edge", "fields": ["current"]}
+        assert max(abs(h) for h in basin["tide_height_m"]) > 1.0
+        assert basin["z0_hydro_m"] is not None
+        assert "current_speed_kn" not in basin and "current_source" not in basin
 
 
 class TestExplain:
