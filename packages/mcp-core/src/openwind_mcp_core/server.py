@@ -50,6 +50,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from importlib.metadata import version as distribution_version
 from typing import Annotated, Any, TypedDict
 
+from mcp.extensions.skills.server import Skills
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from openwind_data.adapters.base import (
@@ -120,6 +121,7 @@ from .render import (
     build_explore_url,
     build_ohmywind_url,
 )
+from .skill import SKILLS_DIR
 
 # MCP Apps UI resource URI for plan_passage. The host fetches this resource
 # and renders it in a sandboxed iframe (see ``_PLAN_WIDGET_HTML`` for why it
@@ -2773,6 +2775,7 @@ def build_server(
         instructions=SERVER_INSTRUCTIONS,
         version=SERVER_VERSION,
         subscriptions=False,
+        extensions=[Skills(SKILLS_DIR)],
     )
     marc_dir = os.environ.get("MARC_ATLAS_DIR")
     shom_dir = os.environ.get("SHOM_C2D_DIR")

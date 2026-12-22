@@ -483,6 +483,9 @@ cli = [
     { name = "python-dotenv" },
     { name = "typer" },
 ]
+skills = [
+    { name = "pyyaml" },
+]
 
 [[package]]
 name = "mcp-types"
@@ -655,13 +658,13 @@ provides-extras = ["dev"]
 name = "openwind-mcp-core"
 source = { editable = "../mcp-core" }
 dependencies = [
-    { name = "mcp", extra = ["cli"] },
+    { name = "mcp", extra = ["cli", "skills"] },
     { name = "openwind-data" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "mcp", extras = ["cli"], specifier = ">=2.4.0,<2.5" },
+    { name = "mcp", extras = ["cli", "skills"], specifier = ">=2.4.0,<2.5" },
     { name = "openwind-data", editable = "../data-adapters" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },

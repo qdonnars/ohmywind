@@ -11,6 +11,12 @@ Cloud-agnostic MCP server for OhMyWind. Exposes 5 tools:
 `build_server()` is the single factory; no Gradio, no `huggingface_hub`. The
 HF Spaces wrapper (Sprint 4) and any future deployment use the same factory.
 
+It also serves one skill, `ohmywind-skipper`, through the MCP extension
+`io.modelcontextprotocol/skills`: how to prepare a trip with these tools. Its
+only copy is `src/openwind_mcp_core/skills/ohmywind-skipper/SKILL.md`. For the
+assistants that do not read the extension, `uv run python
+scripts/build_skill_zip.py` writes the same skill as a zip.
+
 ## Local install
 
 ```bash
