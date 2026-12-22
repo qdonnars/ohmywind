@@ -16,6 +16,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#680).
 - Là où la hauteur d'eau n'est pas fiable, par exemple à Rochefort, elle n'est plus affichée (#680).
 - La page d'un spot et la carte du plan montrent enfin les courants fins de la mer du Nord, de l'estuaire de l'Elbe, des îles Britanniques et de la Méditerranée. L'application gardait jusqu'ici les valeurs du modèle global, ou affichait « courant inconnu », comme devant Cuxhaven (#679).
+- Dans le canal de Bristol et au nord de la Cornouailles, les courants et les hauteurs d'eau ne sont plus largement sous-estimés (#681).
+- Le coefficient de marée suit la définition officielle : l'écart avec l'annuaire passe de 6 à 2 points en moyenne. Les courants du SHOM, qui en dépendent, y gagnent aussi, surtout après une grande marée (#681).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
