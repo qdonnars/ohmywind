@@ -91,8 +91,9 @@ try {
         if (r.status() >= 400) errors.add(`${r.status()} ${new URL(r.url()).host}`);
       });
       await page.goto(`http://localhost:${PORT}${arg.path}`);
-      await page.waitForTimeout(Number(arg.wait));
+      await settled(page);
       await steps(page, { device, colorScheme });
+      await settled(page);
       const file = join(arg.out, `${arg.name}-${device}-${colorScheme}.png`);
       await page.screenshot({ path: file });
       console.log(file);
@@ -108,6 +109,16 @@ try {
 }
 for (const e of errors) console.log(`erreur vue: ${e}`);
 process.exit(failed ? 1 : 0);
+
+/** Requests done and no loading placeholder left, or the time is up: a page
+    stuck loading is worth a picture too. */
+async function settled(page) {
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page
+    .waitForFunction(() => !document.querySelector('.skeleton, [aria-busy="true"]'), null, { timeout: 30000 })
+    .catch(() => console.log("erreur vue : la page charge encore après 30 s"));
+  await page.waitForTimeout(Number(arg.wait));
+}
 
 async function ready() {
   for (let i = 0; i < 50; i++) {
