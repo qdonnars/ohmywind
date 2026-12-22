@@ -10,7 +10,7 @@ I dati meteorologici e oceanografici pubblici sono di grande qualità, ma restan
 
 ## Che cosa facciamo
 
-- **OhMyWind**: uno strumento gratuito di supporto alla preparazione della navigazione, senza account e senza pubblicità. È disponibile su [ohmywind.fr](https://ohmywind.fr) e su dispositivi mobili.
+- **OhMyWind**: uno strumento di supporto alla preparazione della navigazione, senza account né abbonamento. È disponibile su [ohmywind.fr](https://ohmywind.fr) e su dispositivi mobili.
 - **Codice aperto**: tutto è pubblicato con licenza libera su [GitHub](https://github.com/qdonnars/ohmywind), e i nostri calcoli sono spiegati nella [metodologia](/methodologie).
 - **Le correnti di marea**: lavoriamo a una banca dati aperta e cooperativa.
 

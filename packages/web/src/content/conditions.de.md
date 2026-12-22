@@ -7,7 +7,7 @@ französische Fassung ([/conditions](/conditions)).*
 
 ## Herausgeber
 
-OhMyWind wird vom Verein [Libramer](/libramer) herausgegeben (gemeinnütziger Verein nach
+OhMyWind wird vom Verein [Libramer](/libramer) herausgegeben (Verein ohne Erwerbszweck nach
 französischem Recht, „loi 1901“, RNA W751285736), Sitz: 51 rue Fondary, 75015 Paris,
 Frankreich. Kontakt: [contact@ohmywind.fr](mailto:contact@ohmywind.fr).
 
