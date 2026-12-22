@@ -151,6 +151,22 @@ export const PRESS_RELEASES: Record<Lang, PressRelease> = {
 /** Newest first. Text is quoted verbatim from each outlet, do not edit. */
 export const PRESS_ARTICLES: readonly PressArticle[] = [
   {
+    outlet: "BLUR.SE",
+    author: "Peter Gustafsson",
+    date: "2026-12-19",
+    primary: {
+      lang: "en",
+      url: "https://www.blur.se/2026/12/19/vibe-coding-sailing-software/",
+      site: "blur.se",
+      // The headline shown on the page, not the browser tab's title ("Vibe
+      // coding is changing sailing software"). The lead is the sentence that
+      // names OhMyWind in this round-up, not the article's opening.
+      title: "We’re all building sailing software now?",
+      lead: "OhMyWind does it for passage planning and SailSync for race debriefs.",
+    },
+    editions: [],
+  },
+  {
     outlet: "Multicoques Mag",
     author: "Emmanuel van Deth",
     date: "2026-10-26",
