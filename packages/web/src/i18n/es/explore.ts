@@ -44,8 +44,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Apoyar en Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Mapas base: <osm>© los colaboradores de OpenStreetMap</osm> (datos con licencia ODbL), teselas <ofm>OpenFreeMap</ofm> sobre el esquema <omt>© OpenMapTiles</omt>. Balizamiento (boyas, balizas, faros, luces): <seamap>© los colaboradores de OpenSeaMap</seamap>, teselas con licencia CC BY-SA sobre datos de OpenStreetMap. Esta capa es una ayuda a la preparación, no un documento de navegación: no sustituye ni a las cartas oficiales del SHOM ni a los avisos a los navegantes. Búsqueda de lugares: <photon>Photon</photon> y Open-Meteo Geocoding, ambos sobre datos de OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Sondas bajo los waypoints: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), referidas al cero hidrográfico como en una carta náutica. La retícula mide unos 115 m: responde bien a «cuánta agua hay en este tramo», y es ciega a la piedra aislada entre dos nodos. No debe utilizarse para la navegación.",
 
   // Metric pills
   "explore.pills.groupLabel": "Tipo de previsión",
@@ -96,21 +94,26 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente falsas aquí · {zone} · malla de {size}",
   "explore.marineTable.caveat.tidalGapZone": "Corrientes probablemente falsas aquí · malla de {size}",
   "explore.marineTable.caveat.unknownAt": "Corriente desconocida aquí · {zone}",
+  "explore.marineTable.unreachable.current": "Nuestros atlas de marea no responden. Corriente del modelo global, a menudo demasiado débil cerca de la costa: vuelva a intentarlo en un minuto.",
+  "explore.marineTable.unreachable.tide": "Nuestros atlas de marea no responden. Altura del modelo global, en torno al nivel medio del mar: vuelva a intentarlo en un minuto.",
   "explore.marineTable.caveat.unknown": "Corriente desconocida aquí",
   "explore.marineTable.caveat.method": "Cómo se calculan las corrientes",
+  "explore.marineTable.caveat.underestimated": "Corriente subestimada aquí · {zone} · hasta {kt} kn publicados",
   "explore.marineTable.tidalGap.pass": "Atención: las corrientes indicadas aquí son probablemente falsas. {zone} es una zona de fuerte corriente de marea y el cálculo solo dispone aquí de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
   "explore.marineTable.tidalGap.zone": "Atención: las corrientes indicadas aquí son probablemente falsas. La corriente de marea supera aquí 1,5 kn y el cálculo solo dispone de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
+  "explore.marineTable.underestimated": "{zone}: la corriente publicada alcanza {kt} kn en mareas vivas y nuestra fuente solo ve aquí alrededor del {percent}\u00a0%. La corriente real es, por tanto, más fuerte que los valores mostrados. Consulte el derrotero o las tablas de corrientes locales.",
   "explore.marineTable.unknown.managed": "Corriente desconocida aquí ({zone}): una obra regula las corrientes y el nivel, no la marea, y ninguna de nuestras fuentes la describe. En lugar de una cifra falsa, no mostramos nada. Consulte al operador de la obra y el derrotero.",
   "explore.marineTable.unknown.unresolved": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente que la malla de nuestras fuentes no ve. En lugar de una cifra falsa, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",
   "explore.marineTable.unknown.non_tidal": "Corriente desconocida aquí ({zone}): la corriente depende de algo distinto de la marea (caudal, viento), que ninguna de nuestras fuentes describe. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero.",
   "explore.marineTable.unknown.model_edge": "Corriente desconocida aquí: el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa) y ninguna de nuestras otras fuentes las ve. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero o las tablas locales.",
+  "explore.marineTable.sources": "Fuentes",
   "explore.marineTable.currentSource.smoc":
-    "Corriente en malla de 8 km: marea, circulación y olas mezcladas, demasiado gruesa para los pasos.",
-  "explore.marineTable.currentSource.marc": "Solo corriente de marea, malla {res}: viento ignorado.",
-  "explore.marineTable.currentSource.shom": "Solo corriente de marea, tomada a {m} m: viento ignorado.",
-  "explore.marineTable.currentSource.shomClose": "Solo corriente de marea, tomada en el punto: viento ignorado.",
+    "Modelo global, malla de 8 km: marea, circulación, viento y olas juntos, demasiado gruesa para los pasos.",
+  "explore.marineTable.currentSource.marc": "Solo corriente de marea, malla {res}: ni viento ni corriente general.",
+  "explore.marineTable.currentSource.shom": "Solo corriente de marea, calculada (atlas SHOM), punto a {m} m: ni viento ni corriente general.",
+  "explore.marineTable.currentSource.shomClose": "Solo corriente de marea, calculada aquí mismo (atlas SHOM): ni viento ni corriente general.",
   "explore.marineTable.currentSource.shomNoDistance":
-    "Solo corriente de marea, tomada en el punto más cercano del atlas: viento ignorado.",
+    "Solo corriente de marea, calculada en el punto más cercano (atlas SHOM): ni viento ni corriente general.",
 
   // Tide curve
   "explore.tideChart.curve": "Curva de marea",

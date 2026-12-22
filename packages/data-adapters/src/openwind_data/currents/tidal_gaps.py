@@ -23,6 +23,19 @@ a kilometre from Saltstraumen). :func:`unresolved_pass_at` is how the
 confidence tag learns that a fine grid is blind there, so the notice above
 still fires.
 
+A pass may also carry ``served_by``: the sources whose stream turns there
+within an hour of the published time or, where none is published, with nothing
+against it (``docs/tidal-world/zones-inconnues.md`` says which). Only a wrong
+direction is dangerous, so their value is kept, and :func:`unknown_pass_along`
+lets them by.
+
+A third kind, ``underestimated_pass``, only ever warns: every
+pass where some served source, fine or coarse, answers within 500 m under
+60 % of the published current, with the ratio the builder measured for each
+such source (``underestimated_by``). It backs
+:func:`underestimated_pass_along`, which the engine, the API and the web (its
+own copy of the rule) use to keep the value and quote the published figure.
+
 numpy only, loaded once, no runtime dependency on the atlases.
 """
 
@@ -42,6 +55,10 @@ DEFAULT_PASS_RADIUS_KM = 15.0
 # on NorKyst measured 1.8 kt at 2.9 km from Saltstraumen in the approach and
 # 0.3 kt closer in, so within 3 km the atlas value must not read as fine.
 DEFAULT_UNRESOLVED_RADIUS_KM = 3.0
+# How close a leg must come to a pass for its measured ratio to speak of that
+# leg. The ratio is taken within 500 m; a hand-drawn leg up a channel strays
+# as far again. A leg 3 km off the Étel bar is not in the Étel current.
+DEFAULT_UNDERESTIMATED_RADIUS_KM = 1.0
 _KM_PER_DEG = 111.0
 # How many answers of :func:`tidal_gap_at` one snapshot remembers. A sweep
 # asks the same leg midpoints once per departure window (168 windows for a
@@ -61,12 +78,32 @@ class TidalGap:
 
 
 @dataclass(frozen=True, slots=True)
+class UnderestimatedPass:
+    """A pass on the way whose current the source of the leg reads too low."""
+
+    zone: str
+    max_spring_kt: float  # the published spring current
+    ratio: float  # what the source holds of it at springs, 0 to 0.6
+    distance_km: float
+
+
+@dataclass(frozen=True, slots=True)
 class _Pass:
     name: str
     lat: float
     lon: float
     max_spring_kt: float | None
     unresolved_by: frozenset[str] = frozenset()  # source labels blind to this pass
+    served_by: frozenset[str] = frozenset()  # source labels kept here all the same
+
+
+@dataclass(frozen=True, slots=True)
+class _Measured:
+    name: str
+    lat: float
+    lon: float
+    max_spring_kt: float
+    underestimated_by: dict[str, float]  # source label -> ratio
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +112,9 @@ class _Gaps:
     passes: tuple[_Pass, ...]
     pass_lat: np.ndarray
     pass_lon: np.ndarray
+    # Apart from ``passes``: a pass listed here changes no answer of the
+    # functions the engine calls today.
+    measured: tuple[_Measured, ...] = ()
     # Derived, never passed: the box of each outer ring as (min lon, min lat,
     # max lon, max lat), one row per polygon, so a point is tested against
     # the few rings whose box holds it instead of every one of them.
@@ -112,6 +152,7 @@ def _load() -> _Gaps:
     fc = json.loads(text)
     rings = []
     passes = []
+    measured = []
     for feat in fc["features"]:
         props = feat.get("properties") or {}
         if props.get("kind") == "mask":
@@ -129,6 +170,18 @@ def _load() -> _Gaps:
                     float(lon),
                     None if kt is None else float(kt),
                     frozenset(str(x) for x in props.get("unresolved_by") or ()),
+                    frozenset(str(x) for x in props.get("served_by") or ()),
+                )
+            )
+        elif props.get("kind") == "underestimated_pass":
+            lon, lat = feat["geometry"]["coordinates"]
+            measured.append(
+                _Measured(
+                    str(props["name"]),
+                    float(lat),
+                    float(lon),
+                    float(props["max_spring_kt"]),
+                    {str(k): float(v) for k, v in props["underestimated_by"].items()},
                 )
             )
     return _Gaps(
@@ -136,6 +189,7 @@ def _load() -> _Gaps:
         passes=tuple(passes),
         pass_lat=np.array([p.lat for p in passes], dtype=float),
         pass_lon=np.array([p.lon for p in passes], dtype=float),
+        measured=tuple(measured),
     )
 
 
@@ -215,13 +269,18 @@ def _tidal_gap(gaps: _Gaps, lat: float, lon: float, pass_radius_km: float) -> Ti
 
 
 def _leg_distances_km(
-    gaps: _Gaps, lat1: float, lon1: float, lat2: float, lon2: float
+    pass_lat: np.ndarray,
+    pass_lon: np.ndarray,
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float,
 ) -> np.ndarray:
     """Distance from each pass to the leg (a segment), flat earth around the leg."""
     k = _KM_PER_DEG * np.cos(np.deg2rad((lat1 + lat2) / 2))
     ax, ay = lon1 * k, lat1 * _KM_PER_DEG
     bx, by = lon2 * k, lat2 * _KM_PER_DEG
-    px, py = gaps.pass_lon * k, gaps.pass_lat * _KM_PER_DEG
+    px, py = pass_lon * k, pass_lat * _KM_PER_DEG
     dx, dy = bx - ax, by - ay
     length2 = dx * dx + dy * dy
     if length2 == 0.0:
@@ -282,7 +341,12 @@ def unresolved_pass_along(
     gaps = _load()
     if not gaps.passes:
         return None
-    return _blind_pass(gaps, _leg_distances_km(gaps, lat1, lon1, lat2, lon2), source, radius_km)
+    return _blind_pass(
+        gaps,
+        _leg_distances_km(gaps.pass_lat, gaps.pass_lon, lat1, lon1, lat2, lon2),
+        source,
+        radius_km,
+    )
 
 
 def unknown_pass_along(
@@ -304,15 +368,68 @@ def unknown_pass_along(
     holds the passes no fine source serves. Within the blind spot the value
     on file is a coarse cell's average of a race, not a current anyone
     should add to a boat speed.
+
+    Except where the source is one the pass is ``served_by``: weak or not, it
+    runs the right way, and the closest value beats none. Asked with no
+    source, to name a leg already known to be blind, a pass no source serves
+    comes before one that some do.
     """
     gaps = _load()
     if not gaps.passes:
         return None
-    d = _leg_distances_km(gaps, lat1, lon1, lat2, lon2)
+    d = _leg_distances_km(gaps.pass_lat, gaps.pass_lon, lat1, lon1, lat2, lon2)
+    served: TidalGap | None = None
     for i in np.argsort(d):
         if d[i] > radius_km:
             break
         p = gaps.passes[int(i)]
+        if source is not None and source in p.served_by:
+            continue
         if not fine or (source is not None and source in p.unresolved_by):
-            return TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
-    return None
+            hit = TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
+            if source is not None or not p.served_by:
+                return hit
+            served = served or hit
+    return served
+
+
+def underestimated_pass_along(
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float,
+    source: str | None,
+    *,
+    radius_km: float = DEFAULT_UNDERESTIMATED_RADIUS_KM,
+) -> UnderestimatedPass | None:
+    """The pass within ``radius_km`` of the leg whose current ``source`` reads too low.
+
+    ``source`` is the ``current_source`` label of the leg, fine or coarse;
+    only the sources the builder measured near a pass are known, so the
+    global model (``openmeteo_smoc``) never answers here. When the leg meets
+    several such passes the one with the strongest published current wins,
+    since that is the figure a skipper must hear, then the nearest.
+
+    Says nothing of the direction: a source that turns at the wrong hour is
+    a matter for the serving policy or the unknown zones, not for a warning
+    about strength.
+    """
+    if not source:
+        return None
+    hits = [m for m in _load().measured if source in m.underestimated_by]
+    if not hits:
+        return None
+    d = _leg_distances_km(
+        np.array([m.lat for m in hits]),
+        np.array([m.lon for m in hits]),
+        lat1,
+        lon1,
+        lat2,
+        lon2,
+    )
+    near = [i for i in range(len(hits)) if d[i] <= radius_km]
+    if not near:
+        return None
+    i = max(near, key=lambda i: (hits[i].max_spring_kt, -d[i]))
+    m = hits[i]
+    return UnderestimatedPass(m.name, m.max_spring_kt, m.underestimated_by[source], float(d[i]))

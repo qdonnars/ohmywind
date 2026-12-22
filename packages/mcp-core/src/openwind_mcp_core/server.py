@@ -73,7 +73,12 @@ from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
 from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
-from openwind_data.currents.tidal_gaps import unknown_pass_along
+from openwind_data.currents.tidal_gaps import (
+    DEFAULT_UNRESOLVED_RADIUS_KM,
+    tidal_gap_at,
+    underestimated_pass_along,
+    unknown_pass_along,
+)
 from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
@@ -117,7 +122,7 @@ from openwind_data.views import (
 from pydantic import ConfigDict, Field
 
 from .access import HarbourAccess, parse_access, parse_draught
-from .check import End, check_view, cruise_speed_kn, little_tide
+from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
 from .guards import guarded, tool_timeout_from_env
 from .passage_facts import (
     HOW_TO_READ,
@@ -318,6 +323,15 @@ END_ANSWER_WITH = (
     "One sentence, in the user's language, asking the user to study the route "
     "on the map before relying on the timings (the substance of route_notice)."
 )
+
+
+def _tide_notice(body: dict[str, Any]) -> dict[str, str]:
+    """The warning on water heights, for an answer that gives one."""
+    parts = [body, *body.get("windows", ())]
+    for other in body.get("alternatives", ()):
+        parts += [other, *other.get("windows", ())]
+    given = any("departure_tide" in p or "arrival_tide" in p for p in parts)
+    return {"tide_notice": TIDE_NOTICE} if given else {}
 
 
 def _closing(route_changes: list[str], polar_notice: str | None = None) -> dict[str, str]:
@@ -562,6 +576,8 @@ uses unless overridden by tool parameters.
   Tancarville, a basin, a lock), where the atlas holds a zero current; it
   is withheld the same way and raises ``currents.unknown_water`` with the
   number of legs.
+- A ``currents.underestimated`` notice names the passes crossed with a value
+  known to be far too weak, and the published spring stream: quote it.
   A ``currents.tidal_gap`` notice is raised when a leg whose current is
   not from a fine source crosses a zone where tidal streams are probably
   strong (a known race within 15 km, or more than 1.5 kt reconstructed
@@ -1345,8 +1361,19 @@ def _tidal_stream_view(
     # Same blind spot as a plan: a coarse source is blind to every pass on
     # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
     # 5 kt run), a fine one only to the passes it was measured missing.
-    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=source_confidence(source) == "high")
-    if gap is not None:
+    fine = source_confidence(source) == "high"
+    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
+    if gap is None and not fine:
+        # A pass whose value is served although coarse: still not resolved.
+        near = tidal_gap_at(lat, lon, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
+        gap = near if near is not None and near.kind == "pass" else None
+    low = underestimated_pass_along(lat, lon, lat, lon, source)
+    if low is not None:
+        out["warning"] = (
+            f"{low.zone}: this atlas holds about {low.ratio:.0%} of the published spring "
+            f"stream, {low.max_spring_kt:g} kt; the real stream is stronger than these values"
+        )
+    elif gap is not None:
         spring = f", published spring stream {gap.max_spring_kt:g} kt" if gap.max_spring_kt else ""
         out["warning"] = (
             f"{gap.zone}: the atlas does not resolve this pass{spring}; "
@@ -1802,7 +1829,9 @@ def build_server(
         - ``suggest``: ``look_up_access``, the harbours whose sill, gate or
           lock is worth a web search, and ``ask``, what only the user knows.
           Empty lists: compute at once.
-        - ``next_step``: the same, as one instruction.
+        - ``tide_notice``: with every height, a warning intended for the user:
+          computed heights can be wrong inside a harbour.
+        - ``next_step``: the same as ``suggest``, as one instruction.
         """
         pts = parse_waypoints(waypoints)
         draught = parse_draught(draught_m)
@@ -1973,8 +2002,12 @@ def build_server(
 
         The facts come first, as sentences: water missing or a gate closed at
         the departure, a gate closed on arrival and the wait, little water
-        under the keel, difficulty 5 of 5, gusts of 34 kn or more, night,
-        strong wind, wind against current, a long route. They are measures:
+        under the keel, a stream faster than the boat (the route cannot be held
+        while it lasts), difficulty 5 of 5, gusts of 34 kn or more, night (at
+        the departure, on arrival, or a whole one at sea),
+        strong wind, the strongest current met from 2 kn (seen from the course:
+        "de face" slows the boat) and the hours of the leg it is on, wind
+        against current, a long route. They are measures:
         nothing is ranked, set aside or recommended, the choice is yours and
         the user's. In compare-windows mode:
 
@@ -2010,6 +2043,8 @@ def build_server(
           at both ends" below), only where a tidal atlas covers that end.
         - ``route_notice``: warning about the drawn route, intended for the
           user (see "Waypoints must stay in the water").
+        - ``tide_notice``: with every water height, intended for the user:
+          a computed height can be wrong inside a harbour.
         - ``polar_notice``: only when you passed ``polar``, intended for the
           user.
         - ``disclaimer``: usage warning intended for the user
@@ -2035,7 +2070,8 @@ def build_server(
         - ``route_label`` and ``alternatives[]``, only when you passed
           alternatives: each alternative has its ``label``, ``waypoints``
           and its own ``windows[]``, same departures.
-        - ``route_notice`` and ``polar_notice``: same as in single mode.
+        - ``route_notice``, ``tide_notice`` and ``polar_notice``: same as in
+          single mode.
         - ``disclaimer``: usage warning intended for the user
           (decision-support tool, not a navigation instrument).
 
@@ -2054,8 +2090,11 @@ def build_server(
         boat gets in depends on the harbour and its draught: pass
         ``departure_access``, ``arrival_access`` and ``draught_m`` and the
         server compares them, hour by hour. The prediction is good to about
-        30 cm: closer than that to the limit, the fact carries no
-        figure. On a tidal coast, sweep from early morning so departures that
+        30 cm in open water, and closer than that to the limit the fact
+        carries no figure. Inside a harbour it can be wrong by more, and
+        nothing in the answer shows it: ``tide_notice`` says so, a warning
+        intended for the user. When the height decides the departure, check
+        it against the port's published tide table. On a tidal coast, sweep from early morning so departures that
         arrive with water are compared.
         No key means no atlas at that end (most of the Mediterranean).
 
@@ -2375,7 +2414,7 @@ def build_server(
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
             body["how_to_read"] = HOW_TO_READ
             return _tool_result(
-                _drop_notices(body | closing),
+                _drop_notices(body | _tide_notice(body) | closing),
                 {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
                 tz=dep.tzinfo,
             )
@@ -2444,7 +2483,7 @@ def build_server(
             body |= {"route_label": main_label, "alternatives": alt_entries}
             body |= compare_url(departure, tracks)
         return _tool_result(
-            _drop_notices(body | closing),
+            _drop_notices(body | _tide_notice(body) | closing),
             {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
             tz=dep.tzinfo,
         )

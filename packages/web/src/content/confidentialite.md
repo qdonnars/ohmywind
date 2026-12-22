@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-*Dernière mise à jour : 24 novembre 2026*
+*Dernière mise à jour : 22 décembre 2026*
 
 OhMyWind est un planificateur de navigation à la voile open-source, disponible sur
 [ohmywind.fr](https://ohmywind.fr) et sous forme d'application mobile. Le responsable du
@@ -43,8 +43,6 @@ Ce qui quitte votre appareil, et pourquoi :
 - **Un lieu ouvert sur la carte**, ou votre position si vous l'avez autorisée : ses
   coordonnées sont envoyées à Open-Meteo pour les prévisions, et au backend OhMyWind
   pour le trait de côte, la marée et les courants.
-- **Un point de passage**, dès qu'il est posé sur la carte du planificateur : ses
-  coordonnées sont envoyées à EMODnet pour afficher la sonde.
 - **Un trajet que vous estimez ou comparez** : ses coordonnées sont envoyées à
   Open-Meteo et au backend OhMyWind pour les prévisions, la marée et les courants le long
   de la route. Pour une estimation de passage, le backend reçoit aussi la date de départ
@@ -84,7 +82,6 @@ applicatives transmises en plus.
 | [Nominatim / OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Coordonnées du point où vous créez un spot ; zone de carte affichée, sur les rares appareils qui ne peuvent pas afficher le fond de carte habituel | Nom du lieu (géocodage inverse) ; fond de carte de secours |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | Zone de carte affichée | Fonds de carte (tuiles) |
 | [OpenSeaMap](https://www.openseamap.org/index.php?id=imprint) | Zone de carte affichée, lorsque la couche des amers est active | Amers en surcouche (bouées, balises, phares) |
-| [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/privacy-statement) | Coordonnées de vos points de passage | Sonde (profondeur) sous chaque point de passage |
 | [Ko-fi](https://more.ko-fi.com/privacy) | Rien, sauf si vous cliquez volontairement sur le lien de soutien | Dons |
 
 Ces services sont des sous-traitants techniques indépendants, régis par leurs propres

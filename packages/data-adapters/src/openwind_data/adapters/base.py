@@ -31,6 +31,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Protocol, runtime_checkable
 
+# The label of the currents of the global model, the only ones with no atlas.
+GLOBAL_CURRENT_SOURCE = "openmeteo_smoc"
+
 CURRENT_RELEVANCE_THRESHOLD_KN = 0.3
 TIDE_RANGE_RELEVANCE_THRESHOLD_M = 0.5
 WIND_AGAINST_CURRENT_WARNING_THRESHOLD_KN = 1.5
@@ -204,6 +207,10 @@ class ForecastBundle:
     wind_by_model: dict[str, WindSeries] = field(default_factory=dict)
     sea: SeaSeries = field(default_factory=lambda: SeaSeries(points=()))
     requested_at: datetime | None = None
+    # The sea series as the weather service gave it, where a tidal atlas has
+    # since replaced its currents: what holds a mile away, once out of the
+    # atlas. ``None`` when nothing was replaced.
+    open_sea: SeaSeries | None = None
 
 
 class MarineDataAdapter(Protocol):
@@ -255,3 +262,41 @@ class SweepableAdapter(MarineDataAdapter, Protocol):
     """
 
     def for_sweep(self) -> MarineDataAdapter: ...
+
+
+class StreamPoint(Protocol):
+    """The current at one place of the route: see ``StreamingAdapter``."""
+
+    # ``None`` where no atlas answers: the current of the weather stands there.
+    @property
+    def source(self) -> str | None: ...
+
+    def known_from(self, source: str | None) -> bool:
+        """Whether a current from ``source`` can be believed at this place."""
+        ...
+
+    def at(self, when: datetime) -> tuple[float, float]:
+        """Speed in knots and true direction it sets to, where an atlas answers."""
+        ...
+
+
+class StreamReader(Protocol):
+    def along(
+        self, lat1: float, lon1: float, lat2: float, lon2: float, count: int
+    ) -> tuple[StreamPoint, ...]:
+        """The leg cut into ``count`` equal steps, the current at the middle of each."""
+        ...
+
+
+@runtime_checkable
+class StreamingAdapter(MarineDataAdapter, Protocol):
+    """A ``MarineDataAdapter`` that can read the current anywhere on the route.
+
+    ``fetch`` answers at the middle of a segment, for the price of a weather
+    request. Tidal atlases are local: they can say what the stream is where
+    the boat is, all along. Optional, and asked for with ``isinstance``, like
+    ``PrewarmingAdapter``; without it the current of the middle holds for the
+    whole segment.
+    """
+
+    def streams(self) -> StreamReader: ...

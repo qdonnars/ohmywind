@@ -33,6 +33,8 @@ UNDER_KEEL_M = 1.0
 # needs more than this to pass, most need less.
 OVER_SILL_M = 2.0
 LONG_PASSAGE_H = 10.0
+# Half the speed of a small cruiser: from there the hour at a pass changes the trip.
+STREAM_KN = 2.0
 # Range of the day from which the tide decides whether a harbour is open.
 TIDAL_RANGE_M = 2.0
 _UNKNOWN = {
@@ -52,6 +54,23 @@ class Fact:
 
 
 @dataclass(frozen=True, slots=True)
+class Stream:
+    """The strongest current met on the way, and the leg it is met on."""
+
+    speed_kn: float
+    sets_to_deg: float  # true
+    bearing_deg: float  # of the leg, true
+    start: datetime
+    end: datetime
+
+    @property
+    def side(self) -> str:
+        """Seen from the boat's course, not from the wind."""
+        off = abs((self.sets_to_deg - self.bearing_deg + 180) % 360 - 180)
+        return "portant" if off <= 45 else "de face" if off >= 135 else "de travers"
+
+
+@dataclass(frozen=True, slots=True)
 class Departure:
     """What is read of one computed departure."""
 
@@ -64,14 +83,22 @@ class Departure:
     gust_max_kn: float | None = None
     # The engine's own sentence, when wind stands against current.
     wind_against_current: str | None = None
+    stream: Stream | None = None
+    # The engine's own sentence, when the stream is faster than the boat.
+    overpowered: str | None = None
     departure_access: AccessReading | None = None
     arrival_access: AccessReading | None = None
     departs_at_night: bool = False
     arrives_at_night: bool = False
     sunrise: datetime | None = None  # at the departure
     sunset: datetime | None = None  # at the arrival
+    # Nights spent whole at sea: sunset, then sunrise. A trip that leaves and
+    # lands by day can hold one.
+    nights_at_sea: tuple[tuple[datetime, datetime], ...] = ()
     # Sunset at the departure, for one that leaves in the evening.
     left_after_sunset: datetime | None = None
+    # Sunrise at the arrival, for one that lands before it.
+    lands_before_sunrise: datetime | None = None
     extra: tuple[Fact, ...] = ()
 
 
@@ -81,8 +108,10 @@ class TripFacts:
     by_departure: dict[str, list[Fact]]
     not_given: list[str]
     not_checked: list[str]
-    # Departures without the water to leave: the card puts no landmark there.
-    short_of_water: set[str] = field(default_factory=set)
+    # Departures that go against what the user said or the boat can do: no water
+    # to leave, a night refused, a stream faster than the boat. They keep their
+    # place and their facts; the card puts no landmark there and opens elsewhere.
+    set_against: set[str] = field(default_factory=set)
 
     def payload(self, labels: Mapping[str, str]) -> dict[str, Any]:
         """The keys the model reads, departures named by ``labels``."""
@@ -267,6 +296,9 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
         out.append(f)
     if d.arrival_access is not None and (f := _arrival_access(d.arrival_access, d.arrival)):
         out.append(f)
+    if d.overpowered:
+        text = d.overpowered[0].upper() + d.overpowered[1:]
+        out.append(Fact("intenable", text, (None, "courant", "warn")))
     if d.level >= 5:
         out.append(Fact("difficulte", "Difficulté 5 sur 5"))
     gust = d.gust_max_kn
@@ -281,11 +313,17 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
         else:
             light = f", soleil levé à {clock(d.sunrise)}" if d.sunrise else ""
         night.append("départ de nuit" + light)
+    if len(d.nights_at_sea) == 1:
+        [(dusk, dawn)] = d.nights_at_sea
+        night.append(f"nuit entière en mer, de {clock(dusk)} à {clock(dawn)}")
+    elif d.nights_at_sea:
+        night.append(f"{len(d.nights_at_sea)} nuits entières en mer")
     if d.arrives_at_night:
-        night.append(
-            f"arrivée de nuit à {clock(d.arrival)}"
-            + (f", soleil couché à {clock(d.sunset)}" if d.sunset else "")
-        )
+        if d.lands_before_sunrise:
+            light = f", soleil levé à {clock(d.lands_before_sunrise)}"
+        else:
+            light = f", soleil couché à {clock(d.sunset)}" if d.sunset else ""
+        night.append(f"arrivée de nuit à {clock(d.arrival)}" + light)
     if night:
         text = " ; ".join(night)
         # Someone who sails at night has nothing to weigh here.
@@ -301,6 +339,15 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
         # Some models give a gust no stronger than the mean: nothing to add.
         gusts = f", rafales {kn}" if kn is not None and kn > round(d.tws_max_kn) else ""
         out.append(Fact("vent", f"Vent fort, {d.tws_max_kn:.0f} kn{gusts}"))
+    if d.stream is not None and d.stream.speed_kn >= STREAM_KN:
+        s = d.stream
+        out.append(
+            Fact(
+                "courant",
+                f"Courant jusqu'à {metres(s.speed_kn)} kn {s.side}, "
+                f"entre {clock(s.start)} et {clock(s.end)}",
+            )
+        )
     if d.wind_against_current:
         out.append(Fact("clapot", d.wind_against_current))
     if d.duration_h >= LONG_PASSAGE_H:
@@ -361,10 +408,15 @@ def trip_facts(
         by_departure=raw,
         not_given=not_given,
         not_checked=_not_checked(departures),
-        short_of_water={
+        set_against={
             k
             for k, facts in raw.items()
-            if any(f.kind == "seuil" and f.word and f.word[2] == "bad" for f in facts)
+            if any(
+                (f.kind == "seuil" and f.word and f.word[2] == "bad")
+                or (f.kind == "nuit" and night_ok is False)
+                or f.kind == "intenable"
+                for f in facts
+            )
         },
     )
 
@@ -443,7 +495,7 @@ def _card_departure(
         "alerts": list(
             dict.fromkeys([*spoken, *(f.text for f in facts.common), *warnings, *facts.not_checked])
         ),
-        "no_marker": d.key in facts.short_of_water,
+        "no_marker": d.key in facts.set_against,
         "departure_water": _water(tides[0], _water_tone(a, own, ("seuil", "marge"))),
         "arrival_water": _water(tides[1], _water_tone(b, own, ("porte",))),
         "night_departure": d.departs_at_night,

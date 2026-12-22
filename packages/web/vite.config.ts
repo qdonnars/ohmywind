@@ -122,7 +122,7 @@ export default defineConfig({
         // Ce qui n'y entre jamais : les donnees marines. Open-Meteo
         // (`api.open-meteo.com`, `marine-api.open-meteo.com`), notre propre
         // API (`mcp.ohmywind.fr`, `mcp-dev.ohmywind.fr`, les Spaces
-        // `*.hf.space`), EMODnet et les geocodeurs restent toujours reseau :
+        // `*.hf.space`) et les geocodeurs restent toujours reseau :
         // une prevision servie depuis un cache est une prevision fausse, et
         // c'est sur elle que se decide une sortie en mer. Elles n'ont donc
         // aucune regle ici, et l'absence de regle est la garantie : Workbox

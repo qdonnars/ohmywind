@@ -3,27 +3,24 @@
 
 """Parser for the SHOM "Courants de marée 2D" ASCII atlas (Édition 2005).
 
-This module loads the public-domain dataset distributed by SHOM under
-Licence Ouverte v2.0 (cf. ``data.gouv.fr/datasets/courants-de-maree-des-cotes-
-de-france-manche-atlantique-produit-numerique-1``). The product covers the
-French Manche and Atlantic coasts with hand-curated current vectors at
-discrete points, organised hour-by-hour relative to the high or low tide
-of a reference port.
+This module parses the dataset distributed by SHOM under Licence Ouverte
+v2.0, attribution required, "ne pas utiliser pour la navigation" (cf.
+``data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-
+atlantique-produit-numerique-1``). The product covers the French Manche and
+Atlantic coasts with current vectors at discrete points, organised
+hour-by-hour relative to the high or low tide of a reference port.
 
-It is **not** wired into the runtime cascade — MARC PREVIMER (250 m on
-critical passes, 700 m on the shelf) is finer than every C2D zone except
-a few micro-cartouches (Bloscon 170 m, Roscoff 160 m). C2D's value lives
-elsewhere:
+These are **model outputs, not measurements**: per the SHOM notice, tidal
+models run between 1988 and 2002 (TELEMAC-2D, finite differences for the
+Dover Strait and the Iroise), averaged over the water column, adjusted on a
+few point measurements, then resampled on a lattice looser than the model,
+from 0.16 km (Roscoff) to 20 km (Gascogne).
 
-1. As a **bench reference** for measuring MARC skill at named hotspots
-   (Goulet de Brest, Raz de Sein, Ouessant, Goulet du Morbihan,
-   Saint-Malo, Hague). C2D is built from a different model lineage
-   (TELEMAC-2D or SHOM finite-difference) with denser bathymetry and
-   has been validated against SHOM in-situ measurements, so divergence
-   between MARC and C2D at the same point is meaningful signal.
-2. As a **cross-check** for narrow-pass-zone definitions: where C2D and
-   MARC disagree by more than X%, the bbox is a candidate for the
-   ``narrow_pass`` registry.
+The parser itself runs offline: ``scripts/build_shom_c2d.py`` turns its
+output into the Parquet that ``shom_c2d_registry`` serves, first in the
+cascade, within 500 m of a point (``docs/courants.md``). The same points
+also serve as a second model to compare MARC with: a different lineage, so a
+gap between the two is a signal, but neither is the truth.
 
 Format reference: ``DOCUMENTATION/NoticeCourants.pdf`` §8.2 inside the
 SHOM C2D distribution. Each zone file is ASCII Latin-1 encoded:

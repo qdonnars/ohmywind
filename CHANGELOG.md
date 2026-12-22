@@ -20,6 +20,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans la carte de votre assistant, chaque départ porte ce qui compte à cette heure : l'eau qui manque au port, l'attente devant une porte, l'arrivée de nuit, avec la hauteur d'eau au départ et à l'arrivée. Votre assistant peut y tenir compte de votre tirant d'eau et de la règle d'accès du port, avec sa source (#697).
 - Le bouton de la carte de votre assistant ouvre la même comparaison dans OhMyWind : tous les départs calculés, ou les routes côte à côte, avec les réglages du moteur (#698).
 - Sur le site pour les assistants (mcp.ohmywind.fr), une page « Comment ça marche » montre qui fait quoi entre vous, votre assistant et OhMyWind, avec des consignes prêtes à copier pour qu'il connaisse votre bateau et vos limites (#700).
+- La revue de presse accueille l'article de Peter Gustafsson sur BLUR.SE, qui cite OhMyWind parmi les logiciels de voile nés avec l'intelligence artificielle (#669).
+- Votre assistant voit aussi, pour chaque départ, le plus fort courant rencontré et ses heures, comme au raz de Sein, un courant plus fort que le bateau, et une nuit entière passée en mer (#704).
+- Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
+- Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 
 ### Corrections
 
@@ -27,9 +31,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#680).
 - Là où la hauteur d'eau n'est pas fiable, par exemple à Rochefort, elle n'est plus affichée (#680).
 - La page d'un spot et la carte du plan montrent enfin les courants fins de la mer du Nord, de l'estuaire de l'Elbe, des îles Britanniques et de la Méditerranée. L'application gardait jusqu'ici les valeurs du modèle global, ou affichait « courant inconnu », comme devant Cuxhaven (#679).
+- Dans une passe où notre source donne un courant trop faible, comme à la barre d'Étel, à l'entrée de Saint-Malo ou à l'entrée de la rade de Lorient, la page du spot vous prévient et indique le courant publié. La carte des sources de courant montre ces passes, et 23 nouvelles (#690).
 - Dans le canal de Bristol et au nord de la Cornouailles, les courants et les hauteurs d'eau ne sont plus largement sous-estimés (#681).
 - Le coefficient de marée suit la définition officielle : l'écart avec l'annuaire passe de 6 à 2 points en moyenne. Les courants du SHOM, qui en dépendent, y gagnent aussi, surtout après une grande marée (#681).
-- La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
+- La carte du plan n'affiche plus de profondeur sous vos points. Ces valeurs venaient d'une grille trop grossière : une roche pouvait affleurer là où 10 m étaient annoncés. Pour les fonds, fiez-vous à votre carte marine (#703).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
 - Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).
@@ -37,6 +42,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Un courant qui traverse la route la rallonge : le bateau compense pour rester sur son tracé, et la durée en tient compte. Si le courant est plus fort que le bateau, un avertissement le dit. La durée est prudente quand le courant s'inverse en route (#693).
 - Sur le site et dans l'application, un courant contraire qui ralentit beaucoup le bateau, comme au Fromveur, n'est plus prolongé tel quel jusqu'à l'arrivée : la durée tient compte de la renverse (#695).
 - Dans l'estuaire de l'Elbe et la baie allemande, l'heure de la renverse est plus juste : les courants viennent maintenant de deux mois de prévisions allemandes au lieu de cinq jours, dont certains étaient datés de la veille (#694).
+- Les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées et non des relevés. Chaque source de courant est créditée, avec un lien sous le tableau (#689).
+- Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure (#689).
+- Le courant de marée est lu tout au long de la route, tous les demi-milles, et plus seulement au milieu de chaque étape. Un raz ou un goulet d'un mille compte enfin pour ce qu'il est : à la sortie du golfe du Morbihan, le calcul voit 6 nœuds là où il en voyait 2,4. Les durées et les avertissements de vent contre courant en tiennent compte, et le détail d'une étape donne le courant le plus fort rencontré. (#696)
+- Dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, le plan et la page du spot donnent de nouveau un courant, même trop faible, au lieu de « inconnu ». Le plan vous prévient et indique le courant publié. Là où notre source se trompe de sens, comme à Dursey Sound, le courant est retiré (#701).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

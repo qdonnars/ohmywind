@@ -317,6 +317,76 @@ class TestExplain:
         assert resp.status_code == 422  # waypoint_out_of_range, as the overlay
 
 
+ETEL_BAR = (47.6395, -3.2105)
+
+
+def _write_one_cell_atlas(root, name: str, rank: int, resolution_m: int, lat: float, lon: float):
+    """An atlas whose one cell, at (lat, lon), holds 0.4 kt of M2."""
+    import math
+
+    import polars as pl
+
+    atlas = root / name
+    tile = (
+        atlas
+        / f"tile_lat={math.floor(lat * 2) / 2:.1f}"
+        / f"tile_lon={math.floor(lon * 2) / 2:.1f}"
+    )
+    tile.mkdir(parents=True)
+    (atlas / "metadata.json").write_text(
+        json.dumps({"atlas": name, "rank": rank, "resolution_m": resolution_m, "schema_version": 3})
+    )
+    w, s, e, n = lon - 1, lat - 1, lon + 1, lat + 1
+    ring = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+    (atlas / "coverage.geojson").write_text(
+        json.dumps({"features": [{"geometry": {"type": "Polygon", "coordinates": [ring]}}]})
+    )
+    row = {"lat": lat, "lon": lon, "M2_h_amp": 1.5, "M2_h_g": 100.0}
+    row |= {"M2_u_amp": 0.2, "M2_u_g": 100.0, "M2_v_amp": 0.05, "M2_v_g": 190.0}
+    pl.DataFrame({k: [v] for k, v in row.items()}).write_parquet(tile / "data.parquet")
+    return _MarcAtlasRegistry.from_directory(root)
+
+
+class TestUnderestimated:
+    """A pass the source reads far too low: the values stand, the field says so."""
+
+    async def _both(self, lat: float, lon: float) -> tuple[dict, dict]:
+        params = _params(lat=str(lat), lon=str(lon))
+        overlay = _payload(await marine_routes.api_marc_overlay(_FakeRequest(params)))
+        explain = _payload(await marine_routes.api_marc_explain(_FakeRequest(params)))
+        return overlay, explain
+
+    async def test_the_etel_bar_under_sudbzh(self, tmp_path, monkeypatch) -> None:
+        lat, lon = ETEL_BAR
+        registry = _write_one_cell_atlas(tmp_path, "SUDBZH", 2, 250, lat, lon)
+        monkeypatch.setattr(SERVICES, "marc", registry)
+        overlay, explain = await self._both(lat, lon)
+        assert overlay["covered"] and max(overlay["current_speed_kn"]) > 0.1
+        assert overlay["underestimated"]["zone"] == "Barre d'Étel"
+        assert overlay["underestimated"]["max_spring_kt"] == 6.0
+        assert 0 <= overlay["underestimated"]["ratio"] < 0.1
+        assert explain["underestimated"] == overlay["underestimated"]
+        # Neither unknown nor a gap: the measure is the whole message.
+        assert explain["plan"] == {}
+
+        # Two kilometres off the bar, the same atlas is taken at its word.
+        overlay, explain = await self._both(lat - 0.02, lon)
+        assert overlay["covered"]
+        assert "underestimated" not in overlay and "underestimated" not in explain
+
+    async def test_silent_where_the_current_is_withheld(self, tmp_path, monkeypatch) -> None:
+        # Jack Sound under ATLNE 2 km: measured at half the published stream,
+        # but it sets the wrong way for hours every day, so it reads "unknown".
+        lat, lon = 51.735, -5.259
+        monkeypatch.setattr(
+            SERVICES, "marc", _write_one_cell_atlas(tmp_path, "ATLNE", 1, 2000, lat, lon)
+        )
+        overlay, explain = await self._both(lat, lon)
+        assert overlay["current_source"] == "marc_atlne_2000m"
+        assert explain["plan"]["blind_pass"]["name"] == "Jack Sound"
+        assert "underestimated" not in overlay and "underestimated" not in explain
+
+
 class TestUncoveredPath:
     async def test_answers_200_rather_than_404_when_it_has_nothing(self) -> None:
         # The client fires this alongside its Open-Meteo call and simply keeps

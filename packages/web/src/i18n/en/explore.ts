@@ -45,8 +45,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Support on Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Base maps: <osm>© OpenStreetMap contributors</osm> (data under the ODbL licence), tiles <ofm>OpenFreeMap</ofm> on the <omt>© OpenMapTiles</omt> schema. Sea marks (buoys, beacons, lighthouses, lights): <seamap>© OpenSeaMap contributors</seamap>, tiles under CC BY-SA on OpenStreetMap data. This layer is an aid to preparation, not a navigation document: it replaces neither the official SHOM charts nor the notices to mariners. Place search: <photon>Photon</photon> and Open-Meteo Geocoding, both on OpenStreetMap data.",
-  "explore.infoPanel.credits.bathymetry":
-    "Soundings under the waypoints: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), referenced to chart datum as on a nautical chart. The grid is about 115 m: it answers “how much water on this leg” well, and it is blind to the isolated rock between two nodes. Not to be used for navigation.",
 
   // Metric pills
   "explore.pills.groupLabel": "Forecast metric",
@@ -97,21 +95,26 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Currents probably wrong here · {zone} · {size} grid",
   "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here · {size} grid",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
+  "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
+  "explore.marineTable.unreachable.tide": "Our tidal atlases are not answering. This is the global model's height, around mean sea level: try again in a minute.",
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
+  "explore.marineTable.caveat.underestimated": "Current underestimated here · {zone} · up to {kt} kt published",
   "explore.marineTable.tidalGap.pass": "Warning: the currents shown here are probably wrong. {zone} is a strong tidal-stream area and the calculation only has a {size} grid here, which cannot see it. We are working to extend our coverage, but not all the data is open.",
   "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and the calculation only has a {size} grid, which cannot see it. We are working to extend our coverage, but not all the data is open.",
+  "explore.marineTable.underestimated": "{zone}: the published stream reaches {kt} kt at springs, and our source only sees about {percent}% of it here. The real stream is therefore stronger than the values shown. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
   "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that the grid of our sources cannot see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
   "explore.marineTable.unknown.non_tidal": "Current unknown here ({zone}): the stream depends on something other than the tide (river flow, wind), which none of our sources describes. Rather than a wrong figure, we show nothing. Check the sailing directions.",
   "explore.marineTable.unknown.model_edge": "Current unknown here: the tidal model does not describe this water (a river beyond its domain, a basin, a lock), and none of our other sources sees it. Rather than a wrong figure, we show nothing. Check the sailing directions or local tidal tables.",
+  "explore.marineTable.sources": "Sources",
   "explore.marineTable.currentSource.smoc":
-    "Current on an 8 km grid: tide, circulation and waves folded together, too coarse for the passes.",
-  "explore.marineTable.currentSource.marc": "Tidal stream only, {res} grid: wind ignored.",
-  "explore.marineTable.currentSource.shom": "Tidal stream only, sampled {m} m away: wind ignored.",
-  "explore.marineTable.currentSource.shomClose": "Tidal stream only, sampled on the spot: wind ignored.",
+    "Global model, 8 km grid: tide, circulation, wind and waves together, too coarse for the passes.",
+  "explore.marineTable.currentSource.marc": "Tidal stream only, {res} grid: no wind, no general current.",
+  "explore.marineTable.currentSource.shom": "Tidal stream only, computed (SHOM atlas), point {m} m away: no wind, no general current.",
+  "explore.marineTable.currentSource.shomClose": "Tidal stream only, computed right here (SHOM atlas): no wind, no general current.",
   "explore.marineTable.currentSource.shomNoDistance":
-    "Tidal stream only, sampled at the nearest atlas point: wind ignored.",
+    "Tidal stream only, computed at the nearest point (SHOM atlas): no wind, no general current.",
 
   // Tide curve
   "explore.tideChart.curve": "Tide curve",

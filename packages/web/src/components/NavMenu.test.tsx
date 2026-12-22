@@ -56,6 +56,9 @@ describe("NavMenu", () => {
       "Quoi de neuf",
       "Méthodologie",
       "À propos",
+      // The credit line at the bottom.
+      "Open-Meteo",
+      "CC BY 4.0",
     ]);
     // The camera travels with the two map pages, not with the comparison.
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
@@ -65,6 +68,8 @@ describe("NavMenu", () => {
       "/a-propos/nouveautes",
       "/methodologie",
       "/a-propos",
+      "https://open-meteo.com/",
+      "https://creativecommons.org/licenses/by/4.0/",
     ]);
     // Settings are an action, not a link: the entry will open them over the page.
     expect(screen.getByRole("button", { name: "Réglages" })).toBeTruthy();
@@ -111,14 +116,14 @@ describe("NavMenu", () => {
     open();
     const dialog = screen.getByRole("dialog");
     const close = screen.getByRole("button", { name: "Fermer le menu" });
-    const about = screen.getByRole("link", { name: "À propos" });
+    const last = screen.getByRole("link", { name: "CC BY 4.0" });
 
-    about.focus();
-    fireEvent.keyDown(about, { key: "Tab" });
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
     expect(document.activeElement).toBe(close);
 
     fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(about);
+    expect(document.activeElement).toBe(last);
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
 

@@ -13,15 +13,17 @@ import { t, useLang, useT, type Key } from "../i18n";
 import { numFixed } from "../plan/format";
 import { describeCurrentSource, formatGridSize, shomDistanceM } from "../domain/currentSource";
 import { PanelNote } from "./PanelNote";
+import { NOTE_LINK_CLASS } from "./noteLink";
 import { CurrentCaveat } from "./CurrentCaveat";
 
 type MarineMetric = Exclude<MetricView, "wind">;
 
 /**
  * The line under the currents table: which source, and the one number that
- * qualifies it. Tidal streams only for SHOM and MARC, so the wind is the
- * thing to remember they leave out; SMOC has everything folded into an 8 km
- * cell, so the grid is the thing to remember.
+ * qualifies it. Tidal streams only for SHOM and the atlases, so the wind and
+ * the general current are the things to remember they leave out; SMOC has
+ * everything folded into an 8 km cell, so the grid is the thing to remember.
+ * A SHOM point is a model output too, never called a measurement.
  */
 function currentSourceNote(marine: MarineHourly): string {
   const src = describeCurrentSource(
@@ -51,6 +53,12 @@ const UNKNOWN_NOTE = {
   non_tidal: "explore.marineTable.unknown.non_tidal",
   model_edge: "explore.marineTable.unknown.model_edge",
 } as const;
+
+/** "8,5" but "9": the published figure as its source prints it. */
+function underestimatedParams(low: NonNullable<MarineHourly["underestimated"]>) {
+  const { zone, max_spring_kt: kt, ratio } = low;
+  return { zone, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1), percent: Math.round(ratio * 100) };
+}
 
 /** The grid the currents on screen were sampled on: "8 km" for the global
     model, the atlas cell otherwise. What the tidal-gap warning names. */
@@ -532,6 +540,9 @@ export function MarineTable({
           </table>
         </div>
       </div>
+      {metric === "currents" && marine.atlas_unreachable && !marine.current_unknown && (
+        <PanelNote>{t("explore.marineTable.unreachable.current")}</PanelNote>
+      )}
       {metric === "currents" && marine.current_unknown && (
         <CurrentCaveat
           headline={
@@ -545,7 +556,14 @@ export function MarineTable({
           {t(UNKNOWN_NOTE[marine.current_unknown.reason], { zone: marine.current_unknown.zone })}
         </CurrentCaveat>
       )}
-      {metric === "currents" && !marine.current_unknown && !marine.tidal_gap && <PanelNote>{currentSourceNote(marine)}</PanelNote>}
+      {metric === "currents" && !marine.atlas_unreachable && !marine.current_unknown && !marine.tidal_gap && (
+        <PanelNote>
+          {currentSourceNote(marine)}{" "}
+          <a href="/methodologie/courants" className={NOTE_LINK_CLASS}>
+            {t("explore.marineTable.sources")}
+          </a>
+        </PanelNote>
+      )}
       {metric === "currents" && !marine.current_unknown && marine.tidal_gap && (
         <CurrentCaveat
           headline={
@@ -557,6 +575,11 @@ export function MarineTable({
           {marine.tidal_gap.kind === "pass"
             ? t("explore.marineTable.tidalGap.pass", { zone: marine.tidal_gap.zone, size: currentGridSize(marine) })
             : t("explore.marineTable.tidalGap.zone", { size: currentGridSize(marine) })}
+        </CurrentCaveat>
+      )}
+      {metric === "currents" && marine.underestimated && (
+        <CurrentCaveat headline={t("explore.marineTable.caveat.underestimated", underestimatedParams(marine.underestimated))}>
+          {t("explore.marineTable.underestimated", underestimatedParams(marine.underestimated))}
         </CurrentCaveat>
       )}
     </div>

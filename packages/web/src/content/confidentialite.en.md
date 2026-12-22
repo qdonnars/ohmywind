@@ -3,7 +3,7 @@
 *This page is a translation. The French version ([/confidentialite](/confidentialite))
 is the reference in the event of any discrepancy.*
 
-*Last updated: 24 November 2026*
+*Last updated: 22 December 2026*
 
 OhMyWind is an open-source sailing passage planner, available at
 [ohmywind.fr](https://ohmywind.fr) and as a mobile application. The data controller is
@@ -44,8 +44,6 @@ What leaves your device, and why:
 - **A place opened on the map**, or your location if you have allowed it: its
   coordinates are sent to Open-Meteo for the forecasts, and to the OhMyWind backend for
   the coastline, the tide and the currents.
-- **A waypoint**, as soon as it is placed on the planner map: its coordinates are sent
-  to EMODnet to display the sounding.
 - **A route you estimate or compare**: its coordinates are sent to Open-Meteo and to
   the OhMyWind backend for the forecasts, the tide and the currents along the route. For
   a passage estimate, the backend also receives the departure or arrival date, the boat
@@ -83,7 +81,6 @@ data transmitted in addition.
 | [Nominatim / OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Coordinates of the point where you create a spot; map area displayed, on the rare devices that cannot display the usual base map | Name of the place (reverse geocoding); fallback base map |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | Map area displayed | Base maps (tiles) |
 | [OpenSeaMap](https://www.openseamap.org/index.php?id=imprint) | Map area displayed, when the sea-mark layer is on | Sea-mark overlay (buoys, beacons, lighthouses) |
-| [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/privacy-statement) | Coordinates of your waypoints | Sounding (depth) under each waypoint |
 | [Ko-fi](https://more.ko-fi.com/privacy) | Nothing, unless you deliberately click the support link | Donations |
 
 These services are independent technical processors, governed by their own privacy

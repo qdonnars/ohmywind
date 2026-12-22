@@ -87,6 +87,10 @@ export interface AggregatedLeg {
   // ── Current ───────────────────────────────────────────────────────────────
   current_speed_kn: number | null;
   current_direction_to_deg: number | null;
+  // The strongest current met anywhere on it: a race is a mile of a ten-mile
+  // leg, and the middle of the leg may lie in quiet water. Never below
+  // `current_speed_kn`, equal to it where the server read one place only.
+  current_max_kn: number | null;
   // Sign of current_delta_kn translated to a sailor-friendly label.
   current_relative: "portant" | "contraire" | "travers" | null;
   // True when the server withheld the current on at least one segment
@@ -381,7 +385,9 @@ function aggregateSegments(
   // Current speed/direction (max speed for "worst case", circular mean direction)
   const curSpeeds = segs.map((s) => s.current_speed_kn).filter((v): v is number => v != null);
   const current_speed_kn = curSpeeds.length > 0 ? Math.max(...curSpeeds) : null;
-  const curDirs = segs.map((s) => s.current_direction_to_deg).filter((v): v is number => v != null);
+  const curPeaks = segs.map(strongestCurrent).filter((v): v is number => v != null);
+  const current_max_kn = curPeaks.length > 0 ? Math.max(...curPeaks) : null;
+  const curDirs = segs.map(currentSet).filter((v): v is number => v != null);
   const current_direction_to_deg = curDirs.length > 0 ? circularMeanDeg(curDirs) : null;
   const current_relative = current_delta_kn != null
     ? classifyCurrent(current_delta_kn, current_speed_kn)
@@ -420,7 +426,7 @@ function aggregateSegments(
     sea_flag != null && sea_flag !== "wind_against_current" && chopPeriods.length > 0
       ? [Math.min(...chopPeriods), Math.max(...chopPeriods)]
       : null;
-  const wacSpeeds = wac.map((s) => s.current_speed_kn).filter((v): v is number => v != null);
+  const wacSpeeds = wac.map(strongestCurrent).filter((v): v is number => v != null);
   const sea_flag_current_kn = wacSpeeds.length > 0 ? Math.max(...wacSpeeds) : null;
 
   // Motor share. Distance-weighted so a single short motor segment in an
@@ -463,6 +469,7 @@ function aggregateSegments(
     sea_flag_tp_s,
     sea_flag_current_kn,
     current_speed_kn,
+    current_max_kn,
     current_direction_to_deg,
     current_relative,
     current_unknown: segs.some((s) => s.current_source === "unknown"),
@@ -535,7 +542,7 @@ export interface LegSpread {
   current_arc: [number, number] | null;
   /** Min and max of the per-step mean wave height, null without sea data. */
   hs_range: [number, number] | null;
-  /** Min and max of the per-step current speed, null without current data. */
+  /** From the weakest step to the strongest current met, null without current data. */
   current_speed_range: [number, number] | null;
 }
 
@@ -557,6 +564,30 @@ function arcAround(angles: number[]): [number, number] | null {
   return [norm(mean + lo), norm(mean + hi)];
 }
 
+/** The strongest current of a segment, its only one with an older server. */
+function strongestCurrent(s: SegmentReport): number | null {
+  if (s.current_speed_kn == null) return null;
+  return Math.max(s.current_speed_kn, s.current_max_kn ?? 0);
+}
+
+/** How far above the current at the middle of a step the strongest one must
+    be to be worth its own figure. */
+const CURRENT_PEAK_STEP_KN = 0.5;
+
+/** The strongest current of a step, when it is worth a figure of its own
+    beside the one at its middle, as a gust is beside the mean wind. */
+export function currentPeakOf(step: AggregatedLeg): number | null {
+  if (step.current_speed_kn == null || step.current_max_kn == null) return null;
+  return step.current_max_kn - step.current_speed_kn >= CURRENT_PEAK_STEP_KN ? step.current_max_kn : null;
+}
+
+/** Where its current sets: at the middle of the segment, or on the race where
+    the middle lies in quiet water, whose set is that of an eddy. */
+function currentSet(s: SegmentReport): number | null | undefined {
+  const quiet = (s.current_speed_kn ?? 0) < CURRENT_RELEVANCE_THRESHOLD_KN;
+  return (quiet ? s.current_max_direction_to_deg : null) ?? s.current_direction_to_deg;
+}
+
 function minMax(values: number[]): [number, number] | null {
   if (values.length === 0) return null;
   return [Math.min(...values), Math.max(...values)];
@@ -566,7 +597,7 @@ export function legSpread(steps: AggregatedLeg[]): LegSpread {
   const currentSteps = steps.filter(
     (s) =>
       s.current_direction_to_deg != null &&
-      (s.current_speed_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN,
+      (s.current_max_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN,
   );
   return {
     step_count: steps.length,
@@ -574,7 +605,7 @@ export function legSpread(steps: AggregatedLeg[]): LegSpread {
     current_arc: arcAround(currentSteps.map((s) => s.current_direction_to_deg as number)),
     hs_range: minMax(steps.map((s) => s.hs_avg_m).filter((v): v is number => v != null)),
     current_speed_range: minMax(
-      steps.map((s) => s.current_speed_kn).filter((v): v is number => v != null),
+      steps.flatMap((s) => [s.current_speed_kn, s.current_max_kn]).filter((v): v is number => v != null),
     ),
   };
 }

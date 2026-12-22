@@ -67,6 +67,9 @@ export interface MarineHourly {
   // model or a coarse atlas: the small print under the currents table then
   // warns that the values are probably wrong. Absent everywhere else.
   tidal_gap?: { zone: string; kind: "pass" | "mask"; max_spring_kt: number | null };
+  // The atlases were asked and did not answer: what is shown is the global
+  // model, where a finer source may exist. The tables say so.
+  atlas_unreachable?: true;
   // Set where we know that we do not know (domain/unknownCurrent): a
   // documented zone such as the Rance basin, or a pass the source cannot
   // see. The listed fields are blanked and the currents table says why.
@@ -79,6 +82,11 @@ export interface MarineHourly {
   // (Brest-anchored, integer in [20, 120]). Surfaced whenever the SHOM
   // registry is loaded on the server side. Null otherwise.
   tide_coefficient?: number | null;
+  // The pass next to the spot that its source, fine or coarse, reads far
+  // under the published spring current (``ratio``, 0 to 0.6). The values stay
+  // on screen and the currents panel gives the published figure. Never set
+  // together with ``tidal_gap`` or ``current_unknown``, which say more.
+  underestimated?: { zone: string; max_spring_kt: number; ratio: number };
 }
 
 export type MetricView = "wind" | "waves" | "tides" | "currents";

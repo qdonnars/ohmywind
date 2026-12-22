@@ -575,37 +575,58 @@ class ShomC2dRegistry:
         harmonic behind the event is evaluated once for the whole series instead
         of 220 times per instant. Same samples, same numbers, ~40x less time.
         """
-        idx, dist_km = self._nearest(lat, lon)
-        if idx is None or dist_km > self._MAX_NEAREST_KM:
+        idx = self.locate(lat, lon)
+        if idx is None:
             return None
-
-        port_key = str(self.ref_port_keys[idx])
-        port = self.ref_ports.get(port_key)
-        if port is None:
-            return None  # build artefact mismatch — fail closed
-
-        atlas_id = int(self.atlas_ids[idx])
-        zone = str(self.zone_names[idx])
-        source_label = f"shom_c2d_{atlas_id}_{zone.lower()}"
+        source_label = self.source_label(idx)
         if not times:
             return (
                 np.empty(0, dtype=np.float32),
                 np.empty(0, dtype=np.float32),
                 source_label,
             )
-
-        # Clamp to the sampled range; np.interp already clips at the ends,
-        # but clamping explicitly keeps the intent clear.
-        offsets_h = np.clip(self._event_offsets_h(port, times), -6.0, 6.0)
-        u_ve_t = np.interp(offsets_h, _HOUR_OFFSETS, self.u_ve[idx])
-        v_ve_t = np.interp(offsets_h, _HOUR_OFFSETS, self.v_ve[idx])
-        u_me_t = np.interp(offsets_h, _HOUR_OFFSETS, self.u_me[idx])
-        v_me_t = np.interp(offsets_h, _HOUR_OFFSETS, self.v_me[idx])
-
-        w = (self._coefficients(port, times) - 45.0) / 50.0
-        u = u_me_t + w * (u_ve_t - u_me_t)
-        v = v_me_t + w * (v_ve_t - v_me_t)
+        u, v = self.stream(idx, self.phases(idx, times))
         speeds = np.hypot(u, v).astype(np.float32)
         # Convert (u east, v north) to compass "to" direction.
         dirs = (np.rad2deg(np.arctan2(u, v)) % 360.0).astype(np.float32)
         return speeds, dirs, source_label
+
+    # The three steps of the prediction, apart, for a caller that reads many
+    # points over the same hours: the costly one, ``phases``, depends on the
+    # reference port and not on the point.
+
+    def locate(self, lat: float, lon: float) -> int | None:
+        """The point that answers at (lat, lon), or ``None`` outside coverage."""
+        idx, dist_km = self._nearest(lat, lon)
+        if idx is None or dist_km > self._MAX_NEAREST_KM:
+            return None
+        if str(self.ref_port_keys[idx]) not in self.ref_ports:
+            return None  # build artefact mismatch — fail closed
+        return idx
+
+    def source_label(self, idx: int) -> str:
+        return f"shom_c2d_{int(self.atlas_ids[idx])}_{str(self.zone_names[idx]).lower()}"
+
+    def phases(self, idx: int, times: list[datetime]) -> tuple[np.ndarray, np.ndarray]:
+        """Where each time falls in the tide of the point's reference port.
+
+        Returns the hours from the port's nearest tide event and the weight
+        between neap (0) and spring (1) streams. The same for every point of
+        that port.
+        """
+        port = self.ref_ports[str(self.ref_port_keys[idx])]
+        # Clamp to the sampled range; np.interp already clips at the ends,
+        # but clamping explicitly keeps the intent clear.
+        offsets_h = np.clip(self._event_offsets_h(port, times), -6.0, 6.0)
+        return offsets_h, (self._coefficients(port, times) - 45.0) / 50.0
+
+    def stream(
+        self, idx: int, phases: tuple[np.ndarray, np.ndarray]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """The stream of point ``idx`` over ``phases``: east and north, in knots."""
+        offsets_h, w = phases
+        u_ve_t = np.interp(offsets_h, _HOUR_OFFSETS, self.u_ve[idx])
+        v_ve_t = np.interp(offsets_h, _HOUR_OFFSETS, self.v_ve[idx])
+        u_me_t = np.interp(offsets_h, _HOUR_OFFSETS, self.u_me[idx])
+        v_me_t = np.interp(offsets_h, _HOUR_OFFSETS, self.v_me[idx])
+        return u_me_t + w * (u_ve_t - u_me_t), v_me_t + w * (v_ve_t - v_me_t)

@@ -22,6 +22,7 @@
  */
 
 import type { AggregatedLeg, LegSpread } from "./aggregateLegs";
+import { currentPeakOf } from "./aggregateLegs";
 import { ConditionsCompass } from "./ConditionsCompass";
 import { FORCE_COLORS } from "./forceColors";
 import { num1 } from "./format";
@@ -122,8 +123,8 @@ export function LegDetailCard({
   const hasWaves = view.hs_avg_m != null;
   // Below the relevance threshold the current is noise, not information:
   // neither the dial nor the numbers mention it, same rule as the leg row.
-  // For the average `current_speed_kn` is the max over the steps, so a leg
-  // shows its current as soon as one step carries a real one. A current that
+  // Judged on the strongest current met, so a leg shows its current as soon
+  // as a race lies on it, and a step whose middle is quiet still tells it. A current that
   // still prints a term in the build-up stays on screen too, so the build-up
   // never shows a "courant" term the dial does not explain.
   //
@@ -134,7 +135,7 @@ export function LegDetailCard({
   const currentDelta = buildUp.current !== 0;
   const hasCurrent =
     view.current_speed_kn != null &&
-    (view.current_speed_kn >= CURRENT_RELEVANCE_THRESHOLD_KN || currentDelta);
+    ((view.current_max_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN || currentDelta);
 
   // ── The rows of the table, each value in its glyph's colour ──────────────
   const tws = Math.round(view.tws_avg_kn);
@@ -174,6 +175,10 @@ export function LegDetailCard({
       currentText = fmtRange1(spread.current_speed_range, "kn");
     } else {
       currentText = t(currentKey, { speed: num1(view.current_speed_kn) });
+      const peak = currentPeakOf(view);
+      if (peak != null) {
+        currentText = t("panel.legDetail.currentPeak", { current: currentText, peak: num1(peak) });
+      }
     }
   }
 

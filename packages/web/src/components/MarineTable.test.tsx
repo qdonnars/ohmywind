@@ -126,6 +126,31 @@ describe("MarineTable, currents", () => {
   });
 });
 
+describe("MarineTable, currents source", () => {
+  function renderSource(over: Partial<MarineHourly>) {
+    render(
+      <MarineTable metric="currents" marine={{ ...MARINE, ...over }} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />,
+    );
+  }
+
+  it("calls a SHOM point a computed value, never a measurement", () => {
+    renderSource({ current_source: "shom_c2d_558_morbihan", shom_nearest_km: 0.3 });
+    const note = screen.getByText(/atlas SHOM/);
+    expect(note.textContent).toContain("calculé (atlas SHOM), point à 300 m : ni vent ni courant général");
+    expect(note.textContent).not.toMatch(/relevé|mesuré/);
+  });
+
+  it("says the global model holds the tide, the wind and the waves", () => {
+    renderSource({});
+    expect(screen.getByText(/Modèle global/).textContent).toContain("marée, circulation, vent et vagues");
+  });
+
+  it("links to the page that credits the sources", () => {
+    renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
+    expect(screen.getByRole("link", { name: "Sources" }).getAttribute("href")).toBe("/methodologie/courants");
+  });
+});
+
 describe("MarineTable, currents warning", () => {
   const withGap: MarineHourly = { ...MARINE, tidal_gap: { zone: "Raz de Sein", kind: "pass", max_spring_kt: 6 } };
 
@@ -154,8 +179,19 @@ describe("MarineTable, currents warning", () => {
     expect(screen.getByRole("button", { name: "Courant inconnu ici" })).toBeTruthy();
   });
 
+  it("keeps the values of an underestimated pass, with the published figure on the line", () => {
+    renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
+    expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
+    const line = screen.getByRole("button", { name: "Courant sous-estimé ici · Barre d'Étel · jusqu'à 6 kt publiés" });
+    fireEvent.click(line);
+    expect(screen.getByText(/le courant publié atteint 6 kt en vive-eau, et notre source n'en voit ici qu'environ 2 %/)).toBeTruthy();
+    cleanup();
+    renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
+    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt publiés/ })).toBeTruthy();
+  });
+
   it("keeps the small print of the source when there is nothing to warn about", () => {
     renderCurrents(MARINE);
-    expect(screen.queryByRole("button", { name: /probablement faux|inconnu/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /probablement faux|inconnu|sous-estimé/ })).toBeNull();
   });
 });

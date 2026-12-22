@@ -14,7 +14,7 @@ Les règles générales sont dans `CLAUDE.md` (« Règles du moteur »). Ici, ce
 | Bandes et noms de la mer, clapot, vent contre courant | `routing/sea_state.py` |
 | Codes et gabarits des avertissements | `routing/notices.py` |
 | Modèles, portée, repli | `adapters/openmeteo.py` (`AUTO_FALLBACK_CHAIN`, `AUTO_REACH_HOURS`) |
-| Ce que le calcul fait et ne fait pas | `docs/methodologie.md` |
+| Ce que le calcul fait et ne fait pas | `packages/web/src/content/methodologie.md` |
 
 ## Invariants
 

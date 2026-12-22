@@ -372,12 +372,43 @@ proche de l'étape), et le moteur lève `currents.pass_unresolved` (et non
 `currents.tidal_gap`, dont la phrase parle d'une maille de 2 à 8 km) pour
 les étapes concernées. Le rayon de 3 km, le même que la zone aveugle du
 runtime, absorbe un point de gazetteer posé à côté de l'axe du chenal : à
-1,5 km du point du chenal du Four, FINIS 250 m ne lit que 1,8 kt contre
-« ~5 » publiés, à 3 km il lit 3,7 kt et n'est pas listé. Une passe résolue
+1,5 km de l'ancien point du chenal du Four (déplacé dans le chenal le
+2026-12-22), FINIS 250 m ne lisait que 1,8 kt contre « ~5 » publiés, à 3 km
+il lisait 3,7 kt et n'était pas listé. Une passe résolue
 par l'atlas servi n'est jamais listée pour lui (Raz de Sein, Fromveur, Elbe
 à 90 m). Sur la carte, une passe dont la meilleure source servie est aveugle
 n'est plus comptée comme couverte : Saltstraumen repasse en rouge sous
 NorKyst, Lundy et les Shoots en violet sous MANGA.
+
+**Passes sous-estimées (2026-12-22, lues par l'API et le web, pas encore par
+le calcul de passage).** Le
+critère ci-dessus absout un chenal lent dès qu'un courant fort passe à moins
+de 3 km. Le script en mesure donc un second, `underestimated_passes()` : le
+maximum que la source **répond** à moins de 500 m de la passe reste sous 60 %
+du courant publié (`UNDERESTIMATED_RADIUS_KM`, `UNDERESTIMATED_RATIO`). Il
+interroge les registres du serveur, règles de service comprises, pour chaque
+source servie, SHOM et atlas grossiers inclus ; SMOC, absent de `build/`, n'est
+pas mesuré. La quinzaine de calcul culmine au coefficient 100 à Brest, un
+peu plus que la vive-eau moyenne (95). Le cliché porte alors une entité `underestimated_pass` par
+passe, avec `underestimated_by` (`{libellé: rapport}`), et `gaps.geojson` le
+rapport de toutes les sources (`source_ratio`). Exemples : 2 % à la barre
+d'Étel sous SUDBZH 250 m, 16 % à la Citadelle de Lorient, 11 % à Kyle Rhea sous
+Copernicus NWS.
+
+Ces entités ont leur propre `kind` parce qu'une entité `pass` fait **retirer**
+le courant de toute source grossière à moins de 3 km, sauf celles que la passe
+nomme dans `served_by`. Le gazetteer décide passe par passe (`served_by`, ou
+`engine: warn` pour une passe qui avertit sans rien retirer) ; le tableau des
+décisions est dans [`zones-inconnues.md`](zones-inconnues.md), et un test fige
+l'empreinte de ce que le moteur retire.
+
+Ce qui s'en sert : le calcul de passage (notice `currents.underestimated`), l'API (`underestimated` dans `/marine/marc` et `/explain`),
+la fiche du spot, qui applique la même règle à sa copie du cliché
+(`findUnderestimatedPass` ; `underestimated_points.json` est lu par les deux
+tests), et la carte publique. Celle-ci peint en brun une passe que la cascade
+sert au point même avec moins de 60 % du courant publié
+(`mark_underestimated()`), sauf là où l'application n'affiche aucune valeur.
+Décision par passe : `docs/tidal-world/zones-inconnues.md`.
 
 **Masques « là où les courants comptent »** : reconstruction horaire sur
 15 jours de chaque cellule d'un atlas, maximum, rastérisation, fermeture
@@ -386,9 +417,12 @@ et ne voit pas une passe plus étroite que 2 km ; le masque FES2014 couvre le
 monde à 7 km et voit encore moins fin. Le gazetteer complète donc les deux
 (Saltstraumen, Corryvreckan, Menai).
 
-Le gazetteer compte 88 entrées (recherche déléguée, sources par entrée,
-confiance haute pour 10 d'entre elles issues de services hydrographiques
-ou de publications revues, moyenne pour 52, basse pour 26). Trois entrées
+Le gazetteer compte 111 entrées : 88 du 2026-09-19 (recherche déléguée) et
+23 passes européennes du 2026-12-22, chacune lue à la source citée (NGA
+Pub. 141, 142, 143 et 191, port de Nantes, guides de plaisance). Confiance
+haute pour 26 d'entre elles issues de services hydrographiques ou de
+publications revues, moyenne pour 59, basse pour 26. Une passe sans chiffre
+lu n'entre pas : Calf Sound (île de Man) attend sa source. Trois entrées
 sont marquées « non tidal » (Bosphore, Dardanelles, mascaret du Qiantang)
 pour ne jamais être traitées comme des raz. Aucun chiffre du gazetteer
 n'est une donnée de navigation.

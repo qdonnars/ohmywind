@@ -45,8 +45,6 @@ export const explore = {
   "explore.infoPanel.support.cta": "Soutenir sur Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Fonds de carte : <osm>© les contributeurs OpenStreetMap</osm> (données sous licence ODbL), tuiles <ofm>OpenFreeMap</ofm> sur le schéma <omt>© OpenMapTiles</omt>. Amers (bouées, balises, phares, feux) : <seamap>© les contributeurs OpenSeaMap</seamap>, tuiles sous licence CC BY-SA sur données OpenStreetMap. Cette couche est une aide à la préparation, pas un document de navigation : elle ne remplace pas les cartes officielles du SHOM ni les avis aux navigateurs. Recherche de lieux : <photon>Photon</photon> et Open-Meteo Geocoding, tous deux sur données OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Sondes sous les points de route : <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), rapportées au zéro hydrographique comme sur une carte marine. La grille fait environ 115 m : elle répond bien à « combien d'eau sur ce bord », et elle est aveugle au caillou isolé entre deux nœuds. À ne pas utiliser pour la navigation.",
 
   // Onglets de métrique
   "explore.pills.groupLabel": "Type de prévision",
@@ -97,21 +95,26 @@ export const explore = {
   "explore.marineTable.caveat.tidalGapPass": "Courants probablement faux ici · {zone} · maille de {size}",
   "explore.marineTable.caveat.tidalGapZone": "Courants probablement faux ici · maille de {size}",
   "explore.marineTable.caveat.unknownAt": "Courant inconnu ici · {zone}",
+  "explore.marineTable.unreachable.current": "Nos atlas de marée ne répondent pas. Courant du modèle global, souvent trop faible près des côtes : réessayez dans une minute.",
+  "explore.marineTable.unreachable.tide": "Nos atlas de marée ne répondent pas. Hauteur du modèle global, autour du niveau moyen de la mer : réessayez dans une minute.",
   "explore.marineTable.caveat.unknown": "Courant inconnu ici",
   "explore.marineTable.caveat.method": "Comment les courants sont calculés",
+  "explore.marineTable.caveat.underestimated": "Courant sous-estimé ici · {zone} · jusqu'à {kt} kt publiés",
   "explore.marineTable.tidalGap.pass": "Attention : les courants annoncés ici sont probablement faux. {zone} est une zone de fort courant de marée et le calcul ne dispose ici que d'une maille de {size}, qui ne la voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
   "explore.marineTable.tidalGap.zone": "Attention : les courants annoncés ici sont probablement faux. Le courant de marée y dépasse 1,5 kt et le calcul ne dispose ici que d'une maille de {size}, qui ne le voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
+  "explore.marineTable.underestimated": "{zone} : le courant publié atteint {kt} kt en vive-eau, et notre source n'en voit ici qu'environ {percent}\u00a0%. Le courant réel est donc plus fort que les valeurs affichées. Consultez les instructions nautiques ou les tables de courant locales.",
   "explore.marineTable.unknown.managed": "Courant inconnu ici ({zone}) : un ouvrage y règle les courants et le niveau, pas la marée, et aucune de nos sources ne le décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez l'exploitant de l'ouvrage et les instructions nautiques.",
   "explore.marineTable.unknown.unresolved": "Courant inconnu ici : {zone} est un passage de fort courant que la maille de nos sources ne voit pas. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les tables de courant locales ou les instructions nautiques.",
   "explore.marineTable.unknown.non_tidal": "Courant inconnu ici ({zone}) : le courant y dépend d'autre chose que la marée (débit, vent), qu'aucune de nos sources ne décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les instructions nautiques.",
   "explore.marineTable.unknown.model_edge": "Courant inconnu ici : le modèle de marée ne décrit pas cette eau (rivière en amont de son domaine, bassin, écluse), et aucune autre de nos sources ne la voit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les instructions nautiques ou les tables locales.",
+  "explore.marineTable.sources": "Sources",
   "explore.marineTable.currentSource.smoc":
-    "Courant maille 8 km : marée, circulation et vagues confondues, trop grossier pour les passes.",
-  "explore.marineTable.currentSource.marc": "Courant de marée seul, maille {res} : vent ignoré.",
-  "explore.marineTable.currentSource.shom": "Courant de marée seul, relevé à {m} m : vent ignoré.",
-  "explore.marineTable.currentSource.shomClose": "Courant de marée seul, relevé sur place : vent ignoré.",
+    "Modèle global, maille 8 km : marée, circulation, vent et vagues ensemble, trop grossier pour les passes.",
+  "explore.marineTable.currentSource.marc": "Courant de marée seul, maille {res} : ni vent ni courant général.",
+  "explore.marineTable.currentSource.shom": "Courant de marée seul, calculé (atlas SHOM), point à {m} m : ni vent ni courant général.",
+  "explore.marineTable.currentSource.shomClose": "Courant de marée seul, calculé ici même (atlas SHOM) : ni vent ni courant général.",
   "explore.marineTable.currentSource.shomNoDistance":
-    "Courant de marée seul, relevé au point le plus proche : vent ignoré.",
+    "Courant de marée seul, calculé au point le plus proche (atlas SHOM) : ni vent ni courant général.",
 
   // Courbe de marée
   "explore.tideChart.curve": "Courbe de marée",

@@ -1086,6 +1086,25 @@ def test_a_river_beyond_the_model_is_dead_water(tmp_path: Path) -> None:
     )
 
 
+def test_dead_water_is_dead_in_an_atlas_without_heights_too(tmp_path: Path) -> None:
+    """The BSH atlases hold no height: nothing but the current says the point is served."""
+    nan = float("nan")
+    _write_rows(
+        tmp_path,
+        "MANE",
+        _COASTAL,
+        [
+            {"lat": 49.300, "lon": 0.300, "h": nan, "u": 0.6, "v": 0.2},
+            {"lat": 49.440, "lon": 0.400, "h": nan, "u": 0.0, "v": 0.0},
+        ],
+    )
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    cell = registry.cell_at(49.440, 0.400)
+    assert cell is not None and cell.current_dead
+    alone = registry.current_constants_at(49.440, 0.400)
+    assert alone is not None and alone.dead
+
+
 def test_explain_tells_the_decision_of_every_atlas_holding_the_point(tmp_path: Path) -> None:
     """Off Brittany: ATLNE passes on a weak tide, NWS answers. Same answer as
     covers(), with the reason of the one that passed."""

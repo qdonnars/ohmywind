@@ -51,7 +51,10 @@ from openwind_data.adapters.base import (
     MarineDataAdapter,
     SeaPoint,
     SeaSeries,
+    StreamingAdapter,
+    StreamReader,
 )
+from openwind_data.currents.atlas_streams import AtlasStreams
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.sweep_memo import (
@@ -120,6 +123,10 @@ class CompositeMarineAdapter:
     ) -> ForecastBundle:
         bundle = await self.upstream.fetch(lat, lon, start, end, models=models)
         return self.apply_atlases(bundle, lat, lon)
+
+    def streams(self) -> AtlasStreams:
+        """The atlases alone, at any place of a route, for one passage estimate."""
+        return AtlasStreams(self.marc, self.shom)
 
     def for_sweep(self) -> CompositeMarineAdapter:
         """The same cascade for one sweep, reading each atlas once per point and day.
@@ -235,6 +242,7 @@ class CompositeMarineAdapter:
             wind_by_model=bundle.wind_by_model,
             sea=SeaSeries(points=tuple(new_points)),
             requested_at=bundle.requested_at,
+            open_sea=bundle.sea,
         )
 
     def _apply_shom(
@@ -291,6 +299,7 @@ class CompositeMarineAdapter:
             wind_by_model=bundle.wind_by_model,
             sea=SeaSeries(points=tuple(new_points)),
             requested_at=bundle.requested_at,
+            open_sea=bundle.sea,
         )
 
 
@@ -301,6 +310,10 @@ class _SweepMarineAdapter(CompositeMarineAdapter):
     def __post_init__(self) -> None:
         self._marc_reader = SweepMarcReader(self.marc)
         self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
+        self._streams = AtlasStreams(self.marc, self.shom)
+
+    def streams(self) -> AtlasStreams:
+        return self._streams
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
@@ -337,7 +350,41 @@ def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:
         wind_by_model=bundle.wind_by_model,
         sea=SeaSeries(points=new_points),
         requested_at=bundle.requested_at,
+        open_sea=bundle.sea,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _WeatherWithStreams:
+    weather: MarineDataAdapter
+    reader: StreamReader
+
+    async def fetch(
+        self,
+        lat: float,
+        lon: float,
+        start: datetime,
+        end: datetime,
+        models: list[str] | None = None,
+    ) -> ForecastBundle:
+        return await self.weather.fetch(lat, lon, start, end, models=models)
+
+    def streams(self) -> StreamReader:
+        return self.reader
+
+
+def with_streams(weather: MarineDataAdapter, atlases: MarineDataAdapter) -> MarineDataAdapter:
+    """``weather``, with the current read along the route in the atlases of ``atlases``.
+
+    For the weather the web app samples itself and posts with its request. It
+    holds one current per corridor point, from these same atlases, which says
+    nothing of what lies between two points. Reading the atlases costs a few
+    tens of milliseconds and no request. ``weather`` comes back as it is where
+    the deployment has no atlas.
+    """
+    if not isinstance(atlases, StreamingAdapter):
+        return weather
+    return _WeatherWithStreams(weather, atlases.streams())
 
 
 def compose_marine_adapter(

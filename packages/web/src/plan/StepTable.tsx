@@ -8,7 +8,8 @@
  * arrows of the card: to see when the wind filled in, the reader walked
  * five cards and remembered four. Here the five are one table, read like
  * the forecast tables of the explore page (the hour with the wind's arrow,
- * wind over gust on its Beaufort tint, sea on its own ramp, current, speed).
+ * wind over gust on its Beaufort tint, sea on its own ramp, current
+ * over the strongest met when a race lies off the middle of the step, speed).
  * It is what an open leg shows first, the whole of it ringed, beside or over
  * the card of the average; a tap on a column opens that step in the card, a
  * second tap or « ‹ Tout » in the corner returns to the whole leg.
@@ -20,7 +21,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AggregatedLeg } from "./aggregateLegs";
-import { buildLegSummaryCells } from "./aggregateLegs";
+import { buildLegSummaryCells, currentPeakOf } from "./aggregateLegs";
 import { CellAlert } from "../components/AlertChip";
 import { DirectionArrow } from "../components/DirectionArrow";
 import {
@@ -155,8 +156,9 @@ export function StepTable({
   const flags = steps.map((s) => buildLegSummaryCells(s).alert);
   const hasSea = steps.some((s) => s.hs_avg_m != null);
   const hasCurrent = steps.some(
-    (s) => (s.current_speed_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN || s.current_unknown,
+    (s) => (s.current_max_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN || s.current_unknown,
   );
+  const hasPeak = steps.some((s) => currentPeakOf(s) != null);
 
   // The arrows and the cards move the selection too: past the fifth step
   // the picked column may be off screen, so the table brings it back,
@@ -347,19 +349,24 @@ export function StepTable({
             <RowLabel unit="kn" className="mt-1">{t("panel.legDetail.rowCurrent")}</RowLabel>
             {steps.map((s, i) => {
               const speed = s.current_speed_kn;
-              const shown = speed != null && speed >= CURRENT_RELEVANCE_THRESHOLD_KN;
+              const peak = currentPeakOf(s);
+              const shown = speed != null && (s.current_max_kn ?? 0) >= CURRENT_RELEVANCE_THRESHOLD_KN;
               return (
                 <div
                   key={i}
                   role="cell"
-                  className="mt-1 flex items-center justify-center gap-[3px] text-[11.5px] font-semibold"
-                  style={{ height: 24, color: shown ? "var(--ow-current)" : "var(--ow-fg-3)" }}
+                  className="mt-1 flex flex-col items-center justify-center gap-0.5 leading-none text-[11.5px] font-semibold"
+                  style={{ height: hasPeak ? 32 : 24, color: shown ? "var(--ow-current)" : "var(--ow-fg-3)" }}
                   title={speed == null && s.current_unknown ? t("panel.legDetail.currentUnknown") : undefined}
                 >
-                  {shown && s.current_direction_to_deg != null && (
-                    <DirectionArrow deg={s.current_direction_to_deg} from={false} size={10} />
-                  )}
-                  {speed != null ? num1(speed) : s.current_unknown ? "?" : "·"}
+                  <span className="flex items-center gap-[3px]">
+                    {shown && s.current_direction_to_deg != null && (
+                      <DirectionArrow deg={s.current_direction_to_deg} from={false} size={10} />
+                    )}
+                    {speed != null ? num1(speed) : s.current_unknown ? "?" : "·"}
+                  </span>
+                  {/* The strongest met on the step, written like a gust. */}
+                  {peak != null && <span className="text-[10px] opacity-80">↑{num1(peak)}</span>}
                 </div>
               );
             })}

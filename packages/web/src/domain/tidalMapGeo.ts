@@ -205,6 +205,10 @@ export interface PassProperties {
   best_source: string | null;
   candidates: string[];
   in_objective: boolean;
+  /** Set by the map builder where the app serves a value at the pass, but one
+      under 60 % of the published current: neither covered nor without a
+      source. ``ratio`` is what ``source`` holds of it. */
+  underestimated?: { source: string; ratio: number };
 }
 
 /** The engine's own radius for "this leg passes a known race"

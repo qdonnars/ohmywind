@@ -339,6 +339,77 @@ describe("an overlay that knows the height but not the current (a harbour basin)
   });
 });
 
+describe("atlases that do not answer", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    resetMarcBatchSupport();
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Every call answers but the overlay's, down until `up()` says otherwise. */
+  function stub(fail: () => Promise<Response>) {
+    let down = true;
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    const answer: MarcOverlay = {
+      covered: true,
+      current_source: "marc_finis_250m",
+      atlas_resolution_m: 250,
+      times: ["2026-06-30T22:00:00+00:00"],
+      current_speed_kn: [5.9],
+      current_direction_to_deg: [340],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) return json({ atlases: [MED_BOX] });
+      if (url.includes("/marine/marc")) {
+        if (down) return fail();
+        return json(url.includes("/batch") ? { overlays: [answer] } : answer);
+      }
+      return json({
+        hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [0.2], sea_level_height_msl: [1] },
+      });
+    }));
+    return { up: () => { down = false; } };
+  }
+
+  const AT = { lat: 47.9, lon: -5.3 };
+  const readers = {
+    spot: () => fetchMarine(AT.lat, AT.lon),
+    corridor: async () => (await fetchMarineCorridor([AT]))[0],
+  };
+  const failures = {
+    "an error": async () => new Response("", { status: 503 }),
+    "a dead link": async () => Promise.reject(new TypeError("Failed to fetch")),
+  };
+
+  for (const [who, read] of Object.entries(readers)) {
+    for (const [what, fail] of Object.entries(failures)) {
+      it(`says so on ${what}, then asks again a minute later (${who})`, async () => {
+        const server = stub(fail);
+        const first = (await read())!;
+        expect(first.atlas_unreachable).toBe(true);
+        expect(isCurrentsRelevant(first)).toBe(true);
+        server.up();
+        vi.setSystemTime(Date.now() + 61_000);
+        const second = (await read())!;
+        expect(second.atlas_unreachable).toBeUndefined();
+        expect(second.current_speed_kn).toEqual([5.9]);
+      });
+    }
+  }
+
+  it("says nothing where no atlas could answer", async () => {
+    stub(failures["an error"]);
+    const m = (await fetchMarine(42.5, 5.0))!;
+    expect(m.atlas_unreachable).toBeUndefined();
+  });
+});
+
 describe("isTidesRelevant with MARC ZH", () => {
   it("uses ZH series when present (linear shift, same range)", () => {
     const m = emptyMarine();
@@ -857,5 +928,55 @@ describe("fetchMarineCorridor", () => {
     expect(await fetchMarineCorridor([])).toEqual([]);
     expect(calls.marine).toEqual([]);
     expect(calls.coverage).toBe(0);
+  });
+});
+
+describe("a spot beside a pass its source reads too low", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The server answers without the field, as one deployed before it does.
+  function stub(overlay: Partial<MarcOverlay>) {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) return json({ atlases: [{ name: "X", source: "marc", bbox: [40, -12, 62, 10] }] });
+      if (url.includes("/marine/marc")) {
+        return json({ covered: true, times: ["2026-06-30T22:00:00+00:00"], current_speed_kn: [0.1], current_direction_to_deg: [90], ...overlay });
+      }
+      return json({ hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [0.2], ocean_current_direction: [10], sea_level_height_msl: [2.4] } });
+    }));
+  }
+
+  it("keeps the values, names the pass, and keeps the currents tab on 0.1 kt", async () => {
+    stub({ current_source: "marc_sudbzh_250m", atlas_resolution_m: 250 });
+    const m = (await fetchMarine(47.64, -3.21))!;
+    expect(m.current_speed_kn).toEqual([0.1]);
+    expect(m.underestimated).toMatchObject({ zone: "Barre d'Étel", max_spring_kt: 6 });
+    expect(m.tidal_gap).toBeUndefined();
+    expect(isCurrentsRelevant(m)).toBe(true);
+  });
+
+  it("quotes the measured pass rather than the vaguer gap", async () => {
+    // Grey Dogs, 5 km from Corryvreckan.
+    stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });
+    const m = (await fetchMarine(56.2008, -5.6944))!;
+    expect(m.underestimated?.zone).toMatch(/Grey Dogs/);
+    expect(m.tidal_gap).toBeUndefined();
+  });
+
+  it.each([
+    // Withheld already: a coarse atlas that sets the wrong way at the pass.
+    ["unknown", 51.735, -5.259, "marc_atlne_2000m", "current_unknown"],
+    // Off Kintyre the atlas holds 91 % of the race: only the gap warns.
+    ["a tidal gap", 55.3, -5.8, "cmems_nws_1500m", "tidal_gap"],
+  ] as const)("leaves the message to %s", async (_, lat, lon, source, field) => {
+    stub({ current_source: source, atlas_resolution_m: source === "cmems_nws_1500m" ? 1500 : 2000 });
+    const m = (await fetchMarine(lat, lon))!;
+    expect(m[field]).toBeDefined();
+    expect(m.underestimated).toBeUndefined();
   });
 });

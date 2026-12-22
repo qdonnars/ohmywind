@@ -1,7 +1,7 @@
 {
  "type": "FeatureCollection",
  "name": "tidal_world_gazetteer",
- "description": "Passes, raz et estuaires à fort courant de marée, avec le courant de vive-eau typique en nœuds tel que publié (chiffre brut dans max_spring_text, valeur numérique extraite dans max_spring_kt). confidence : high = service hydrographique ou publication revue, medium = encyclopédie ou guide nautique, low = source non ouverte directement ou forte dispersion. open_source_status : current / ok / partial / clarify / none / not_tidal. Recherche du 2026-09-19 ; aucune valeur n'est une donnée de navigation.",
+ "description": "Passes, raz et estuaires à fort courant de marée, avec le courant de vive-eau typique en nœuds tel que publié (chiffre brut dans max_spring_text, valeur numérique extraite dans max_spring_kt). confidence : high = service hydrographique ou publication revue, medium = encyclopédie ou guide nautique, low = source non ouverte directement ou forte dispersion. open_source_status : current / ok / partial / clarify / none / not_tidal. Recherche du 2026-09-19 ; aucune valeur n'est une donnée de navigation. Ajouts du 2026-12-22 (read_at) : valeur lue à la source citée. engine: pending = passe pas encore lue par le moteur (tidal_gaps.geojson, kind underestimated_pass seulement) ; engine_point = position que le moteur garde jusque-là.",
  "features": [
   {
    "type": "Feature",
@@ -38,14 +38,14 @@
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Passage_du_Fromveur",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 dans le chenal, entre Ouessant et Kéréon (était 48,4267 / -5,0167, sur les hauts-fonds de Molène).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -5.0167,
-     48.4267
+     -5.025,
+     48.445
     ]
    }
   },
@@ -130,14 +130,14 @@
     "uncertain": false,
     "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 entre Berder et la Jument (était 47,5878 / -2,8836, hors du chenal).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -2.8836,
-     47.5878
+     -2.8885,
+     47.5733
     ]
    }
   },
@@ -199,14 +199,326 @@
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Courant_de_mar%C3%A9e",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 dans le chenal, à la Vinotière (était 48,4 / -4,78, hors du chenal).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.78,
-     48.4
+     -4.795,
+     48.36
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre d'Étel",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 6.0,
+    "max_spring_text": "5 au flot, 6 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 1.28 : « The current in the river can reach 5 knots on the flood and 6 knots on the ebb ».",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.2105,
+     47.6395
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pont Lorois (ria d'Étel)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 10.0,
+    "max_spring_text": "jusqu'à 10",
+    "confidence": "medium",
+    "uncertain": true,
+    "source_url": "https://voileaviron.org/wp/wp-content/uploads/2018/11/TOPOFVA39Etel.pdf",
+    "open_source_status": "current",
+    "notes": "Topo FVA 39 : « jusqu'à 10 nœuds par vives eaux ». Position : le pont (OpenStreetMap).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.2002,
+     47.6759
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embouchure de l'Adour",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 5.0,
+    "max_spring_text": "2-4 au flot, 3-5 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.12, vives-eaux ; 6 à 7 nœuds de jusant en crue.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.5245,
+     43.5305
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lorient (chenal de la Citadelle)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.8,
+    "max_spring_text": "3,8",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 1.26 : entre la Jument et la Citadelle, vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.366,
+     47.705
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Saint-Malo (entrée du port)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 2.5,
+    "max_spring_text": "2-2,5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-D5-PURL-gpo10259/pdf/GOVPUB-D5-PURL-gpo10259.pdf",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 191, § 3.32. Le chenal extérieur, jusqu'au Grand Jardin, atteint 3,2 nœuds.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.037,
+     48.642
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chenal du Ferlas (Bréhat)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://voileaviron.org/wp/wp-content/uploads/2017/01/TOPFVA20-IleDeBrehat.pdf",
+    "open_source_status": "current",
+    "notes": "Topo FVA 20 : courant E à marée montante, W à marée descendante, 4 nœuds en vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.985,
+     48.835
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sound de Chausey",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://www.attitude-manche.fr/wp-content/uploads/2023/03/guide-plaisanciers-chausey.pdf",
+    "open_source_status": "current",
+    "notes": "Guide « Bien naviguer à Chausey » : « En vives eaux, le courant dans le Sound peut atteindre 4 nœuds ».",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.822,
+     48.873
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rivière d'Auray (pointe du Blair)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
+    "open_source_status": "current",
+    "notes": "Entre la pointe du Blair et le Grand Huernic. Position : milieu des deux (OpenStreetMap).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.9363,
+     47.5846
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre d'Arcachon",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.5,
+    "max_spring_text": "2 au flot, 3,5 au jusant",
+    "confidence": "high",
+    "uncertain": true,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.9. Bancs mobiles : position approchée.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.27,
+     44.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Entrée du bassin d'Arcachon (Cap Ferret)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 6.0,
+    "max_spring_text": "jusqu'à 6",
+    "confidence": "medium",
+    "uncertain": true,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ».",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.245,
+     44.62
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre de la Gironde",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.5,
+    "max_spring_text": "2,5 au flot, 4,5 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.3 : flot 5 h avant la pleine mer de la pointe de Grave, jusant 20 min avant.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.23,
+     45.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Loire - Montoir",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_text": "3,6 au flot, 4 au jusant (étiage)",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://nantes.port.fr/sites/default/files/2025-02/WEB-%20Corrections%20relatives%20aux%20renverses%20de%20courantok.pdf",
+    "open_source_status": "current",
+    "notes": "Nantes Saint-Nazaire Port, table 5, coefficient 95, 200 m3/s à Montjean ; 4,4 en débit moyen, 6 en crue.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.13,
+     47.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Loire - Cordemais",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.0,
+    "max_spring_text": "2,9 au flot, 3 au jusant (étiage)",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://nantes.port.fr/sites/default/files/2025-02/WEB-%20Corrections%20relatives%20aux%20renverses%20de%20courantok.pdf",
+    "open_source_status": "current",
+    "notes": "Nantes Saint-Nazaire Port, table 5, coefficient 95, 200 m3/s à Montjean ; 4 en débit moyen, 5 en crue.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.882,
+     47.276
     ]
    }
   },
@@ -223,7 +535,10 @@
     "source_url": "https://en.wikipedia.org/wiki/Pentland_Firth",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -292,7 +607,10 @@
     "source_url": "https://en.wikipedia.org/wiki/Kyle_Rhea",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -361,7 +679,10 @@
     "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -384,7 +705,10 @@
     "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -430,7 +754,11 @@
     "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -476,7 +804,11 @@
     "source_url": "https://www.ramseyisland.co.uk/the-islands/the-bitches-rocks/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -522,7 +854,11 @@
     "source_url": "https://sailingsilvergirl.com/posts/richard-smiths-guide-to-sailing-through-bardsey-sound/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -545,7 +881,11 @@
     "source_url": "https://pccsail.com/tides/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -568,7 +908,11 @@
     "source_url": "https://pccsail.com/tides/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -729,7 +1073,10 @@
     "source_url": "https://en.wikipedia.org/wiki/Strangford_Lough",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -782,6 +1129,245 @@
     "coordinates": [
      -6.064,
      55.195
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Westray Firth (Fall of Warness)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.3,
+    "max_spring_text": "7,3",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 14.35 : entre Muckle Green Holm et War Ness, vives-eaux ; 4,8 au milieu du firth.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.808,
+     59.134
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Stronsay Firth",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 4.3,
+    "max_spring_text": "4,3",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.esru.strath.ac.uk/EandE/Web_sites/03-04/marine/Resource_Map_2.htm",
+    "open_source_status": "partial",
+    "notes": "Carte 2249, losange L, relevé par l'ESRU (Strathclyde) ; NGA Pub. 141, § 14.41 : environ 4 nœuds dans les deux sens.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.75,
+     59.1017
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eynhallow Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.0,
+    "max_spring_text": "7",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 14.45 : dans les chenaux de part et d'autre d'Eynhallow, vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.125,
+     59.137
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bluemull Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.0,
+    "max_spring_text": "6-7",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 15.71 : dans les parties étroites, dans les deux sens, vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.9871,
+     60.6993
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mull of Galloway",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 6.0,
+    "max_spring_text": "6",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 142, § 10.19 : raz jusqu'à 2 milles au large, 6 nœuds en vives-eaux, 4 en mortes-eaux ; 4,5 au losange E de la carte 1411.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.865,
+     54.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sound of Islay (Port Askaig)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://apps.hisse-et-oh.com/store/medias/sailing/5dd/234/5d3/original/5dd2345d39819f3668e1d75c.pdf",
+    "open_source_status": "partial",
+    "notes": "Clyde Cruising Club : portant au nord à Oban +4h40, au sud à Oban -1h40.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.0977,
+     55.8481
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dorus Mor",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 8.0,
+    "max_spring_text": "8",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://www.esru.strath.ac.uk/EandE/Web_sites/03-04/marine/Resource_Map_2.htm",
+    "open_source_status": "partial",
+    "notes": "Flèche de la carte 2326, relevée par l'ESRU (Strathclyde) : 8 portant à l'ouest, 6 à l'est.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6083,
+     56.125
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sanda Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 1.43 : 5 nœuds vers l'est et vers l'ouest.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6,
+     55.2833
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Grey Dogs (Bealach a' Choin Ghlais)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 8.5,
+    "max_spring_text": "jusqu'à 8,5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://whirlpool-scotland.co.uk/oldsite/images/whirlpool/pilot.doc",
+    "open_source_status": "partial",
+    "notes": "Extrait des instructions nautiques de l'Amirauté, § 7.259 : portant à l'ouest à Oban +4h20, à l'est à Oban -2h05. Entre Scarba et Lunga, moins de 200 m de large.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6944,
+     56.2008
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dursey Sound",
+    "country": "Ireland",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://eoceanic.com/sailing/routes/6/navigating_through_dursey_sound",
+    "open_source_status": "partial",
+    "notes": "Portant au sud à Cobh -4h50, au nord à Cobh +1h35.",
+    "read_at": "2026-12-22"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -10.1568,
+     51.6096
     ]
    }
   },
@@ -844,7 +1430,10 @@
     "source_url": "https://os.copernicus.org/articles/18/1805/2022/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -867,7 +1456,11 @@
     "source_url": "https://www.vliz.be/imisdocs/publications/214759.pdf",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_manga_700m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -959,7 +1552,10 @@
     "source_url": "https://imray.com/destinations/mediterranean-sea/the-strait-of-messina/",
     "open_source_status": "none",
     "notes": "Aucune source ouverte de courants trouvée (voir README, section 9).",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_med_4200m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -1005,7 +1601,10 @@
     "source_url": "https://www.sea-seek.com/en/The-Strait-of-Gibraltar",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "openmeteo_smoc"
+    ]
    },
    "geometry": {
     "type": "Point",

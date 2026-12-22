@@ -195,7 +195,7 @@
       </dl>`;
   }
   function gazPopup(p) {
-    const covLine = p.best_source ? `${esc(p.best_source)} : ${esc(CLASS_LABEL[p.coverage_class] || '')}` : 'aucune, SMOC 8 km seulement';
+    const covLine = p.best_source ? `${esc(p.best_source)} : ${p.underestimated ? `servie, mais ${Math.round(p.underestimated.ratio * 100)} % du courant publié` : esc(CLASS_LABEL[p.coverage_class] || '')}` : 'aucune, SMOC 8 km seulement';
     const cands = (p.candidates || []).length ? p.candidates.map(esc).join('<br>') : 'aucune identifiée';
     return `<h3>${esc(p.name)}</h3><dl>${row('Pays', esc(p.country))}${row('Courant de vive-eau publié', p.max_spring_text ? esc(p.max_spring_text) + ' kt' : null)}${row('Confiance', esc(p.confidence))}
       ${row('Couverture actuelle', covLine)}${row('Sources candidates', cands)}${row('Zone objectif', p.in_objective ? 'oui' : 'non')}${row('Référence', p.source_url ? `<a href="${esc(p.source_url)}" target="_blank" rel="noopener">lien</a>` : null)}</dl>`;
