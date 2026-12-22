@@ -54,14 +54,14 @@ const UNKNOWN_NOTE = {
   model_edge: "explore.marineTable.unknown.model_edge",
 } as const;
 
-/** The grid the currents on screen were sampled on: "8 km" for the global
-    model, the atlas cell otherwise. What the tidal-gap warning names. */
 /** "8,5" but "9": the published figure as its source prints it. */
 function underestimatedParams(low: NonNullable<MarineHourly["underestimated"]>) {
   const { zone, max_spring_kt: kt, ratio } = low;
   return { zone, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1), percent: Math.round(ratio * 100) };
 }
 
+/** The grid the currents on screen were sampled on: "8 km" for the global
+    model, the atlas cell otherwise. What the tidal-gap warning names. */
 function currentGridSize(marine: MarineHourly): string {
   const src = describeCurrentSource(marine.current_source, marine.marc_resolution_m, marine.shom_nearest_km);
   return src.kind === "marc" ? formatGridSize(src.resolutionM) : "8 km";
