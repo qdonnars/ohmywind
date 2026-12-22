@@ -95,6 +95,15 @@ async def test_times_are_in_the_callers_offset(server) -> None:
     assert out["arrival_tide"]["next"]["time"].endswith("+02:00")
 
 
+async def test_a_height_comes_with_its_warning(server) -> None:
+    """A height computed inside a harbour can be wrong: said to the user, never alone."""
+    sweep = {"latest_departure": (DEPARTURE + timedelta(hours=12)).isoformat()}
+    for args in ({}, sweep):
+        out = await _plan(server, waypoints=IN_ATLAS, **args)
+        assert "wrong inside a harbour" in out["tide_notice"]
+        assert "tide_notice" not in await _plan(server, waypoints=IN_THE_MED, **args)
+
+
 async def test_no_atlas_no_tide_key(server) -> None:
     out = await _plan(server, waypoints=IN_THE_MED)
     assert "departure_tide" not in out

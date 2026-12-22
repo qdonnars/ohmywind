@@ -12,17 +12,18 @@ from __future__ import annotations
 import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
+from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.routing.geometry import Point, haversine_distance
-from openwind_data.sun import night_arrival, night_departure, sun_times
+from openwind_data.sun import NIGHT_MARGIN, night_arrival, night_departure, sun_times
 
 from .access import AccessRule, read_access
 from .facts import (
     TIDAL_RANGE_M,
     Departure,
+    Stream,
     TripFacts,
     card_view,
     labels_of,
@@ -39,9 +40,11 @@ _SAID_BY_A_FACT = (
     "complexity.wind.4",
     "complexity.wind.5",
     "complexity.current",
+    "currents.overpowered",
     "strong_gust",
 )
 _AGAINST = "complexity.current"
+_OVERPOWERED = "currents.overpowered"
 
 HOW_TO_READ = (
     "facts: what is true of each departure, in the order of the trip, not a ranking. Water "
@@ -111,6 +114,50 @@ def _instant(t: datetime, tz: tzinfo | None) -> str:
     return (t.astimezone(tz) if tz is not None else t).isoformat(timespec="minutes")
 
 
+def _strongest_stream(report: Any, tz: tzinfo | None) -> Stream | None:
+    """The strongest current of the trip, ``None`` where none is known."""
+    met = []
+    for s in report.segments:
+        # The strongest along the leg where an atlas follows it, else its middle.
+        speed, sets_to = s.current_max_kn, s.current_max_direction_to_deg
+        if speed is None:
+            speed, sets_to = s.current_speed_kn, s.current_direction_to_deg
+        if speed is not None and sets_to is not None:
+            met.append((speed, sets_to, s))
+    if not met:
+        return None
+    speed, sets_to, leg = max(met, key=lambda m: m[0])
+    return Stream(
+        speed_kn=speed,
+        sets_to_deg=sets_to,
+        bearing_deg=leg.bearing_deg,
+        start=leg.start_time.astimezone(tz),
+        end=leg.end_time.astimezone(tz),
+    )
+
+
+def _nights_at_sea(
+    start: Point, end: Point, leaves: datetime, lands: datetime
+) -> tuple[tuple[datetime, datetime], ...]:
+    """The nights the trip holds from sunset to sunrise, the margin of ``sun`` allowed.
+
+    Sunset where the boat leaves, sunrise where it lands: over a night at sea
+    the two differ by minutes.
+    """
+    nights = []
+    day = leaves.date() - timedelta(days=1)
+    while day < lands.date():
+        dusk = sun_times(start.lat, start.lon, day, leaves.tzinfo)
+        dawn = sun_times(end.lat, end.lon, day + timedelta(days=1), leaves.tzinfo)
+        day += timedelta(days=1)
+        if dusk is None or dawn is None:
+            continue
+        dark, light = dusk.sunset + NIGHT_MARGIN, dawn.sunrise - NIGHT_MARGIN
+        if leaves <= dark < light <= lands:
+            nights.append((dusk.sunset, dawn.sunrise))
+    return tuple(nights)
+
+
 def _departure(
     report: Any,
     row: dict[str, Any],
@@ -126,7 +173,9 @@ def _departure(
     sun_out = sun_times(start.lat, start.lon, leaves.date(), tz)
     sun_in = sun_times(end.lat, end.lon, lands.date(), tz)
     gusts = [s.gust_kn for s in report.segments if s.gust_kn is not None]
-    against = next((n["message"] for n in row["notices"] if n["code"] == _AGAINST), None)
+
+    def said(code: str) -> str | None:
+        return next((n["message"] for n in row["notices"] if n["code"] == code), None)
 
     def reading(rule: AccessRule | None, t: datetime, curve: TideCurve | None):
         return rule and read_access(
@@ -141,7 +190,10 @@ def _departure(
         level=row["level"],
         tws_max_kn=max((s.tws_kn for s in report.segments), default=None),
         gust_max_kn=max(gusts, default=None),
-        wind_against_current=against,
+        wind_against_current=said(_AGAINST),
+        overpowered=said(_OVERPOWERED),
+        nights_at_sea=_nights_at_sea(start, end, leaves, lands),
+        stream=_strongest_stream(report, tz),
         departure_access=reading(limits.departure_access, leaves, curves[0]),
         arrival_access=reading(limits.arrival_access, lands, curves[1]),
         departs_at_night=night_departure(start.lat, start.lon, leaves),
@@ -151,6 +203,7 @@ def _departure(
         left_after_sunset=sun_out.sunset
         if sun_out and sun_out.sunset and leaves > sun_out.sunset
         else None,
+        lands_before_sunrise=sun_in.sunrise if sun_in and lands < sun_in.sunrise else None,
     )
 
 
