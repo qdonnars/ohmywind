@@ -28,6 +28,7 @@ from openwind_data.routing.passage import (
 )
 from openwind_data.views import (
     complexity_view,
+    daylight_view,
     filter_windows_by_target_eta,
     passage_envelope,
     passage_view,
@@ -214,6 +215,7 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
     complexity = score_complexity(plan.report)
     return JSONResponse(
         passage_envelope(plan.report, complexity)
+        | daylight_view(plan.report, target_arrival.tzinfo or UTC)
         | {
             "eta": {"target_arrival": plan.target_arrival.isoformat()},
             "forecast_updated_at": datetime.now(UTC).isoformat(),
@@ -250,6 +252,7 @@ async def _single(
     complexity = score_complexity(passage)
     return JSONResponse(
         passage_envelope(passage, complexity)
+        | daylight_view(passage, departure.tzinfo or UTC)
         | {"forecast_updated_at": datetime.now(UTC).isoformat()}
         | _tides(request, parsed, [passage])[0]
         | repaired
@@ -315,6 +318,7 @@ async def _sweep(
         window["passage"] = passage_view(report)
         window["complexity_full"] = complexity_view(score)
         window.update(tides)
+        window |= daylight_view(report, departure.tzinfo or UTC)
         windows.append(window)
 
     meta_notices: list[Notice] = []

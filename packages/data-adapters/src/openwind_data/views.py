@@ -19,7 +19,8 @@ Each shell keeps the fields only it has, and adds them *after* the shared ones
 so the recorded order survives:
 
 - REST adds ``forecast_updated_at`` to every envelope, ``passage`` and
-  ``complexity_full`` to every sweep window, and ``eta`` on the by-ETA route;
+  ``complexity_full`` to every sweep window, ``eta`` on the by-ETA route, and
+  ``daylight_view`` to every passage and every window;
 - MCP adds ``openwind_url`` and ``disclaimer``.
 
 Nothing here knows about HTTP, about MCP, or about the clock.
@@ -28,11 +29,12 @@ Nothing here knows about HTTP, about MCP, or about the clock.
 from __future__ import annotations
 
 import dataclasses
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
 from openwind_data.routing.notices import Notice, notice
 from openwind_data.routing.passage import build_conditions_summary
+from openwind_data.sun import night_arrival, night_departure, sun_times
 
 # How far a window's arrival may sit from a requested ``target_eta`` and still
 # be kept. Two hours is generous on purpose: the caller is picking a departure
@@ -101,6 +103,33 @@ def passage_envelope(report: Any, score: Any) -> dict[str, Any]:
     return {
         "passage": passage_view(report),
         "complexity": complexity_view(score),
+    }
+
+
+def daylight_view(report: Any, tz: tzinfo) -> dict[str, Any]:
+    """The sun at both ends of a passage, and which end is at night.
+
+    ``sun`` gives sunrise and sunset at the departure point on the day of the
+    departure and at the arrival point on the day of the arrival, ``null``
+    for an end where the sun does not rise or does not set that day (then
+    ``night`` tells the polar night from the midnight sun). ``tz`` is the zone
+    whose calendar those days are read in and the times are written in: the
+    caller's, since a sweep's report carries its times in UTC.
+
+    Not part of ``window_view`` nor of ``passage_envelope``: both go as they
+    are to an assistant, who pays for every key. A shell adds it if it wants.
+    """
+    start, end = report.segments[0].start, report.segments[-1].end
+    departure, arrival = report.departure_time.astimezone(tz), report.arrival_time.astimezone(tz)
+    return {
+        "sun": {
+            "departure": to_json(sun_times(start.lat, start.lon, departure.date(), tz)),
+            "arrival": to_json(sun_times(end.lat, end.lon, arrival.date(), tz)),
+        },
+        "night": {
+            "departure": night_departure(start.lat, start.lon, departure),
+            "arrival": night_arrival(end.lat, end.lon, arrival),
+        },
     }
 
 

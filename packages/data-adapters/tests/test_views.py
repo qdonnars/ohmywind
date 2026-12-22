@@ -14,12 +14,14 @@ key order that the sweep table depends on.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from openwind_data.routing.geometry import Point, parse_waypoints
 from openwind_data.views import (
     TARGET_ETA_TOLERANCE,
+    daylight_view,
     filter_windows_by_target_eta,
     skipped_windows_warning,
     sweep_view,
@@ -202,3 +204,60 @@ class TestMetaWarnings:
             "requested_h": 1,
             "segments": 29,
         }
+
+
+class TestDaylightView:
+    """Sunrise, sunset and night, each end read at its own place and day."""
+
+    CET = timezone(timedelta(hours=1))
+
+    @staticmethod
+    def _report(start: Point, end: Point, departure: str, arrival: str) -> SimpleNamespace:
+        # In UTC, the way a sweep's report carries its times.
+        return SimpleNamespace(
+            segments=[SimpleNamespace(start=start, end=end)],
+            departure_time=datetime.fromisoformat(departure).astimezone(UTC),
+            arrival_time=datetime.fromisoformat(arrival).astimezone(UTC),
+        )
+
+    def test_a_departure_by_day_and_an_arrival_at_night(self) -> None:
+        report = self._report(
+            Point(48.648, -2.012),
+            Point(48.838, -1.603),
+            "2026-12-23T16:00+01:00",
+            "2026-12-23T21:00+01:00",
+        )
+        assert daylight_view(report, self.CET) == {
+            "sun": {
+                "departure": {
+                    "sunrise": "2026-12-23T08:59:00+01:00",
+                    "sunset": "2026-12-23T17:15:00+01:00",
+                },
+                "arrival": {
+                    "sunrise": "2026-12-23T08:58:00+01:00",
+                    "sunset": "2026-12-23T17:13:00+01:00",
+                },
+            },
+            "night": {"departure": False, "arrival": True},
+        }
+
+    def test_the_day_is_read_on_the_callers_clock(self) -> None:
+        # 00:30 on the 24th in France is still the 23rd in UTC.
+        report = self._report(
+            Point(48.648, -2.012),
+            Point(48.838, -1.603),
+            "2026-12-24T00:30+01:00",
+            "2026-12-24T06:00+01:00",
+        )
+        view = daylight_view(report, self.CET)
+        assert view["sun"]["departure"]["sunrise"].startswith("2026-12-24T08:59")
+        assert view["night"] == {"departure": True, "arrival": True}
+
+    def test_no_sun_times_and_still_an_answer_about_the_night(self) -> None:
+        tromso = Point(69.65, 18.96)
+        for day, night in (("2026-06-21", False), ("2026-12-21", True)):
+            report = self._report(tromso, tromso, f"{day}T10:00+01:00", f"{day}T14:00+01:00")
+            assert daylight_view(report, self.CET) == {
+                "sun": {"departure": None, "arrival": None},
+                "night": {"departure": night, "arrival": night},
+            }
