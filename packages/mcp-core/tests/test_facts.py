@@ -356,6 +356,20 @@ def test_a_strong_stream_is_told_from_the_course(speed, sets_to, said) -> None:
     assert texts == ([said] if said else [])
 
 
+def test_a_stream_read_too_low_says_so_beside_the_figure() -> None:
+    """« Jusqu'à 2 kn » alone would mislead where 6 kt are published."""
+    low = "courant sous-estimé (barre d'Étel) : le courant publié y atteint 6 kt"
+    morning = _departure(9, stream_too_low=low)
+    noon = _departure(12, stream_too_low=low)
+    facts, _ = _card([morning, noon])
+    assert [f.text for f in facts.common] == [low[0].upper() + low[1:]]
+    assert facts.by_departure[morning.key] == []
+    # True of one departure only, it stays with that one.
+    facts, _ = _card([morning, _departure(12)])
+    assert not facts.common
+    assert [f.kind for f in facts.by_departure[morning.key]] == ["sous_estime"]
+
+
 def test_the_strongest_stream_of_the_trip_is_read() -> None:
     def leg(hour: int, **kw) -> SimpleNamespace:
         base = {

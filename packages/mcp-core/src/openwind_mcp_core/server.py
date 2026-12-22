@@ -2006,8 +2006,8 @@ def build_server(
         while it lasts), difficulty 5 of 5, gusts of 34 kn or more, night (at
         the departure, on arrival, or a whole one at sea),
         strong wind, the strongest current met from 2 kn (seen from the course:
-        "de face" slows the boat) and the hours of the leg it is on, wind
-        against current, a long route. They are measures:
+        "de face" slows the boat) and the hours of the leg it is on, a pass
+        where our sources read too weak a stream or none, wind against current, a long route. They are measures:
         nothing is ranked, set aside or recommended, the choice is yours and
         the user's. In compare-windows mode:
 
