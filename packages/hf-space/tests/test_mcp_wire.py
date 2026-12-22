@@ -137,6 +137,18 @@ def test_a_client_of_the_handshake_free_protocol_is_served_too(client) -> None:
     assert not result["capabilities"]["resources"].get("subscribe")
 
 
+def test_the_skill_is_announced_and_listed(client) -> None:
+    params = {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    capabilities = _result(_post(client, "initialize", params))["capabilities"]
+    assert "io.modelcontextprotocol/skills" in capabilities["extensions"]
+    (skill,) = _result(_post(client, "skills/list", {}))["skills"]
+    assert skill["uri"] == "skill://ohmywind-skipper/SKILL.md"
+
+
 @pytest.mark.parametrize("host", ["evil.example", "mcp.ohmywind.fr:8443"])
 def test_an_unknown_host_is_refused(client, host: str) -> None:
     assert _post(client, "ping", Host=host).status_code == 421

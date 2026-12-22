@@ -95,7 +95,7 @@ LLM produces the verdict.
 | ----------------- | ---------------------------------------- | --------------------- |
 | `openwind-data`   | `httpx`, stdlib                          | `mcp`, `gradio`, HF   |
 | `openwind-api`    | `starlette`, `uvicorn`, `httpx`, `openwind-data` | `mcp`, `gradio`, HF |
-| `openwind-mcp-core` | `mcp[cli]`, `openwind-data`            | `openwind-api`, `gradio`, HF |
+| `openwind-mcp-core` | `mcp[cli,skills]`, `openwind-data`     | `openwind-api`, `gradio`, HF |
 | `hf-space/`       | `openwind-api`, `openwind-mcp-core`, `uvicorn`, `huggingface_hub` | —  |
 
 `openwind-api` carries no MCP dependency, and a test asserts it: the package

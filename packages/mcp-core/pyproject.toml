@@ -16,7 +16,7 @@ dependencies = [
     # - <2.5 because the SDK marks that extension provisional: "this API may
     #   change in a 2.x minor release"
     # Widening it means replaying the wire tests of both packages.
-    "mcp[cli]>=2.4.0,<2.5",
+    "mcp[cli,skills]>=2.4.0,<2.5",
     "openwind-data",
 ]
 
