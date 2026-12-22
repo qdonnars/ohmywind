@@ -52,7 +52,6 @@ async def test_the_widget_shows_it_on_the_map() -> None:
     server = build_server(adapter=DeterministicMarineAdapter())
     contents = await server.read_resource("ui://openwind/plan-passage")
     html = "".join(getattr(c, "content", "") or getattr(c, "text", "") for c in contents)
-    # Under the map in the chat, always, with or without the map itself;
-    # in full in the fullscreen detail.
-    assert "Tracé proposé par l'assistant&nbsp;: à vérifier sur la carte." in html
-    assert "Tracé proposé par l'assistant, pas par OhMyWind." in html
+    # On the map, and kept when the map itself does not show.
+    assert "de l'assistant, à vérifier dans OhMyWind</span>" in html
+    assert ".nomap .mapbox > :not(.banner){display:none}" in html

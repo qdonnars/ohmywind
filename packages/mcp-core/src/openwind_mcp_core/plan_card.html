@@ -1,0 +1,998 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Quentin Donnars -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>OhMyWind</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    /* Two layers of tokens. --ow-* are OhMyWind's own values (the page stands
+       alone, nothing is imported). --c-* are what the choices on top use: the
+       host's standard MCP Apps variable when it sends one, OhMyWind's value
+       otherwise. The result below is OhMyWind's green in every host, so its
+       colours are fixed, checked at 4.5:1 in both themes. */
+    :root{
+      --ow-bg:#ffffff;--ow-fg:#141413;--ow-fg2:#66655f;--ow-line:rgba(20,20,19,.2);
+      --ow-accent:#0f766e;--ow-on-accent:#ffffff;--ow-sel:rgba(15,118,110,.10);
+      --ow-skel:rgba(20,20,19,.07);--ow-warn:#7a4900;--ow-bad:#9b1c0c;
+      --ow-res:#dff1ed;--ow-res-fg:#0b2f2b;--ow-res-fg2:#3f6b65;--ow-res-line:rgba(15,118,110,.24);
+      --ow-res-skel:rgba(15,118,110,.12);--ow-pill:rgba(255,255,255,.6);
+      --ow-alert:#fbeecb;--ow-alert-red:#fbdcd6;
+      --ow-sea:#c9dfea;--ow-label:#ffffff;--ow-label-fg:#141413;--ow-casing:#ffffff;--ow-dash:#5b6470;
+      --ow-tiles:grayscale(.55) contrast(.95) brightness(1.03);
+    }
+    @media (prefers-color-scheme:dark){
+      :root:not([data-theme="light"]){
+        --ow-bg:#211f1c;--ow-fg:#faf9f5;--ow-fg2:#a9a79f;--ow-line:rgba(250,249,245,.2);
+        --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-sel:rgba(45,212,191,.14);
+        --ow-skel:rgba(250,249,245,.08);--ow-warn:#f2c94c;--ow-bad:#ffb3a8;
+        --ow-res:#12332f;--ow-res-fg:#f1fbf9;--ow-res-fg2:#9cc5be;--ow-res-line:rgba(94,234,212,.22);
+        --ow-res-skel:rgba(241,251,249,.09);--ow-pill:rgba(241,251,249,.06);
+        --ow-alert:#3b3319;--ow-alert-red:#4a211b;
+        --ow-sea:#0d2430;--ow-label:#211f1c;--ow-label-fg:#faf9f5;--ow-casing:#0d2430;--ow-dash:#d3d0c6;
+        --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.45) brightness(.82) contrast(.9);
+      }
+    }
+    :root[data-theme="dark"]{
+      --ow-bg:#211f1c;--ow-fg:#faf9f5;--ow-fg2:#a9a79f;--ow-line:rgba(250,249,245,.2);
+      --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-sel:rgba(45,212,191,.14);
+      --ow-skel:rgba(250,249,245,.08);--ow-warn:#f2c94c;--ow-bad:#ffb3a8;
+      --ow-res:#12332f;--ow-res-fg:#f1fbf9;--ow-res-fg2:#9cc5be;--ow-res-line:rgba(94,234,212,.22);
+      --ow-res-skel:rgba(241,251,249,.09);--ow-pill:rgba(241,251,249,.06);
+      --ow-alert:#3b3319;--ow-alert-red:#4a211b;
+      --ow-sea:#0d2430;--ow-label:#211f1c;--ow-label-fg:#faf9f5;--ow-casing:#0d2430;--ow-dash:#d3d0c6;
+      --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.45) brightness(.82) contrast(.9);
+    }
+    :root{
+      --c-bg:var(--color-background-primary,var(--ow-bg));
+      --c-fg:var(--color-text-primary,var(--ow-fg));
+      --c-fg2:var(--color-text-secondary,var(--ow-fg2));
+      --c-line:var(--color-border-secondary,var(--ow-line));
+      --c-font:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+      /* The card's own margins, or the host's safe area where it is wider. */
+      --pl:max(14px,var(--sa-l,0px));--pr:max(14px,var(--sa-r,0px));
+      --pt:max(12px,var(--sa-t,0px));--pb:max(14px,var(--sa-b,0px));
+    }
+    [hidden]{display:none !important}
+    *{box-sizing:border-box}
+    /* iOS enlarges the text it judges too small, paragraphs but not the
+       rest: the card sets its own sizes. */
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    /* ext-apps 0.4.0 measures the page at width:fit-content before telling
+       the host its size: held to the frame's width, the measure is the real
+       one, for a long label as for the small card. */
+    html{min-width:100vw;max-width:100vw}
+    /* Nothing scrolls vertically inside the card: a document taller than its
+       frame would keep the finger that should scroll the chat. */
+    html,body{margin:0;background:transparent;color:var(--c-fg);overflow:hidden;
+      font:14px/1.4 var(--c-font);font-variant-numeric:tabular-nums}
+    html.tall,html.tall body{overflow-y:auto}
+    button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    p,h2{margin:0}
+    svg{flex:none;display:block}
+    :focus-visible{outline:2px solid var(--ow-accent);outline-offset:2px}
+    .sr{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+    .card{border-radius:12px;overflow:hidden;background:var(--c-bg)}
+
+    /* ---- The choices ---- */
+    .choices{padding:var(--pt) var(--pr) 6px var(--pl)}
+    .choices > section + section{margin-top:12px}
+    .choices > .row + section{margin-top:2px}
+    .choices > section + .row{margin-top:4px}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:18px;margin-bottom:6px}
+    .top b,.row b{font-size:13px;font-weight:600}
+    .aside{font-size:12px;color:var(--c-fg2);white-space:nowrap}
+    /* A choice there is nothing to choose in: its value, and how to ask. */
+    .row{display:flex;align-items:center;gap:10px;min-height:44px}
+    .row b{flex:none;width:52px}
+    .row span{flex:1;min-width:0;line-height:1.25}
+    .row button{flex:none;min-height:44px;padding:0;border:0;background:transparent;color:var(--ow-accent);
+      font-size:13px;font-weight:600;white-space:nowrap}
+    .row + .row{border-top:1px solid var(--c-line)}
+    .tip{display:inline-flex;align-items:center;gap:4px}
+    .tips{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--c-fg2);white-space:nowrap}
+    .mark{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:18px;min-width:18px;
+      border-radius:9px;background:var(--ow-accent);color:var(--ow-on-accent)}
+    .mark.two{padding:0 4px}
+
+    .routes{display:flex;gap:8px}
+    .route{flex:1 1 0;min-width:0;min-height:52px;display:flex;align-items:center;gap:8px;padding:6px 9px;
+      border-radius:10px;border:1.5px solid var(--c-line);background:transparent;text-align:left}
+    .route[aria-checked="true"]{border-color:var(--ow-accent);background:var(--ow-sel)}
+    .letter{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px solid var(--c-fg2);
+      display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+    [aria-checked="true"] > .letter{background:var(--ow-accent);border-color:var(--ow-accent);color:var(--ow-on-accent)}
+    .rt{flex:1;min-width:0}
+    .rt b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rt small{display:flex;align-items:center;gap:5px;margin-top:1px;font-size:12px;color:var(--c-fg2);white-space:nowrap}
+    .dot{flex:none;width:8px;height:8px;border-radius:50%}
+    .routes.three{gap:6px}
+    .routes.three .route{gap:6px;padding:6px}
+    .routes.three .letter{width:18px;height:18px;font-size:11px}
+    .routes.three .dot{display:none}
+
+    /* The departures: hour, difficulty, duration. The columns share the
+       width; past what it holds they keep theirs and slide sideways. */
+    .strip{display:flex;overflow-x:auto;overflow-y:hidden;padding-bottom:12px;scrollbar-width:none;
+      overscroll-behavior-x:contain}
+    .strip::-webkit-scrollbar{display:none}
+    .strip.scroll{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+      mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+    .strip.scroll.at-end{-webkit-mask-image:none;mask-image:none}
+    .col{flex:1 0 var(--colmin,var(--colfloor,34px));max-width:112px;padding:0;border:0;background:transparent;display:block}
+    .col.newday{box-shadow:inset 1px 0 0 var(--c-line)}
+    .col .day{display:block;height:15px;padding-left:4px;font-size:11px;line-height:14px;color:var(--c-fg2);
+      text-align:left;white-space:nowrap}
+    .col .cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:2px;
+      padding:5px 0 8px;border:2px solid transparent;border-radius:9px;letter-spacing:-.3px;white-space:nowrap}
+    .col[aria-checked="true"] .cell{border-color:var(--ow-accent);background:var(--ow-sel)}
+    .col:focus-visible{outline:none}
+    .col:focus-visible .cell{outline:2px solid var(--c-fg);outline-offset:-5px}
+    .col .t{font-size:12.5px;line-height:16px;font-weight:500}
+    .col .lvl{width:calc(100% - 4px);height:26px;border-radius:6px;font-size:13px;font-weight:700;
+      display:flex;align-items:baseline;justify-content:center;line-height:26px}
+    .col .lvl i{font-style:normal;font-size:10px;font-weight:600}
+    .col .d{font-size:12px;line-height:16px;font-weight:500;color:var(--c-fg2)}
+    .col[aria-checked="true"] .t,.col[aria-checked="true"] .d{font-weight:700;color:var(--c-fg)}
+    .col .mark{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);height:20px;min-width:20px;
+      border-radius:10px;border:2px solid var(--c-bg);letter-spacing:0}
+    .strip.many .t{font-size:11.5px}
+    .strip.many .d{font-size:11px}
+
+    /* The markers as shortcuts, when their column may be out of sight. */
+    .jumps{display:flex;gap:8px;margin-bottom:8px}
+    .jump{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px;padding:4px 9px;
+      border-radius:10px;border:1px solid var(--c-line);background:transparent;text-align:left;line-height:1.25}
+    .jump svg{color:var(--ow-accent)}
+    .jump small{display:block;font-size:11.5px;color:var(--c-fg2)}
+    .jump b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap}
+    .metaw{display:flex;gap:6px;align-items:flex-start;margin-bottom:8px;font-size:12px;line-height:1.35;color:var(--c-fg2)}
+    .metaw svg{margin-top:1px}
+    .note{font-size:12.5px;line-height:1.35}
+    .choices .note{color:var(--c-fg2)}
+    .choices .note:not(:empty){padding-bottom:8px}
+
+    /* ---- The result, on OhMyWind's green ---- */
+    .result{display:grid;gap:10px;padding:12px var(--pr) var(--pb) var(--pl);background:var(--ow-res);color:var(--ow-res-fg)}
+    .result > *{min-width:0}
+    .result .top b{color:var(--ow-accent)}
+    /* A long route name is cut, the distance after it is not. */
+    .result .what{min-width:0;display:flex;font-size:12.5px;white-space:pre}
+    .what span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    .what i{flex:none;font-style:normal}
+    .trip{display:flex;align-items:center;gap:10px}
+    .trip .h{flex:none;font-size:26px;line-height:30px;font-weight:700;letter-spacing:-.4px}
+    .trip .line{flex:1;min-width:0;display:flex;align-items:center}
+    .trip .line::before,.trip .line::after{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:var(--ow-accent)}
+    .trip .line::before{background:none;border:2px solid var(--ow-accent)}
+    .trip .line i{flex:1;height:2px;background:var(--ow-accent)}
+    .trip .line b{flex:none;padding:3px 11px;border-radius:13px;background:var(--ow-accent);color:var(--ow-on-accent);
+      font-size:15px;line-height:21px;font-weight:700}
+    .under{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--ow-res-fg2)}
+    .vals{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:8px;margin-top:10px;padding-top:9px;
+      border-top:1px solid var(--ow-res-line)}
+    .vals small{display:block;font-size:11.5px;color:var(--ow-res-fg2)}
+    .vals b{display:flex;align-items:center;gap:5px;margin-top:1px;font-size:14px;font-weight:600;white-space:nowrap}
+    .vals .dot{width:10px;height:10px}
+
+    /* The route map: inert, the whole of it opens OhMyWind. */
+    .mapbox{position:relative;height:140px;border-radius:10px;overflow:hidden;background:var(--ow-sea)}
+    .mapbox .map{position:absolute;inset:0;z-index:0}
+    .mapbox .labels{position:absolute;inset:0;z-index:1;pointer-events:none}
+    .maphit{position:absolute;inset:0;z-index:2;padding:0;border:0;border-radius:10px;background:transparent}
+    .maphit:focus-visible{outline-offset:-3px}
+    .banner{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;align-items:center;gap:6px;padding:5px 9px;
+      background:var(--ow-label);color:var(--ow-warn);font-size:12px;line-height:16px}
+    .osm{position:absolute;right:0;top:0;z-index:3;padding:0 5px;border-bottom-left-radius:6px;font-size:10px;
+      line-height:15px;color:var(--ow-label-fg);background:var(--ow-label);opacity:.85;text-decoration:none}
+    .lab{position:absolute;left:0;top:0;padding:2px 7px;border-radius:8px;background:var(--ow-label);
+      color:var(--ow-label-fg);font-size:11.5px;line-height:16px;font-weight:600;white-space:nowrap}
+    .lab.at{display:flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border-radius:9px;
+      font-size:11px;font-weight:700;box-shadow:0 0 0 1px var(--ow-res-line)}
+    .lab.at.on{background:var(--ow-accent);color:var(--ow-on-accent)}
+    /* No map, or no room for it: its reminder stays. */
+    .nomap .mapbox{height:auto;overflow:visible;background:none}
+    .nomap .mapbox > :not(.banner){display:none}
+    .nomap .banner{position:static;padding:0;background:none}
+    .map.leaflet-container{background:var(--ow-sea);font:inherit}
+    .map .leaflet-tile-pane{filter:var(--ow-tiles)}
+    /* Leaflet blends tiles with plus-lighter against seams; inside the
+       filtered pane that draws light hairlines at fractional zooms. */
+    .map img.leaflet-tile{mix-blend-mode:normal}
+
+    .alert{width:100%;display:flex;gap:8px;align-items:flex-start;min-height:44px;padding:9px 10px;border:0;
+      border-radius:10px;background:var(--ow-alert);color:var(--ow-warn);font-size:13px;line-height:18px;text-align:left}
+    .alert.red{background:var(--ow-alert-red);color:var(--ow-bad)}
+    .alert.none{padding:12px 10px;border:1px solid var(--ow-res-line);background:none;color:var(--ow-res-fg2)}
+    .alert > svg{margin-top:1px}
+    .alert.one{align-items:center}
+    .alert.one > svg{margin-top:0}
+    .alert .txt{flex:1;min-width:0}
+    .alert .txt span{display:block}
+    .alert .txt span + span{padding-top:7px}
+    .alert .more{flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:9px;
+      border:1px solid currentColor;font-size:12px;font-weight:700;line-height:16px}
+    .alert[aria-expanded="true"] .more{height:18px}
+    .alert[aria-expanded="true"] .more svg{transform:rotate(180deg)}
+
+    .btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border:0;
+      border-radius:10px;background:var(--ow-accent);color:var(--ow-on-accent);font-size:14px;font-weight:600}
+    .result .note:not(:empty),.small .note:not(:empty){margin-top:8px}
+    .note a{color:inherit}
+
+    /* ---- One route, one departure: the small card ---- */
+    .small{padding:max(8px,var(--sa-t,0px)) max(9px,var(--sa-r,0px)) max(11px,var(--sa-b,0px)) max(13px,var(--sa-l,0px));
+      background:var(--ow-res);color:var(--ow-res-fg)}
+    .small .line1{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ow-res-fg2)}
+    .zoom{flex:none;display:flex;align-items:center;justify-content:flex-end;width:52px;height:44px;margin:-8px 0;
+      padding:0;border:0;background:none;border-radius:14px}
+    .zoom span{display:flex;align-items:center;justify-content:center;gap:4px;width:46px;height:28px;border-radius:14px;
+      border:1px solid var(--ow-res-line);background:var(--ow-pill);color:var(--ow-res-fg)}
+    .zoom span svg + svg{color:var(--ow-accent)}
+    .zoom:focus-visible{outline-offset:-4px}
+    .small .trip{gap:9px;margin:3px 4px 0 0}
+    .small .trip .h{font-size:20px;line-height:26px;letter-spacing:0}
+    .small .trip .line::before,.small .trip .line::after{display:none}
+    .small .trip .line{gap:9px}
+    .small .trip .line b{padding:2px 9px;border-radius:11px;font-size:13px;line-height:18px}
+    .small .under{margin:5px 4px 0 0;font-size:12.5px}
+    .small .under span{display:flex;align-items:center;gap:5px}
+    .small .dot{width:9px;height:9px}
+
+    /* ---- Waiting, failure ---- */
+    .wait .choices{padding-bottom:12px}
+    .wait p{font-size:13px;color:var(--c-fg2)}
+    .wait .small p{color:var(--ow-res-fg2)}
+    .sk{border-radius:10px;background:var(--ow-skel)}
+    .choices .sk{margin-top:12px}
+    .result .sk,.small .sk{background:var(--ow-res-skel)}
+    .failed{padding:var(--pt) var(--pr) var(--pb) var(--pl)}
+    .failed h2{font-size:15px;font-weight:600}
+    .failed p{margin:3px 0 12px;font-size:13px;color:var(--c-fg2)}
+    .failed .note{margin:0}
+    .failed .note:not(:empty){margin-top:8px}
+
+    /* Narrow phones: a third route has no room beside two others. */
+    @media (max-width:369px){
+      .row b{width:46px}
+      .row{gap:8px}
+      .row span{font-size:13px}
+      .routes.three{flex-direction:column}
+      .routes.three .route{flex:none;min-height:44px}
+      .routes.three .rt{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .banner{font-size:11.5px;gap:5px;padding:5px 7px}
+      .trip{gap:8px}
+      .tips{gap:8px;font-size:11.5px}
+      /* Eight or nine columns still hold in 292 px. */
+      .col{--colfloor:32px}
+      .col .t,.strip.many .t{font-size:11px}
+      .col .d,.strip.many .d{font-size:10.5px}
+      .jumps{gap:6px}
+      .jump{gap:6px;padding:4px 6px}
+      .jump b{font-size:12px}
+    }
+    /* From 600 px (Claude on a computer): the routes beside the departures,
+       the map beside the figures. */
+    @media (min-width:600px){
+      :root{--pl:max(18px,var(--sa-l,0px));--pr:max(18px,var(--sa-r,0px));--pt:max(16px,var(--sa-t,0px));--pb:max(18px,var(--sa-b,0px))}
+      .choices.both{display:grid;grid-template-columns:218px minmax(0,1fr);column-gap:24px;align-items:start}
+      .choices.both > section{margin-top:0}
+      .choices.both > .wide{grid-column:1 / -1}
+      .choices.both .routes{flex-direction:column}
+      .choices.both .routes .route{flex:none}
+      .result{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;
+        grid-template-areas:"sum map" "alert map" "go map";column-gap:22px;row-gap:12px;padding-top:16px}
+      .sum{grid-area:sum}
+      .mapbox{grid-area:map;height:218px}
+      .alertbox{grid-area:alert}
+      .go{grid-area:go}
+      .nomap .result{grid-template-columns:minmax(0,1fr);grid-template-areas:"sum" "map" "alert" "go";grid-template-rows:none}
+      .small{padding-left:max(16px,var(--sa-l,0px));padding-right:max(12px,var(--sa-r,0px))}
+    }
+    @media (hover:hover){
+      .btn:hover,.zoom:hover span{filter:brightness(1.06)}
+      .route:hover,.jump:hover,.col:hover .cell{background:var(--ow-sel)}
+      .row button:hover{text-decoration:underline}
+    }
+    @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="wait card" role="status">
+      <div class="small"><p>Calcul du plan en cours…</p>
+        <div class="sk" style="height:26px;margin-top:8px"></div>
+        <div class="sk" style="height:18px;width:45%;margin-top:5px"></div></div>
+    </div>
+  </div>
+  <div id="ow-live" class="sr" role="status"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module">
+    import { App, applyDocumentTheme, applyHostStyleVariables }
+      from "https://unpkg.com/@modelcontextprotocol/ext-apps@0.4.0/app-with-deps";
+
+    const CX_COLORS = {1:"#2dc97a",2:"#8fcc30",3:"#e8c432",4:"#e87a18",5:"#e84118"};
+    // Black on the red: the ink of the others would fall under 4.5:1 there.
+    const CX_INKS = {1:"#14201a",2:"#14201a",3:"#14201a",4:"#14201a",5:"#000000"};
+    const CX_WORDS = {1:"facile",2:"modéré",3:"soutenu",4:"exigeant",5:"dangereux"};
+    const WEB_PLAN = "__WEB_BASE__/plan";
+    const TILE_URL = "__TILE_URL__";
+    const OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright";
+    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const LETTERS = "ABC";
+
+    const svg = (d, size, sw) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const ICON = {
+      warn: s => svg('<path d="M12 4 2.8 20h18.4L12 4z"/><path d="M12 10v4.5M12 17.6v.1"/>', s, 2),
+      info: s => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', s, 2),
+      ext: s => svg('<path d="M8 6h10v10M18 6 6 18"/>', s, 2.2),
+      chev: s => svg('<path d="M5 9l7 7 7-7"/>', s, 3),
+      // The two markers: a deckchair and a stopwatch.
+      easy: s => svg('<path d="M2.5 6.5 8.5 15H21.5"/><path d="M8.5 15 6 20.5M18 15v5.5"/><circle cx="17.5" cy="6.5" r="2.6" fill="currentColor" stroke="none"/>', s, 2.8),
+      fast: s => svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', s, 2.4),
+      zoom: s => svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/>', s, 2.3),
+      map: s => svg('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/>', s, 2.1),
+    };
+
+    // ---- Formatting: French, decimal comma, knots and nautical miles ----
+    function escapeHtml(s){
+      return String(s).replace(/[&<>"']/g, c=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[c]));
+    }
+    const comma = (x, d) => Number(x).toFixed(d).replace(".", ",");
+    const local = (iso, options, fallback) => {
+      try{ return new Date(iso).toLocaleString("fr-FR", options); } catch(e){ return fallback; }
+    };
+    const fmtTime = iso => local(iso, {hour:"2-digit",minute:"2-digit"}, "?");
+    // "jeu. 26", and "jeu. 26 nov." for the labels read aloud
+    const fmtDay = iso => local(iso, {weekday:"short",day:"numeric"}, "");
+    const fmtDayLong = iso => local(iso, {weekday:"short",day:"numeric",month:"short"}, "");
+    function hourMinutes(h){
+      // Rounded on the minutes, so 5,995 h reads 6h00, not 5h60.
+      const total = Math.round(h * 60);
+      return [Math.floor(total / 60), String(total % 60).padStart(2, "0")];
+    }
+    const fmtDur = h => h == null ? "?" : hourMinutes(h).join("h");
+    const sayDur = h => h == null ? "inconnue" : hourMinutes(h).join(" h ");
+    function range(a, b, fmt, unit){
+      if(a == null && b == null) return "inconnu";
+      const x = fmt(a == null ? b : a), y = fmt(b == null ? a : b);
+      return `${x === y ? x : `${x}–${y}`} ${unit}`;
+    }
+    // The server's lines are written "vent faible : 1.7 kn": a capital and
+    // French decimals, nothing else is touched.
+    const tidy = s => String(s).replace(/(\d)\.(\d)/g, "$1,$2").replace(/^./u, c=>c.toUpperCase());
+    const lvlOf = r => (r.complexity && r.complexity.level) || 3;
+    const wordOf = r => (r.complexity && r.complexity.label) || CX_WORDS[lvlOf(r)] || "";
+    const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+
+    // ---- One shape for every result ----
+    // A run is one departure of one route: a pinned departure gives one, a
+    // sweep one per window. The routes are the main one, then each
+    // alternative the assistant asked to compare.
+    function routesOf(sc){
+      const multi = sc.mode === "multi_window";
+      const route = (label, x) => ({label, short: shortLabel(label), pts: routePoints(x),
+        runs: multi ? (x.windows || []).map(windowRun) : [passageRun(x)]});
+      const all = [route(sc.route_label || "Variante A", sc)].concat((sc.alternatives || []).map((a,k)=>
+        route(a.label || `Variante ${LETTERS[k + 1] || k + 2}`, a)));
+      // "Par le nord (chenal du Four)" is "Par le nord" on its button, unless
+      // that would give two routes the same name.
+      if(new Set(all.map(r=>r.short)).size < all.length) all.forEach(r=>{ r.short = r.label; });
+      return all;
+    }
+    const shortLabel = label => String(label).replace(/\s*\([^)]*\)\s*$/, "") || String(label);
+
+    function windowRun(w){
+      const s = w.conditions_summary || {};
+      return {departure: w.departure, arrival: w.arrival, duration_h: w.duration_h,
+        distance_nm: w.distance_nm, complexity: w.complexity || {}, url: w.openwind_url,
+        warnings: w.warnings || [],
+        tws: [s.tws_min_kn, s.tws_max_kn], hs: [s.hs_min_m, s.hs_max_m]};
+    }
+
+    // A pinned departure has no summary: the lowest and highest of its legs.
+    function passageRun(x){
+      const p = x.passage || {}, cx = x.complexity || {};
+      const span = k => {
+        const v = (p.segments || []).map(s=>s[k]).filter(n=>n != null);
+        return v.length ? [Math.min(...v), Math.max(...v)] : [null, null];
+      };
+      return {departure: p.departure_time, arrival: p.arrival_time, duration_h: p.duration_h,
+        distance_nm: p.distance_nm, complexity: cx, url: x.openwind_url,
+        // What makes the passage hard first, light wind and model notes after.
+        warnings: (cx.warnings || []).map(w=>w.message || w).concat(p.warnings || []),
+        tws: span("tws_kn"), hs: span("hs_m")};
+    }
+
+    function routePoints(x){
+      const pts = (x.waypoints || []).map(w=>[w.lat, w.lon]);
+      return pts.length > 1 ? pts : null;
+    }
+
+    // ---- State ----
+    // The first departure and the first route are open to start with: nothing
+    // is picked as the best.
+    let SC = null, ARGS = null, ROUTES = [], sel = 0, selRoute = 0, alertsOpen = false;
+    const root = document.getElementById("root");
+    const app = new App({ name: "OhMyWind Plan", version: "2.0.0" }, { availableDisplayModes: ["inline"] });
+    // The SDK keeps the host context up to date (initialisation, then every
+    // host-context-changed): read it there, never from a copy.
+    const host = () => app.getHostContext() || {};
+
+    const runs = () => (ROUTES[selRoute] && ROUTES[selRoute].runs) || [];
+    const cur = () => runs()[sel];
+    const multiRoute = () => ROUTES.length > 1;
+    const multiHour = () => ROUTES.some(route=>route.runs.length > 1);
+    // The same departure on another route, which may not have it.
+    const sameHour = (route, r) => route && r && route.runs.find(x=>x.departure === r.departure);
+    // The address of what is chosen.
+    const linkOf = r => (r && r.url) || (SC && SC.openwind_url) || WEB_PLAN;
+
+    // Two facts on the departures of the chosen route: the least difficult
+    // (the shortest of them when several tie) and the shortest.
+    function markers(){
+      const rs = runs();
+      if(rs.length < 2) return {easy: -1, fast: -1};
+      const best = by => rs.map((_, i)=>i).sort((a, b)=>by(rs[a], rs[b]) || a - b)[0];
+      const shorter = (a, b) => (a.duration_h ?? Infinity) - (b.duration_h ?? Infinity) || 0;
+      return {easy: best((a, b)=>lvlOf(a) - lvlOf(b) || shorter(a, b)), fast: best(shorter)};
+    }
+
+    // ---- Blocks ----
+    function sayRun(r){
+      const next = fmtDay(r.departure) === fmtDay(r.arrival) ? "" : `${fmtDayLong(r.arrival)} `;
+      return `départ ${fmtDayLong(r.departure)} ${fmtTime(r.departure)}, difficulté ${lvlOf(r)} sur 5, ${wordOf(r)}, `
+        + `durée ${sayDur(r.duration_h)}, arrivée ${next}${fmtTime(r.arrival)}`;
+    }
+    const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+    function routeBlock(){
+      if(!multiRoute()) return `<div class="row wide"><b>Route</b><span>Tracé de l'assistant</span>
+        ${cur() ? `<button type="button" data-act="ask-route">Comparer une route</button>` : ""}</div>`;
+      const r = cur();
+      const buttons = ROUTES.map((route, j)=>{
+        const x = sameHour(route, r), on = j === selRoute;
+        const nm = x && x.distance_nm != null ? `, ${comma(x.distance_nm, 1)} milles` : "";
+        const say = x ? `${nm}, ${sayDur(x.duration_h)} à ce départ, difficulté ${lvlOf(x)} sur 5` : ", pas de calcul à ce départ";
+        return `<button type="button" class="route" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
+            data-act="route" data-i="${j}" aria-label="${escapeHtml(`Route ${LETTERS[j]}, ${route.label}${say}`)}">
+          <span class="letter" aria-hidden="true">${LETTERS[j]}</span>
+          <span class="rt" aria-hidden="true"><b>${escapeHtml(route.short)}</b><small>${x
+            ? `${fmtDur(x.duration_h)} · ${lvlOf(x)}/5<i class="dot" style="background:${CX_COLORS[lvlOf(x)]}"></i>`
+            : "pas à cette heure"}</small></span>
+        </button>`;
+      }).join("");
+      return `<section><div class="top"><b>Route</b><span class="aside">à l'heure choisie</span></div>
+        <div class="routes${ROUTES.length > 2 ? " three" : ""}" role="radiogroup" aria-label="Routes">${buttons}</div></section>`;
+    }
+
+    const markOf = (easy, fast) => `<span class="mark${easy && fast ? " two" : ""}">${easy ? ICON.easy(13) : ""}${fast ? ICON.fast(12) : ""}</span>`;
+
+    function departureBlock(){
+      const rs = runs(), r = cur();
+      if(!r) return `<p class="note wide">Aucun départ calculé pour ces dates.</p>`;
+      if(!multiHour()) return `<div class="row wide"><b>Départ</b><span>${fmtDay(r.departure)} · ${fmtTime(r.departure)}</span>
+        <button type="button" data-act="ask-hours">Comparer des heures</button></div>`;
+      const {easy, fast} = markers();
+      const tip = (label, e, f) => `<span class="tip">${markOf(e, f)}${label}</span>`;
+      const legend = easy < 0 ? "" : easy === fast ? tip("moins difficile et plus court", true, true)
+        : tip("moins difficile", true, false) + tip("plus court", false, true);
+      const newDay = rs.map((x, i)=>i === 0 || fmtDay(x.departure) !== fmtDay(rs[i - 1].departure));
+      const cols = rs.map((x, i)=>{
+        const on = i === sel, lvl = lvlOf(x);
+        const say = upper(sayRun(x)) + (i === easy ? ", le moins difficile" : "") + (i === fast ? ", le plus court" : "");
+        return `<button type="button" class="col${newDay[i] && i ? " newday" : ""}" role="radio" aria-checked="${on}"
+            tabindex="${on ? 0 : -1}" data-act="dep" data-i="${i}" aria-label="${escapeHtml(say)}">
+          <span class="day" aria-hidden="true">${newDay[i] ? escapeHtml(fmtDay(x.departure)) : ""}</span>
+          <span class="cell" aria-hidden="true"><span class="t">${fmtTime(x.departure)}</span>
+            <span class="lvl" style="background:${CX_COLORS[lvl]};color:${CX_INKS[lvl]}">${lvl}<i>/5</i></span>
+            <span class="d">${fmtDur(x.duration_h)}</span>${i === easy || i === fast ? markOf(i === easy, i === fast) : ""}</span>
+        </button>`;
+      }).join("");
+      // One departure a day: every column carries its date.
+      const colmin = newDay.filter(Boolean).length > rs.length / 2 ? ` style="--colmin:46px"` : "";
+      const oneDay = newDay.filter(Boolean).length === 1;
+      const jump = (i, label, icon, value) => i < 0 ? "" : `<button type="button" class="jump" data-act="jump" data-i="${i}">${icon}
+        <span><small>${label}</small><b>${oneDay ? "" : `${fmtDay(rs[i].departure).split(" ")[0]} `}${fmtTime(rs[i].departure)} · ${value}</b></span></button>`;
+      const jumps = easy === fast ? jump(easy, "Moins difficile et plus court", ICON.easy(16), fmtDur(rs[easy] && rs[easy].duration_h))
+        : jump(easy, "Moins difficile", ICON.easy(16), `${lvlOf(rs[easy])}/5`) + jump(fast, "Plus court", ICON.fast(16), fmtDur(rs[fast].duration_h));
+      return `<section><div class="top"><b>Départ</b><span class="tips" aria-hidden="true">${legend}</span></div>
+        <div class="strip${rs.length > 7 ? " many" : ""}"${colmin} role="radiogroup" aria-label="Heures de départ">${cols}</div>
+        <div class="jumps" hidden>${jumps}</div></section>`;
+    }
+
+    // Notes on the whole comparison: departures left out, a wider step.
+    const metaBlock = () => (SC.meta_warnings || []).map(m=>
+      `<p class="metaw wide">${ICON.info(14)}<span>${escapeHtml(tidy(m))}</span></p>`).join("");
+
+    const choicesBlock = () => `${routeBlock()}${departureBlock()}${metaBlock()}<p class="note wide" id="ow-asked" role="status"></p>`;
+
+    function whatLine(r){
+      const nm = r.distance_nm != null ? `${comma(r.distance_nm, 1)} nm` : "";
+      if(multiRoute()) return `<span>${LETTERS[selRoute]} · ${escapeHtml(ROUTES[selRoute].label)}</span>${nm && `<i> · ${nm}</i>`}`;
+      const pts = ROUTES[0].pts;
+      return `<i>${pts ? `${nm} · ${plural(pts.length, "point")}` : nm}</i>`;
+    }
+
+    const tripLine = r => `<div class="trip" aria-hidden="true"><span class="h">${fmtTime(r.departure)}</span>
+      <span class="line"><i></i><b>${fmtDur(r.duration_h)}</b><i></i></span>
+      <span class="h">${fmtTime(r.arrival)}</span></div>`;
+
+    function summaryBlock(){
+      const r = cur();
+      if(!r) return "";
+      const val = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
+      return `<div class="top"><b>Résultat</b><span class="what">${whatLine(r)}</span></div>
+        <p class="sr">${escapeHtml(upper(sayRun(r)))}.</p>
+        ${tripLine(r)}
+        <div class="under" aria-hidden="true"><span>${fmtDay(r.departure)}</span><span>${fmtDay(r.arrival)}</span></div>
+        <div class="vals">
+          ${val("Difficulté", `<i class="dot" style="background:${CX_COLORS[lvlOf(r)]}"></i>${lvlOf(r)}/5 ${escapeHtml(wordOf(r))}`)}
+          ${val("Vent", range(r.tws[0], r.tws[1], x=>String(Math.round(x)), "kn"))}
+          ${val("Mer", range(r.hs[0], r.hs[1], x=>comma(x, 1), "m"))}
+        </div>`;
+    }
+
+    const alertsOf = r => (r.warnings || []).map(tidy);
+
+    // The hardest alert shows; the others unfold in place, the map stays.
+    function alertBlock(){
+      const r = cur();
+      if(!r) return "";
+      const list = alertsOf(r);
+      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
+      const red = lvlOf(r) >= 5 ? " red" : "";
+      if(list.length === 1)
+        return `<div class="alert one${red}">${ICON.warn(16)}<span class="txt"><span>${escapeHtml(list[0])}</span></span></div>`;
+      const shown = alertsOpen ? list : list.slice(0, 1);
+      return `<button type="button" class="alert${red}" data-act="alerts" aria-expanded="${alertsOpen}"
+          aria-label="${escapeHtml(alertsOpen ? `Replier les alertes. ${list.join(". ")}` : `${list[0]}. Voir les ${list.length} alertes`)}">
+        ${ICON.warn(16)}<span class="txt">${shown.map(w=>`<span>${escapeHtml(w)}</span>`).join("")}</span>
+        <span class="more" aria-hidden="true">${alertsOpen ? "" : `+${list.length - 1}`}${ICON.chev(10)}</span>
+      </button>`;
+    }
+
+    const hasMap = () => typeof L !== "undefined" && ROUTES.some(route=>route.pts);
+
+    function renderCard(){
+      root.innerHTML = `<article class="card${hasMap() ? "" : " nomap"}" aria-label="Plan de passage OhMyWind">
+        <div class="choices${multiRoute() && multiHour() ? " both" : ""}" id="ow-choices">${choicesBlock()}</div>
+        <div class="result">
+          <div class="sum" id="ow-sum">${summaryBlock()}</div>
+          <div class="mapbox"><div class="map" id="ow-map" aria-hidden="true"></div><div class="labels" aria-hidden="true"></div>
+            <div class="banner">${ICON.warn(14)}<span>Tracé${multiRoute() ? "s" : ""} de l'assistant, à vérifier dans OhMyWind</span></div>
+            <button type="button" class="maphit" data-act="open" aria-label="Carte du tracé, ouvrir ce trajet dans OhMyWind"></button>
+            <a class="osm" href="${OSM_COPYRIGHT}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+          <div class="alertbox" id="ow-alert">${alertBlock()}</div>
+          <div class="go"><button type="button" class="btn" data-act="open">Détail et route dans OhMyWind${ICON.ext(14)}</button>
+            <p class="note" id="ow-note" role="status"></p></div>
+        </div>
+      </article>`;
+      layoutStrip(false);
+    }
+
+    // One route, one departure: the figures, and the way to the map.
+    function renderSmall(){
+      const r = cur();
+      const nm = r.distance_nm != null ? ` · ${comma(r.distance_nm, 1)} nm` : "";
+      const otherDay = fmtDay(r.departure) !== fmtDay(r.arrival);
+      root.innerHTML = `<article class="card" aria-label="Plan de passage OhMyWind"><div class="small">
+        <div class="line1"><span>${fmtDay(r.departure)}${nm}</span>
+          <button type="button" class="zoom" data-act="open" aria-label="Voir la carte dans OhMyWind"><span>${ICON.zoom(14)}${ICON.map(16)}</span></button></div>
+        <p class="sr">${escapeHtml(upper(sayRun(r)))}.</p>
+        ${tripLine(r)}
+        <div class="under" aria-hidden="true"><span><i class="dot" style="background:${CX_COLORS[lvlOf(r)]}"></i>${lvlOf(r)}/5 ${escapeHtml(wordOf(r))}</span>
+          <span>${otherDay ? `arrivée ${fmtDay(r.arrival)}` : ""}</span></div>
+        <p class="note" id="ow-note" role="status"></p>
+      </div></article>`;
+    }
+
+    // After a pick: rewrite what depends on it, keep the map and its tiles,
+    // the strip's scroll position and the keyboard focus.
+    function update(){
+      const choices = document.getElementById("ow-choices");
+      if(!choices) return;
+      const act = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.act : null;
+      const strip = root.querySelector(".strip");
+      const left = strip ? strip.scrollLeft : 0;
+      choices.innerHTML = choicesBlock();
+      if(strip && root.querySelector(".strip")) root.querySelector(".strip").scrollLeft = left;
+      document.getElementById("ow-sum").innerHTML = summaryBlock();
+      document.getElementById("ow-alert").innerHTML = alertBlock();
+      document.getElementById("ow-note").textContent = "";
+      layoutStrip(true);
+      fitHeight();
+      if(mapApi) mapApi.show();
+      const next = act === "alerts" ? root.querySelector('[data-act="alerts"]')
+        : act === "dep" || act === "jump" ? root.querySelector('[data-act="dep"][aria-checked="true"]')
+        : act === "route" ? root.querySelector('[data-act="route"][aria-checked="true"]') : null;
+      if(next) next.focus({preventScroll:true});
+    }
+
+    // Past what the width holds, the strip slides sideways, faded on the
+    // right until its end, and the two markers become shortcuts. Bring the
+    // chosen departure into view, without scrolling anything else.
+    function layoutStrip(smooth){
+      const strip = root.querySelector(".strip");
+      if(!strip) return;
+      const scrolls = strip.scrollWidth > strip.clientWidth + 1;
+      strip.classList.toggle("scroll", scrolls);
+      strip.nextElementSibling.hidden = !scrolls || !strip.nextElementSibling.children.length;
+      const atEnd = () => strip.classList.toggle("at-end", strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2);
+      strip.onscroll = atEnd;
+      const col = strip.querySelector('[aria-checked="true"]');
+      if(col && scrolls){
+        const l = col.offsetLeft - strip.offsetLeft, w = col.offsetWidth;
+        // 28 px: the faded edge does not count as visible.
+        if(l < strip.scrollLeft || l + w > strip.scrollLeft + strip.clientWidth - 28)
+          strip.scrollTo({left: Math.max(0, l - (strip.clientWidth - w) / 2), behavior: smooth && !REDUCED ? "smooth" : "auto"});
+      }
+      atEnd();
+    }
+
+    // The host may cap the height: past the cap the map goes, its reminder
+    // and the button stay.
+    function fitHeight(){
+      const card = root.querySelector(".card");
+      if(!card || !document.getElementById("ow-map")) return;
+      card.classList.toggle("nomap", !hasMap());
+      const max = (host().containerDimensions || {}).maxHeight;
+      if(typeof max === "number" && max > 0 && card.getBoundingClientRect().height > max) card.classList.add("nomap");
+    }
+
+    // A new width (rotation, a panel resized) changes what the strip holds
+    // and how tall the card is. A new height is the host following the card.
+    let lastWidth = innerWidth;
+    addEventListener("resize", ()=>{
+      if(innerWidth === lastWidth) return;
+      lastWidth = innerWidth;
+      layoutStrip(false);
+      fitHeight();
+    });
+
+    // ---- Picks ----
+    const live = text => { document.getElementById("ow-live").textContent = text; };
+    function announce(){
+      const r = cur();
+      if(r) live(`Résultat mis à jour, ${alertsOf(r).length ? plural(alertsOf(r).length, "alerte") : "aucune alerte"}.`);
+    }
+    function pickDeparture(i){
+      if(i === sel || !runs()[i]) return;
+      sel = i; alertsOpen = false;
+      update(); announce();
+    }
+    // Another route keeps the departure when that route has it.
+    function pickRoute(j){
+      if(j === selRoute || !ROUTES[j]) return;
+      const same = sameHour(ROUTES[j], cur());
+      selRoute = j;
+      sel = same ? runs().indexOf(same) : Math.min(sel, Math.max(runs().length - 1, 0));
+      alertsOpen = false;
+      update(); announce();
+    }
+
+    // ---- To OhMyWind, and to the assistant ----
+    // The host opens the link: a sandboxed page cannot. It says no with
+    // isError (a dismissed confirmation too), and a host that never announced
+    // ``openLinks`` may still let the page open a tab.
+    async function openUrl(url){
+      const note = document.getElementById("ow-note");
+      if(note) note.textContent = "";
+      if(!(app.getHostCapabilities() || {}).openLinks){
+        const tab = window.open(url, "_blank");
+        if(tab){ try{ tab.opener = null; } catch(e){} return; }
+      }
+      try {
+        const answer = await app.openLink({ url });
+        if(!answer || !answer.isError) return;
+      } catch(e) { console.error("[ohmywind] openLink failed", e); }
+      if(note) note.innerHTML = `Le lien ne s'est pas ouvert. Vous pouvez réessayer, ou copier
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener">cette adresse</a>.`;
+    }
+
+    // The assistant reads this as a message of the user, who agrees to it
+    // first: it says everything on its own, and speaks to the assistant.
+    function askText(what){
+      const r = cur(), rs = runs(), last = rs[rs.length - 1];
+      const at = x => `${fmtDayLong(x.departure)} à ${fmtTime(x.departure)}`;
+      if(what === "route"){
+        return `Avec OhMyWind, compare une autre route pour ce trajet, aux mêmes heures de départ : ${
+          rs.length > 1 ? `du ${at(r === rs[0] ? r : rs[0])} au ${at(last)}` : at(r)}.`;
+      }
+      return `Avec OhMyWind, compare d'autres heures de départ pour ce trajet, autour du ${at(r)}, avec les mêmes routes : ${
+        ROUTES.map(route=>route.label).join(", ")}.`;
+    }
+    async function ask(what){
+      const note = document.getElementById("ow-asked");
+      const say = text => { if(note) note.textContent = text; };
+      say("");
+      try {
+        const answer = await app.sendMessage({ role: "user", content: [{ type: "text", text: askText(what) }] });
+        // No error does not say the user agreed: the conversation does.
+        say(answer && answer.isError ? "La demande n'est pas partie. Vous pouvez l'écrire dans la conversation."
+          : "La suite se passe dans la conversation.");
+      } catch(e) {
+        console.error("[ohmywind] sendMessage failed", e);
+        say("Demande non confirmée. Regardez la conversation, ou écrivez-la vous-même.");
+      }
+    }
+
+    root.addEventListener("click", e=>{
+      const osm = e.target.closest && e.target.closest("a.osm");
+      if(osm){ e.preventDefault(); openUrl(osm.href); return; }
+      const t = e.target.closest && e.target.closest("[data-act]");
+      if(!t) return;
+      const act = t.dataset.act, i = Number(t.dataset.i);
+      if(act === "dep" || act === "jump") pickDeparture(i);
+      else if(act === "route") pickRoute(i);
+      else if(act === "alerts"){ alertsOpen = !alertsOpen; update(); }
+      else if(act === "open") openUrl(linkOf(cur()));
+      else if(act === "home") openUrl(askedPlanUrl());
+      else if(act === "ask-route") ask("route");
+      else if(act === "ask-hours") ask("hours");
+    });
+    // Radio groups: the arrows move the choice and wrap, Home and End jump.
+    root.addEventListener("keydown", e=>{
+      const t = e.target;
+      if(!t.getAttribute || t.getAttribute("role") !== "radio") return;
+      const group = [...t.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
+      const k = group.indexOf(t), n = group.length;
+      const to = {ArrowRight: (k + 1) % n, ArrowDown: (k + 1) % n, ArrowLeft: (k - 1 + n) % n, ArrowUp: (k - 1 + n) % n,
+        Home: 0, End: n - 1}[e.key];
+      if(to === undefined) return;
+      e.preventDefault();
+      if(to !== k) group[to].click();
+    });
+
+    // ---- Route map ----
+    // The polylines the assistant drew, so a leg drawn wrong shows. Leaflet
+    // and the tiles come from the two origins the resource's CSP declares: if
+    // the host drops Leaflet the card stands without a map, if it drops only
+    // the tiles the route is drawn on a plain sea. Inert: no drag, no zoom,
+    // no pointer events, the button above it opens OhMyWind.
+    let map = null, mapObserver = null, mapApi = null;
+
+    function teardownMap(){
+      if(mapObserver){ mapObserver.disconnect(); mapObserver = null; }
+      if(map){ map.remove(); map = null; }
+      mapApi = null;
+    }
+
+    // Points every few pixels along a polyline drawn on screen.
+    function sampled(px, step){
+      const out = [];
+      px.slice(1).forEach((b, i)=>{
+        const a = px[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / step));
+        for(let k = 0; k < n; k++) out.push({x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n});
+      });
+      return out.concat(px.slice(-1));
+    }
+
+    function buildMap(el){
+      const drawn = ROUTES.filter(route=>route.pts);
+      if(!el || !drawn.length) return;
+      const box = el.parentElement, labels = box.querySelector(".labels"), banner = box.querySelector(".banner");
+      const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      // Frame every route compared, so switching route keeps the view.
+      const bounds = L.latLngBounds([].concat(...drawn.map(route=>route.pts)));
+      map = L.map(el, {zoomControl:false, attributionControl:false, dragging:false, touchZoom:false, doubleClickZoom:false,
+        scrollWheelZoom:false, boxZoom:false, keyboard:false, inertia:false, zoomSnap:.25, maxZoom:16,
+        fadeAnimation:!REDUCED, zoomAnimation:false});
+      L.tileLayer(TILE_URL, {maxZoom:16}).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+
+      // Room on the sides for the two times, at the bottom for the banner.
+      const fit = () => {
+        const y = el.clientHeight >= 180 ? 32 : 20;
+        map.fitBounds(bounds, {paddingTopLeft:[44, y], paddingBottomRight:[44, y + banner.offsetHeight], animate:false});
+      };
+
+      // The chosen route solid, the others dotted, each with its letter.
+      function show(){
+        if(!el.clientWidth) return;
+        layer.clearLayers();
+        const accent = tok("--ow-accent"), casing = tok("--ow-casing"), dash = tok("--ow-dash");
+        ROUTES.forEach((route, k)=>{
+          if(k !== selRoute && route.pts)
+            L.polyline(route.pts, {color:dash, weight:2.5, opacity:.9, dashArray:"2 6", lineCap:"round", interactive:false}).addTo(layer);
+        });
+        const chosen = ROUTES[selRoute];
+        if(chosen && chosen.pts){
+          L.polyline(chosen.pts, {color:casing, weight:8, opacity:.8, interactive:false}).addTo(layer);
+          L.polyline(chosen.pts, {color:accent, weight:4.5, interactive:false}).addTo(layer);
+          L.circleMarker(chosen.pts[0], {radius:5.5, color:accent, weight:3, fillColor:"#ffffff", fillOpacity:1, interactive:false}).addTo(layer);
+          L.circleMarker(chosen.pts[chosen.pts.length - 1], {radius:6, color:"#ffffff", weight:2, fillColor:accent, fillOpacity:1, interactive:false}).addTo(layer);
+        }
+        placeLabels();
+      }
+
+      // The letters where the routes are furthest apart, then the two times
+      // beside their end: the side that stays in the frame and covers the
+      // least of the routes. The payload names no harbour, the times do.
+      function placeLabels(){
+        labels.innerHTML = "";
+        const lines = ROUTES.map(route=>route.pts ? sampled(route.pts.map(p=>map.latLngToContainerPoint(p)), 5) : []);
+        const taken = [];
+        const put = (text, cls, x, y) => {
+          const node = document.createElement("span");
+          node.className = `lab ${cls}`;
+          node.textContent = text;
+          labels.appendChild(node);
+          const w = node.offsetWidth, h = node.offsetHeight;
+          return {node, w, h, at(l, t){ node.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`; taken.push([l, t, l + w, t + h]); }};
+        };
+        const right = el.clientWidth, bottom = el.clientHeight - banner.offsetHeight;
+        const osm = box.querySelector(".osm");
+        taken.push([right - osm.offsetWidth, 0, right, osm.offsetHeight]);
+        if(multiRoute()) lines.forEach((line, k)=>{
+          if(line.length < 2) return;
+          const others = lines.filter((_, j)=>j !== k).flat();
+          const ends = [line[0], line[line.length - 1]];
+          const near = (p, list) => Math.min(80, ...list.map(q=>Math.hypot(p.x - q.x, p.y - q.y)));
+          let best = null;
+          line.forEach((p, i)=>{
+            const middle = Math.abs(i / (line.length - 1) - .5);
+            const score = Math.min(near(p, others), 34) + Math.min(near(p, ends), 34) - 14 * middle;
+            if(!best || score > best.score) best = {p, score};
+          });
+          put(LETTERS[k], k === selRoute ? "at on" : "at").at(best.p.x - 9, best.p.y - 9);
+        });
+        const r = cur(), line = lines[selRoute];
+        if(!r || !line || line.length < 2) return;
+        const all = lines.flat();
+        [[line[0], r.departure], [line[line.length - 1], r.arrival]].forEach(([p, iso])=>{
+          const lab = put(fmtTime(iso), "");
+          const {w, h} = lab, gap = 11;
+          const spots = [[-w - gap, -h / 2], [gap, -h / 2], [-w / 2, gap], [-w / 2, -h - gap],
+            [-w - 4, gap - 2], [4, gap - 2], [-w - 4, -h - gap + 2], [4, -h - gap + 2]];
+          const cost = ([dx, dy]) => {
+            const l = p.x + dx, t = p.y + dy;
+            const out = Math.max(0, 3 - l) + Math.max(0, l + w - right + 3) + Math.max(0, 3 - t) + Math.max(0, t + h - bottom + 3);
+            const over = all.filter(q=>q.x > l - 2 && q.x < l + w + 2 && q.y > t - 2 && q.y < t + h + 2).length;
+            const hits = taken.filter(b=>l < b[2] + 2 && l + w > b[0] - 2 && t < b[3] + 2 && t + h > b[1] - 2).length;
+            return out * 100 + hits * 80 + over * 10;
+          };
+          const [dx, dy] = spots.reduce((a, b)=>cost(b) < cost(a) ? b : a);
+          lab.at(Math.min(Math.max(p.x + dx, 3), right - w - 3), Math.min(Math.max(p.y + dy, 3), bottom - h - 3));
+        });
+      }
+
+      fit();
+      show();
+      // Hosts size the frame after the first paint, and the layout moves the
+      // map between widths: refit on every size change.
+      mapObserver = new ResizeObserver(()=>{
+        if(!map || !el.clientWidth) return;
+        map.invalidateSize({pan:false});
+        fit();
+        show();
+      });
+      mapObserver.observe(el);
+      mapApi = {show};
+    }
+
+    // ---- Results ----
+    function toolText(result){
+      const blocks = (result && Array.isArray(result.content)) ? result.content : [];
+      return blocks.filter(b=>b && b.type === "text" && b.text).map(b=>b.text).join(" ");
+    }
+
+    // The plan: structuredContent, or, from a host that forwards only the
+    // text block, the same JSON read back from it (the tool writes one as the
+    // other, see _tool_result).
+    function planOf(result){
+      if(!result || result.isError) return null;
+      let sc = result.structuredContent;
+      if(!sc){
+        try { sc = JSON.parse(toolText(result)); } catch(e) { sc = null; }
+      }
+      if(!sc || typeof sc !== "object") return null;
+      return (sc.mode === "multi_window" || sc.passage) ? sc : null;
+    }
+
+    // The plan the assistant asked for, for the link of a failed call: the
+    // route and the departure it sent, when they read as such.
+    function askedPlanUrl(){
+      const a = ARGS || {}, pts = Array.isArray(a.waypoints) ? a.waypoints : [];
+      const ok = pts.length > 1 && pts.every(p=>p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+      if(!ok || Number.isNaN(Date.parse(a.departure))) return WEB_PLAN;
+      const wpts = pts.map(p=>`${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join(";");
+      return `${WEB_PLAN}?wpts=${wpts}&departure=${encodeURIComponent(a.departure)}&archetype=${encodeURIComponent(a.archetype || "")}`;
+    }
+
+    // The error's own text is written in English for the assistant, which
+    // reads it: here, what it means for the user.
+    function failureText(result){
+      const text = toolText(result);
+      if(/horizon/i.test(text)) return "La prévision ne couvre pas ces dates. L'assistant peut réessayer avec un départ plus proche.";
+      if(/crosses land|over land|ashore|inland/i.test(text)) return "Le tracé passe sur la terre. L'assistant peut le redessiner, ou vous pouvez le corriger dans OhMyWind.";
+      if(/\b429\b|rate limit|without an answer/i.test(text)) return "Le service météo est très demandé. L'assistant peut réessayer dans une minute.";
+      return "Le calcul n'a pas abouti. L'assistant peut réessayer en corrigeant sa demande.";
+    }
+
+    function renderFailure(text){
+      teardownMap();
+      SC = null; ROUTES = [];
+      root.innerHTML = `<div class="card"><div class="failed"><div role="status"><h2>Plan indisponible</h2><p>${escapeHtml(text)}</p></div>
+        <button type="button" class="btn" data-act="home">Ouvrir OhMyWind${ICON.ext(14)}</button>
+        <p class="note" id="ow-note" role="status"></p></div></div>`;
+    }
+
+    function render(result){
+      const sc = planOf(result);
+      if(!sc) return renderFailure(failureText(result));
+      teardownMap();
+      try {
+        SC = sc;
+        ROUTES = routesOf(sc);
+        sel = 0; selRoute = 0; alertsOpen = false;
+        if(!multiRoute() && runs().length === 1) return renderSmall();
+        renderCard();
+      } catch(e) {
+        console.error("[ohmywind] render failed", e);
+        return renderFailure("Le plan est calculé, mais il ne s'affiche pas ici.");
+      }
+      // The map sits in a card that stands without it.
+      try { if(hasMap()) buildMap(document.getElementById("ow-map")); }
+      catch(e) {
+        console.error("[ohmywind] route map failed", e);
+        teardownMap();
+        root.querySelector(".card").classList.add("nomap");
+      }
+      fitHeight();
+    }
+
+    // ---- Host ----
+    function applyContext(ctx){
+      if(!ctx) return;
+      if(ctx.theme) applyDocumentTheme(ctx.theme);
+      if(ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+      const page = document.documentElement;
+      if(ctx.safeAreaInsets) ["top","right","bottom","left"].forEach(k=>
+        page.style.setProperty(`--sa-${k[0]}`, `${Number(ctx.safeAreaInsets[k]) || 0}px`));
+      // The card asks for no other mode, but a host may put it full screen.
+      page.classList.toggle("tall", host().displayMode === "fullscreen");
+    }
+
+    // While the tool runs, the frame takes the shape and about the height of
+    // the card to come, so the conversation does not jump when it lands.
+    app.ontoolinput = p=>{
+      ARGS = (p && p.arguments) || {};
+      const hours = !!ARGS.latest_departure, routes = Array.isArray(ARGS.alternatives) && ARGS.alternatives.length > 0;
+      if(SC || !root.querySelector(".wait") || !(hours || routes)) return;
+      const sk = (h, w) => `<div class="sk" style="height:${h}px${w ? `;width:${w}` : ""}"></div>`;
+      root.innerHTML = `<div class="wait card" role="status"><div class="choices${routes && hours ? " both" : ""}"><p class="wide">Calcul du plan en cours…</p>
+          ${sk(routes ? 64 : 32)}${sk(hours ? 132 : 32)}</div>
+        <div class="result"><div class="sum">${sk(56)}<div style="height:12px"></div>${sk(40, "80%")}</div>
+          <div class="mapbox sk"></div><div class="alertbox">${sk(44)}</div><div class="go">${sk(44)}</div></div></div>`;
+    };
+    app.ontoolresult = render;
+    // A call that never completes (cancelled by the user, or a protocol
+    // error the host turns into a cancellation) sends this instead.
+    app.ontoolcancelled = ()=>{
+      if(!SC) renderFailure("Le calcul a été interrompu avant d'aboutir. L'assistant peut le relancer.");
+    };
+    app.onhostcontextchanged = ctx=>{
+      applyContext(ctx);
+      if(!SC) return;
+      if(ctx.containerDimensions) fitHeight();
+      if((ctx.theme || ctx.styles) && mapApi) mapApi.show();
+    };
+    try {
+      await app.connect();
+      applyContext(app.getHostContext());
+      fitHeight();
+    }
+    catch (e) { console.error("[ohmywind] MCP App connect failed", e); }
+  </script>
+</body>
+</html>

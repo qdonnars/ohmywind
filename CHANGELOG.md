@@ -12,6 +12,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Un lien vers un trajet peut ouvrir directement une comparaison : la liste des départs avec l'heure choisie déjà cochée, ou les itinéraires sous leurs noms, « Par le nord » et « Par le sud » (#684).
 - Tant qu'une comparaison est à l'écran, son adresse la garde : vous la rechargez, l'enregistrez ou l'envoyez, et c'est la même comparaison qui s'ouvre (#684).
 - Un itinéraire comparé que l'application a déplacé pour rester en mer le dit sur sa ligne (#684).
+- Dans Claude et ChatGPT, la carte du trajet est redessinée : les routes et les départs se choisissent en haut, le résultat s'affiche dessous, et un seul bouton ouvre le trajet dans OhMyWind (#686).
 
 ### Corrections
 

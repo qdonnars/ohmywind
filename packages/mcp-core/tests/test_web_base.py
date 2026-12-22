@@ -72,12 +72,6 @@ def test_a_malformed_base_falls_back_instead_of_shipping_broken_links(monkeypatc
     assert _url(mod).startswith("https://ohmywind.fr/plan?")
 
 
-def test_host_is_exposed_for_display(monkeypatch) -> None:
-    """The widget names the site it links to; both must agree."""
-    mod = _reload_with(monkeypatch, "https://dev.ohmywind.fr")
-    assert mod.WEB_HOST == "dev.ohmywind.fr"
-
-
 @pytest.mark.asyncio
 async def test_the_widget_resource_names_the_same_environment(monkeypatch) -> None:
     """End-to-end: the served HTML must carry no placeholder and no prod URL.
@@ -96,7 +90,7 @@ async def test_the_widget_resource_names_the_same_environment(monkeypatch) -> No
     contents = await server.read_resource(reloaded.PLAN_UI_RESOURCE_URI)
     html = next(iter(contents)).content
 
-    assert "__WEB_BASE__" not in html and "__WEB_HOST__" not in html
+    assert "__WEB_BASE__" not in html
     assert "dev.ohmywind.fr" in html
     assert "//ohmywind.fr" not in html
 
