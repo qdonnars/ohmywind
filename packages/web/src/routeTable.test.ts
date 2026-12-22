@@ -15,6 +15,7 @@ describe("matchRoute", () => {
     expect(matchRoute("/confidentialite")).toBe("confidentialite");
     expect(matchRoute("/conditions")).toBe("conditions");
     expect(matchRoute("/terms")).toBe("conditions");
+    expect(matchRoute("/libramer")).toBe("libramer");
     expect(matchRoute("/presse")).toBe("press");
     expect(matchRoute("/a-propos")).toBe("about");
     expect(matchRoute("/a-propos/nouveautes")).toBe("whats-new");

@@ -334,6 +334,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.sources.proposeSubject": "Propuesta de fuente de corrientes de marea",
   "config.docs.privacy": "Privacidad",
   "config.docs.terms": "Condiciones de uso",
+  "config.docs.association": "Asociación",
+  "config.docs.associationTitle": "Libramer, la asociación que edita OhMyWind",
 
   "config.notFound.title": "Esta página no existe",
   "config.notFound.body":

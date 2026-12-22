@@ -79,7 +79,7 @@ describe("the built legal pages", () => {
 
     // Every slot of the template filled, none left as it was.
     expect(html).not.toContain('<div id="root"></div>');
-    expect(html).toContain(`<html lang="${STATIC_LANG}">`);
+    expect(html).toContain(`<html lang="${page.lang ?? STATIC_LANG}">`);
     expect(html).toContain(`<title>${page.title}</title>`);
     expect(html).not.toContain("<title>OhMyWind</title>");
     // The page's own description and share tags, none of the site's left.
@@ -88,6 +88,24 @@ describe("the built legal pages", () => {
     expect(html).toContain(`<meta property="og:title" content="${page.title}">`);
     expect(html).not.toContain(siteDescription);
     expect(html).toContain(`<link rel="canonical" href="https://ohmywind.fr${page.canonicalPath}">`);
+  });
+
+  it("serves the association's page in French, the others in English", () => {
+    const langs = LEGAL_PAGES.map((p) => {
+      const html = readFileSync(join(out, p.file), "utf8");
+      return [p.file, html.match(/<html lang="([^"]*)">/)![1]];
+    });
+    expect(Object.fromEntries(langs)).toEqual({
+      "confidentialite.html": "en",
+      "conditions.html": "en",
+      "terms.html": "en",
+      "libramer.html": "fr",
+    });
+    // What an organisation checking the association looks for.
+    const libramer = readFileSync(join(out, "libramer.html"), "utf8");
+    for (const fact of ["association loi 1901", "W751285736", "130233844", "contact@ohmywind.fr"]) {
+      expect(libramer).toContain(fact);
+    }
   });
 
   it("keeps them out of the service worker's precache, index.html in", () => {

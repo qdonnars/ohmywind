@@ -332,6 +332,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.sources.proposeSubject": "Tidal current source proposal",
   "config.docs.privacy": "Privacy",
   "config.docs.terms": "Terms of use",
+  "config.docs.association": "Association",
+  "config.docs.associationTitle": "Libramer, the association behind OhMyWind",
 
   "config.notFound.title": "This page does not exist",
   "config.notFound.body": "The link may be incomplete, or the page has moved.",

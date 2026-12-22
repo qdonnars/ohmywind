@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 /**
- * La politique de confidentialite et les conditions d'utilisation, servies en
- * HTML avec leur texte.
+ * La politique de confidentialite, les conditions d'utilisation et la page de
+ * l'association, servies en HTML avec leur texte.
  *
- * Les deux pages sont rendues par React : Cloudflare Pages servait la coque
+ * Ces pages sont rendues par React : Cloudflare Pages servait la coque
  * vide d'index.html et le texte n'apparaissait qu'une fois le script execute.
  * Un robot sans JavaScript, comme le verificateur du portail de plugins
  * d'OpenAI, voyait une page blanche. Apres le build, ce plugin ecrit donc
- * `confidentialite.html`, `conditions.html` et `terms.html` (l'alias de
- * src/routeTable.ts) : chacun est une copie de dist/index.html, memes balises
+ * `confidentialite.html`, `conditions.html`, `terms.html` (l'alias de
+ * src/routeTable.ts) et `libramer.html` : chacun est une copie de dist/index.html, memes balises
  * de script et de style hachees, avec le texte de la page deja rendu dans
  * `#root`, un titre, une description et une URL canonique propres. React
  * remplace ce contenu au montage, comme sur n'importe quelle autre route.
@@ -23,6 +23,8 @@
  * L'anglais, parce que c'est la langue que prend l'application quand elle ne
  * reconnait pas celle du navigateur (detectLang, src/i18n/langPreference.ts).
  * Chaque traduction renvoie elle-meme au texte francais de reference.
+ * Exception : /libramer est servie en francais, parce qu'elle s'adresse d'abord
+ * aux organismes francais qui verifient l'association (champ `lang`).
  */
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -33,7 +35,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Plugin } from "vite";
 
-/** Langue du texte servi, celle du repli de detectLang. */
+/** Langue du texte servi sauf mention contraire, celle du repli de detectLang. */
 export const STATIC_LANG = "en";
 
 const SITE = "https://ohmywind.fr";
@@ -43,11 +45,13 @@ export interface LegalPage {
   file: string;
   /** Markdown the page renders, relative to packages/web. */
   source: string;
+  /** Language of `source`, `label` and the head; STATIC_LANG when left out. */
+  lang?: string;
   /** Route the page answers on; an alias points its canonical at the original. */
   canonicalPath: string;
   /** Lazy chunk of the page component, whose stylesheet the page links. */
   chunk: string;
-  /** Short label in the page header, as the component shows it in English. */
+  /** Short label in the page header, as the component shows it in `lang`. */
   label: string;
   title: string;
   description: string;
@@ -77,10 +81,23 @@ const TERMS = {
     "weather bulletin.",
 };
 
+const LIBRAMER = {
+  source: "src/content/libramer.md",
+  lang: "fr",
+  canonicalPath: "/libramer",
+  chunk: "LibramerPage",
+  label: "Association",
+  title: "Libramer, l'association qui édite OhMyWind",
+  description:
+    "Libramer est une association loi 1901 de marins et de développeurs bénévoles. Elle édite " +
+    "OhMyWind, outil gratuit et open source d'aide à la préparation de navigation.",
+};
+
 export const LEGAL_PAGES: readonly LegalPage[] = [
   { file: "confidentialite.html", ...PRIVACY },
   { file: "conditions.html", ...TERMS },
   { file: "terms.html", ...TERMS },
+  { file: "libramer.html", ...LIBRAMER },
 ];
 
 /** Markdown to HTML with the same renderer and plugins as the page component. */
@@ -144,7 +161,7 @@ export function buildLegalHtml(
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
   let html = indexHtml;
-  html = replaceOnce(html, /<html lang="[^"]*">/, `<html lang="${STATIC_LANG}">`);
+  html = replaceOnce(html, /<html lang="[^"]*">/, `<html lang="${page.lang ?? STATIC_LANG}">`);
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${title}</title>`);
   html = replaceOnce(
     html,

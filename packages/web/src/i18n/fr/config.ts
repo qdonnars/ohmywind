@@ -342,6 +342,8 @@ export const config = {
   "config.methodo.tidal.sources.proposeSubject": "Proposition de source de courants de marée",
   "config.docs.privacy": "Confidentialité",
   "config.docs.terms": "Conditions d'utilisation",
+  "config.docs.association": "Association",
+  "config.docs.associationTitle": "Libramer, l'association qui édite OhMyWind",
 
   // Aucune route ne correspond.
   "config.notFound.title": "Cette page n'existe pas",

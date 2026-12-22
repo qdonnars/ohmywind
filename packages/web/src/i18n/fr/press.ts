@@ -25,5 +25,6 @@ export const press = {
   "press.contact.body":
     "Vous préparez un sujet sur OhMyWind ? Écrivez à <a>contact@ohmywind.fr</a>. Le code, la méthodologie et les captures d'écran sont publics : tout peut être cité.",
   "press.contact.methodology": "Lire la méthodologie",
+  "press.contact.association": "Découvrir l'association",
   "press.contact.github": "Voir le code source",
 } as const;

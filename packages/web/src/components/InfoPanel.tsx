@@ -165,9 +165,10 @@ export function InfoPanel({ whatsNewUnseen = false }: { whatsNewUnseen?: boolean
       </section>
 
       <Section title="explore.infoPanel.project.title">
-        <p className="text-sm leading-relaxed" style={{ color: "var(--ow-fg-1)" }}>
+        <p className="text-sm leading-relaxed mb-3" style={{ color: "var(--ow-fg-1)" }}>
           {t("explore.infoPanel.project.body")}
         </p>
+        <MoreLink href="/libramer">{t("explore.infoPanel.project.link")}</MoreLink>
       </Section>
 
       <Section title="explore.infoPanel.privacy.title">

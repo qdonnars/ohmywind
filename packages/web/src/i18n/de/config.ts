@@ -337,6 +337,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.sources.proposeSubject": "Vorschlag einer Quelle für Gezeitenströme",
   "config.docs.privacy": "Datenschutz",
   "config.docs.terms": "Nutzungsbedingungen",
+  "config.docs.association": "Verein",
+  "config.docs.associationTitle": "Libramer, der Verein hinter OhMyWind",
 
   "config.notFound.title": "Diese Seite gibt es nicht",
   "config.notFound.body":

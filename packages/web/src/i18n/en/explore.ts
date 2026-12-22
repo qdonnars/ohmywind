@@ -22,6 +22,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.title": "The project",
   "explore.infoPanel.project.body":
     "OhMyWind puts good marine weather within reach of sailors. The AROME, ICON, GFS and ECMWF models, along with wave, current and tide data, are public and free. This app brings them together in one readable view, with no account and no install.",
+  "explore.infoPanel.project.link": "About the association Libramer",
   "explore.infoPanel.privacy.title": "Your data",
   "explore.infoPanel.privacy.body":
     "No tracking, no account, no file on you. Your spots and settings stay on your device; weather requests and route calculations go to the services listed in the privacy policy.",

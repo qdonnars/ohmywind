@@ -38,4 +38,5 @@ export const PRECACHE_GLOB_IGNORES = [
   "confidentialite.html",
   "conditions.html",
   "terms.html",
+  "libramer.html",
 ];

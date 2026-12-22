@@ -20,6 +20,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.title": "Il progetto",
   "explore.infoPanel.project.body":
     "OhMyWind rende accessibile ai velisti un meteo marino di qualità. I modelli AROME, ICON, GFS, ECMWF e i dati di onde, correnti e maree sono pubblici e gratuiti. Questa app li riunisce in una vista leggibile, senza account né installazione.",
+  "explore.infoPanel.project.link": "Scoprire l'associazione Libramer",
   "explore.infoPanel.privacy.title": "I suoi dati",
   "explore.infoPanel.privacy.body":
     "Nessun tracciamento, nessun account, nessuna schedatura che la riguardi. I suoi spot e le sue impostazioni restano sul dispositivo; le richieste meteo e i calcoli di rotta vanno ai servizi elencati nell'informativa sulla privacy.",

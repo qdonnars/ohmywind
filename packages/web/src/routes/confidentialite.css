@@ -2,7 +2,7 @@
 /* SPDX-FileCopyrightText: 2026 Quentin Donnars */
 
 /*
- * Styles for /confidentialite and /conditions.
+ * Styles for /confidentialite, /conditions and /libramer.
  *
  * Moved out of a `<style>` element inside the page's JSX: the browser
  * re-parsed the whole block on every render, and nothing treated it as CSS.
@@ -88,3 +88,6 @@
   background: var(--ow-bg-2);
   font-weight: 600;
 }
+/* Markdown has no table without a header row: a two-column list of facts
+   leaves its header cells empty, and an empty band would open the table. */
+.prose-conf th:empty { display: none; }

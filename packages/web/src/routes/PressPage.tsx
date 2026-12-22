@@ -194,6 +194,10 @@ export function PressPage() {
               {t("press.contact.methodology")}
               {ArrowIcon}
             </a>
+            <a href="/libramer">
+              {t("press.contact.association")}
+              {ArrowIcon}
+            </a>
             <a href="https://github.com/qdonnars/ohmywind" {...EXTERNAL}>
               {t("press.contact.github")}
               {ExternalIcon}

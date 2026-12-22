@@ -28,6 +28,11 @@ import confidentialiteEn from "../content/confidentialite.en.md?raw";
 import confidentialiteDe from "../content/confidentialite.de.md?raw";
 import confidentialiteIt from "../content/confidentialite.it.md?raw";
 import confidentialiteEs from "../content/confidentialite.es.md?raw";
+import libramerFr from "../content/libramer.md?raw";
+import libramerEn from "../content/libramer.en.md?raw";
+import libramerDe from "../content/libramer.de.md?raw";
+import libramerIt from "../content/libramer.it.md?raw";
+import libramerEs from "../content/libramer.es.md?raw";
 import methodologieFr from "../content/methodologie.md?raw";
 import methodologieEn from "../content/methodologie.en.md?raw";
 import courantsFr from "../content/methodologie-courants.md?raw";
@@ -141,6 +146,11 @@ describe("texts the apps show as they are", () => {
     ["confidentialite.de.md", confidentialiteDe],
     ["confidentialite.it.md", confidentialiteIt],
     ["confidentialite.es.md", confidentialiteEs],
+    ["libramer.md", libramerFr],
+    ["libramer.en.md", libramerEn],
+    ["libramer.de.md", libramerDe],
+    ["libramer.it.md", libramerIt],
+    ["libramer.es.md", libramerEs],
     ["methodologie.md", methodologieFr],
     ["methodologie.en.md", methodologieEn],
     ["methodologie-courants.md", courantsFr],
