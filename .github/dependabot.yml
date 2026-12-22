@@ -1,0 +1,17 @@
+# Seulement les actions des workflows : figées sur un commit, elles
+# n'avanceraient plus seules. Une seule PR par mois, vers dev.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    # Laisser le temps à une version piégée d'être repérée.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(ci)"

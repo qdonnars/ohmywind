@@ -19,16 +19,22 @@ on:
         description: "Version to publish (defaults to server.json's)"
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Align server.json with the tag
+        env:
+          VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.inputs.version }}"
           if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           fi
@@ -64,7 +70,18 @@ jobs:
           mcp-publisher login dns --domain ohmywind.fr --private-key "$MCP_REGISTRY_PRIVATE_KEY"
 
       - name: Publish
-        run: mcp-publisher publish
+        # A second promotion on the same day keeps the version and moves its tag:
+        # the registry already has it, and says so with an error. Nothing to do.
+        run: |
+          set -euo pipefail
+          if out=$(mcp-publisher publish 2>&1); then
+            echo "$out"
+          elif grep -q "cannot publish duplicate version" <<<"$out"; then
+            echo "::notice::already published: $(jq -r .version server.json)"
+          else
+            echo "$out"
+            exit 1
+          fi
 
       - name: Confirm it is live
         run: |

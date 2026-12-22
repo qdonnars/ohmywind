@@ -1,0 +1,48 @@
+name: Agent, bac à sable
+
+# Répète, sur une vraie machine et sans IA, ce que claude-fix.yml prépare pour
+# son agent : fermer la machine, puis construire l'app et la photographier dans
+# ces conditions. claude-fix.yml ne tourne que depuis main : sans cette
+# répétition, un domaine oublié ne se verrait qu'après une promotion.
+
+on:
+  pull_request:
+    paths:
+      - .github/scripts/sandbox.sh
+      - .github/scripts/shoot.mjs
+      - .github/workflows/agent-sandbox.yml
+      - .github/workflows/claude-fix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repetition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.57.0
+      - run: bash .github/scripts/sandbox.sh
+      - name: Installer Claude Code comme le fait l'action
+        run: curl -fsSL https://claude.ai/install.sh | bash -s -- stable
+      - name: Construire et photographier l'app, isolé comme l'agent
+        run: |
+          (cd packages/web && VITE_API_BASE=https://mcp-dev.ohmywind.fr npm run build)
+          day=$(date -d tomorrow +%F)
+          bwrap --dev-bind / / --unshare-pid --proc /proc \
+            node .github/scripts/shoot.mjs --name apres-plan --out /tmp/agent/shots \
+            --path "/plan?wpts=48.38,-4.49;48.28,-4.60&departure=${day}T09:00"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: captures
+          path: /tmp/agent/shots
+          retention-days: 7
