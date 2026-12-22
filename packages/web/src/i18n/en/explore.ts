@@ -97,6 +97,8 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Currents probably wrong here · {zone} · {size} grid",
   "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here · {size} grid",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
+  "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
+  "explore.marineTable.unreachable.tide": "Our tidal atlases are not answering. This is the global model's height, around mean sea level: try again in a minute.",
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
   "explore.marineTable.tidalGap.pass": "Warning: the currents shown here are probably wrong. {zone} is a strong tidal-stream area and the calculation only has a {size} grid here, which cannot see it. We are working to extend our coverage, but not all the data is open.",

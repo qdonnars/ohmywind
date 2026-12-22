@@ -96,6 +96,8 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente falsas aquí · {zone} · malla de {size}",
   "explore.marineTable.caveat.tidalGapZone": "Corrientes probablemente falsas aquí · malla de {size}",
   "explore.marineTable.caveat.unknownAt": "Corriente desconocida aquí · {zone}",
+  "explore.marineTable.unreachable.current": "Nuestros atlas de marea no responden. Corriente del modelo global, a menudo demasiado débil cerca de la costa: vuelva a intentarlo en un minuto.",
+  "explore.marineTable.unreachable.tide": "Nuestros atlas de marea no responden. Altura del modelo global, en torno al nivel medio del mar: vuelva a intentarlo en un minuto.",
   "explore.marineTable.caveat.unknown": "Corriente desconocida aquí",
   "explore.marineTable.caveat.method": "Cómo se calculan las corrientes",
   "explore.marineTable.tidalGap.pass": "Atención: las corrientes indicadas aquí son probablemente falsas. {zone} es una zona de fuerte corriente de marea y el cálculo solo dispone aquí de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",

@@ -416,6 +416,7 @@ export function TideChart({
           The wording follows the series actually drawn (ZH from MARC, else
           MSL from Open-Meteo): a note about chart datum over an MSL curve
           would be the very confusion it is here to prevent (#388). */}
+      {marine.atlas_unreachable && <PanelNote>{t("explore.marineTable.unreachable.tide")}</PanelNote>}
       <PanelNote>
         {t(useZh ? "explore.tideChart.datum.zh" : "explore.tideChart.datum.msl")}
       </PanelNote>

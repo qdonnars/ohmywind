@@ -95,6 +95,8 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Correnti probabilmente sbagliate qui · {zone} · maglia di {size}",
   "explore.marineTable.caveat.tidalGapZone": "Correnti probabilmente sbagliate qui · maglia di {size}",
   "explore.marineTable.caveat.unknownAt": "Corrente sconosciuta qui · {zone}",
+  "explore.marineTable.unreachable.current": "I nostri atlanti di marea non rispondono. Corrente del modello globale, spesso troppo debole vicino alla costa: riprovi tra un minuto.",
+  "explore.marineTable.unreachable.tide": "I nostri atlanti di marea non rispondono. Altezza del modello globale, intorno al livello medio del mare: riprovi tra un minuto.",
   "explore.marineTable.caveat.unknown": "Corrente sconosciuta qui",
   "explore.marineTable.caveat.method": "Come sono calcolate le correnti",
   "explore.marineTable.tidalGap.pass": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. {zone} è una zona di forte corrente di marea e il calcolo dispone qui solo di una maglia di {size}, che non la vede. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",

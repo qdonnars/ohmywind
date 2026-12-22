@@ -96,6 +96,8 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich falsch · {zone} · Gitter von {size}",
   "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch · Gitter von {size}",
   "explore.marineTable.caveat.unknownAt": "Strömung hier unbekannt · {zone}",
+  "explore.marineTable.unreachable.current": "Unsere Gezeitenatlanten antworten nicht. Strömung des globalen Modells, in Küstennähe oft zu schwach: Versuchen Sie es in einer Minute erneut.",
+  "explore.marineTable.unreachable.tide": "Unsere Gezeitenatlanten antworten nicht. Höhe des globalen Modells, bezogen auf den mittleren Meeresspiegel: Versuchen Sie es in einer Minute erneut.",
   "explore.marineTable.caveat.unknown": "Strömung hier unbekannt",
   "explore.marineTable.caveat.method": "Wie die Strömungen berechnet werden",
   "explore.marineTable.tidalGap.pass": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. {zone} ist ein Gebiet mit starkem Gezeitenstrom, und die Berechnung verfügt hier nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",

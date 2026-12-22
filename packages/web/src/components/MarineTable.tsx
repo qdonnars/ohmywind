@@ -534,6 +534,9 @@ export function MarineTable({
           </table>
         </div>
       </div>
+      {metric === "currents" && marine.atlas_unreachable && !marine.current_unknown && (
+        <PanelNote>{t("explore.marineTable.unreachable.current")}</PanelNote>
+      )}
       {metric === "currents" && marine.current_unknown && (
         <CurrentCaveat
           headline={
@@ -547,7 +550,7 @@ export function MarineTable({
           {t(UNKNOWN_NOTE[marine.current_unknown.reason], { zone: marine.current_unknown.zone })}
         </CurrentCaveat>
       )}
-      {metric === "currents" && !marine.current_unknown && !marine.tidal_gap && (
+      {metric === "currents" && !marine.atlas_unreachable && !marine.current_unknown && !marine.tidal_gap && (
         <PanelNote>
           {currentSourceNote(marine)}{" "}
           <a href="/methodologie/courants" className={NOTE_LINK_CLASS}>
