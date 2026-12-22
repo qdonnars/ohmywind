@@ -7,7 +7,7 @@ La méthodologie est écrite une seule fois, pour les lecteurs du site :
 
 Le français fait référence. L'allemand, l'italien et l'espagnol lisent le texte anglais.
 
-Pour le code, le choix d'une source de courant est décrit dans [`courants.md`](courants.md).
+Cette page garde ce que seul le code a besoin de savoir. Le choix d'une source de courant est décrit dans [`courants.md`](courants.md).
 
 ## Courant et heure de passage
 
@@ -59,3 +59,14 @@ travers à chaque instant, dans un sens puis dans l'autre. Sur une traversée d'
 marée ou plus (Manche), un équipage peut se laisser dériver et laisser les deux
 sens se compenser : il arrive plus tôt, à l'écart de la route tracée. Le moteur
 ne calcule pas ce cap constant.
+
+## Lever, coucher et nuit
+
+Lever et coucher du soleil sont ceux des almanachs : bord supérieur du disque
+sur l'horizon de la mer, réfraction standard comprise (centre du soleil à
+0,833° sous l'horizon). Calculés par `openwind_data/sun.py`, sans donnée
+externe, à la minute près des heures de l'US Naval Observatory.
+
+Un départ ou une arrivée est **de nuit** plus de 35 minutes avant le lever ou
+plus de 35 minutes après le coucher. Sous le soleil de minuit il n'y a pas de
+nuit ; pendant la nuit polaire il n'y a que de la nuit, midi compris.
