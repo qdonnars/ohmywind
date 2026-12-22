@@ -41,6 +41,8 @@ import {
   summariseTrack,
   trackAlerts,
   trackColorToken,
+  shortTrackName,
+  trackName,
   MAX_TRACKS,
   type Track,
 } from "./tracks";
@@ -189,7 +191,7 @@ function TrackRow({
   delta?: ReactNode;
 }) {
   const { t, tn } = useT();
-  const name = t("panel.tracks.option", { n: index + 1 });
+  const name = trackName(track, index);
   const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
   const alerts = track.passage ? trackAlerts(track.passage, track.complexity) : null;
   const usable = summary !== null;
@@ -231,6 +233,7 @@ function TrackRow({
   const hasStatus =
     (alerts !== null && (alerts.lines.length > 0 || alerts.others.length > 0)) ||
     motorText !== null ||
+    !!track.repair ||
     (!summary && (computing || track.error !== null));
   return (
     <div
@@ -269,7 +272,8 @@ function TrackRow({
             {phone && <ChoiceRadio checked={checked} />}
             <Swatch index={index} />
             <span className="flex flex-col min-w-0">
-              <span className={`truncate ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
+              {/* « Option 2 » fits; a name from a link may take two lines. */}
+              <span className={`${track.name ? "line-clamp-2 break-words leading-tight" : "truncate"} ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
               {status && (
                 <span
                   className="truncate text-[10.5px] font-semibold"
@@ -320,6 +324,12 @@ function TrackRow({
           <div className="flex-[1_1_160px] min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 py-1">
             {summary && alerts ? (
               <>
+                {/* The route computed is not quite the one drawn: said here
+                    as in the plan, which holds the detail and the way back
+                    to the route as drawn once this option is retained. */}
+                {track.repair && (
+                  <span className="text-[10.5px]" style={{ color: "var(--ow-fg-2)" }}>{t("panel.routeRepair.lead")}</span>
+                )}
                 {alerts.lines.map((line, i) => <AlertChip key={i} size="s">{line}</AlertChip>)}
                 {alerts.others.length > 0 && (
                   <span className="inline-flex max-w-full" title={alerts.others.join("\n")}>
@@ -549,7 +559,9 @@ export function TrackFoot() {
     actions.selectTrack(pending.id);
     actions.closeCompare();
     notify(
-      t("plan.toast.optionKept", { n: pendingIndex + 1 }),
+      pending.name
+        ? t("plan.toast.namedOptionKept", { name: shortTrackName(pending.name) })
+        : t("plan.toast.optionKept", { n: pendingIndex + 1 }),
       previous
         ? () => {
             actions.selectTrack(previous);
@@ -560,7 +572,16 @@ export function TrackFoot() {
   };
   return (
     <ChoiceFoot
-      retain={pending ? { label: t("plan.tracks.retain", { n: pendingIndex + 1 }), onClick: retain } : null}
+      retain={
+        pending
+          ? {
+              label: pending.name
+                ? t("plan.tracks.retainNamed", { name: shortTrackName(pending.name) })
+                : t("plan.tracks.retain", { n: pendingIndex + 1 }),
+              onClick: retain,
+            }
+          : null
+      }
     />
   );
 }

@@ -25,7 +25,7 @@ import {
   WINDOW_PRESETS_H,
 } from "./slots";
 import { ChevronIcon } from "./icons";
-import { toNaiveLocal } from "../../domain/datetime";
+import { fmtClock, fmtDay, toNaiveLocal } from "../../domain/datetime";
 import { useT } from "../../i18n";
 
 const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
@@ -105,7 +105,14 @@ function DateField({
   );
 }
 
-/** The exact bounds, edited on a copy and applied with a button. */
+/** « mer. 23 déc. 07:00 – 18:00 », the second day only when it is another. */
+function windowLabel(earliest: string, latest: string): string {
+  const [from, to] = [fmtDay(earliest), fmtDay(latest)];
+  return `${from} ${fmtClock(earliest)} – ${to === from ? "" : `${to} `}${fmtClock(latest)}`;
+}
+
+/** The exact bounds, edited on a copy and applied with a button. When no
+    chip above says the window (a link, dates set by hand), it is said here. */
 function AdjustDates() {
   const { t } = useT();
   const { state, actions } = usePlan();
@@ -126,23 +133,31 @@ function AdjustDates() {
   const validation = validateSweep(earliest, latest, sweepIntervalHours);
   const changed = earliest !== sweepEarliest || latest !== sweepLatest;
   const canApply = validation.ok && changed;
+  const said = matchPreset(sweepEarliest, sweepLatest) !== null;
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => {
-          // Opening starts from the sweep as it stands.
-          setEarliest(sweepEarliest);
-          setLatest(sweepLatest);
-          setOpen((v) => !v);
-        }}
-        aria-expanded={open}
-        className="flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2"
-        style={{ color: "var(--ow-fg-2)" }}
-      >
-        {t("panel.window.adjustDates")}
-        <ChevronIcon direction={open ? "down" : "right"} size={9} />
-      </button>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <button
+          type="button"
+          onClick={() => {
+            // Opening starts from the sweep as it stands.
+            setEarliest(sweepEarliest);
+            setLatest(sweepLatest);
+            setOpen((v) => !v);
+          }}
+          aria-expanded={open}
+          className="flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2"
+          style={{ color: "var(--ow-fg-2)" }}
+        >
+          {t("panel.window.adjustDates")}
+          <ChevronIcon direction={open ? "down" : "right"} size={9} />
+        </button>
+        {!open && !said && (
+          <span className="text-[11px] font-semibold tabular-nums" style={{ ...MONO, color: "var(--ow-accent)" }}>
+            {windowLabel(sweepEarliest, sweepLatest)}
+          </span>
+        )}
+      </div>
       {open && (
         <div className="mt-2 space-y-2">
           <div className="flex gap-2">

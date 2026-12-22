@@ -9,6 +9,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 ### New
 
 - When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change (#685).
+- A link to a trip can open a comparison directly: the list of departures with the chosen time already ticked, or the routes under their names, "North about" and "South about" (#684).
+- While a comparison is on screen, its address keeps it: reload it, save it or send it, and the same comparison opens (#684).
+- A compared route that the app moved to stay at sea now says so on its row (#684).
 
 ### Fixes
 
@@ -19,6 +22,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the Bristol Channel and off north Cornwall, currents and water heights are no longer far too low (#681).
 - The tidal coefficient follows the official definition: its gap with the published tables drops from 6 points to 2 on average. The SHOM currents, which depend on it, improve too, above all after a big spring tide (#681).
 - The sounding shown under a point is the one of that very spot: near a quay or a bank, it could come from the water next to it and announce depth where the ground dries (#683).
+- Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
+- In the installed app, a link to a trip opens even when a plan is already on screen (#684).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

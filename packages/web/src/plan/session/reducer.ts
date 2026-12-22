@@ -44,7 +44,7 @@ import type {
   RepairedRoute,
 } from "../types";
 import type { PlanMode, TimeAnchor } from "../ModeToggle";
-import { isPlanDeparture, type CompareAxis, type SweepParams } from "../compare/slots";
+import { isPlanDeparture, passageAt, type CompareAxis, type SweepParams } from "../compare/slots";
 import {
   addVariantPoint,
   isVariantComplete,
@@ -55,7 +55,7 @@ import {
   type RouteRepair,
   type Track,
 } from "../compare/tracks";
-import { buildPlanUrl, type LinkSettings } from "../parseUrl";
+import { buildPlanUrl, type LinkSettings, type PlanCompare } from "../parseUrl";
 import { waypointsEqual } from "../lastSimulation";
 import type { InitialSession } from "./initial";
 import { toNaiveLocal } from "../../domain/datetime";
@@ -67,7 +67,8 @@ export type FetchKind = "single" | "sweep";
     identifiable so a re-render can never replay one. */
 export interface PersistCommand {
   seq: number;
-  /** Address bar, when the committed plan moved. */
+  /** Address of the plan, when the committed one moved. The shell adds the
+      comparison on screen to it (`comparisonOnScreen`). */
   url?: string;
   /** `ow_last_simulation_v1`, when a result was committed or discarded. */
   cache?: CacheWrite;
@@ -99,6 +100,13 @@ export type CacheWrite =
       windows: PassageWindow[];
       metaWarnings: Notice[];
       forecastUpdatedAt: string;
+      /** The plan's own passage, when this sweep is what computed it. */
+      plan?: {
+        departure: string;
+        passage: PassageReport;
+        complexity: ComplexityScore;
+        forecastUpdatedAt: string;
+      };
     };
 
 export interface PlanState {
@@ -238,8 +246,10 @@ export type PlanAction =
       type: "TRACK_COMPUTED";
       trackId: string;
       requestId: number;
+      configFingerprint: string;
       passage: PassageReport;
       complexity: ComplexityScore;
+      forecastUpdatedAt: string;
       repairedRoute?: RepairedRoute;
     }
   | { type: "TRACK_FAILED"; trackId: string; requestId: number; error: string }
@@ -312,8 +322,8 @@ export type PlanAction =
 
 /** Seed the machine from the resolved initial session (`initial.ts`).
 
-    When the cache supplied the route, the address bar is synced with it as
-    the first persist command, so reload and share work. A command rather
+    When the cache supplied the route, or the link opened on a comparison,
+    the address bar is synced with it as the first persist command, so reload and share work. A command rather
     than a write from the page: the session applies it in the layout phase,
     before the layers of the page (`useBackDismiss`) push their history
     entries. Written after them, the rewrite landed on the entry of a
@@ -333,7 +343,7 @@ export function createInitialState(initial: InitialSession): PlanState {
     departure: initial.departure,
     timeAnchor: initial.timeAnchor,
     mode: initial.mode,
-    compareAxis: "slots",
+    compareAxis: initial.compareAxis,
     sweepEarliest: initial.sweepEarliest,
     sweepLatest: initial.sweepLatest,
     sweepIntervalHours: initial.sweepIntervalHours,
@@ -349,7 +359,7 @@ export function createInitialState(initial: InitialSession): PlanState {
     selectedStepIdx: null,
     actionTaken: initial.actionTaken,
     returnTo: null,
-    tracks: [],
+    tracks: initial.tracks,
     variant: null,
     tracksStale: false,
     openedTrackId: null,
@@ -644,7 +654,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       // Edited mid-flight: the answer is about a departure or a boat the
       // reader has left behind. `tracksStale` already says so.
       if (request.editSeq !== state.editSeq) return { ...state, trackRequests: rest };
-      return {
+      const next: PlanState = {
         ...state,
         trackRequests: rest,
         tracks: state.tracks.map((t) =>
@@ -667,6 +677,46 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
               : { ...t, error: action.error },
         ),
       };
+      // The plan's own route, computed here first (a link opened on the
+      // comparison, a variant drawn over a stale plan): this is the plan's
+      // passage too, on the route it was planned on, repair included.
+      const own = state.tracks.find((t) => t.id === action.trackId);
+      if (
+        action.type === "TRACK_FAILED" ||
+        !own ||
+        !waypointsEqual(own.waypoints, state.waypoints) ||
+        state.pending !== null ||
+        (state.passage !== null && !state.isStale)
+      ) {
+        return next;
+      }
+      const { waypoints, routeRepair } = plannedRoute(state, action.repairedRoute);
+      const departure = toNaiveLocal(new Date(action.passage.departure_time));
+      return withPersist(
+        {
+          ...next,
+          waypoints,
+          routeRepair,
+          originWaypoints: waypoints,
+          passage: action.passage,
+          complexity: action.complexity,
+          forecastUpdatedAt: action.forecastUpdatedAt,
+          isStale: false,
+        },
+        {
+          url: buildPlanUrl(waypoints, departure, state.archetype, state.link),
+          cache: {
+            kind: "single",
+            waypoints,
+            archetype: state.archetype,
+            configFingerprint: action.configFingerprint,
+            departure,
+            passage: action.passage,
+            complexity: action.complexity,
+            forecastUpdatedAt: action.forecastUpdatedAt,
+          },
+        },
+      );
     }
 
     case "TRACK_OPENED": {
@@ -869,10 +919,23 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         );
       }
       // Sweep. Single-mode results are deliberately left alone: the render
-      // branches gate on `mode`, unless the server repaired the route, which
-      // then is the plan's route too: its passage, about the route drawn,
-      // goes stale.
+      // branches gate on `mode`, unless they are not about the plan that was
+      // swept: none yet (a link opened on the comparison), an edited plan, or
+      // a repaired route, which then is the plan's route too. The sweep has
+      // the plan's own departure among its slots most of the time, and lends
+      // it its passage.
       const swept = plannedRoute(state, action.repairedRoute);
+      const outdatedPlan = state.isStale || action.repairedRoute !== undefined;
+      const kept =
+        !outdatedPlan && state.passage !== null && state.complexity !== null
+          ? { passage: state.passage, complexity: state.complexity }
+          : null;
+      // An arrival is no departure to look up.
+      const lent =
+        kept === null && state.timeAnchor === "departure"
+          ? passageAt(action.windows, state.departure)
+          : null;
+      const plan = kept ?? lent;
       return withPersist(
         {
           ...state,
@@ -881,7 +944,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           pending: null,
           isStale: false,
           originWaypoints: swept.waypoints,
-          ...(action.repairedRoute ? { passage: null, complexity: null } : {}),
+          passage: plan?.passage ?? null,
+          complexity: plan?.complexity ?? null,
           windows: action.windows,
           // New slots: the one touched among the old ones is gone.
           pendingWindowAt: null,
@@ -889,7 +953,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           forecastUpdatedAt: action.forecastUpdatedAt,
         },
         {
-          ...(action.repairedRoute
+          ...(outdatedPlan
             ? { url: buildPlanUrl(swept.waypoints, state.departure, state.archetype, state.link) }
             : {}),
           cache: {
@@ -903,6 +967,9 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
             windows: action.windows,
             metaWarnings: action.metaWarnings,
             forecastUpdatedAt: action.forecastUpdatedAt,
+            ...(lent
+              ? { plan: { ...lent, departure: state.departure, forecastUpdatedAt: action.forecastUpdatedAt } }
+              : {}),
           },
         },
       );
@@ -1076,6 +1143,29 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
 }
 
 // ── selectors ────────────────────────────────────────────────────────────────
+
+/** The comparison on screen, as the address says it, so that reloading or
+    sharing it gives the same screen. Null on the plan, and while the plan is
+    edited: the address still names the route last computed, and the edits are
+    the draft's to bring back. */
+export function comparisonOnScreen(state: PlanState): PlanCompare | null {
+  if (state.mode !== "compare" || state.isStale) return null;
+  if (state.compareAxis === "slots") {
+    return {
+      axis: "slots",
+      sweep: {
+        earliest: state.sweepEarliest,
+        latest: state.sweepLatest,
+        intervalHours: state.sweepIntervalHours,
+      },
+    };
+  }
+  const own = state.tracks.find((t) => waypointsEqual(t.waypoints, state.waypoints));
+  const alternatives = state.tracks
+    .filter((t) => t !== own)
+    .map(({ waypoints, name }) => ({ waypoints, name }));
+  return alternatives.length > 0 ? { axis: "tracks", name: own?.name, alternatives } : null;
+}
 
 /** Per-kind spinners. One shared flag used to blank the panel during a sweep
     even when the user was looking at the single-mode view. */

@@ -85,7 +85,9 @@ export const plan = {
   "plan.tracks.later": "{time} plus tard",
   "plan.tracks.back": "Retour au plan",
   "plan.tracks.retain": "Retenir l'option {n}",
+  "plan.tracks.retainNamed": "Retenir «\u00a0{name}\u00a0»",
   "plan.toast.optionKept": "Option {n} retenue",
+  "plan.toast.namedOptionKept": "Itinéraire retenu : {name}",
   "plan.toast.optionRestored": "Itinéraire précédent rétabli",
   // ── D'autres départs (téléphone) ──────────────────────────────────────────
   "plan.departures.frozenRoute": "Itinéraire figé",

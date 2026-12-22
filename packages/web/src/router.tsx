@@ -45,7 +45,10 @@ function isInAppNavigation(e: MouseEvent, anchor: HTMLAnchorElement): boolean {
  * `replace` is for a page the reader did not walk to from the current one: a
  * launcher shortcut or a link opened from another app. It takes the place of
  * the current entry, so that going back leaves the app, as it would after
- * opening it on that page.
+ * opening it on that page. When such a link says what to show (a plan, a
+ * comparison), it also has to be read by a page that may already be on
+ * screen: `/plan` resumed at launch, or left open behind the assistant the
+ * link was tapped in.
  */
 export function goTo(href: string, options: { replace?: boolean } = {}): void {
   // Re-clicking the current URL should do nothing rather than remount.
@@ -54,7 +57,10 @@ export function goTo(href: string, options: { replace?: boolean } = {}): void {
   // transient state of the page being left, so the navigation takes its
   // place rather than stacking on top of it. Otherwise a back press would
   // land on an entry whose panel is long gone and appear to do nothing.
-  navigate(href, { replace: options.replace === true || isLayerEntry(window.history.state) });
+  navigate(href, {
+    replace: options.replace === true || isLayerEntry(window.history.state),
+    newVisit: options.replace === true && href.includes("?"),
+  });
   backStack.detachAll();
   window.scrollTo(0, 0);
   checkForAppUpdate();

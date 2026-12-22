@@ -9,6 +9,7 @@ import {
   midpointAlong,
   planAsTrack,
   routeOverlays,
+  shortTrackName,
   startVariant,
   summariseTrack,
   trackAlerts,
@@ -133,5 +134,12 @@ describe("reading the options", () => {
     const opened = routeOverlays({ options, drawing: false, tracksAxis: false, openedInPlan: true, highlightedTrackId: null, openedTrackId: "v1" });
     expect(opened.map((o) => o.id)).toEqual(["plan"]);
     expect(routeOverlays({ options, drawing: false, tracksAxis: false, openedInPlan: false, highlightedTrackId: null, openedTrackId: null })).toEqual([]);
+  });
+});
+
+describe("shortTrackName", () => {
+  it("cuts only a name too long for a button", () => {
+    expect(shortTrackName("Par le sud")).toBe("Par le sud");
+    expect(shortTrackName("Au large de Groix par la pointe des Chats")).toBe("Au large de Groix par l…");
   });
 });

@@ -862,7 +862,11 @@ export function PlanPage() {
   // the layers above push their history entries. What is left is computing
   // when nothing usable could be restored.
   useEffect(() => {
-    if (initial.mount.fetch) actions.compute();
+    if (initial.mount.fetch === "single") actions.compute();
+    else if (initial.mount.fetch === "sweep") actions.computeWindows();
+    else if (initial.mount.fetch === "tracks") {
+      for (const track of initial.tracks) if (!track.passage) actions.computeTrack(track.id);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -896,6 +900,27 @@ export function PlanPage() {
     if (tracksPending && !wasPendingRef.current) frameOnResultsRef.current = true;
     wasPendingRef.current = tracksPending;
   }, [tracksPending]);
+
+  // A link to several departures names the one it chose: that slot is brought
+  // into view when the list first lands, wherever it sits in it. Two frames
+  // later, after the drawer's own fit has settled its height and its scroll.
+  const revealSlotRef = useRef(initial.fromCompareLink && initial.compareAxis === "slots");
+  useEffect(() => {
+    if (resultsFitKey == null || !revealSlotRef.current) return;
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        revealSlotRef.current = false;
+        const row = document.querySelector<HTMLElement>("[data-plan-slot]");
+        if (!row) return;
+        // No further than needed, and clear of the foot that covers the list:
+        // what sits above it (a route adjusted to stay at sea) stays in sight.
+        const foot = document.querySelector<HTMLElement>("[data-choice-foot]");
+        row.style.scrollMarginBottom = `${foot?.offsetHeight ?? 0}px`;
+        row.scrollIntoView({ block: "nearest" });
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [resultsFitKey]);
 
   // One exception to « only at the user's request »: a route these results
   // retraced at sea (see `framesOnResults`), whose far side otherwise sat

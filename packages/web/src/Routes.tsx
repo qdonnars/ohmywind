@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import App from "./App";
 import { PlanPage } from "./routes/PlanPage";
 import { ComparePage } from "./routes/ComparePage";
 import { PressPage } from "./routes/PressPage";
 import { openSettings } from "./config/openSettings";
-import { navigate } from "./navigation";
+import { getVisit, navigate, subscribe } from "./navigation";
 import { LazyPageBoundary } from "./components/LazyPageBoundary";
 import { NotFoundPage } from "./routes/NotFoundPage";
 import { useT } from "./i18n";
@@ -89,6 +89,7 @@ function PressFallback() {
  */
 export function Routes() {
   const { path } = useRouter();
+  const visit = useSyncExternalStore(subscribe, getVisit);
   const route = matchRoute(path);
 
   // /config is no page of its own any more: the settings open over any page
@@ -112,8 +113,9 @@ export function Routes() {
   // URL, the next back press (closing a panel) re-read the location, saw a
   // new key, and remounted the planner from its draft with the computed
   // results gone. No link in the app goes from one query string to another
-  // under the same path, so the path is a sufficient key.
-  const key = path;
+  // under the same path; a link opened from outside in the installed app
+  // does, and says so (see `goTo`).
+  const key = `${path}#${visit}`;
 
   switch (route) {
     case "plan":

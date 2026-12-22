@@ -3,7 +3,7 @@
 
 import { usePlan } from "./session/planContext";
 import { ChevronIcon } from "./compare/icons";
-import { trackColorToken } from "./compare/tracks";
+import { trackColorToken, trackName } from "./compare/tracks";
 import { useT } from "../i18n";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 
@@ -62,7 +62,7 @@ export function ReturnBanner() {
               border: `1.5px solid var(${trackColorToken(openedIndex)})`,
             }}
           >
-            {t("panel.tracks.option", { n: openedIndex + 1 })}
+            {trackName(tracks[openedIndex], openedIndex)}
           </span>
         )}
       </button>

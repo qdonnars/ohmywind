@@ -9,6 +9,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 ### Nouveautés
 
 - Quand la météo annonce des rafales, l'alerte de vent les donne à côté du vent moyen, et une alerte à part vous prévient à partir de 34 nœuds. La difficulté du passage ne change pas (#685).
+- Un lien vers un trajet peut ouvrir directement une comparaison : la liste des départs avec l'heure choisie déjà cochée, ou les itinéraires sous leurs noms, « Par le nord » et « Par le sud » (#684).
+- Tant qu'une comparaison est à l'écran, son adresse la garde : vous la rechargez, l'enregistrez ou l'envoyez, et c'est la même comparaison qui s'ouvre (#684).
+- Un itinéraire comparé que l'application a déplacé pour rester en mer le dit sur sa ligne (#684).
 
 ### Corrections
 
@@ -19,6 +22,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans le canal de Bristol et au nord de la Cornouailles, les courants et les hauteurs d'eau ne sont plus largement sous-estimés (#681).
 - Le coefficient de marée suit la définition officielle : l'écart avec l'annuaire passe de 6 à 2 points en moyenne. Les courants du SHOM, qui en dépendent, y gagnent aussi, surtout après une grande marée (#681).
 - La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
+- Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
+- Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

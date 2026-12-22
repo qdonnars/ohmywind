@@ -16,11 +16,14 @@ import { haversineNm } from "../../utils/geo";
 import { fmtSpanSafe } from "../format";
 import { complexityNotice, noticeText, passageNotices } from "../notices";
 import { motorShare } from "./slots";
+import { t } from "../../i18n";
 
 /** One option. `passage` is null until its computation lands, and again
     when the departure or the boat changed under it. */
 export interface Track {
   id: string;
+  /** What a link called it (« Par le nord »); drawn here, it has none. */
+  name?: string;
   waypoints: [number, number][];
   /** Naive local "YYYY-MM-DDTHH:MM" of the moment it was drawn; the plan's
       own track carries the moment the first variant was. */
@@ -52,6 +55,17 @@ const COLOR_TOKENS = ["--ow-route-a", "--ow-route-b", "--ow-route-c"] as const;
 
 export function trackColorToken(index: number): string {
   return COLOR_TOKENS[Math.min(index, COLOR_TOKENS.length - 1)];
+}
+
+/** What an option is called: the name its link gave it, else its position. */
+export function trackName(track: Track, index: number): string {
+  return track.name ?? t("panel.tracks.option", { n: index + 1 });
+}
+
+/** A link's name cut to what a button holds on two lines at 360 px, whatever
+    the language around it. */
+export function shortTrackName(name: string): string {
+  return name.length > 24 ? `${name.slice(0, 23).trimEnd()}…` : name;
 }
 
 /** The variant being drawn: the plan's two ends, and whatever the reader
