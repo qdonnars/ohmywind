@@ -4,11 +4,16 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
-## 1.16.3 · Prochaine version · La page de l'association
+## 1.16.3 · 2026-12-22 · La page de l'association
 
 ### Nouveautés
 
-- Une page présente Libramer, l'association qui édite OhMyWind : sa mission, son fonctionnement, ses informations légales et comment participer. Vous y accédez depuis « À propos » (#670).
+- Une page présente Libramer, l'association qui édite OhMyWind : sa mission, son fonctionnement, ses informations légales et comment participer. Vous y accédez depuis « À propos » (#671).
+
+### Coulisses
+
+- Le QR code de nos flyers ouvrira directement l'application sur iPhone quand elle est installée, à partir de sa prochaine version (#657).
+- Le test automatique sur simulateur iPhone repasse au vert (#659).
 
 ## 1.16.2 · 2026-12-02 · Un seul lien vers l'application
 
