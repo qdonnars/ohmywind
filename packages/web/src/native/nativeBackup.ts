@@ -62,6 +62,7 @@ export const BACKUP_POLICY: Readonly<Record<LocalStorageKeyName, boolean>> = {
   seamarksPlan: true,
   lastSpot: true,
   keepAwake: true,
+  avoidNight: true,
   onboarding: true,
   compareHint: true,
   stepsSwipeHint: true,

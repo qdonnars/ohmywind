@@ -40,6 +40,7 @@ describe("storage key registry", () => {
       compare: "ow_compare_v1",
       whatsNewSeen: "ow_whats_new_seen_v1",
       keepAwake: "ow_keep_awake",
+      avoidNight: "ow_avoid_night",
       reviewPrompt: "ow_review_prompt_v1",
       nativeBackup: "ow_native_backup_v1",
       shellImport: "ow_shell_import_v1",

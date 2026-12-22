@@ -90,9 +90,17 @@ export const config = {
   "config.boat.essentials.coefficientHintImported":
     "Polaire mesurée sur votre propre bateau ? Là, 100 % se justifie.",
 
+  // La nuit, entre l'essentiel et le moteur.
+  "config.boat.night.legend": "Nuit (optionnel)",
+  "config.boat.night.avoid": "Éviter la nuit",
+  "config.boat.night.avoidSubtitle": "Départ et arrivée",
+  "config.boat.night.hint":
+    "Un départ ou une arrivée de nuit s'ajoute alors aux alertes du plan, avec l'heure du lever ou du coucher du soleil. Le calcul du passage ne change pas.",
+
   // Moteur, dans la tuile « Essentiel ».
   "config.boat.motor.legend": "Moteur (optionnel)",
   "config.boat.motor.thresholdLabel": "Vitesse seuil (kn)",
+  "config.boat.motor.thresholdSubtitle": "Sous cette vitesse à la voile, on allume le moteur",
   "config.boat.motor.speedLabel": "Vitesse moteur (kn)",
   "config.boat.motor.thresholdPlaceholder": "ex. 2",
   "config.boat.motor.speedPlaceholder": "ex. 5",

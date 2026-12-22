@@ -90,6 +90,10 @@ export const LOCAL_STORAGE_KEYS = {
   /** `"0"` when the reader turned off "keep the screen on" for computed plans,
       `"1"` when turned back on; absent means on. Bare scalar. */
   keepAwake: "ow_keep_awake",
+  /** `"1"` when the reader avoids the night (« Bateau »): the departures and
+      arrivals at night join the alerts; `"0"` or absent means they do not.
+      See `config/avoidNightPreference.ts`. Bare scalar. */
+  avoidNight: "ow_avoid_night",
   /** Native shell only: first launch of the app, plans computed and the app
       version the store rating was last requested for. Written by the shell
       only, never carried over nor restored. See `native/reviewPrompt.ts`. */
