@@ -23,6 +23,11 @@ export interface SegmentReport {
   wave_derate_factor: number;
   current_speed_kn?: number | null;
   current_direction_to_deg?: number | null;
+  /** The strongest current met on the segment, read every half mile where a
+      tidal atlas answers; `current_speed_kn` is the one at its middle. Null
+      or absent elsewhere, and from an older server. */
+  current_max_kn?: number | null;
+  current_max_direction_to_deg?: number | null;
   sog_kn?: number | null;
   current_source?: string | null;
   gust_kn?: number | null;
