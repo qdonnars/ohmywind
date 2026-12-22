@@ -210,11 +210,14 @@ def overlay_for_point(
     # Dead water in a coastal atlas (the Seine above Tancarville): the atlas
     # covers but holds no living current near the point. Unknown, like a
     # documented zone, so the client does not fall back to its SMOC baseline.
-    if cell is not None and cell.current_dead and not shom_covers:
-        fields = ["current", "tide"] if cell.height_dead else ["current"]
+    # A harbour basin (Ars-en-Ré, Vannes) still has its height, and it goes out
+    # below: the client's own there is metres off.
+    current_unknown = cell is not None and cell.current_dead and not shom_covers
+    height_known = cell is not None and not cell.height_dead and bool(cell.h_constants)
+    if current_unknown and not height_known:
         return {
             "covered": False,
-            "unknown": {"zone": None, "reason": "model_edge", "fields": fields},
+            "unknown": {"zone": None, "reason": "model_edge", "fields": ["current", "tide"]},
         }, 86400
     # If neither MARC nor SHOM has anything at this point, return uncovered
     # so the client keeps its Open-Meteo SMOC baseline.
@@ -233,7 +236,11 @@ def overlay_for_point(
     # gives hand-curated currents only (no heights). Tide always comes from
     # MARC because SHOM C2D ships no height series.
     h_result = services.marc.predict_height_series(lat, lon, times) if cell else None
-    marc_c_result = services.marc.predict_current_series(lat, lon, times) if cell else None
+    marc_c_result = (
+        services.marc.predict_current_series(lat, lon, times)
+        if cell and not current_unknown
+        else None
+    )
     shom_c_result = services.shom.predict_current_series(lat, lon, times) if shom_covers else None
 
     # Cascade for currents: SHOM > MARC. atlas_resolution_m and z0_hydro_m
@@ -270,6 +277,8 @@ def overlay_for_point(
         # The current is alive but every height cell around dries out: say so,
         # so the client withholds the tide instead of keeping its global one.
         payload["unknown"] = {"zone": None, "reason": "no_healthy_cell", "fields": ["tide"]}
+    if current_unknown:
+        payload["unknown"] = {"zone": None, "reason": "model_edge", "fields": ["current"]}
     if h_result is not None:
         payload["tide_height_m"] = [round(float(v), 4) for v in h_result[0]]
     if c_speeds_dirs_source is not None:
@@ -287,7 +296,7 @@ def overlay_for_point(
             payload["current_source"] = atlas_meta.source_label
         else:
             payload["current_source"] = source.lower()
-    elif h_result is not None and cell:
+    elif h_result is not None and cell and not current_unknown:
         atlas_meta = services.marc.atlas_named(cell.atlas_name)
         if atlas_meta is not None:
             payload["current_source"] = atlas_meta.source_label
@@ -336,7 +345,9 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       where no source describes the real stream: the client withholds the
       listed fields rather than keep its Open-Meteo baseline. Same shape
       with ``"zone": null, "reason": "model_edge"`` on dead water of a
-      coastal atlas (a river beyond the model).
+      coastal atlas (a river beyond the model). Where the height lives on (a
+      harbour basin: Ars-en-Ré, Vannes), the answer is covered, carries the
+      height and no current, and lists ``"fields": ["current"]``.
       A covered answer may carry ``"unknown": {"zone": null, "reason":
       "no_healthy_cell", "fields": ["tide"]}`` and no ``tide_height_m``: the
       current is known, the height is not (every cell around dries out).

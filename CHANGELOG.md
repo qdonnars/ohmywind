@@ -28,6 +28,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
+- Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
