@@ -10,7 +10,7 @@ Public weather and ocean data are of high quality, but they remain hard to use w
 
 ## What we do
 
-- **OhMyWind**: a free tool to help prepare a passage, with no account and no advertising. It is available at [ohmywind.fr](https://ohmywind.fr) and on mobile.
+- **OhMyWind**: a tool to help prepare a passage, with no account and no subscription. It is available at [ohmywind.fr](https://ohmywind.fr) and on mobile.
 - **Open code**: everything is published under a free software licence on [GitHub](https://github.com/qdonnars/ohmywind), and our calculations are explained in the [methodology](/methodologie).
 - **Tidal currents**: we are working on an open, cooperative database.
 

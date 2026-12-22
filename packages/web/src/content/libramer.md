@@ -8,7 +8,7 @@ Les données météorologiques et océanographiques publiques sont d’une grand
 
 ## Ce que nous faisons
 
-- **OhMyWind** : un outil gratuit d’aide à la préparation de navigation, sans compte et sans publicité. Il est disponible sur [ohmywind.fr](https://ohmywind.fr) et sur mobile.
+- **OhMyWind** : un outil d’aide à la préparation de navigation, sans compte ni abonnement. Il est disponible sur [ohmywind.fr](https://ohmywind.fr) et sur mobile.
 - **Du code ouvert** : tout est publié sous licence libre sur [GitHub](https://github.com/qdonnars/ohmywind), et nos calculs sont expliqués dans la [méthodologie](/methodologie).
 - **Les courants de marée** : nous travaillons à une base de données ouverte et coopérative.
 
