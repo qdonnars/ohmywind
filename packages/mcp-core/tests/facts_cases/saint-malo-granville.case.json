@@ -1,0 +1,255 @@
+{
+ "mode": "multi_window",
+ "windows": [
+  {
+   "departure": "2026-12-23T07:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T12:31+01:00",
+   "duration_h": 5.53,
+   "distance_nm": 22.6,
+   "complexity": {
+    "level": 4,
+    "label": "exigeant",
+    "rationale": "vent max 20 kn (fort), mer max Hs=0.8 m (peu agitée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 13.8,
+    "tws_max_kn": 19.9,
+    "predominant_sail_angle": "portant",
+    "hs_min_m": 0.68,
+    "hs_max_m": 0.82
+   },
+   "warnings": [
+    "Vent fort : TWS 20 kn sur 9 nm"
+   ],
+   "departure_tide": {
+    "height_m": 11.12,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.57
+    },
+    "next": {
+     "type": "low",
+     "time": "13:00",
+     "height_m": 1.94
+    },
+    "cycle_range_m": 9.63,
+    "coefficient": 91
+   },
+   "arrival_tide": {
+    "height_m": 2.57,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 12.28
+    },
+    "next": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "cycle_range_m": 10.15,
+    "coefficient": 92
+   }
+  },
+  {
+   "departure": "2026-12-23T10:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T15:10+01:00",
+   "duration_h": 5.18,
+   "distance_nm": 22.6,
+   "complexity": {
+    "level": 4,
+    "label": "exigeant",
+    "rationale": "vent max 18 kn (soutenu), mer max Hs=0.9 m (peu agitée), vent contre courant"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 14.4,
+    "tws_max_kn": 17.9,
+    "predominant_sail_angle": "portant",
+    "hs_min_m": 0.72,
+    "hs_max_m": 0.86
+   },
+   "warnings": [
+    "Vent soutenu : TWS 16-18 kn sur 17 nm",
+    "Vent contre courant : courant 1.5 kt opposé sur 5 nm, mer hachée probable"
+   ],
+   "departure_tide": {
+    "height_m": 5.95,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.57
+    },
+    "next": {
+     "type": "low",
+     "time": "13:00",
+     "height_m": 1.94
+    },
+    "cycle_range_m": 9.63,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 4.76,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.4
+    },
+    "cycle_range_m": 10.27,
+    "coefficient": 91
+   }
+  },
+  {
+   "departure": "2026-12-23T13:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T17:15+01:00",
+   "duration_h": 4.25,
+   "distance_nm": 22.6,
+   "complexity": {
+    "level": 3,
+    "label": "soutenu",
+    "rationale": "vent max 18 kn (soutenu), mer max Hs=0.9 m (peu agitée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 12,
+    "tws_max_kn": 17.5,
+    "predominant_sail_angle": "portant",
+    "hs_min_m": 0.7,
+    "hs_max_m": 0.88
+   },
+   "warnings": [
+    "Vent soutenu : TWS 15-18 kn sur 17 nm"
+   ],
+   "departure_tide": {
+    "height_m": 1.94,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:00",
+     "height_m": 1.94
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 11.67
+    },
+    "cycle_range_m": 9.73,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 10.8,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.4
+    },
+    "cycle_range_m": 10.27,
+    "coefficient": 97
+   }
+  },
+  {
+   "departure": "2026-12-23T16:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T21:00+01:00",
+   "duration_h": 5.01,
+   "distance_nm": 22.6,
+   "complexity": {
+    "level": 2,
+    "label": "modéré",
+    "rationale": "vent max 12 kn (modéré), mer max Hs=0.9 m (peu agitée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 10.4,
+    "tws_max_kn": 12.4,
+    "predominant_sail_angle": "portant",
+    "hs_min_m": 0.64,
+    "hs_max_m": 0.86
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 7.3,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:00",
+     "height_m": 1.94
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 11.67
+    },
+    "cycle_range_m": 9.73,
+    "coefficient": 96
+   },
+   "arrival_tide": {
+    "height_m": 9.66,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.4
+    },
+    "next": {
+     "type": "low",
+     "time": "01:50 (24/12)",
+     "height_m": 2.05
+    },
+    "cycle_range_m": 10.35,
+    "coefficient": 96
+   }
+  }
+ ],
+ "context": {
+  "sun": {
+   "sunrise": "08:57",
+   "sunset": "17:12",
+   "civil_dusk": "17:50"
+  },
+  "gust_max_kn_by_departure": {
+   "07:00": 27,
+   "10:00": 24,
+   "13:00": 23,
+   "16:00": 17
+  },
+  "boat": {
+   "length_ft": 30,
+   "draught_m": 1.4
+  },
+  "harbours": [
+   {
+    "name": "Bas-Sablons",
+    "sill_drying_height_m": 2.0
+   },
+   {
+    "name": "Hérel (Granville)",
+    "gate_opens_above_m": 6.65
+   }
+  ]
+ }
+}

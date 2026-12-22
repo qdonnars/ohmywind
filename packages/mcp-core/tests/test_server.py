@@ -77,8 +77,8 @@ class TestBuildServer:
         server = build_server(adapter=StubAdapter())
         assert isinstance(server, MCPServer)
 
-    async def test_lists_six_tools(self) -> None:
-        # Five functional tools + read_me for methodology Q&A.
+    async def test_lists_five_tools(self) -> None:
+        # Four functional tools + read_me for methodology Q&A.
         # `feedback` was removed before publication: an unauthenticated,
         # unrate-limited write endpoint on a public server ingests whatever a
         # prompt injection decides to send, and we would be storing it.
@@ -87,10 +87,10 @@ class TestBuildServer:
         names = {t.name for t in tools}
         assert names == {
             "read_me",
+            "check_passage",
             "list_boat_archetypes",
             "get_marine_forecast",
             "get_tidal_stream",
-            "check_passage",
             "plan_passage",
         }
 
@@ -225,12 +225,21 @@ class TestPlanPassage:
         tool = next(t for t in await server.list_tools() if t.name == "plan_passage")
         assert tool.output_schema is not None
 
-    async def test_text_block_is_the_payload(self) -> None:
-        # The text block is still the payload the model has always read.
+    async def test_text_block_is_the_payload_and_meta_the_card_facts(self) -> None:
+        # The text block is the payload the model reads; what only the card
+        # draws stays in _meta.
+        from openwind_mcp_core.server import PLAN_UI_FACTS_META_KEY
+
         server = build_server(adapter=StubAdapter())
         for args in (_BASE_PLAN_ARGS, _SWEEP_ARGS):
             result = await server.call_tool("plan_passage", args)
+            assert set(result.meta) == {PLAN_UI_FACTS_META_KEY}
+            assert PLAN_UI_FACTS_META_KEY not in result.content[0].text
             assert json.loads(result.content[0].text) == result.structured_content
+        result = await server.call_tool("plan_passage", _BASE_PLAN_ARGS)
+        [route] = result.meta[PLAN_UI_FACTS_META_KEY]["routes"]
+        departure = result.structured_content["passage"]["departure_time"]
+        assert list(route["by_departure"]) == [departure]
 
     async def test_waypoints_echoed_for_the_map(self) -> None:
         # The widget's map marks the model's own waypoints, not the 10 nm

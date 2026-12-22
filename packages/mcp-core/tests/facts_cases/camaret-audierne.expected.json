@@ -1,0 +1,25 @@
+{
+ "mode": "multi_window",
+ "facts_all_departures": [
+  "Une partie de la route de nuit, quel que soit le départ"
+ ],
+ "facts_by_departure": {
+  "07:00": [
+   "Raz de Sein à 11:04 avec 3,7 kt contre",
+   "Départ de nuit, soleil levé à 09:06"
+  ],
+  "10:00": [
+   "Raz de Sein à 15:49, à la renverse",
+   "Arrivée de nuit à 20:02, soleil couché à 17:28",
+   "10 h de route"
+  ],
+  "13:00": [
+   "Raz de Sein à 19:10, 3,4 kt favorables",
+   "Arrivée de nuit à 21:43, soleil couché à 17:28"
+  ]
+ },
+ "not_given": [
+  "draught_m",
+  "night_ok"
+ ]
+}

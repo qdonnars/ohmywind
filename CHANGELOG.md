@@ -17,6 +17,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Rien ne s'affiche là où la marée ne compte pas, comme en Méditerranée (#687).
 - Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul (#687).
 - Une ligne sous « Vitesse seuil » rappelle à quoi sert ce réglage du moteur (#687).
+- Dans la carte de votre assistant, chaque départ porte ce qui compte à cette heure : l'eau qui manque au port, l'attente devant une porte, l'arrivée de nuit, avec la hauteur d'eau au départ et à l'arrivée. Votre assistant peut y tenir compte de votre tirant d'eau et de la règle d'accès du port, avec sa source (#697).
 
 ### Corrections
 

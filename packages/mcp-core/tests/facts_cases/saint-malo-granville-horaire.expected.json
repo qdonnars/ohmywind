@@ -1,0 +1,54 @@
+{
+ "mode": "multi_window",
+ "facts_all_departures": [],
+ "facts_by_departure": {
+  "07:00": [
+   "Hérel (Granville) : porte fermée à 12:54, réouverture vers 15:50, 2 h 55 d'attente",
+   "Départ de nuit, soleil levé à 08:57",
+   "Vent contre courant : courant 1.9 kt opposé sur 5 nm, mer hachée probable"
+  ],
+  "08:00": [
+   "Hérel (Granville) : porte fermée à 13:55, réouverture vers 15:50, 1 h 55 d'attente",
+   "Difficulté 5 sur 5",
+   "Départ de nuit, soleil levé à 08:57",
+   "Vent fort, 20 kn",
+   "Vent contre courant : courant 1.9 kt opposé sur 5 nm, mer hachée probable"
+  ],
+  "09:00": [
+   "Hérel (Granville) : porte fermée à 14:48, réouverture vers 15:50, 1 h 00 d'attente",
+   "Vent contre courant : courant 1.7 kt opposé sur 5 nm, mer hachée probable"
+  ],
+  "10:00": [
+   "Hérel (Granville) : porte fermée à 15:15, réouverture vers 15:50, 35 min d'attente"
+  ],
+  "11:00": [
+   "Bas-Sablons : 40 cm sous la quille au seuil, la mer descend"
+  ],
+  "12:00": [
+   "Bas-Sablons : il manque 1,0 m d'eau au seuil (hauteur d'eau 2,4 m, il en faut 3,4)"
+  ],
+  "13:00": [
+   "Bas-Sablons : il manque 1,6 m d'eau au seuil (hauteur d'eau 1,8 m, il en faut 3,4)"
+  ],
+  "14:00": [
+   "Bas-Sablons : il manque 1,1 m d'eau au seuil (hauteur d'eau 2,3 m, il en faut 3,4)",
+   "Arrivée de nuit à 18:08, soleil couché à 17:12"
+  ],
+  "15:00": [
+   "Bas-Sablons : 80 cm sous la quille au seuil, la mer monte",
+   "Arrivée de nuit à 19:32, soleil couché à 17:12"
+  ],
+  "16:00": [
+   "Arrivée de nuit à 21:00, soleil couché à 17:12"
+  ],
+  "17:00": [
+   "Hérel (Granville) : à 30 cm près de la limite, à vérifier auprès du port, la mer descend",
+   "Arrivée de nuit à 22:28, soleil couché à 17:12"
+  ],
+  "18:00": [
+   "Hérel (Granville) : porte fermée à 00:11, réouverture à la marée suivante",
+   "Arrivée de nuit à 00:11, soleil couché à 17:12"
+  ]
+ },
+ "not_given": []
+}

@@ -75,8 +75,7 @@ A typical Claude Desktop conversation produces this tool sequence:
 3. **Check before computing.** `check_passage(waypoints, departure)` gives the
    tide at both harbours and the daylight, and names what to look up (a sill, a
    gate) and what to ask (draught, night). The server holds no harbour rule:
-   the client finds it, with its source, and compares it with the tide at both
-   ends that `plan_passage` returns.
+   the client finds it, with its source, and hands it to the next call.
 4. **Plan the passage.** `plan_passage(waypoints, departure, archetype)`
    returns, in a single call: per-segment timing (TWA, polar speed,
    warnings), a 1-5 complexity score, and an `ohmywind.fr/plan?...`

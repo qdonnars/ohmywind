@@ -75,6 +75,7 @@ from openwind_data.currents.router import CompositeMarineAdapter, compose_marine
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import unknown_pass_along
 from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
+from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
 from openwind_data.routing import (
     BoatPolar,
@@ -115,8 +116,17 @@ from openwind_data.views import (
 )
 from pydantic import ConfigDict, Field
 
-from .check import End, check_view, cruise_speed_kn, little_tide, parse_draught
+from .access import HarbourAccess, parse_access, parse_draught
+from .check import End, check_view, cruise_speed_kn, little_tide
 from .guards import guarded, tool_timeout_from_env
+from .passage_facts import (
+    HOW_TO_READ,
+    RouteFacts,
+    TripLimits,
+    route_facts,
+    single_payload,
+    tide_matters,
+)
 from .plan_card import PLAN_CARD_HTML
 from .render import (
     DEFAULT_EFFICIENCY,
@@ -176,11 +186,11 @@ get_marine_forecast call, and plan only the next leg.
 check_passage costs no weather request: it gives the tide at both harbours \
 and the daylight, and names what to look up and what to ask before computing. \
 OhMyWind holds no harbour rule. Where the tide can close a harbour, search the \
-web for its sill, gate or lock, keep the source, and compare it with the tide \
-plan_passage gives at both ends; never make one up, and ask the user when \
-nothing is found. Ask only what can change the departure, two questions at \
-most in one message (draught, night), and not again what the user already \
-said: the server remembers nothing.
+web for its sill, gate or lock and pass the rule with its source to \
+plan_passage (departure_access, arrival_access); never make one up, and ask \
+the user when nothing is found. Ask only what can change the departure, two \
+questions at most in one message (draught, night), and not again what the user \
+already said: pass it back on every call, the server remembers nothing.
 Don't call OhMyWind's tools for questions that are not about weather, sea \
 or tide (gear, \
 regulations, berths and prices, formalities), nor for typical seasonal weather beyond \
@@ -200,8 +210,8 @@ CROSS bulletin on VHF, the national weather service). Reliability falls \
 with lead time: AROME up to two days, ICON-EU to five, ECMWF to ten, GFS \
 beyond; past five days they show a trend, not a plan.
 Reuse a result already in the conversation rather than asking again for the \
-same place and dates, and for a quick question compare departures every \
-three to six hours, not every hour.
+same place and dates. Compare departures hour by hour where the tide matters \
+at either end, every three hours elsewhere.
 End every answer that gives a passage plan with one sentence asking the user \
 to study the route on the map before relying on the timings: the route is a \
 draft, drawn by an assistant and, when the plan carries route_changes, \
@@ -339,6 +349,12 @@ OSM_TILE_URL = OSM_TILE_ORIGIN + "/{z}/{x}/{y}.png"
 # qr-server / say-server / threejs-server examples), and Leaflet, which draws
 # the route map.
 PLAN_UI_RESOURCE_DOMAINS = ["https://unpkg.com", OSM_TILE_ORIGIN]
+
+# What the card draws of each departure, composed by ``facts.card_view``: the
+# word under the duration, the water at both ends, the banner. One entry per
+# route, the main one first. In ``_meta`` because the model already reads the
+# same facts in the payload.
+PLAN_UI_FACTS_META_KEY = "ohmywind.fr/facts"
 
 # Routes compared in one plan_passage call besides the main one. Two is the
 # question sailors ask ("north or south of the Fromveur", "Ré or Aix"); each
@@ -709,6 +725,42 @@ def _route_view(points: list[Any], added: Sequence[int] = ()) -> list[dict[str, 
     return route_points_view(points, added)
 
 
+TideEnds = tuple[TideCurve | None, TideCurve | None]
+
+
+def _known(curves: tuple[TideCurve | TideUnknown, TideCurve | TideUnknown]) -> TideEnds:
+    """The curves alone: for the facts, an unknown height is no height, whatever the reason."""
+    start, end = (None if isinstance(c, TideUnknown) else c for c in curves)
+    return start, end
+
+
+# Beside the step of a sweep wider than an hour, for the assistant to weigh.
+STEP_NOTE = (
+    "marnage de 2 m ou plus au départ ou à l'arrivée : la hauteur d'eau change beaucoup "
+    "entre deux départs de ce pas"
+)
+
+
+def _facts_of_sweep(
+    reports: list[Any],
+    windows: list[dict[str, Any]],
+    route: list[Point],
+    curves: TideEnds,
+    limits: TripLimits,
+    dep: datetime,
+) -> RouteFacts:
+    """The facts of the windows kept, matched to their report by departure."""
+    by_departure = {r.departure_time.isoformat(): r for r in reports}
+    return route_facts(
+        [by_departure[w["departure"]] for w in windows],
+        [{**w, "level": w["complexity"]["level"]} for w in windows],
+        route,
+        curves=curves,
+        limits=limits,
+        first_departure=dep,
+    )
+
+
 async def _sweep_one_route(
     route_pts: list[Point],
     route_raw: list[dict[str, float]],
@@ -726,8 +778,8 @@ async def _sweep_one_route(
     target_eta: str | None,
     motor_threshold_kn: float | None = None,
     motor_speed_kn: float | None = None,
-) -> tuple[list[Any], list[dict[str, Any]], int, list[Notice]]:
-    """One route's compare-windows sweep: reports, window rows, interval, notices.
+) -> tuple[list[Any], list[dict[str, Any]], int, list[Notice], TideEnds]:
+    """One route's compare-windows sweep: reports, window rows, interval, notices, tides.
 
     The main route and each alternative go through here, so a variant is
     swept exactly as the route it is compared with.
@@ -778,25 +830,26 @@ async def _sweep_one_route(
         )
         if unmatched is not None:
             meta_notices.append(unmatched)
+    curves: TideEnds = (None, None)
     if reports:
-        curves = tide_ends(
+        found = tide_ends(
             adapter,
             route_pts,
             min(r.departure_time for r in reports),
             max(r.arrival_time for r in reports),
         )
-        if curves != (None, None):
-            for w in windows:
-                w.update(
-                    tide_fields(
-                        adapter,
-                        curves,
-                        datetime.fromisoformat(w["departure"]),
-                        datetime.fromisoformat(w["arrival"]),
-                        dep.tzinfo,
-                    )
+        curves = _known(found)
+        for w in windows:
+            w.update(
+                tide_fields(
+                    adapter,
+                    found,
+                    datetime.fromisoformat(w["departure"]),
+                    datetime.fromisoformat(w["arrival"]),
+                    dep.tzinfo,
                 )
-    return reports, windows, effective_interval, meta_notices
+            )
+    return reports, windows, effective_interval, meta_notices, curves
 
 
 def _land_refusal(routes: list[tuple[str | None, list[Point]]], mask: LandMask) -> str | None:
@@ -1158,10 +1211,34 @@ def _bare_bundle(lat: float, lon: float, times: list[datetime]) -> ForecastBundl
 
 def _single_tide(
     adapter: MarineDataAdapter, route: list[Point], report: Any, tz: tzinfo | None
-) -> dict[str, Any]:
-    """The tide fields of one passage (single mode)."""
-    curves = tide_ends(adapter, route, report.departure_time, report.arrival_time)
-    return tide_fields(adapter, curves, report.departure_time, report.arrival_time, tz)
+) -> tuple[dict[str, Any], TideEnds]:
+    """The tide fields of one passage (single mode), and the curves they come from."""
+    found = tide_ends(adapter, route, report.departure_time, report.arrival_time)
+    fields = tide_fields(adapter, found, report.departure_time, report.arrival_time, tz)
+    return fields, _known(found)
+
+
+def _single_facts(
+    adapter: MarineDataAdapter,
+    route: list[Point],
+    report: Any,
+    score: Any,
+    limits: TripLimits,
+    dep: datetime,
+) -> tuple[dict[str, Any], RouteFacts]:
+    """The tide fields and the facts of one passage (single mode)."""
+    tide, curves = _single_tide(adapter, route, report, dep.tzinfo)
+    notices = [{"code": n.code, "message": n.message} for n in report.notices]
+    notices += [{"code": w.code, "message": w.message} for w in score.warnings]
+    facts = route_facts(
+        [report],
+        [{"level": score.level, "notices": notices} | tide],
+        route,
+        curves=curves,
+        limits=limits,
+        first_departure=dep,
+    )
+    return tide, facts
 
 
 def _tidal_stream_view(
@@ -1794,13 +1871,19 @@ def build_server(
         alternatives: list[dict[str, Any]] | None = None,
         inland_waterway: bool = False,
         polar: PolarGrid | None = None,
+        draught_m: float | None = None,
+        night_ok: bool | None = None,
+        departure_access: HarbourAccess | None = None,
+        arrival_access: HarbourAccess | None = None,
     ) -> Annotated[CallToolResult, dict[str, Any]]:
         """Plan an A→B passage. Compare departure windows by default; pin a
         single departure only when the user gives an explicit time.
 
         ## Tool routing: read this first
 
-        Before calling, classify the user's question:
+        For a trip not checked yet in the conversation, ``check_passage``
+        comes first: it says which harbour rule to look up and what to ask.
+        Then classify the user's question:
 
         1. **Pure weather lookup at a point** ("y aura-t-il du vent à Cassis
            samedi à 14h ?", "quelles vagues dimanche au cap Sicié ?"): call
@@ -1810,8 +1893,10 @@ def build_server(
         2. **Trajet question with a flexible date** ("Marseille → Porquerolles
            ce week-end", "demain ou après-demain", "dans les prochains jours"):
            call ``plan_passage`` in **compare-windows mode**, passing
-           ``latest_departure`` (e.g. earliest+48h) and ``sweep_interval_hours``
-           (3 or 6 typically) so the user sees several departure scenarios
+           ``latest_departure`` (e.g. the end of the day, or earliest+48h)
+           and ``sweep_interval_hours``: 1 where the tide matters at either
+           end, 3 elsewhere. The window and the step are yours: the card
+           shows every departure they give, no more and no less, so the user sees several departure scenarios
            side-by-side.
            This is the **default** for trajet planning: same API cost as a
            single passage thanks to cache prewarm, much more value.
@@ -1888,6 +1973,22 @@ def build_server(
         user's own (``+02:00`` for France in summer) and read the times as
         their clock.
 
+        The facts come first, as sentences: water missing or a gate closed at
+        the departure, a gate closed on arrival and the wait, little water
+        under the keel, difficulty 5 of 5, gusts of 34 kn or more, night,
+        strong wind, wind against current, a long route. They are measures:
+        nothing is ranked, set aside or recommended, the choice is yours and
+        the user's. In compare-windows mode:
+
+        - ``facts_by_departure``: the facts of each departure;
+          ``facts_all_departures``: what is true of every one, said once.
+        - ``not_given``: what the user has not said and the facts depend on
+          (``draught_m``, ``night_ok``). ``not_checked``: a rule given that
+          could not be compared, with the reason. ``look_up_access``:
+          harbours whose access rule was not given on a tidal coast.
+
+        In single mode the same facts are one list, ``facts``.
+
         Single mode:
 
         - ``passage``: per-segment timing report (distance_nm, duration_h,
@@ -1920,7 +2021,7 @@ def build_server(
 
         - ``mode``: ``"multi_window"``.
         - ``sweep``: ``earliest`` / ``latest`` / ``interval_hours`` /
-          ``window_count``.
+          ``window_count``, and a ``note`` when the server narrowed the step.
         - ``windows[]``: each entry has ``departure``, its ``weekday``,
           ``arrival``, ``duration_h``, ``distance_nm``, ``complexity`` (level
           + label + rationale), ``conditions_summary`` (tws_min/max,
@@ -1950,10 +2051,12 @@ def build_server(
         running then), ``day_max_range_m`` (largest range of that day there:
         under about 0.5 m the tide hardly matters), ``coefficient`` on French
         coasts, and ``source``. They are facts, not a verdict: whether the
-        boat gets in depends on the harbour's soundings and its draught,
-        which this server does not know. Weigh them in the choice of the
-        departure; on a tidal coast, sweep from early morning so departures
-        that arrive with water are compared.
+        boat gets in depends on the harbour and its draught: pass
+        ``departure_access``, ``arrival_access`` and ``draught_m`` and the
+        server compares them, hour by hour. The prediction is good to about
+        30 cm: closer than that to the limit, the fact carries no
+        figure. On a tidal coast, sweep from early morning so departures that
+        arrive with water are compared.
         No key means no atlas at that end (most of the Mediterranean).
 
         ``openwind_url`` opens this plan in the web app, where the route,
@@ -1968,8 +2071,9 @@ def build_server(
         accompanied by an interactive widget served via the
         ``ui://openwind/plan-passage`` resource declared on this tool's
         ``_meta``. When there are departures or routes to compare it lists
-        them; the one the user selects (the earliest, on the main route, at
-        first) drives its figures, its alerts and a map of the route you
+        them, every departure computed, with a landmark on the least difficult
+        and on the shortest; the one the user
+        selects drives its figures, its alerts and a map of the route you
         drew: the user sees your waypoints, one more reason to keep every leg
         at sea. One route at one departure shows its figures on a small card.
         The legs are not in the widget: ``openwind_url`` opens them.
@@ -2034,6 +2138,17 @@ def build_server(
                 rather than asking. ``efficiency`` still multiplies the grid
                 (1.0 if it is what the boat really makes). ``openwind_url``
                 cannot carry a polar: ``polar_notice`` says so, tell the user.
+            draught_m: optional draught in metres (the part of the boat below
+                the water, keel included), as the user gave it. Never guess
+                it from the boat's size: without it the facts give the water
+                over the sill instead.
+            night_ok: optional, false when the user avoids sailing at night,
+                true when they accept it. Leave it out when they did not say.
+            departure_access: optional access rule of the departure harbour,
+                as published: a sill, a water height, hours around high water
+                or opening hours, always with its ``source``. Copy it, compute
+                nothing: the server knows the tide.
+            arrival_access: the same for the arrival harbour.
 
         ## Compare-windows mode (latest_departure set)
 
@@ -2102,6 +2217,12 @@ def build_server(
         # corrected. motor_speed_kn=0 used to raise "float division by zero",
         # -5 to return a negative duration, 1e-6 a passage of 31 million hours.
         validate_motor(motor_threshold_kn, motor_speed_kn)
+        limits = TripLimits(
+            draught_m=parse_draught(draught_m),
+            night_ok=night_ok,
+            departure_access=parse_access(departure_access, "departure_access"),
+            arrival_access=parse_access(arrival_access, "arrival_access"),
+        )
 
         dep = datetime.fromisoformat(departure)
         model = _resolve_model(model)
@@ -2146,6 +2267,8 @@ def build_server(
         if latest_departure is not None:
             latest_dep = datetime.fromisoformat(latest_departure)
 
+            route_notes: list[str] = []
+
             async def sweep_route(route_pts, route_raw):
                 return await _sweep_one_route(
                     route_pts,
@@ -2165,9 +2288,11 @@ def build_server(
                     motor_speed_kn=motor_speed_kn,
                 )
 
-            _, windows, effective_interval, meta_notices = await sweep_route(
+            reports, windows, effective_interval, meta_notices, curves = await sweep_route(
                 pts, _route_view(pts, main_added)
             )
+            facts = _facts_of_sweep(reports, windows, pts, curves, limits, dep)
+            cards = [facts.card]
             body = sweep_view(
                 earliest=dep,
                 latest=latest_dep,
@@ -2175,24 +2300,42 @@ def build_server(
                 windows=windows,
                 meta_notices=meta_notices,
             ) | {"waypoints": _route_view(pts, main_added)}
-            route_notes: list[str] = []
+            # The facts ahead of the rows of figures they come from.
+            body = {"mode": body.pop("mode"), "sweep": body.pop("sweep")} | facts.payload | body
+            if effective_interval > 1 and tide_matters(curves):
+                body["sweep"]["note"] = STEP_NOTE
             body["windows"] = _model_windows(body["windows"], route_notes, dep.tzinfo)
             if alts:
                 alt_entries = []
                 for (label, alt_pts), alt_added in zip(alts, alts_added, strict=True):
-                    _, alt_windows, _, _ = await sweep_route(
+                    alt_reports, alt_windows, _, _, alt_curves = await sweep_route(
                         alt_pts, _route_view(alt_pts, alt_added)
                     )
+                    alt_facts = _facts_of_sweep(
+                        alt_reports,
+                        alt_windows,
+                        alt_pts,
+                        alt_curves,
+                        limits.for_route(alt_pts, pts),
+                        dep,
+                    )
+                    cards.append(alt_facts.card)
                     alt_entries.append(
                         {
                             "label": label,
                             "waypoints": _route_view(alt_pts, alt_added),
+                            **alt_facts.payload,
                             "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
                         }
                     )
                 body |= {"route_label": main_label, "alternatives": alt_entries}
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
-            return _tool_result(_drop_notices(body | closing), tz=dep.tzinfo)
+            body["how_to_read"] = HOW_TO_READ
+            return _tool_result(
+                _drop_notices(body | closing),
+                {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
+                tz=dep.tzinfo,
+            )
 
         # --- SINGLE MODE ---
         report = await _estimate_passage(
@@ -2214,9 +2357,12 @@ def build_server(
             "motor_speed_kn": motor_speed_kn,
             "efficiency": efficiency,
         }
+        tide, facts = _single_facts(fetch_adapter, pts, report, score, limits, dep)
+        cards = [facts.card]
         body = (
-            passage_envelope(report, score)
-            | _single_tide(fetch_adapter, pts, report, dep.tzinfo)
+            single_payload(facts)
+            | passage_envelope(report, score)
+            | tide
             | {
                 "openwind_url": build_ohmywind_url(
                     _route_view(pts, main_added), departure, archetype, **link_settings
@@ -2238,10 +2384,21 @@ def build_server(
                     polar_override=polar_override,
                 )
                 alt_raw = _route_view(alt_pts, alt_added)
+                alt_score = _score_complexity(alt_report, max_hs_m=max_hs_m)
+                alt_tide, alt_facts = _single_facts(
+                    fetch_adapter,
+                    alt_pts,
+                    alt_report,
+                    alt_score,
+                    limits.for_route(alt_pts, pts),
+                    dep,
+                )
+                cards.append(alt_facts.card)
                 alt_entries.append(
                     {"label": label, "waypoints": _route_view(alt_pts, alt_added)}
-                    | passage_envelope(alt_report, _score_complexity(alt_report, max_hs_m=max_hs_m))
-                    | _single_tide(fetch_adapter, alt_pts, alt_report, dep.tzinfo)
+                    | single_payload(alt_facts)
+                    | passage_envelope(alt_report, alt_score)
+                    | alt_tide
                     | {
                         "openwind_url": build_ohmywind_url(
                             alt_raw, departure, archetype, **link_settings
@@ -2251,6 +2408,7 @@ def build_server(
             body |= {"route_label": main_label, "alternatives": alt_entries}
         return _tool_result(
             _drop_notices(body | closing),
+            {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
             tz=dep.tzinfo,
         )
 
