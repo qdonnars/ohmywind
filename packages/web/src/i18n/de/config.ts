@@ -227,6 +227,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.reason.weakTideBuild": "Gezeitenstrom unter 0,2 kn, Zelle schon beim Bau des Atlas verworfen: Die allgemeine Strömung zählt mehr",
   "config.methodo.tidal.reason.excludedBox": "hier zurückgestellt ({box}): seine Gezeiten allein würden die allgemeine Strömung auslöschen",
   "config.methodo.tidal.box.gibraltar": "Straße von Gibraltar",
+  "config.methodo.tidal.reason.modelEdgeBox": "hier zurückgestellt ({box}): Dieses Modell endet dort und bildet die Gezeiten kaum noch ab",
+  "config.methodo.tidal.box.bristol": "Bristolkanal und Nordküste von Cornwall",
   "config.methodo.tidal.reason.noAtlas": "hier kein Gezeitenatlas: Das globale Modell liefert die allgemeine Strömung",
   "config.methodo.tidal.status.weakTide": "allgemeine Strömungen: höchstens {kt} kn Gezeitenstrom ({atlas}), hier kein Gezeitendetail",
   "config.methodo.tidal.popup.unknownTitle": "Hier zeigt die App keine Strömung an",

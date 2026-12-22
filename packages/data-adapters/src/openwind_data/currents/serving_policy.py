@@ -29,6 +29,11 @@ README.md``, "Périmètre servi"):
   holds the tide alone and erases the Atlantic inflow: 1.1 to 1.9 kt of
   error in the strait against 0.5 to 0.75 for the global model, which keeps
   the circulation.
+- **MANGA is cut out of the Bristol Channel and the north coast of Cornwall
+  and Devon.** The Channel model closes there: along that edge it holds 3 to
+  25 % of the stream of its neighbours and a third to 85 % of their range
+  (0.3 kt against 4.4 kt off Minehead, checked on 2026-12-22 against the
+  Copernicus shelf model and MARC's own ATLNE, which agree with each other).
 """
 
 from __future__ import annotations
@@ -136,14 +141,25 @@ GIBRALTAR: Box = (35.70, -6.10, 36.25, -5.20)
 ATLANTIC_NORTH: Box = (42.5, -20.0, 48.0, 0.5)
 ATLANTIC_SOUTH: Box = (30.0, -20.0, 42.5, -5.95)
 
+# Three boxes that follow the land bridge of Cornwall and Devon, so the south
+# coast (Penzance, Falmouth, Plymouth, Lyme Bay), where MANGA is sound, keeps
+# it: the channel itself, then the north coast west and east of Perranporth.
+BRISTOL_CHANNEL: Box = (50.85, -7.5, 52.5, -2.0)
+CORNWALL_NORTH_WEST: Box = (50.17, -7.5, 50.85, -5.10)
+CORNWALL_NORTH_EAST: Box = (50.42, -5.10, 50.85, -4.45)
+
 # Stable ids, translated by the clients.
 BOX_NAMES: dict[Box, str] = {
     GIBRALTAR: "gibraltar",
     ATLANTIC_NORTH: "atlantic",
     ATLANTIC_SOUTH: "atlantic",
+    BRISTOL_CHANNEL: "bristol",
+    CORNWALL_NORTH_WEST: "bristol",
+    CORNWALL_NORTH_EAST: "bristol",
 }
 
 EXCLUDED_BOXES: dict[str, tuple[Box, ...]] = {
     "CMEMS_IBI": (GIBRALTAR,),
     "CMEMS_MED": (GIBRALTAR, ATLANTIC_NORTH, ATLANTIC_SOUTH),
+    "MANGA": (BRISTOL_CHANNEL, CORNWALL_NORTH_WEST, CORNWALL_NORTH_EAST),
 }

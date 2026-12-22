@@ -461,6 +461,8 @@ export function TidalSourcesMap() {
           : t("config.methodo.tidal.reason.weakTideBuild")
         : d.reason === "excluded" && d.box === "atlantic"
           ? t("config.methodo.tidal.reason.outsideValidity")
+        : d.reason === "excluded" && d.box === "bristol"
+          ? t("config.methodo.tidal.reason.modelEdgeBox", { box: t("config.methodo.tidal.box.bristol") })
         : d.reason === "excluded"
           ? t("config.methodo.tidal.reason.excludedBox", {
               box: d.box === "gibraltar" ? t("config.methodo.tidal.box.gibraltar") : (d.box ?? "?"),

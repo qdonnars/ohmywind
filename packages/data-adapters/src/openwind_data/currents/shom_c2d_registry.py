@@ -18,12 +18,12 @@ Pipeline at query time:
    ``hour_offset`` ∈ [-6, +6] used to linear-interp the 13-sample series.
 4. Linear interpolation in time over the 13-hour series, twice (coef 45
    and coef 95), and finally a linear interpolation in coefficient based
-   on the tide range predicted at Brest around that instant.
+   on the semi-diurnal amplitude predicted at Brest at that instant.
 
-Steps 3 and 4 are evaluated for a whole series at once: both sample the
-harmonic on a 5-minute grid around each instant, the grids of neighbouring
-instants overlap almost entirely, and the union of them is one call instead of
-220 per instant. See the block comment on the scan lattice below.
+Step 3 is evaluated for a whole series at once: it samples the harmonic on a
+5-minute grid around each instant, the grids of neighbouring instants overlap
+almost entirely, and the union of them is one call instead of 169 per
+instant. See the block comment on the scan lattice below.
 
 All harmonic constants live in the JSON file shipped alongside the
 Parquet, so this module never imports MARC at runtime — the MARC
@@ -46,10 +46,18 @@ from openwind_data.currents.harmonic import predict as harmonic_predict
 # Hour offsets covered by the SHOM 13-sample series, in hours relative to
 # PM/BM at the reference port.
 _HOUR_OFFSETS = np.arange(-6, 7, dtype=float)
-# Mean-equinox tidal range at Brest (m). SHOM defines coef 100 as
-# 100 x range / 6.1 m. Used here to normalise the day's predicted range
-# into a tidal coefficient.
-_BREST_MEAN_RANGE_M = 6.1
+# SHOM's unit of height at Brest (m): the coefficient of a tide is 100 times
+# its semi-diurnal amplitude (half its range) over 3.05 m.
+_BREST_UNIT_HEIGHT_M = 3.05
+# The semi-diurnal constituents, the only ones the coefficient counts.
+_SEMI_DIURNAL = frozenset(
+    {"2N2", "MU2", "N2", "NU2", "M2", "LAM2", "LA2", "L2", "T2", "S2", "R2", "K2"}
+)
+# K2 over S2, amplitudes, from the equilibrium tide. K2 is what sets the
+# equinox springs apart from the solstice ones: when the port's constants
+# leave it out, it is inferred from S2 (same phase lag, their speeds differ by
+# 0.08 degree per hour).
+_K2_OVER_S2 = 0.272
 # How wide a window to scan around the query time when locating a tide
 # event. Wider than half the M2 period (12.42 h) on each side, so the
 # nearest high and low water are inside whichever side they fall; the
@@ -62,16 +70,15 @@ _TIDE_SCAN_STEP_MIN = 5
 # ---------------------------------------------------------------------------
 # The scan lattice
 #
-# Both searches below sample the same harmonic on a regular grid around each
-# query time: the tide event every 5 minutes over +-7 h, the day's range every
-# 30 minutes over +-12.5 h. Done one query at a time, that is 169 + 51 = 220
-# harmonic predictions per instant, and a 30-day hourly series pays it 721
-# times over. Measured 1.4 ms per instant, 1.03 s for the series (audit C2),
+# The search for the tide event samples the harmonic on a regular grid around
+# each query time, every 5 minutes over +-7 h. Done one query at a time, that
+# is 169 harmonic predictions per instant, and a 30-day hourly series pays it
+# 721 times over. Measured 1.4 ms per instant, 1.03 s for the series (audit C2),
 # on the event loop, blocking every other request on the single worker.
 #
 # The windows of neighbouring instants overlap almost entirely, and they all
-# fall on one 5-minute lattice: 30 minutes is 6 steps of it, and every query
-# time in a series is a whole number of steps from the first. So the whole
+# fall on one 5-minute lattice: every query time in a series is a whole number
+# of steps from the first. So the whole
 # series needs the harmonic evaluated once, on the union of its windows, and
 # everything after that is indexing. Same samples, same order, same numbers.
 # ---------------------------------------------------------------------------
@@ -84,9 +91,6 @@ _EVENT_STEPS = np.arange(-_EVENT_HALF_STEPS, _EVENT_HALF_STEPS + 1)
 # closer than that are one high water with a double top (the tenue du plein
 # of the Seine), and its higher crest is the event.
 _EVENT_MERGE_STEPS = int(3 * 60 / _TIDE_SCAN_STEP_MIN)
-# Lattice offsets of the coefficient window: +-12.5 h in 30-minute steps,
-# which is +-25 steps of 6. A 25 h span covers two semi-diurnal cycles.
-_COEF_STEPS = np.arange(-25, 26) * (30 // _TIDE_SCAN_STEP_MIN)
 # How many lattice samples the harmonic sees at once. 16 384 keeps its
 # working set around 30 MB whatever the caller asks for, and is well past the
 # 9 000 a 30-day hourly series needs, so the common case runs in one block.
@@ -111,6 +115,17 @@ class _ScanGroup:
     at: np.ndarray  # indices into the caller's list of times
     origin: datetime  # lattice point zero
     steps: np.ndarray  # lattice step of each query time, int64
+
+
+def _semi_diurnal_constants(port: _RefPortMeta) -> dict[str, tuple[float, float]]:
+    """The semi-diurnal constants of ``port``, K2 inferred from S2 when absent."""
+    constants = {
+        name: value for name, value in port.constants.items() if name.upper() in _SEMI_DIURNAL
+    }
+    if "K2" not in constants and "S2" in constants:
+        amp, phase = constants["S2"]
+        constants["K2"] = (_K2_OVER_S2 * amp, phase)
+    return constants
 
 
 def _scan_groups(times: list[datetime]) -> list[_ScanGroup]:
@@ -504,12 +519,10 @@ class ShomC2dRegistry:
     def tide_coefficient(self, target_t: datetime) -> int:
         """National tidal coefficient (Brest-anchored) at ``target_t``.
 
-        Returns an integer in [20, 120] matching the SHOM annuaire's daily
-        coefficient. The French tidal coefficient is defined by convention
-        at Brest (100 = mean-equinox vives-eaux range = 6.1 m), so the
-        same value applies nationwide regardless of where the query point
-        sits. Internally delegates to :meth:`_coefficient_for_day`, which
-        already anchors on Brest's harmonic constants.
+        An integer in [20, 120], within 2 to 3 points of the published yearly
+        table on average (the port constants hold three semi-diurnal
+        constituents out of eleven). The coefficient is defined at Brest, so
+        the same value applies nationwide whatever the query point.
 
         Used by the web client to render the "Coef 87 — vives-eaux" pill
         next to the tide chart, and by the MCP layer to surface the coef
@@ -521,47 +534,27 @@ class ShomC2dRegistry:
             # it anchors atlas 560. Falling back to coef 20 is intentionally
             # conservative — better than crashing the response.
             return 20
-        return round(self._coefficient_for_day(brest, target_t))
-
-    def _coefficient_for_day(self, port: _RefPortMeta, target_t: datetime) -> float:
-        """National tidal coefficient (Brest-anchored) at ``target_t``.
-
-        The French tidal coefficient is defined **at Brest** by convention:
-        100 = mean-equinox spring range = 6.1 m. The same coefficient
-        applies nationwide regardless of where you are — at Port-Navalo
-        a 95-coef day still has the local Port-Navalo range, smaller than
-        Brest's, but the coefficient itself is 95.
-
-        Predicting the range at the local reference port and dividing by
-        Brest's 6.1 m therefore produces a systematic underestimate (the
-        local range is smaller than Brest's), which led to currents being
-        scaled with an effective coef ~50-60 even on vives-eaux days.
-
-        Fix: always use Brest's harmonic constants for this calculation
-        when they're available in the ref-ports table; fall back to the
-        local port only when Brest is absent (defensive — should never
-        happen in practice since Brest is one of the SHOM ref ports).
-        """
-        return float(self._coefficients(port, [target_t])[0])
+        return round(float(self._coefficients(brest, [target_t])[0]))
 
     def _coefficients(self, port: _RefPortMeta, times: list[datetime]) -> np.ndarray:
-        """The coefficient at each of ``times``, vectorised over the series.
+        """The national coefficient at each of ``times``.
 
-        Not once per calendar day: the window is a rolling 25 h centred on
-        each instant, so two instants an hour apart see slightly different
-        ranges. Rounding that to one value per day would move every current
-        on the shoulders of a springs-to-neaps transition, which is where the
-        coefficient matters most. Sampling it per instant costs nothing now
-        that the harmonic is evaluated once for the whole series.
+        SHOM's definition: 100 times the semi-diurnal amplitude at Brest over
+        its unit of height. That amplitude is the envelope of the
+        semi-diurnal constituents, read here from the tide and the same tide a
+        quarter period later: it varies smoothly, with no window to choose.
+        Taking the largest range of the 25 h around instead kept yesterday's
+        springs for a day (6 points off on average in December 2026, 11 at
+        worst) and mixed in the diurnal tide.
+
+        Always on Brest's constants: the range of a local port is smaller, and
+        scaling with it would understate every current. The port itself only
+        stands in when the table holds no Brest.
         """
-        brest = self.ref_ports.get("BREST")
-        anchor = brest if brest is not None else port
-        coefs = np.empty(len(times), dtype=float)
-        for group in _scan_groups(times):
-            windows = _sampled_windows(group, _COEF_STEPS, anchor.constants)
-            ranges = windows.max(axis=1) - windows.min(axis=1)
-            coefs[group.at] = np.clip(100.0 * ranges / _BREST_MEAN_RANGE_M, 20.0, 120.0)
-        return coefs
+        constants = _semi_diurnal_constants(self.ref_ports.get("BREST") or port)
+        quarter = {name: (amp, phase + 90.0) for name, (amp, phase) in constants.items()}
+        amplitude = np.hypot(harmonic_predict(times, constants), harmonic_predict(times, quarter))
+        return np.clip(100.0 * amplitude / _BREST_UNIT_HEIGHT_M, 20.0, 120.0)
 
     # ------------------------------------------------------------------
     # Public predictor
@@ -578,8 +571,8 @@ class ShomC2dRegistry:
         e.g. ``"shom_c2d_558_morbihan"``.
 
         Each query time still gets its own nearest tide event and its own
-        rolling coefficient window; what changed in PR 2.4 is that the
-        harmonic behind both is evaluated once for the whole series instead
+        coefficient; what changed in PR 2.4 is that the
+        harmonic behind the event is evaluated once for the whole series instead
         of 220 times per instant. Same samples, same numbers, ~40x less time.
         """
         idx, dist_km = self._nearest(lat, lon)
