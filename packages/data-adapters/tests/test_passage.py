@@ -2091,7 +2091,7 @@ class TestTidalGapNotice:
         assert len(unknown) == 1 and unknown[0].params["zones"] == "Saltstraumen"
 
     async def test_a_coarse_source_beside_a_listed_pass_withholds_the_current(self) -> None:
-        # Messina with the 4.2 km Mediterranean atlas: the pass is on file
+        # Euripus with the 4.2 km Mediterranean atlas: the pass is on file
         # because no fine source serves it, so any coarse value there is a
         # cell's average of the race. Withheld within 3 km, kept beyond.
         adapter = StubAdapter(
@@ -2102,7 +2102,7 @@ class TestTidalGapNotice:
             current_source="cmems_med_4200m",
         )
         report = await estimate_passage(
-            [Point(38.40, 15.70), Point(38.2458, 15.6325)],
+            [Point(38.40, 23.70), Point(38.4628, 23.5894)],
             DEPARTURE,
             "cruiser_30ft",
             adapter=adapter,
@@ -2111,10 +2111,35 @@ class TestTidalGapNotice:
         assert report.segments[0].current_source == "cmems_med_4200m"
         assert report.segments[-1].current_source == "unknown"
         unknown = [n for n in report.notices if n.code == "currents.unknown"]
-        assert len(unknown) == 1 and "Messina" in unknown[0].params["zones"]
+        assert len(unknown) == 1 and "Euripus" in unknown[0].params["zones"]
         # The approach legs sit within 15 km of the same pass: named once,
         # as unknown, not again as "probably too weak".
         assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
+
+    async def test_a_pass_served_too_weak_keeps_its_current_and_says_so(self) -> None:
+        # Kyle Rhea under Copernicus 1.5 km: 11 % of the published 8 kt, but
+        # turning at the right time. The leg keeps it, and the passage quotes
+        # the published figure once, not the vaguer "probably too weak" too.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=0.8,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
+        report = await estimate_passage(
+            [Point(57.23, -5.66), Point(57.28, -5.63)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=1.0,
+        )
+        assert {s.current_source for s in report.segments} == {"cmems_nws_1500m"}
+        assert all(s.current_speed_kn == 0.8 for s in report.segments)
+        [low] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert low.code == "currents.underestimated"
+        assert low.params == {"zones": "Kyle Rhea", "spring_range": "8", "count": 1}
+        assert "atteint 8 kt en vives-eaux" in low.message
 
     async def test_the_rance_basin_has_no_current(self) -> None:
         # Saint-Malo roads to Saint-Suliac, above the tidal power plant: the

@@ -41,6 +41,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - SHOM currents are now described as what they are, computed values rather than measurements. Every current source is credited, with a link under the table (#689).
 - When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour (#689).
 - The tidal stream is read all along the route, every half mile, and no longer only at the middle of each leg. A race or a narrows a mile long now counts for what it is: leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. Durations and wind-against-current warnings take it into account, and the detail of a leg gives the strongest current met. (#696)
+- In passes abroad such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the plan and the spot page give a current again, even if too weak, instead of "unknown". The plan warns you and gives the published stream. Where our source runs the wrong way, as in Dursey Sound, the current is withheld (#701).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

@@ -273,19 +273,18 @@ def _snapshot() -> list[dict]:
     return json.loads(text)["features"]
 
 
-def test_the_features_the_engine_reads_are_those_of_2026_10_11() -> None:
+def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
     """The engine reads ``mask`` and ``pass`` features and nothing else.
 
-    A ``pass`` withdraws the current of every coarse source within 3 km, so
-    the list grows only with the rule that serves the value and warns
-    instead. Until then this digest, taken from the snapshot served since
-    2026-10-11, proves that measuring more passes changed no answer. Update
-    it on purpose, with that rule.
+    A ``pass`` withdraws the current of every coarse source within 3 km but
+    those it is ``served_by``. This digest proves that a rebuild of the
+    snapshot changed none of it. Update it with the decision that does, and
+    with its line in ``docs/tidal-world/zones-inconnues.md``.
     """
     read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
-    assert len(read) == 76
-    assert digest == "e2be95c95d65c8f48e07be9c0853fd19e8e2ccfa15e82544ea585bac3285d7b3"
+    assert len(read) == 77
+    assert digest == "b8ec87c7aa52800f816b7aafe456619c0fa230c279d62799c46f9b32a99d603b"
 
 
 @pytest.mark.parametrize(
@@ -294,14 +293,13 @@ def test_the_features_the_engine_reads_are_those_of_2026_10_11() -> None:
         # Listed for their measure alone: coarse source, value still served.
         (56.125, -5.6083, "cmems_nws_1500m", False),  # Dorus Mor
         (60.6993, -0.9871, "cmems_nws_1500m", False),  # Bluemull Sound
-        (51.6096, -10.1568, "marc_atlne_2000m", False),  # Dursey Sound
         (47.276, -1.882, "marc_atlne_2000m", False),  # Loire, Cordemais
         # Fine sources that miss the pass by far: still served, still high.
         (47.6395, -3.2105, "marc_sudbzh_250m", True),  # Barre d'Étel
         (43.5305, -1.5245, "marc_aqui_250m", True),  # Adour
     ],
 )
-def test_a_pending_pass_withdraws_nothing(lat, lon, source, fine) -> None:
+def test_a_pass_that_only_warns_withdraws_nothing(lat, lon, source, fine) -> None:
     leg = (lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01)
     assert underestimated_pass_along(*leg, source) is not None
     assert unknown_pass_along(*leg, source, fine=fine) is None
@@ -409,3 +407,54 @@ def test_the_web_bundles_the_same_snapshot() -> None:
     web = Path(__file__).parents[3] / "web/src/domain/tidalGaps.json"
     ours = resources.files("openwind_data.currents").joinpath("tidal_gaps.geojson")
     assert web.read_bytes() == ours.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "source"),
+    [
+        (58.70, -3.20, "cmems_nws_1500m"),  # Pentland Skerries
+        (52.785, -4.79, "marc_atlne_2000m"),  # Bardsey
+        (51.40, -3.17, "marc_atlne_2000m"),  # Bristol Channel off Cardiff
+        (38.2458, 15.6325, "cmems_med_4200m"),  # Messina
+        (35.95, -5.60, "openmeteo_smoc"),  # Gibraltar
+    ],
+)
+def test_a_source_checked_to_run_the_right_way_is_kept(lat, lon, source) -> None:
+    here = (lat, lon, lat, lon)
+    assert unknown_pass_along(*here, source, fine=False) is None
+    # That source and no other: nothing was checked for the rest.
+    assert unknown_pass_along(*here, "somebody_5000m", fine=False) is not None
+
+
+@pytest.mark.parametrize(
+    ("name", "lat", "lon", "source"),
+    [
+        # The stream of the source sets the wrong way for hours every day.
+        ("Jack Sound", 51.735, -5.259, "marc_atlne_2000m"),
+        ("Gulf of Corryvreckan", 56.155, -5.7278, "cmems_nws_1500m"),
+        ("Cuan Sound", 56.2682, -5.6293, "marc_atlne_2000m"),
+        ("Dursey Sound", 51.6096, -10.1568, "marc_atlne_2000m"),
+        # Turns more than an hour off the published time.
+        ("Merry Men of Mey (Pentland Firth)", 58.65, -3.13, "cmems_nws_1500m"),
+        ("Skerries / Holyhead race (Anglesey)", 53.42, -4.61, "cmems_nws_1500m"),
+    ],
+)
+def test_a_source_that_runs_the_wrong_way_is_withheld(name, lat, lon, source) -> None:
+    hit = unknown_pass_along(lat, lon, lat, lon, source, fine=False)
+    assert hit is not None and hit.zone == name
+
+
+def test_a_leg_already_unknown_is_named_after_the_pass_no_source_serves(monkeypatch) -> None:
+    _with_passes(
+        monkeypatch,
+        (
+            tidal_gaps._Pass("Served, near", 50.0, 0.0, 5.0, served_by=frozenset({"a_x_1500m"})),
+            tidal_gaps._Pass("Withheld, further", 50.02, 0.0, 6.0),
+        ),
+    )
+    here = (50.0, 0.0, 50.0, 0.0)
+    for source in (None, "a_x_1500m"):
+        hit = unknown_pass_along(*here, source, fine=False)
+        assert hit is not None and hit.zone == "Withheld, further"
+    hit = unknown_pass_along(*here, None, fine=False, radius_km=1.0)
+    assert hit is not None and hit.zone == "Served, near"

@@ -366,7 +366,7 @@ class TestUnderestimated:
         assert overlay["underestimated"]["max_spring_kt"] == 6.0
         assert 0 <= overlay["underestimated"]["ratio"] < 0.1
         assert explain["underestimated"] == overlay["underestimated"]
-        # Nothing the plan says changes: the engine does not read it yet.
+        # Neither unknown nor a gap: the measure is the whole message.
         assert explain["plan"] == {}
 
         # Two kilometres off the bar, the same atlas is taken at its word.
@@ -375,15 +375,15 @@ class TestUnderestimated:
         assert "underestimated" not in overlay and "underestimated" not in explain
 
     async def test_silent_where_the_current_is_withheld(self, tmp_path, monkeypatch) -> None:
-        # Bardsey under ATLNE 2 km: measured at half the published stream, but
-        # a coarse source beside a listed pass already reads "unknown".
-        lat, lon = 52.785, -4.79
+        # Jack Sound under ATLNE 2 km: measured at half the published stream,
+        # but it sets the wrong way for hours every day, so it reads "unknown".
+        lat, lon = 51.735, -5.259
         monkeypatch.setattr(
             SERVICES, "marc", _write_one_cell_atlas(tmp_path, "ATLNE", 1, 2000, lat, lon)
         )
         overlay, explain = await self._both(lat, lon)
         assert overlay["current_source"] == "marc_atlne_2000m"
-        assert "Bardsey" in explain["plan"]["blind_pass"]["name"]
+        assert explain["plan"]["blind_pass"]["name"] == "Jack Sound"
         assert "underestimated" not in overlay and "underestimated" not in explain
 
 

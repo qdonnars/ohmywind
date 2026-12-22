@@ -12,8 +12,10 @@ the drift between them as M1.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 from openwind_data.adapters.base import (
     GLOBAL_CURRENT_SOURCE,
@@ -26,7 +28,12 @@ from openwind_data.adapters.base import (
     WindPoint,
 )
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
-from openwind_data.currents.tidal_gaps import tidal_gap_at, unknown_pass_along
+from openwind_data.currents.tidal_gaps import (
+    UnderestimatedPass,
+    tidal_gap_at,
+    underestimated_pass_along,
+    unknown_pass_along,
+)
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE, unknown_zone_along
 from openwind_data.routing.archetypes import BoatPolar, get_polar, lookup_polar
 from openwind_data.routing.geometry import Point, Segment, normalize_twa
@@ -334,6 +341,26 @@ class _SegmentWalker:
             strongest=max(met, key=lambda r: r.speed_kn or 0.0) if followed else None,
         )
 
+    def underestimated(self, reported: SegmentReport) -> tuple[UnderestimatedPass, ...]:
+        """The passes this segment crosses with a current known to be too weak.
+
+        Each part of the segment is held against the source read on it: one
+        segment may leave a fine atlas for a coarse one.
+        """
+        if reported.current_source in (None, UNKNOWN_CURRENT_SOURCE):
+            return ()
+        a, b = self.seg.start, self.seg.end
+        sources = [p.source or reported.current_source for p in self._places] or [
+            reported.current_source
+        ]
+        n = len(sources)
+
+        def cut(i: int) -> tuple[float, float]:
+            return a.lat + (b.lat - a.lat) * i / n, a.lon + (b.lon - a.lon) * i / n
+
+        found = [_low_pass(*cut(i), *cut(i + 1), s) for i, s in enumerate(sources)]
+        return tuple(p for p in found if p is not None)
+
     def report(self, crossing: _Crossing, start_time: datetime) -> SegmentReport:
         """The segment as reported, once its crossing is settled.
 
@@ -476,6 +503,14 @@ def _stream_places(
     return places if any(p.source is not None for p in places) else ()
 
 
+@lru_cache(maxsize=8192)
+def _low_pass(
+    lat1: float, lon1: float, lat2: float, lon2: float, source: str
+) -> UnderestimatedPass | None:
+    """Remembered: a sweep asks the same parts of the same route at every departure."""
+    return underestimated_pass_along(lat1, lon1, lat2, lon2, source)
+
+
 def _unknown_current_zone(start: Point, end: Point, source: str | None) -> str | None:
     """The place that makes this leg's current unknown, or ``None``.
 
@@ -510,7 +545,9 @@ def _named(zones: list[str]) -> str:
     )
 
 
-def _tidal_gap_warnings(segments: list[SegmentReport]) -> list[Notice]:
+def _tidal_gap_warnings(
+    segments: list[SegmentReport], low: Iterable[UnderestimatedPass] = ()
+) -> list[Notice]:
     """The notices for legs whose current is unknown, or from a source blind to a strong tide.
 
     A leg whose current was withheld (``current_source == "unknown"``, see
@@ -520,8 +557,11 @@ def _tidal_gap_warnings(segments: list[SegmentReport]) -> list[Notice]:
     global 8 km model, a 2 km atlas, no current at all) falls to
     ``currents.tidal_gap`` where it sits in a zone the exploration flagged
     (a known race within 15 km, or more than 1.5 kt reconstructed with no
-    fine atlas): the value is kept, but it is probably too weak. Either way
-    the places are named once per passage.
+    fine atlas): the value is kept, but it is probably too weak.
+
+    ``low`` are the passes crossed with a current measured well under the
+    published one: ``currents.underestimated`` quotes the published figure.
+    A place is named once per passage, by the most precise of the three.
     """
     # Unknown first, over the whole route: the approach legs of a pass come
     # before the leg that crosses it, and a place already named "unknown"
@@ -540,6 +580,7 @@ def _tidal_gap_warnings(segments: list[SegmentReport]) -> list[Notice]:
         if seg.current_source == UNKNOWN_CURRENT_SOURCE
         and _unknown_current_zone(seg.start, seg.end, None) is None
     )
+    springs = {p.zone: p.max_spring_kt for p in low if p.zone not in unknown}
     zones: list[str] = []
     for seg in segments:
         if seg.current_source == UNKNOWN_CURRENT_SOURCE or seg.current_confidence == "high":
@@ -547,13 +588,23 @@ def _tidal_gap_warnings(segments: list[SegmentReport]) -> list[Notice]:
         lat = (seg.start.lat + seg.end.lat) / 2
         lon = (seg.start.lon + seg.end.lon) / 2
         gap = tidal_gap_at(lat, lon)
-        if gap is not None and gap.zone not in zones and gap.zone not in unknown:
+        if gap is not None and gap.zone not in (*zones, *unknown, *springs):
             zones.append(gap.zone)
     out: list[Notice] = []
     if unknown:
         out.append(notice("currents.unknown", zones=_named(unknown), count=len(unknown)))
     if dead_water:
         out.append(notice("currents.unknown_water", count=dead_water))
+    if springs:
+        weakest, strongest = f"{min(springs.values()):g}", f"{max(springs.values()):g}"
+        out.append(
+            notice(
+                "currents.underestimated",
+                zones=_named(list(springs)),
+                spring_range=weakest if weakest == strongest else f"{weakest}-{strongest}",
+                count=len(springs),
+            )
+        )
     if zones:
         out.append(notice("currents.tidal_gap", zones=_named(zones), count=len(zones)))
     return out
@@ -695,6 +746,7 @@ async def _estimate_with_model(
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
     overpowered: list[tuple[SegmentReport, float]] = []
+    low: list[tuple[UnderestimatedPass, ...]] = []
     reader = sampling.adapter.streams() if isinstance(sampling.adapter, StreamingAdapter) else None
     route_nm = sum(s.distance_nm for s in sampling.segments)
     for i in order:
@@ -713,6 +765,7 @@ async def _estimate_with_model(
         start_time = anchor - crossing.duration if backward else anchor
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
+        low.append(walker.underestimated(seg_report))
         if crossing.overpowered_kn is not None:
             overpowered.append((seg_report, crossing.overpowered_kn))
         max_gap = max(max_gap, _reading_gap(crossing, start_time))
@@ -733,7 +786,9 @@ async def _estimate_with_model(
         model=model,
     )
     warnings.extend(_overpowered_warnings(overpowered))
-    warnings.extend(_tidal_gap_warnings(reports))
+    # Named in the order they are met.
+    met = reversed(low) if backward else low
+    warnings.extend(_tidal_gap_warnings(reports, [p for passes in met for p in passes]))
 
     departure = anchor if backward else anchor_utc
     arrival = anchor_utc if backward else anchor

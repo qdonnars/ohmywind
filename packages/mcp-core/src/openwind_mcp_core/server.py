@@ -73,7 +73,12 @@ from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
 from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
-from openwind_data.currents.tidal_gaps import unknown_pass_along
+from openwind_data.currents.tidal_gaps import (
+    DEFAULT_UNRESOLVED_RADIUS_KM,
+    tidal_gap_at,
+    underestimated_pass_along,
+    unknown_pass_along,
+)
 from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
@@ -562,6 +567,8 @@ uses unless overridden by tool parameters.
   Tancarville, a basin, a lock), where the atlas holds a zero current; it
   is withheld the same way and raises ``currents.unknown_water`` with the
   number of legs.
+- A ``currents.underestimated`` notice names the passes crossed with a value
+  known to be far too weak, and the published spring stream: quote it.
   A ``currents.tidal_gap`` notice is raised when a leg whose current is
   not from a fine source crosses a zone where tidal streams are probably
   strong (a known race within 15 km, or more than 1.5 kt reconstructed
@@ -1345,8 +1352,19 @@ def _tidal_stream_view(
     # Same blind spot as a plan: a coarse source is blind to every pass on
     # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
     # 5 kt run), a fine one only to the passes it was measured missing.
-    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=source_confidence(source) == "high")
-    if gap is not None:
+    fine = source_confidence(source) == "high"
+    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
+    if gap is None and not fine:
+        # A pass whose value is served although coarse: still not resolved.
+        near = tidal_gap_at(lat, lon, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
+        gap = near if near is not None and near.kind == "pass" else None
+    low = underestimated_pass_along(lat, lon, lat, lon, source)
+    if low is not None:
+        out["warning"] = (
+            f"{low.zone}: this atlas holds about {low.ratio:.0%} of the published spring "
+            f"stream, {low.max_spring_kt:g} kt; the real stream is stronger than these values"
+        )
+    elif gap is not None:
         spring = f", published spring stream {gap.max_spring_kt:g} kt" if gap.max_spring_kt else ""
         out["warning"] = (
             f"{gap.zone}: the atlas does not resolve this pass{spring}; "

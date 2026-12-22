@@ -594,19 +594,18 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
 }
 
 /**
- * Stamp the tidal gap on a spot whose currents come from the global model or
- * a coarse atlas, so the currents panel can warn; or else the pass next to
- * it whose current the source reads too low. One warning, never both.
+ * Stamp the pass next to a spot whose current the source reads too low; or
+ * else the tidal gap it sits in, when its currents come from the global model
+ * or a coarse atlas. One warning, never both: the one with a measure first.
  * Best-effort: a failure to load the gap file leaves the data untouched.
  */
 async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
   if (data.current_unknown) return data;
   try {
-    const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
-    if (gap) return { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } };
     const low = await underestimatedPassAt(lat, lon, data.current_source);
-    if (!low) return data;
-    return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
+    if (low) return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
+    const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
+    return gap ? { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } } : data;
   } catch {
     return data;
   }
