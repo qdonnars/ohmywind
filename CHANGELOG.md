@@ -8,9 +8,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Corrections
 
-- La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#NNN).
-- Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#NNN).
-- Là où la hauteur d'eau n'est pas fiable, par exemple à Rochefort, elle n'est plus affichée (#NNN).
+- La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#680).
+- Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#680).
+- Là où la hauteur d'eau n'est pas fiable, par exemple à Rochefort, elle n'est plus affichée (#680).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
