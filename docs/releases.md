@@ -50,6 +50,8 @@ Les changements à venir s'écrivent en tête des deux journaux, sous une sectio
      --title "$V · 18 octobre 2026 · Titre en une ligne" --notes-file "/tmp/notes-$V.md"
    ```
 
+6. **Mettre à jour la fiche Google Play** si `marketing/store-listing/` a changé depuis la dernière promotion (`git diff --stat <tag précédent> origin/main -- marketing/store-listing`) : la description se publie dans les cinq langues, sans nouvelle version de l'application. Sur l'App Store, elle ne change qu'avec une nouvelle version de l'application : le texte part avec la suivante.
+
 Les versions 1.0.0 à 1.8.0 ont été taguées et publiées après coup, le 11 octobre 2026, sur le dernier commit de `main` de chaque jour de mise en production ; `v1.0.1` existait déjà et n'a pas bougé.
 
 ## Applications mobiles
