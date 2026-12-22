@@ -40,7 +40,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // /confidentialite, /conditions et /terms servis en HTML avec leur texte,
+    // /confidentialite, /conditions, /terms et /libramer servis en HTML avec leur texte,
     // pour les robots sans JavaScript (voir plugins/legalPages.ts).
     legalPagesPlugin(),
     VitePWA({

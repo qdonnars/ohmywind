@@ -9,7 +9,7 @@ const SHELL_TITLE = "OhMyWind";
 /**
  * The tab's title while the page is shown, the shell's once it is left.
  *
- * /confidentialite and /conditions are also served as HTML with their own
+ * /confidentialite, /conditions and /libramer are also served as HTML with their own
  * <title> (plugins/legalPages.ts). Navigation is in-app from there on, so
  * without this the next route would keep that title.
  */

@@ -4,6 +4,12 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.16.3 · Next release · The association's page
+
+### New
+
+- A page introduces Libramer, the association that publishes OhMyWind: its mission, how it works, its legal details and how to take part. You reach it from "About" (#670).
+
 ## 1.16.2 · 2026-12-02 · One link to the app
 
 ### New

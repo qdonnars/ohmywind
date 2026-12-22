@@ -59,7 +59,7 @@ describe("offline coverage of the lazy routes", () => {
   it("finds the lazy routes in Routes.tsx", () => {
     // Guards the parser: an empty list would make the next test pass vacuously.
     expect(lazyPageModules()).toEqual(
-      expect.arrayContaining(["MethodologiePage", "ConfidentialitePage", "ConditionsPage", "WhatsNewPage", "AboutPage"]),
+      expect.arrayContaining(["MethodologiePage", "ConfidentialitePage", "ConditionsPage", "LibramerPage", "WhatsNewPage", "AboutPage"]),
     );
   });
 

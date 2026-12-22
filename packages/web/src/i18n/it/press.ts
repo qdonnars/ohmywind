@@ -20,5 +20,6 @@ export const press: Record<keyof typeof frPress, string> = {
   "press.contact.body":
     "State preparando un articolo su OhMyWind? Scrivete a <a>contact@ohmywind.fr</a>. Codice, metodologia e schermate sono pubblici: tutto può essere citato.",
   "press.contact.methodology": "Leggi la metodologia",
+  "press.contact.association": "Scopri l'associazione",
   "press.contact.github": "Vedi il codice sorgente",
 };

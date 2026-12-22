@@ -21,6 +21,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.title": "Das Projekt",
   "explore.infoPanel.project.body":
     "OhMyWind macht gutes Seewetter für Segler zugänglich. Die Modelle AROME, ICON, GFS und ECMWF sowie die Daten zu Wellen, Strom und Tiden sind öffentlich und kostenlos. Diese App bringt sie in einer lesbaren Ansicht zusammen, ohne Konto und ohne Installation.",
+  "explore.infoPanel.project.link": "Mehr über den Verein Libramer",
   "explore.infoPanel.privacy.title": "Ihre Daten",
   "explore.infoPanel.privacy.body":
     "Kein Tracking, kein Konto, keine Akte über Sie. Ihre Spots und Einstellungen bleiben auf Ihrem Gerät; Wetteranfragen und Routenberechnungen gehen an die in der Datenschutzerklärung aufgeführten Dienste.",
