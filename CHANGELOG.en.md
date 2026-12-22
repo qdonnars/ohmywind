@@ -11,6 +11,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#680).
 - Where the height of water is not reliable, in Rochefort for instance, it is no longer shown (#680).
+- A spot's page and the plan map now show the detailed currents of the North Sea, the Elbe estuary, the British Isles and the Mediterranean. The app was keeping the global model's values, or saying "current unknown", as off Cuxhaven (#679).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

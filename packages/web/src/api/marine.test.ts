@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   clearMarcCoverageCache,
   clearMarineCache,
+  fetchMarine,
   fetchMarineCorridor,
   isCurrentsRelevant,
   isTidesRelevant,
@@ -203,6 +204,104 @@ describe("mergeMarcOverlay", () => {
     expect(zh[0]).toBeCloseTo(2.1 + 3.74, 6);
     expect(zh[1]).toBeNull();
     expect(zh[2]).toBeNull();
+  });
+
+  // BSH and the Copernicus atlases carry u and v only: the overlay comes
+  // without a height, and the current must be merged all the same.
+  function cuxhavenOverlay(): MarcOverlay {
+    return {
+      covered: true,
+      current_source: "bsh_ausalt_90m",
+      atlas_resolution_m: 90,
+      z0_hydro_m: null,
+      times: brestMarcOverlay().times,
+      current_speed_kn: [3.7, 2.7, 0.9],
+      current_direction_to_deg: [140, 145, 161],
+    };
+  }
+
+  it("merges the current of an atlas that carries no height", () => {
+    const m = brestMarine();
+    const merged = mergeMarcOverlay(m, cuxhavenOverlay());
+    expect(merged.current_speed_kn).toEqual([3.7, 2.7, 0.9]);
+    expect(merged.current_direction_to_deg).toEqual([140, 145, 161]);
+    expect(merged.current_source).toBe("bsh_ausalt_90m");
+    expect(merged.marc_resolution_m).toBe(90);
+    // The height stays Open-Meteo's, around mean sea level: no chart datum.
+    expect(merged.tide_height_m).toEqual(m.tide_height_m);
+    expect(merged.tide_height_zh_m).toBeUndefined();
+  });
+
+  it("merges the height of an atlas that has no current here, without lending it its name", () => {
+    const m = brestMarine();
+    const overlay = brestMarcOverlay();
+    delete overlay.current_speed_kn;
+    delete overlay.current_direction_to_deg;
+    const merged = mergeMarcOverlay(m, overlay);
+    expect(merged.tide_height_m).toEqual([2.1, 3.5, 5.2]);
+    expect(merged.tide_height_zh_m).toBeDefined();
+    expect(merged.current_speed_kn).toEqual(m.current_speed_kn);
+    // The current is still the global model's: naming the atlas would lie.
+    expect(merged.current_source).toBeUndefined();
+    expect(merged.marc_resolution_m).toBeUndefined();
+  });
+
+  it("gives no chart-datum series when the atlas has a height but no datum", () => {
+    const merged = mergeMarcOverlay(brestMarine(), { ...brestMarcOverlay(), z0_hydro_m: null });
+    expect(merged.tide_height_m).toEqual([2.1, 3.5, 5.2]);
+    expect(merged.tide_height_zh_m).toBeUndefined();
+  });
+});
+
+describe("an overlay that knows the current but not the height", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    resetMarcBatchSupport();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const overlay = (): MarcOverlay => ({
+    covered: true,
+    current_source: "marc_sudbzh_250m",
+    atlas_resolution_m: 250,
+    times: ["2026-06-30T22:00:00+00:00"],
+    current_speed_kn: [1.4],
+    current_direction_to_deg: [90],
+    unknown: { zone: null, reason: "no_healthy_cell", fields: ["tide"] },
+  });
+
+  function stub() {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) {
+        return json({ atlases: [{ name: "SUDBZH", source: "marc", bbox: [46.8, -4.1, 47.8, -2.1] }] });
+      }
+      if (url.includes("/batch")) return json({ overlays: [overlay()] });
+      if (url.includes("/marine/marc")) return json(overlay());
+      return json({
+        hourly: {
+          time: ["2026-07-01T00:00"],
+          ocean_current_velocity: [0.2],
+          ocean_current_direction: [10],
+          sea_level_height_msl: [2.4],
+        },
+      });
+    }));
+  }
+
+  it.each([
+    ["on a spot", () => fetchMarine(46.95, -3.9)],
+    ["on a corridor", async () => (await fetchMarineCorridor([{ lat: 46.95, lon: -3.9 }]))[0]],
+  ])("keeps the current and blanks the height, %s", async (_, read) => {
+    stub();
+    const m = (await read())!;
+    expect(m.current_speed_kn).toEqual([1.4]);
+    expect(m.current_source).toBe("marc_sudbzh_250m");
+    expect(m.current_unknown).toBeUndefined();
+    // Not Open-Meteo's height either: no source is trusted there.
+    expect(m.tide_height_m).toEqual([null]);
   });
 });
 
