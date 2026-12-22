@@ -8,7 +8,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### New
 
-- When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change.
+- When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change (#685).
 
 ### Fixes
 

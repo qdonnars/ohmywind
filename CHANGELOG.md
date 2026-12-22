@@ -8,7 +8,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Nouveautés
 
-- Quand la météo annonce des rafales, l'alerte de vent les donne à côté du vent moyen, et une alerte à part vous prévient à partir de 34 nœuds. La difficulté du passage ne change pas.
+- Quand la météo annonce des rafales, l'alerte de vent les donne à côté du vent moyen, et une alerte à part vous prévient à partir de 34 nœuds. La difficulté du passage ne change pas (#685).
 
 ### Corrections
 
