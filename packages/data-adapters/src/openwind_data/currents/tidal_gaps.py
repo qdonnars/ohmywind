@@ -23,7 +23,8 @@ a kilometre from Saltstraumen). :func:`unresolved_pass_at` is how the
 confidence tag learns that a fine grid is blind there, so the notice above
 still fires.
 
-A third kind, ``underestimated_pass``, is not read by the engine yet: every
+A third kind, ``underestimated_pass``, is not read by the passage engine yet,
+only by the API and the web (which has its own copy of the rule): every
 pass where some served source, fine or coarse, answers within 500 m under
 60 % of the published current, with the ratio the builder measured for each
 such source (``underestimated_by``). It backs
@@ -105,7 +106,7 @@ class _Gaps:
     passes: tuple[_Pass, ...]
     pass_lat: np.ndarray
     pass_lon: np.ndarray
-    # Apart from ``passes``: a pass listed here only changes no answer of the
+    # Apart from ``passes``: a pass listed here changes no answer of the
     # functions the engine calls today.
     measured: tuple[_Measured, ...] = ()
     # Derived, never passed: the box of each outer ring as (min lon, min lat,

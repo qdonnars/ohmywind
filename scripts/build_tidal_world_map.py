@@ -41,6 +41,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -581,7 +583,8 @@ def compute_gaps(
     covered on the map either, whatever its pitch says (Saltstraumen under
     NorKyst 800 m stays a gap, in red when no other source is known).
     ``underestimated`` (from :func:`underestimated_passes`) adds the measured
-    ``source_ratio`` of each pass, for the record; it changes no colour.
+    ``source_ratio`` of each pass, for the record; :func:`mark_underestimated`
+    reads the colour out of it.
     """
     from shapely.geometry import shape
     from shapely.ops import unary_union
@@ -902,8 +905,6 @@ def disc_points(
     lat: float, lon: float, radius_km: float, step_km: float
 ) -> list[tuple[float, float]]:
     """The point and concentric rings around it, about ``step_km`` apart."""
-    import math
-
     out = [(lat, lon)]
     k = _KM_PER_DEG * math.cos(math.radians(lat))
     for ring in range(1, round(radius_km / step_km) + 1):
@@ -956,18 +957,25 @@ def source_label_of(source, answer_label: str) -> str:
 def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
     """Per gazetteer pass with a published current: how much of it each source holds.
 
-    ``{name: {"source_ratio": {label: ratio}, "underestimated_by": {...}}}``.
+    ``{name: {"source_ratio": {label: ratio}, "underestimated_by": {...},
+    "answered_by": label or None}}``, the last one being the source the whole
+    cascade picks at the pass itself.
     ``source_ratio`` holds every source that answers within
     ``UNDERESTIMATED_RADIUS_KM`` of the pass, ``underestimated_by`` the ones
     under ``UNDERESTIMATED_RATIO``. Hourly over the same fortnight as
-    :func:`unresolved_passes`, whose highest coefficient at Brest is 96: an
-    average spring tide, what the published figures speak of. Passes the
+    :func:`unresolved_passes`, whose highest coefficient at Brest is 100: a
+    little over the average spring tide (95), what the published figures speak of. Passes the
     gazetteer marks ``not_tidal`` (Bosphorus) are not a tide to measure.
     """
     from datetime import timedelta
 
+    from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+
     start = datetime(2026, 3, 1, tzinfo=UTC)
     times = [start + timedelta(hours=h) for h in range(24 * 15)]
+    whole = MarcAtlasRegistry(
+        atlases=tuple(a for s in sources for a in getattr(s, "atlases", ()))
+    )
     out: dict[str, dict] = {}
     for f in gazetteer["features"]:
         p = f["properties"]
@@ -991,7 +999,13 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
         # Compared as published in the file, so 0.6 never reads as "under 0.6".
         ratios = {k: round(v / float(published), 2) for k, v in sorted(kt.items())}
         if ratios:
+            surveyed = sources[0].predict_current_series(lat, lon, times[:1])
+            cell = None if surveyed else whole.cell_at(lat, lon)
+            atlas = whole.atlas_named(cell.atlas_name) if cell else None
             out[p["name"]] = {
+                "answered_by": surveyed[2]
+                if surveyed
+                else (atlas.source_label if atlas else None),
                 "source_ratio": ratios,
                 "underestimated_by": {
                     k: r for k, r in ratios.items() if r < UNDERESTIMATED_RATIO
@@ -1036,7 +1050,7 @@ def server_gaps(
 
     ``underestimated`` (from :func:`underestimated_passes`) adds one
     ``underestimated_pass`` feature per pass some source reads too low, with
-    its ratios. A kind of its own, which the engine and the web skip today:
+    its ratios. A kind of its own, which the passage engine skips today:
     a ``pass`` within 3 km withdraws the current of any coarse source, so
     the passes the ``gazetteer`` marks ``engine: pending`` get no ``pass``
     feature, and one with an ``engine_point`` keeps its former position in it.
@@ -1122,12 +1136,57 @@ def server_gaps(
             "atlas à 1 km ou plus fin dont le maximum reconstruit à 3 km reste sous la "
             "moitié du courant publié. underestimated_pass : passes dont une source servie "
             "lit moins de 60 % du courant publié à 500 m, avec le rapport mesuré par source "
-            "(underestimated_by) ; pas encore lues par le moteur. Généré par "
+            "(underestimated_by) ; lues par l'API et le web, pas encore par le calcul de passage. Généré par "
             "scripts/build_tidal_world_map.py --write-gaps le "
             f"{datetime.now(UTC).date().isoformat()} ; à régénérer quand un atlas est ajouté."
         ),
         "features": feats,
     }
+
+
+def _km_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    k = _KM_PER_DEG * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot((lat2 - lat1) * _KM_PER_DEG, (lon2 - lon1) * k)
+
+
+def mark_underestimated(
+    gaps: dict, snapshot: dict, underestimated: dict[str, dict], coverage: dict
+) -> None:
+    """Say on the map which passes the app serves, but too weak.
+
+    A pass whose own answer (``answered_by``) holds less than
+    ``UNDERESTIMATED_RATIO`` of the published current is neither covered nor
+    without a source: it gets ``underestimated: {source, ratio}``, which the
+    page draws in its own colour. Not where the app shows no value at all, by
+    the rule of ``unknown_pass_along`` read on the ``snapshot`` just built: a
+    ``pass`` within 3 km that the source is too coarse for, or blind to.
+    """
+    names = {
+        f["properties"]["label"]: f["properties"]["name"]
+        for f in coverage["features"]
+        if f["properties"].get("label")
+    }
+    blind_spots = [f for f in snapshot["features"] if f["properties"]["kind"] == "pass"]
+    for f in gaps["features"]:
+        p = f["properties"]
+        info = underestimated.get(p.get("name"), {})
+        label = info.get("answered_by")
+        if label not in info.get("underestimated_by", {}):
+            continue
+        pitch = re.search(r"_(\d+)m$", label)
+        coarse = pitch is not None and int(pitch.group(1)) > MEDIUM_M
+        lon, lat = f["geometry"]["coordinates"]
+        if any(
+            (coarse or label in b["properties"].get("unresolved_by", ()))
+            and _km_between(lat, lon, *reversed(b["geometry"]["coordinates"]))
+            <= UNRESOLVED_RADIUS_KM
+            for b in blind_spots
+        ):
+            continue
+        p["underestimated"] = {
+            "source": names.get(label, "SHOM Atlas C2D"),
+            "ratio": info["underestimated_by"][label],
+        }
 
 
 def dissolved(fc: dict) -> dict:
@@ -1455,6 +1514,8 @@ def main(argv: list[str] | None = None) -> int:
     gaps = compute_gaps(
         coverage, masks, gazetteer, sources, objective, unresolved, underestimated
     )
+    snapshot = server_gaps(coverage, masks, gaps, unresolved, underestimated, gazetteer)
+    mark_underestimated(gaps, snapshot, underestimated, coverage)
     (MAP_DIR / "gaps.geojson").write_text(
         json.dumps(gaps, ensure_ascii=False, separators=(",", ":"))
     )
@@ -1530,16 +1591,12 @@ def main(argv: list[str] | None = None) -> int:
             args.web_dir, masks, gaps, status, objective, coverage, sources, negligible
         )
     if args.write_gaps:
-        snapshot = json.dumps(
-            server_gaps(coverage, masks, gaps, unresolved, underestimated, gazetteer),
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+        text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
         for path in GAPS_FILES:
-            path.write_text(snapshot)
+            path.write_text(text)
         print(
-            f"tidal_gaps: {len(snapshot) / 1e3:.0f} kB, "
-            f"{sum(1 for f in json.loads(snapshot)['features'] if f['properties']['kind'] == 'pass')} passes"
+            f"tidal_gaps: {len(text) / 1e3:.0f} kB, "
+            f"{sum(1 for f in snapshot['features'] if f['properties']['kind'] == 'pass')} passes"
         )
     print(
         f"data.js: {out.stat().st_size / 1e3:.0f} kB, {len(sources['features'])} sources, "

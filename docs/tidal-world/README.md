@@ -380,15 +380,16 @@ par l'atlas servi n'est jamais listée pour lui (Raz de Sein, Fromveur, Elbe
 n'est plus comptée comme couverte : Saltstraumen repasse en rouge sous
 NorKyst, Lundy et les Shoots en violet sous MANGA.
 
-**Passes sous-estimées (2026-12-22, pas encore lues par le moteur).** Le
+**Passes sous-estimées (2026-12-22, lues par l'API et le web, pas encore par
+le calcul de passage).** Le
 critère ci-dessus absout un chenal lent dès qu'un courant fort passe à moins
 de 3 km. Le script en mesure donc un second, `underestimated_passes()` : le
 maximum que la source **répond** à moins de 500 m de la passe reste sous 60 %
 du courant publié (`UNDERESTIMATED_RADIUS_KM`, `UNDERESTIMATED_RATIO`). Il
 interroge les registres du serveur, règles de service comprises, pour chaque
 source servie, SHOM et atlas grossiers inclus ; SMOC, absent de `build/`, n'est
-pas mesuré. La quinzaine de calcul culmine au coefficient 96 à Brest, une
-vive-eau moyenne. Le cliché porte alors une entité `underestimated_pass` par
+pas mesuré. La quinzaine de calcul culmine au coefficient 100 à Brest, un
+peu plus que la vive-eau moyenne (95). Le cliché porte alors une entité `underestimated_pass` par
 passe, avec `underestimated_by` (`{libellé: rapport}`), et `gaps.geojson` le
 rapport de toutes les sources (`source_ratio`). Exemples : 2 % à la barre
 d'Étel sous SUDBZH 250 m, 16 % à la Citadelle de Lorient, 11 % à Kyle Rhea sous
@@ -402,6 +403,14 @@ fige l'empreinte de ce que le moteur lit
 (`test_the_features_the_engine_reads_are_those_of_2026_10_11`) : elle ne
 changera qu'avec la règle qui sert la valeur et avertit
 (`tidal_gaps.underestimated_pass_along`).
+
+Ce qui s'en sert : l'API (`underestimated` dans `/marine/marc` et `/explain`),
+la fiche du spot, qui applique la même règle à sa copie du cliché
+(`findUnderestimatedPass` ; `underestimated_points.json` est lu par les deux
+tests), et la carte publique. Celle-ci peint en brun une passe que la cascade
+sert au point même avec moins de 60 % du courant publié
+(`mark_underestimated()`), sauf là où l'application n'affiche aucune valeur.
+Décision par passe : `docs/tidal-world/zones-inconnues.md`.
 
 **Masques « là où les courants comptent »** : reconstruction horaire sur
 15 jours de chaque cellule d'un atlas, maximum, rastérisation, fermeture

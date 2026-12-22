@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 from importlib import resources
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -351,3 +354,58 @@ def test_underestimated_pass_picks_the_strongest_within_the_radius(monkeypatch) 
     assert near is not None and near.zone == "Weak, on the leg"
     # The leg, not its line: the pass lies past the end.
     assert underestimated_pass_along(50.0, -0.1, 50.0, -0.05, "a_x_250m") is None
+
+
+_POINTS = Path(__file__).with_name("underestimated_points.json")
+
+
+def _points_to_compare() -> list[tuple[float, float, str]]:
+    """Around every measured pass, its sources and one that is not listed.
+
+    On the pass, inside the radius, and a few metres either side of 1 km: the
+    edge is where two implementations disagree. Then halfway between passes
+    close enough to compete.
+    """
+    out = []
+    measured = tidal_gaps._load().measured
+    for n, m in enumerate(measured):
+        k = 111.0 * math.cos(math.radians(m.lat))
+        for i, source in enumerate([*sorted(m.underestimated_by), "marc_finis_250m"]):
+            for j, km in enumerate((0.0, 0.6, 0.995, 1.005)):
+                a = math.radians(47 * (n + 5 * i + j))
+                lat, lon = m.lat + km * math.cos(a) / 111.0, m.lon + km * math.sin(a) / k
+                out.append((round(lat, 6), round(lon, 6), source))
+        for o in measured[n + 1 :]:
+            if math.hypot((o.lat - m.lat) * 111.0, (o.lon - m.lon) * k) < 2.0:
+                lat, lon = (m.lat + o.lat) / 2, (m.lon + o.lon) / 2
+                for source in sorted(m.underestimated_by.keys() & o.underestimated_by.keys()):
+                    out.append((round(lat, 6), round(lon, 6), source))
+    return out
+
+
+def test_the_web_answers_the_same_pass() -> None:
+    """``underestimated_points.json`` is read here and by ``tidalGaps.test.ts``.
+
+    The web runs its own copy of the rule on its own copy of the snapshot;
+    both must name the pass the file expects. After a new snapshot, re-record
+    with ``OPENWIND_REGENERATE_GOLDENS=1`` and read the diff.
+    """
+    answers = []
+    for lat, lon, source in _points_to_compare():
+        hit = underestimated_pass_along(lat, lon, lat, lon, source)
+        answers.append(
+            [lat, lon, source, hit and {"zone": hit.zone, "kt": hit.max_spring_kt, "r": hit.ratio}]
+        )
+    if os.environ.get("OPENWIND_REGENERATE_GOLDENS") == "1":
+        rows = ",\n".join(json.dumps(a, ensure_ascii=False) for a in answers)
+        _POINTS.write_text(f"[\n{rows}\n]\n")
+    assert answers == json.loads(_POINTS.read_text())
+    named = {a[3]["zone"] for a in answers if a[3]}
+    assert named == {m.name for m in tidal_gaps._load().measured}
+    assert sum(a[3] is None for a in answers) > 100
+
+
+def test_the_web_bundles_the_same_snapshot() -> None:
+    web = Path(__file__).parents[3] / "web/src/domain/tidalGaps.json"
+    ours = resources.files("openwind_data.currents").joinpath("tidal_gaps.geojson")
+    assert web.read_bytes() == ours.read_bytes()
