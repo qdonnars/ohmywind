@@ -131,6 +131,8 @@ from .plan_card import PLAN_CARD_HTML
 from .render import (
     DEFAULT_EFFICIENCY,
     WEB_BASE,
+    Slots,
+    Tracks,
     build_explore_url,
     build_ohmywind_url,
 )
@@ -690,24 +692,22 @@ def _window_with_link(
     score: Any,
     waypoints_raw: list[dict[str, float]],
     *,
-    efficiency: float = DEFAULT_EFFICIENCY,
-    motor_threshold_kn: float | None = None,
-    motor_speed_kn: float | None = None,
+    tz: tzinfo | None,
+    **settings: Any,
 ) -> dict[str, Any]:
     """A sweep row, plus the deep-link only this shell can build.
 
     Appended after the shared fields rather than woven in: the key order is
-    what the goldens record, on both shells. The link carries the engine
-    settings the window was computed with, so the site recomputes this one.
+    what the goldens record, on both shells. The link carries the settings
+    the window was computed with, so the site recomputes this one, and its
+    departure in the caller's offset, like the one they sent.
     """
     window = window_view(report, score)
     window["openwind_url"] = build_ohmywind_url(
         waypoints_raw,
-        window["departure"],
+        report.departure_time.astimezone(tz).isoformat(),
         report.archetype,
-        motor_threshold_kn=motor_threshold_kn,
-        motor_speed_kn=motor_speed_kn,
-        efficiency=efficiency,
+        **settings,
     )
     return window
 
@@ -776,8 +776,7 @@ async def _sweep_one_route(
     polar_override: BoatPolar | None,
     max_hs_m: float | None,
     target_eta: str | None,
-    motor_threshold_kn: float | None = None,
-    motor_speed_kn: float | None = None,
+    link_settings: dict[str, Any],
 ) -> tuple[list[Any], list[dict[str, Any]], int, list[Notice], TideEnds]:
     """One route's compare-windows sweep: reports, window rows, interval, notices, tides.
 
@@ -801,9 +800,8 @@ async def _sweep_one_route(
             r,
             _score_complexity(r, max_hs_m=max_hs_m),
             route_raw,
-            efficiency=efficiency,
-            motor_threshold_kn=motor_threshold_kn,
-            motor_speed_kn=motor_speed_kn,
+            tz=dep.tzinfo,
+            **link_settings,
         )
         for r in reports
     ]
@@ -2032,6 +2030,8 @@ def build_server(
           fenêtres ignorées …", a long route sampled more sparsely).
         - ``waypoints``: the route planned, once for all windows (see single
           mode), and ``route_changes`` when the server repaired it.
+        - ``compare_url``: the same departures, or the routes at one departure,
+          side by side in the web app. Also in single mode with alternatives.
         - ``route_label`` and ``alternatives[]``, only when you passed
           alternatives: each alternative has its ``label``, ``waypoints``
           and its own ``windows[]``, same departures.
@@ -2263,6 +2263,39 @@ def build_server(
             )
         closing = changed | _closing(route_changes, polar_notice)
 
+        # The settings this plan was computed with, carried by every link so
+        # the site recomputes the same plan (issue #534).
+        link_settings: dict[str, Any] = {
+            "motor_threshold_kn": motor_threshold_kn,
+            "motor_speed_kn": motor_speed_kn,
+            "efficiency": efficiency,
+            "draught_m": limits.draught_m,
+            "night": limits.night_ok,
+        }
+
+        def compare_url(chosen: str, compare: Slots | Tracks) -> dict[str, str]:
+            """The one address of the comparison, on the main route at ``chosen``.
+
+            Once in the payload, not on each departure: repeated there with
+            the line of every other route, it weighed up to half as much again.
+            """
+            url = build_ohmywind_url(
+                _route_view(pts, main_added),
+                datetime.fromisoformat(chosen).astimezone(dep.tzinfo).isoformat(),
+                archetype,
+                compare=compare,
+                **link_settings,
+            )
+            return {"compare_url": url}
+
+        tracks = Tracks(
+            main_label,
+            [
+                (label, _route_view(p, added))
+                for (label, p), added in zip(alts, alts_added, strict=True)
+            ],
+        )
+
         # --- SWEEP MODE ---
         if latest_departure is not None:
             latest_dep = datetime.fromisoformat(latest_departure)
@@ -2284,8 +2317,7 @@ def build_server(
                     polar_override=polar_override,
                     max_hs_m=max_hs_m,
                     target_eta=target_eta,
-                    motor_threshold_kn=motor_threshold_kn,
-                    motor_speed_kn=motor_speed_kn,
+                    link_settings=link_settings,
                 )
 
             reports, windows, effective_interval, meta_notices, curves = await sweep_route(
@@ -2329,6 +2361,17 @@ def build_server(
                         }
                     )
                 body |= {"route_label": main_label, "alternatives": alt_entries}
+            if windows and (alts or len(reports) > 1):
+                # Every departure computed, more than the rows when a target
+                # arrival narrowed them.
+                first, last = (
+                    r.departure_time.astimezone(dep.tzinfo).isoformat()
+                    for r in (reports[0], reports[-1])
+                )
+                body |= compare_url(
+                    windows[0]["departure"],
+                    tracks if alts else Slots(first, last, effective_interval),
+                )
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
             body["how_to_read"] = HOW_TO_READ
             return _tool_result(
@@ -2350,13 +2393,6 @@ def build_server(
         )
         score = _score_complexity(report, max_hs_m=max_hs_m)
 
-        # The settings this plan was computed with, carried by every link so
-        # the site recomputes the same plan (issue #534).
-        link_settings: dict[str, Any] = {
-            "motor_threshold_kn": motor_threshold_kn,
-            "motor_speed_kn": motor_speed_kn,
-            "efficiency": efficiency,
-        }
         tide, facts = _single_facts(fetch_adapter, pts, report, score, limits, dep)
         cards = [facts.card]
         body = (
@@ -2406,6 +2442,7 @@ def build_server(
                     }
                 )
             body |= {"route_label": main_label, "alternatives": alt_entries}
+            body |= compare_url(departure, tracks)
         return _tool_result(
             _drop_notices(body | closing),
             {PLAN_UI_FACTS_META_KEY: {"routes": cards}},

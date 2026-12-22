@@ -18,6 +18,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
 - A line under the threshold speed recalls what this engine setting is for (#687).
 - In your assistant's card, each departure shows what matters at that hour: water missing at the harbour, the wait at a gate, a night arrival, with the water height at both ends. Your assistant can take into account your draught and the harbour's access rule, with its source (#697).
+- The button on your assistant's card opens the same comparison in OhMyWind: every departure computed, or the routes side by side, with the engine settings (#698).
 
 ### Fixes
 
