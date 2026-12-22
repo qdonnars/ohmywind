@@ -19,6 +19,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Une ligne sous « Vitesse seuil » rappelle à quoi sert ce réglage du moteur (#687).
 - Dans la carte de votre assistant, chaque départ porte ce qui compte à cette heure : l'eau qui manque au port, l'attente devant une porte, l'arrivée de nuit, avec la hauteur d'eau au départ et à l'arrivée. Votre assistant peut y tenir compte de votre tirant d'eau et de la règle d'accès du port, avec sa source (#697).
 - Le bouton de la carte de votre assistant ouvre la même comparaison dans OhMyWind : tous les départs calculés, ou les routes côte à côte, avec les réglages du moteur (#698).
+- Sur le site pour les assistants (mcp.ohmywind.fr), une page « Comment ça marche » montre qui fait quoi entre vous, votre assistant et OhMyWind, avec des consignes prêtes à copier pour qu'il connaisse votre bateau et vos limites (#700).
 
 ### Corrections
 
