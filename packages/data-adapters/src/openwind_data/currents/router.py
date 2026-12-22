@@ -54,6 +54,12 @@ from openwind_data.adapters.base import (
 )
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.sweep_memo import (
+    MarcReader,
+    ShomReader,
+    SweepMarcReader,
+    SweepShomReader,
+)
 from openwind_data.currents.unknown_zones import (
     UNKNOWN_CURRENT_SOURCE,
     UnknownZone,
@@ -115,6 +121,14 @@ class CompositeMarineAdapter:
         bundle = await self.upstream.fetch(lat, lon, start, end, models=models)
         return self.apply_atlases(bundle, lat, lon)
 
+    def for_sweep(self) -> CompositeMarineAdapter:
+        """The same cascade for one sweep, reading each atlas once per point and day.
+
+        Same upstream, same registries, same answers; only the repeated
+        predictions go away. Drop it when the sweep ends.
+        """
+        return _SweepMarineAdapter(self.upstream, self.marc, self.shom)
+
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         """The cascade on a bundle already in hand, with no request.
 
@@ -125,14 +139,25 @@ class CompositeMarineAdapter:
         still ``None``) where none does. That is how the MCP tidal-stream tool
         answers without spending an Open-Meteo request.
         """
+        return self._cascade(bundle, lat, lon, self.marc, self.shom)
+
+    def _cascade(
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader | None,
+    ) -> ForecastBundle:
+        """``apply_atlases``, on the readers it is handed: the registries or their memo."""
         zone = unknown_zone_at(lat, lon)
         if zone is not None:
             return _withhold(bundle, zone)
         # Try SHOM first (highest priority). When it covers, override the
         # currents only — wave and tide fields stay on Open-Meteo / MARC.
-        if self.shom is not None and self.shom.covers(lat, lon):
-            return self._apply_shom(bundle, lat, lon)
-        atlas = self.marc.covers(lat, lon)
+        if shom is not None and shom.covers(lat, lon):
+            return self._apply_shom(bundle, lat, lon, shom)
+        atlas = marc.covers(lat, lon)
         if atlas is None:
             return bundle  # outside SHOM and MARC, keep Open-Meteo
 
@@ -140,11 +165,11 @@ class CompositeMarineAdapter:
         times = [p.time for p in bundle.sea.points]
         if not times:
             return bundle
-        h_series = self.marc.predict_height_series(lat, lon, times)
-        c_series = self.marc.predict_current_series(lat, lon, times)
+        h_series = marc.predict_height_series(lat, lon, times)
+        c_series = marc.predict_current_series(lat, lon, times)
         # Dead water in a coastal atlas (the Seine above Tancarville): withheld,
         # not replaced by a zero nor by the global model under the atlas's name.
-        cell = self.marc.cell_at(lat, lon)
+        cell = marc.cell_at(lat, lon)
         current_dead = cell is not None and cell.current_dead
         height_dead = cell is not None and cell.height_dead
         if h_series is None and c_series is None and not (current_dead or height_dead):
@@ -212,7 +237,9 @@ class CompositeMarineAdapter:
             requested_at=bundle.requested_at,
         )
 
-    def _apply_shom(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
+    def _apply_shom(
+        self, bundle: ForecastBundle, lat: float, lon: float, shom: ShomReader
+    ) -> ForecastBundle:
         """Override the bundle's currents with SHOM Atlas C2D predictions.
 
         Wave fields stay on Open-Meteo. Tide height also stays on
@@ -221,12 +248,10 @@ class CompositeMarineAdapter:
         SHOM takes priority). The source label embeds atlas id + zone
         name, e.g. ``"shom_c2d_558_morbihan"``.
         """
-        if self.shom is None:  # narrows the Optional for type checkers
-            return bundle
         times = [p.time for p in bundle.sea.points]
         if not times:
             return bundle
-        result = self.shom.predict_current_series(lat, lon, times)
+        result = shom.predict_current_series(lat, lon, times)
         if result is None:
             return bundle
         speeds_kn, dirs_to_deg, source_label = result
@@ -255,6 +280,18 @@ class CompositeMarineAdapter:
             sea=SeaSeries(points=tuple(new_points)),
             requested_at=bundle.requested_at,
         )
+
+
+@dataclass
+class _SweepMarineAdapter(CompositeMarineAdapter):
+    """The composite adapter of one sweep: see ``CompositeMarineAdapter.for_sweep``."""
+
+    def __post_init__(self) -> None:
+        self._marc_reader = SweepMarcReader(self.marc)
+        self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
+
+    def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
+        return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
 
 
 def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:

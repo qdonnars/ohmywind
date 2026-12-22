@@ -242,3 +242,16 @@ class PrewarmingAdapter(MarineDataAdapter, Protocol):
         end: datetime,
         models: list[str] | None = None,
     ) -> None: ...
+
+
+@runtime_checkable
+class SweepableAdapter(MarineDataAdapter, Protocol):
+    """A ``MarineDataAdapter`` that can spare itself repeated work during a sweep.
+
+    A sweep fetches the same points once per departure. ``for_sweep`` returns
+    an adapter that gives the same answers and may keep, for that one sweep,
+    whatever does not depend on the departure. Optional, and asked for with
+    ``isinstance``, like ``PrewarmingAdapter``.
+    """
+
+    def for_sweep(self) -> MarineDataAdapter: ...
