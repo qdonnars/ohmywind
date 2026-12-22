@@ -22,6 +22,7 @@ from types import SimpleNamespace
 
 import pytest
 from openwind_data.currents.tide_facts import TideCurve
+from openwind_data.routing.geometry import Point
 
 from openwind_mcp_core.access import AccessReading, AccessRule, parse_access, read_access
 from openwind_mcp_core.facts import (
@@ -32,7 +33,7 @@ from openwind_mcp_core.facts import (
     labels_of,
     trip_facts,
 )
-from openwind_mcp_core.passage_facts import _strongest_stream
+from openwind_mcp_core.passage_facts import _nights_at_sea, _strongest_stream
 
 CASES = Path(__file__).parent / "facts_cases"
 NAMES = (
@@ -384,6 +385,51 @@ def test_the_strongest_stream_of_the_trip_is_read() -> None:
     assert _strongest_stream(SimpleNamespace(segments=(withheld,)), DAY.tzinfo) is None
 
 
+def test_a_stream_faster_than_the_boat_comes_before_the_weather() -> None:
+    stuck = _departure(14, level=5, overpowered="courant plus fort que le bateau : 5.0 kt")
+    free = _departure(15)
+    facts, card = _card([stuck, free])
+    kinds = [f.kind for f in facts.by_departure[stuck.key]]
+    assert kinds == ["intenable", "difficulte"]
+    assert facts.by_departure[stuck.key][0].text.startswith("Courant plus fort que le bateau")
+    # Kept in the list with its facts, and no landmark on it.
+    assert card["by_departure"][stuck.key]["no_marker"]
+    assert not card["by_departure"][free.key]["no_marker"]
+
+
+@pytest.mark.parametrize(("night_ok", "aside"), [(False, True), (True, False), (None, False)])
+def test_a_night_refused_takes_no_landmark(night_ok, aside) -> None:
+    late, day = _departure(15, arrives_at_night=True), _departure(10)
+    _, card = _card([day, late], night_ok=night_ok)
+    assert card["by_departure"][late.key]["no_marker"] is aside
+    assert not card["by_departure"][day.key]["no_marker"]
+
+
+def test_a_whole_night_at_sea_is_told() -> None:
+    """Leaving at 14:00 and landing at 10:48 the next day: both ends in daylight."""
+    start, end = Point(49.65, -1.62), Point(50.68, -1.95)
+
+    def nights(leaves: str, lands: str):
+        return _nights_at_sea(
+            start, end, datetime.fromisoformat(leaves), datetime.fromisoformat(lands)
+        )
+
+    [(dusk, dawn)] = nights("2026-12-23T14:00+01:00", "2026-12-24T10:48+01:00")
+    assert (dusk.hour, dawn.hour) == (17, 9)
+    assert nights("2026-12-23T09:30+01:00", "2026-12-23T16:30+01:00") == ()
+    # Landing in the dark is an arrival at night, not a whole night.
+    assert nights("2026-12-23T14:00+01:00", "2026-12-23T23:00+01:00") == ()
+    assert len(nights("2026-12-23T14:00+01:00", "2026-12-25T10:48+01:00")) == 2
+
+    crossing = _departure(14, nights_at_sea=((dusk, dawn),))
+    facts, card = _card([crossing], night_ok=False)
+    assert [f.text for f in facts.by_departure[crossing.key]] == [
+        f"Nuit entière en mer, de {dusk:%H:%M} à {dawn:%H:%M}"
+    ]
+    assert card["by_departure"][crossing.key]["no_marker"]
+    assert _card([crossing])[0].not_given == ["night_ok"]
+
+
 def test_a_night_accepted_is_not_compared() -> None:
     night = _departure(20, arrives_at_night=True)
     facts, card = _card([_departure(9), night], night_ok=True)
@@ -495,7 +541,7 @@ def test_a_height_unknown_or_without_chart_datum_is_never_short_of_water() -> No
         r = read_access(rule, DAY, curve=curve, draught_m=1.4, hours_from=DAY)
         assert (r.status, r.reason) == ("unknown", reason)
     facts, card = _card([_departure(9, departure_access=r)])
-    assert facts.short_of_water == set() and facts.not_checked
+    assert facts.set_against == set() and facts.not_checked
     assert facts.not_checked[0] in next(iter(card["by_departure"].values()))["alerts"]
 
 

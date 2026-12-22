@@ -20,6 +20,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans la carte de votre assistant, chaque départ porte ce qui compte à cette heure : l'eau qui manque au port, l'attente devant une porte, l'arrivée de nuit, avec la hauteur d'eau au départ et à l'arrivée. Votre assistant peut y tenir compte de votre tirant d'eau et de la règle d'accès du port, avec sa source (#697).
 - Le bouton de la carte de votre assistant ouvre la même comparaison dans OhMyWind : tous les départs calculés, ou les routes côte à côte, avec les réglages du moteur (#698).
 - La revue de presse accueille l'article de Peter Gustafsson sur BLUR.SE, qui cite OhMyWind parmi les logiciels de voile nés avec l'intelligence artificielle (#669).
+- Votre assistant voit aussi, pour chaque départ, le plus fort courant rencontré et ses heures, comme au raz de Sein, un courant plus fort que le bateau, et une nuit entière passée en mer (#704).
+- Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 
 ### Corrections
 

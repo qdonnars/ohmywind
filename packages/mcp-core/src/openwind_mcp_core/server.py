@@ -1973,7 +1973,9 @@ def build_server(
 
         The facts come first, as sentences: water missing or a gate closed at
         the departure, a gate closed on arrival and the wait, little water
-        under the keel, difficulty 5 of 5, gusts of 34 kn or more, night,
+        under the keel, a stream faster than the boat (the route cannot be held
+        while it lasts), difficulty 5 of 5, gusts of 34 kn or more, night (at
+        the departure, on arrival, or a whole one at sea),
         strong wind, the strongest current met from 2 kn (seen from the course:
         "de face" slows the boat) and the hours of the leg it is on, wind
         against current, a long route. They are measures:

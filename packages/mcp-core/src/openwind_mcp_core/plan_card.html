@@ -142,7 +142,7 @@
     .col .mark{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);height:20px;min-width:20px;
       border-radius:10px;border:2px solid var(--c-bg);letter-spacing:0}
     /* One word under the duration, the first fact on that departure. */
-    .col .w{display:flex;align-items:center;gap:3px;height:14px;font-size:11px;line-height:14px;font-weight:600;color:var(--c-fg2)}
+    .col .w{display:flex;align-items:center;gap:3px;padding:0 3px;height:14px;font-size:11px;line-height:14px;font-weight:600;color:var(--c-fg2)}
     .col .w.warn{color:var(--ow-warn)}
     .col .w.bad{color:var(--ow-bad)}
     .hours{position:relative}
@@ -466,8 +466,8 @@
     }
 
     // ---- State ----
-    // The first route is open to start with, on its first departure or on the
-    // one the facts open on: nothing is picked as the best.
+    // The first route is open to start with, on its first departure that goes
+    // against nothing the user said: nothing is picked as the best.
     let SC = null, ARGS = null, ROUTES = [], sel = 0, selRoute = 0, alertsOpen = false;
     const root = document.getElementById("root");
     const app = new App({ name: "OhMyWind Plan", version: "2.0.0" }, { availableDisplayModes: ["inline"] });
@@ -529,7 +529,8 @@
 
     // Two facts on the departures of the chosen route: the least difficult
     // (the shortest of them when several tie) and the shortest. The server
-    // may keep a departure out of it (not enough water).
+    // may keep a departure out of it (not enough water, a night refused, a
+    // stream faster than the boat).
     function markers(){
       const rs = runs();
       if(rs.length < 2) return {easy: -1, fast: -1};
@@ -1073,7 +1074,7 @@
       try {
         SC = sc;
         ROUTES = withFacts(routesOf(sc), result._meta);
-        selRoute = 0; sel = 0; alertsOpen = false;
+        selRoute = 0; sel = Math.max(0, runs().findIndex(r=>!r.facts.no_marker)); alertsOpen = false;
         if(!multiRoute() && !multiHour() && runs().length === 1) return renderSmall();
         renderCard();
       } catch(e) {
