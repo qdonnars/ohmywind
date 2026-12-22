@@ -66,6 +66,27 @@ Sémantique : MARC ne capture que la composante tidale + résiduel moyen
 2008-2009, pas la variabilité météo court-terme. Pour Brest et passes
 similaires (>90 % de signal tidal), la précision MARC dépasse SMOC.
 
+## Courant et heure de passage
+
+Le moteur lit le vent, la mer et le courant de chaque sous-segment aux heures où
+le bateau le parcourt (`routing/passage/engine.py`, `_sail_segment`). L'extrémité
+déjà connue est exacte, départ ou arrivée fixé, et rien ne s'accumule d'un
+sous-segment au suivant.
+
+- Le **courant** est suivi par pas d'une heure tout au long du sous-segment,
+  interpolé en vecteur entre deux heures de prévision. Une seule valeur ne
+  suffit pas : un bateau lent met une demi-marée à faire dix milles.
+- Le **vent** et les **vagues** sont ceux de l'heure la plus proche du milieu du
+  passage.
+- Aucune requête de plus : la prévision en mémoire couvre au moins sept jours
+  par point, et les atlas de marée sont locaux.
+- Au-delà de la portée du modèle de vent, ses dernières heures sont conservées
+  jusqu'à la fin de la route. `max_sampling_drift_h` donne l'écart restant.
+- Le courant d'un sous-segment (10 milles en général, jusqu'à 30 sur une longue
+  route) est celui de son milieu géographique : ses variations d'un bout à
+  l'autre ne sont pas détaillées. `sog_kn` est la moyenne du sous-segment,
+  `current_speed_kn` le courant au milieu du passage.
+
 ## Conventions
 
 ### Directions
