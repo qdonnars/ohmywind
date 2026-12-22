@@ -41,10 +41,14 @@ _SAID_BY_A_FACT = (
     "complexity.wind.5",
     "complexity.current",
     "currents.overpowered",
+    "currents.underestimated",
+    "currents.unknown",
     "strong_gust",
 )
 _AGAINST = "complexity.current"
 _OVERPOWERED = "currents.overpowered"
+_TOO_LOW = "currents.underestimated"
+_UNKNOWN = "currents.unknown"
 
 HOW_TO_READ = (
     "facts: what is true of each departure, in the order of the trip, not a ranking. Water "
@@ -192,6 +196,8 @@ def _departure(
         gust_max_kn=max(gusts, default=None),
         wind_against_current=said(_AGAINST),
         overpowered=said(_OVERPOWERED),
+        stream_too_low=said(_TOO_LOW),
+        stream_unknown=said(_UNKNOWN),
         nights_at_sea=_nights_at_sea(start, end, leaves, lands),
         stream=_strongest_stream(report, tz),
         departure_access=reading(limits.departure_access, leaves, curves[0]),

@@ -86,6 +86,10 @@ class Departure:
     stream: Stream | None = None
     # The engine's own sentence, when the stream is faster than the boat.
     overpowered: str | None = None
+    # The engine's own sentences, where the stream it read is too low or unknown:
+    # ``stream`` then says less than what the boat will meet.
+    stream_too_low: str | None = None
+    stream_unknown: str | None = None
     departure_access: AccessReading | None = None
     arrival_access: AccessReading | None = None
     departs_at_night: bool = False
@@ -348,6 +352,9 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
                 f"entre {clock(s.start)} et {clock(s.end)}",
             )
         )
+    for kind, text in (("sous_estime", d.stream_too_low), ("inconnu", d.stream_unknown)):
+        if text:
+            out.append(Fact(kind, text[0].upper() + text[1:]))
     if d.wind_against_current:
         out.append(Fact("clapot", d.wind_against_current))
     if d.duration_h >= LONG_PASSAGE_H:
@@ -386,6 +393,13 @@ def trip_facts(
             "difficulte": "Difficulté 5 sur 5 à tous les départs",
             "rafales": f"Rafales à {min(gusts):.0f} kn ou plus à tous les départs, "
             f"jusqu'à {max(gusts):.0f}",
+            # Every departure crosses the same water: one sentence, unless they differ.
+            **{
+                kind: next(iter(texts))
+                for kind in ("sous_estime", "inconnu")
+                if len(texts := {f.text for own in raw.values() for f in own if f.kind == kind})
+                == 1
+            },
             **(common_texts or {}),
         }
         for kind in dict.fromkeys(f.kind for facts in raw.values() for f in facts):
