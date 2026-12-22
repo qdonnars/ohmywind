@@ -202,7 +202,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "viento",
   "panel.results.alertKind.sea": "mar",
   "panel.results.alertKind.current": "corriente",
+  "panel.results.alertKind.night": "noche",
   "panel.results.alertKind.other": "otro",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Salida de noche: el sol sale a las {time}",
+  "panel.results.night.departure.sunset": "Salida de noche: el sol se pone a las {time}",
+  "panel.results.night.departure.noSun": "Salida de noche: ese día no sale el sol",
+  "panel.results.night.arrival.sunrise": "Llegada de noche: el sol sale a las {time}",
+  "panel.results.night.arrival.sunset": "Llegada de noche: el sol se pone a las {time}",
+  "panel.results.night.arrival.noSun": "Llegada de noche: ese día no sale el sol",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "a la salida:",
+  "panel.water.unknown": "altura del agua desconocida",
+  "panel.water.chart.rising": "altura del agua {height}\u00a0m, creciente",
+  "panel.water.chart.falling": "altura del agua {height}\u00a0m, vaciante",
+  "panel.water.mean.above.rising": "agua a {height}\u00a0m sobre el nivel medio, creciente",
+  "panel.water.mean.above.falling": "agua a {height}\u00a0m sobre el nivel medio, vaciante",
+  "panel.water.mean.below.rising": "agua a {height}\u00a0m bajo el nivel medio, creciente",
+  "panel.water.mean.below.falling": "agua a {height}\u00a0m bajo el nivel medio, vaciante",
+
   "panel.window.every": "Cada",
   "panel.window.adjustDates": "Ajustar las fechas",
 };

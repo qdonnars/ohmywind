@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TimeAnchorToggle } from "../ModeToggle";
 import { usePlan } from "../session/planContext";
 import { DepartureSlider } from "./DepartureSlider";
@@ -27,7 +27,16 @@ import { useT } from "../../i18n";
  *
  * From lg up the panel keeps its recap row (`RecapButton`).
  */
-export function DepartureRow({ boatLabel }: { boatLabel: string }) {
+export function DepartureRow({
+  boatLabel,
+  note,
+}: {
+  boatLabel: string;
+  /** A line under the row, in line with the date: the height of water at
+      the departure. Not beside « Modifier », where it broke in two on a
+      narrow phone. */
+  note?: ReactNode;
+}) {
   const { t } = useT();
   const { state, actions } = usePlan();
   const { departure, timeAnchor } = state;
@@ -97,6 +106,7 @@ export function DepartureRow({ boatLabel }: { boatLabel: string }) {
           </span>
         </button>
       </div>
+      {note}
       {open && (
         <div
           className="ow-fade mx-3 mt-0.5 mb-3 p-3 rounded-[14px] space-y-3.5"

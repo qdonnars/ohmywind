@@ -10,7 +10,7 @@
  * for something the context does not carry fails here rather than at runtime.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlanSidebar } from "./PlanSidebar";
 import { ReturnBanner } from "./ReturnBanner";
@@ -21,7 +21,8 @@ import type { PlanContextValue } from "./session/planContext";
 import { createInitialState, type PlanState } from "./session/reducer";
 import type { InitialSession } from "./session/initial";
 import type { PlanActions } from "./session/usePlanSession";
-import type { PassageReport, ComplexityScore, PassageWindow, Archetype } from "./types";
+import type { PassageReport, PassageTide, ComplexityScore, PassageWindow, Archetype } from "./types";
+import { saveAvoidNight } from "../config/avoidNightPreference";
 import { resetPolarConfigSnapshot } from "../config/usePolarConfig";
 import { capitalise, fmtClock, fmtDay, toNaiveLocal, toTzAware } from "../domain/datetime";
 import { presetLatest } from "./compare/slots";
@@ -1091,6 +1092,110 @@ describe("arrival day", () => {
   it("gives the hour alone when the passage ends on its departure day", () => {
     render(<StatBand passage={passage()} />);
     expect(screen.queryByText(capitalise(fmtDay("2026-09-10T18:00:00+02:00")))).toBeNull();
+  });
+});
+
+// ── The height of water at the two ends ──────────────────────────────────────
+
+describe("height of water", () => {
+  const tide = (over: Partial<Extract<PassageTide, { height_m: number }>> = {}): PassageTide => ({
+    height_m: 4.84,
+    datum: "ZH",
+    trend: "rising",
+    range_m: 9.8,
+    ...over,
+  });
+  const withTides = (departure: PassageTide | null, arrival: PassageTide | null): PassageReport => ({
+    ...passage(),
+    ends: {
+      departure: { tide: departure, night: false, sun: null },
+      arrival: { tide: arrival, night: false, sun: null },
+    },
+  });
+  const lines = () => screen.queryAllByTestId("water-level").map((e) => e.textContent?.replace(/\u00a0/g, " "));
+
+  it("sits under the departure and under the arrival, on a phone and from lg up", () => {
+    const p = withTides(tide({ height_m: 5.9, trend: "falling" }), tide());
+    mount({ passage: p, complexity: complexity() });
+    // The totals of a phone are the head of the drawer; those of the panel
+    // are in the DOM too, hidden by CSS.
+    expect(lines()).toEqual(["hauteur d'eau 5,9 m, descendante", "hauteur d'eau 4,8 m, montante"]);
+    cleanup();
+    render(<StatBand passage={p} />);
+    expect(lines()).toEqual(["hauteur d'eau 4,8 m, montante"]);
+    cleanup();
+    asDesktop();
+    mount({ passage: p, complexity: complexity() });
+    expect(lines()).toEqual(["hauteur d'eau 5,9 m, descendante", "hauteur d'eau 4,8 m, montante"]);
+  });
+
+  it("goes with the figures once the plan is stale, the date on screen being another one", () => {
+    mount({ passage: withTides(tide(), tide()), complexity: complexity(), isStale: true });
+    expect(lines()).toEqual([]);
+  });
+
+  it("says which end it is for when the row gives the arrival", () => {
+    mount({ passage: withTides(tide(), null), complexity: complexity(), timeAnchor: "arrival" });
+    expect(lines()).toEqual(["au départ : hauteur d'eau 4,8 m, montante"]);
+  });
+
+  it.each<[string, PassageTide | null, string[]]>([
+    ["an older server", null, []],
+    ["no atlas", { unknown: "no_atlas" }, []],
+    ["a tide too small to matter", tide({ range_m: 0.4 }), []],
+    ["a coast whose height is not healthy", { unknown: "no_healthy_cell" }, ["hauteur d'eau inconnue"]],
+    ["a zone documented as unknown", { unknown: "unknown_zone" }, ["hauteur d'eau inconnue"]],
+    ["a level around the mean", tide({ datum: "MSL", height_m: 1.2 }), ["eau à 1,2 m au-dessus du niveau moyen, montante"]],
+    ["a level under the mean", tide({ datum: "MSL", height_m: -0.8, trend: "falling" }), ["eau à 0,8 m sous le niveau moyen, descendante"]],
+    ["a hair under chart datum", tide({ height_m: -0.04 }), ["hauteur d'eau 0,0 m, montante"]],
+  ])("%s", (_name, arrival, expected) => {
+    render(<StatBand passage={withTides(null, arrival)} />);
+    expect(lines()).toEqual(expected);
+  });
+
+  it("is absent from a passage that says nothing of its ends", () => {
+    mount({ passage: passage(), complexity: complexity() });
+    expect(lines()).toEqual([]);
+  });
+});
+
+// ── « Éviter la nuit », in the plan and in the comparison ────────────────────
+
+describe("the night to avoid", () => {
+  const sun = { sunrise: "2026-09-10T05:15:00Z", sunset: "2026-09-10T18:00:00Z" };
+  const late = (): PassageReport => ({
+    ...passage(),
+    warnings: [],
+    arrival_time: "2026-09-10T21:00:00Z",
+    ends: { departure: { tide: null, night: false, sun }, arrival: { tide: null, night: true, sun } },
+  });
+  const line = `Arrivée de nuit : coucher du soleil à ${fmtClock(sun.sunset)}`;
+
+  it("joins the alerts of the plan, alone if need be, and only when asked", async () => {
+    mount({ passage: late(), complexity: complexity() });
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    act(() => saveAvoidNight(true));
+    await userEvent.click(screen.getByRole("button", { name: /1 alerte.nuit/ }));
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it("follows the link over the setting", () => {
+    saveAvoidNight(true);
+    mount({ passage: late(), complexity: complexity(), link: { motor: null, efficiency: 0.8, avoidNight: false } });
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+  });
+
+  it("counts on a slot and is said on an option", () => {
+    saveAvoidNight(true);
+    mount({ mode: "compare", windows: [{ ...aWindow(), passage: late() }] });
+    expect(screen.getByText("1 alerte")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", compareAxis: "tracks", passage: late(), complexity: complexity() });
+    expect(screen.getByText(line)).toBeTruthy();
+    cleanup();
+    saveAvoidNight(false);
+    mount({ mode: "compare", windows: [{ ...aWindow(), passage: late() }] });
+    expect(screen.queryByText("1 alerte")).toBeNull();
   });
 });
 

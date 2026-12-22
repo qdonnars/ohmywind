@@ -27,7 +27,9 @@ import type {
   PassageByEtaResponse,
   MultiWindowResponse,
   Notice,
+  PassageEnd,
   PassageReport,
+  PassageTide,
   ComplexityScore,
   PassageWindow,
   SegmentReport,
@@ -141,6 +143,44 @@ function parsePassageReport(v: unknown, path = "passage"): PassageReport {
   return p as unknown as PassageReport;
 }
 
+/** One end's tide. Anything unreadable is no tide, never an error: a line
+    missing under a clock is not worth losing the plan. */
+function parseTide(v: unknown): PassageTide | null {
+  if (!isRecord(v)) return null;
+  if (typeof v.unknown === "string") return { unknown: v.unknown };
+  const { height_m, datum, trend } = v;
+  const range_m = v.day_max_range_m ?? v.cycle_range_m;
+  if (typeof height_m !== "number" || !Number.isFinite(height_m)) return null;
+  if (typeof range_m !== "number" || !Number.isFinite(range_m)) return null;
+  if (datum !== "ZH" && datum !== "MSL") return null;
+  if (trend !== "rising" && trend !== "falling") return null;
+  return { height_m, datum, trend, range_m };
+}
+
+function parseSun(v: unknown): PassageEnd["sun"] {
+  if (!isRecord(v) || typeof v.sunrise !== "string" || typeof v.sunset !== "string") return null;
+  if (Number.isNaN(Date.parse(v.sunrise)) || Number.isNaN(Date.parse(v.sunset))) return null;
+  return { sunrise: v.sunrise, sunset: v.sunset };
+}
+
+/** The passage with the tide and the light at its two ends on it, read from
+    the body it came in. Untouched when the server sends neither. */
+function withEnds(passage: PassageReport, body: Record<string, unknown>): PassageReport {
+  const { departure_tide, arrival_tide } = body;
+  if (departure_tide === undefined && arrival_tide === undefined && body.night === undefined) return passage;
+  const night = isRecord(body.night) ? body.night : {};
+  const sun = isRecord(body.sun) ? body.sun : {};
+  const end = (name: "departure" | "arrival", tide: unknown): PassageEnd => ({
+    tide: parseTide(tide),
+    night: night[name] === true,
+    sun: parseSun(sun[name]),
+  });
+  return {
+    ...passage,
+    ends: { departure: end("departure", departure_tide), arrival: end("arrival", arrival_tide) },
+  };
+}
+
 function parseComplexityScore(v: unknown, path = "complexity"): ComplexityScore {
   const c = requireRecord(v, path);
   requireNumber(c.level, `${path}.level`);
@@ -173,11 +213,16 @@ function parseWindow(v: unknown, path: string): PassageWindow {
   if (w.notices !== undefined) parseNotices(w.notices, `${path}.notices`);
   // Per-window detail is optional: older deployments answer without it and the
   // drill-down falls back to a computation.
-  if (w.passage !== undefined) parsePassageReport(w.passage, `${path}.passage`);
+  const passage =
+    w.passage === undefined ? undefined : withEnds(parsePassageReport(w.passage, `${path}.passage`), w);
   if (w.complexity_full !== undefined) {
     parseComplexityScore(w.complexity_full, `${path}.complexity_full`);
   }
-  return w as unknown as PassageWindow;
+  if (passage?.ends === undefined) return w as unknown as PassageWindow;
+  // Said once, on the passage: the cache keeps dozens of these windows.
+  const lean: Record<string, unknown> = { ...w, passage };
+  for (const field of ["departure_tide", "arrival_tide", "sun", "night"]) delete lean[field];
+  return lean as unknown as PassageWindow;
 }
 
 /** The repaired route, when the server planned one; at least two points. */
@@ -202,7 +247,7 @@ function withRepairedRoute(b: Record<string, unknown>): { repaired_route?: Repai
 export function parsePassageResponse(body: unknown): PassageResponse {
   const b = requireRecord(body, "réponse");
   return {
-    passage: parsePassageReport(b.passage),
+    passage: withEnds(parsePassageReport(b.passage), b),
     complexity: parseComplexityScore(b.complexity),
     forecast_updated_at: requireString(b.forecast_updated_at, "forecast_updated_at"),
     ...withRepairedRoute(b),

@@ -28,6 +28,7 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { PassageWindow } from "../types";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { AlertChip } from "../../components/AlertChip";
 import { noticeText } from "../notices";
 import { StalePlaceholder } from "../sidebar/parts";
@@ -196,6 +197,7 @@ function SlotRow({
   phone = false,
   checked = false,
   status = null,
+  avoidNight,
 }: {
   w: PassageWindow;
   /** The plan's own departure, already on screen. */
@@ -207,6 +209,8 @@ function SlotRow({
   checked?: boolean;
   /** Phone: « dans le plan », or « sélectionné · 23 mn de moins ». */
   status?: { text: string; tone: "plan" | "pending" } | null;
+  /** The reader avoids the night: it counts among the alerts. */
+  avoidNight: boolean;
 }) {
   const { t, tn } = useT();
   // Defensive reads: an older deployment may omit fields newer types declare.
@@ -216,7 +220,7 @@ function SlotRow({
   const motor = motorShare(w.passage);
   // An engine that never ran says nothing a sailing passage does not.
   const motorText = motor !== null && motor > 0 ? t("panel.compare.row.motor", { pct: motor }) : null;
-  const alerts = alertCount(w);
+  const alerts = alertCount(w, avoidNight);
   const alertsText = alerts > 0 ? tn("panel.compare.row.alerts", alerts) : null;
   const time = fmtClock(w.departure);
   const arrival = fmtTimeSafe(w.arrival);
@@ -396,6 +400,7 @@ export function SlotList() {
   const { windows, isStale, metaWarnings, departure, passage, pendingWindowAt } = state;
   const phone = !useMediaQuery(LG_MEDIA_QUERY);
   const [sort, setSort] = useState<SlotSort>("departure");
+  const avoidNight = useAvoidNight();
 
   const sorted = useMemo(() => (windows ? sortWindows(windows, sort) : []), [windows, sort]);
   const groups = useMemo(() => groupByDay(sorted), [sorted]);
@@ -466,6 +471,7 @@ export function SlotList() {
                   phone={phone}
                   checked={checked}
                   status={status}
+                  avoidNight={avoidNight}
                 />
               );
             })}

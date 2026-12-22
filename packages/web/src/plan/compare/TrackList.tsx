@@ -27,6 +27,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { StalePlaceholder } from "../sidebar/parts";
 import { AlertChip } from "../../components/AlertChip";
 import { fmtSpanSafe, num1 } from "../format";
@@ -168,6 +169,7 @@ function TrackRow({
   phone = false,
   checked = false,
   delta = null,
+  avoidNight,
 }: {
   track: Track;
   /** Position among the options: names it and colours it. */
@@ -189,11 +191,13 @@ function TrackRow({
   checked?: boolean;
   /** Phone: how this option differs from the plan's, under its figures. */
   delta?: ReactNode;
+  /** The reader avoids the night: its ends at night join the alerts. */
+  avoidNight: boolean;
 }) {
   const { t, tn } = useT();
   const name = trackName(track, index);
-  const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
-  const alerts = track.passage ? trackAlerts(track.passage, track.complexity) : null;
+  const summary = track.passage ? summariseTrack(track.passage, track.complexity, avoidNight) : null;
+  const alerts = track.passage ? trackAlerts(track.passage, track.complexity, avoidNight) : null;
   const usable = summary !== null;
   const inPlan = t("panel.tracks.row.inPlan");
   const arrival = summary ? fmtClock(summary.arrival) : "—";
@@ -430,6 +434,7 @@ export function TrackList() {
   const { t } = useT();
   const { state, actions } = usePlan();
   const phone = !useMediaQuery(LG_MEDIA_QUERY);
+  const avoidNight = useAvoidNight();
   const {
     tracks,
     variant,
@@ -475,7 +480,7 @@ export function TrackList() {
   // was touched.
   const checkedId = pendingTrackId ?? selectedId;
   const planTrack = options.find((o) => o.id === selectedId);
-  const planSummary = planTrack?.passage ? summariseTrack(planTrack.passage, planTrack.complexity) : null;
+  const planSummary = planTrack?.passage ? summariseTrack(planTrack.passage, planTrack.complexity, avoidNight) : null;
   return (
     <div>
       {phone && options.length > 1 && (
@@ -492,7 +497,7 @@ export function TrackList() {
       >
         <TrackColumns phone={phone} />
         {options.map((track) => {
-          const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
+          const summary = track.passage ? summariseTrack(track.passage, track.complexity, avoidNight) : null;
           return (
             <TrackRow
               key={track.id}
@@ -510,6 +515,7 @@ export function TrackList() {
               onPoint={(on) => actions.highlightTrack(on ? track.id : null)}
               phone={phone}
               checked={track.id === checkedId}
+              avoidNight={avoidNight}
               delta={(() => {
                 if (!phone || track.id === selectedId || !summary || !planSummary) return null;
                 const parts = deltaParts(summary, planSummary);

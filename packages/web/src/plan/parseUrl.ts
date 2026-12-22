@@ -22,6 +22,8 @@ import type { SweepParams } from "./compare/slots";
 export interface LinkSettings {
   motor: { thresholdKn: number; speedKn: number } | null;
   efficiency: number | null;
+  /** « Éviter la nuit » for this plan. No link sets it yet. */
+  avoidNight?: boolean;
 }
 
 /**
