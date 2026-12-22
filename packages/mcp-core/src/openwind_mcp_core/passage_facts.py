@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+"""From the engine's reports to the facts of a trip, for ``plan_passage``.
+
+``facts.py`` words them, ``access.py`` compares a harbour rule; this module reads
+what they need from a computed route: gusts, night, the tide at both ends.
+"""
+
+from __future__ import annotations
+
+import itertools
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, tzinfo
+from typing import Any
+
+from openwind_data.currents.tide_facts import TideCurve
+from openwind_data.routing.geometry import Point, haversine_distance
+from openwind_data.sun import night_arrival, night_departure, sun_times
+
+from .access import AccessRule, read_access
+from .facts import (
+    TIDAL_RANGE_M,
+    Departure,
+    TripFacts,
+    card_view,
+    labels_of,
+    trip_facts,
+)
+
+# An alternative that leaves from or lands at the same harbour as the main
+# route keeps its access rule. Another destination has another harbour.
+SAME_HARBOUR_NM = 0.5
+
+# The engine's warnings a fact already says, by code: the card would
+# show the line twice.
+_SAID_BY_A_FACT = (
+    "complexity.wind.4",
+    "complexity.wind.5",
+    "complexity.current",
+    "strong_gust",
+)
+_AGAINST = "complexity.current"
+
+HOW_TO_READ = (
+    "facts: what is true of each departure, in the order of the trip, not a ranking. Water "
+    "missing or access closed at the departure means the boat cannot leave at that hour under "
+    "the rule given. The card shows every departure in windows."
+)
+
+
+@dataclass(frozen=True, slots=True)
+class TripLimits:
+    """What the user said of the boat, the night and the harbours."""
+
+    draught_m: float | None = None
+    night_ok: bool | None = None
+    departure_access: AccessRule | None = None
+    arrival_access: AccessRule | None = None
+
+    @property
+    def nothing_said(self) -> bool:
+        """No answer to any of ``check_passage``'s questions: it was likely skipped."""
+        return (
+            self.draught_m is None
+            and self.night_ok is None
+            and self.departure_access is None
+            and self.arrival_access is None
+        )
+
+    def for_route(self, route: Sequence[Point], main: Sequence[Point]) -> TripLimits:
+        """The same limits on an alternative, its harbour rules kept where it shares the end."""
+
+        def shared(end: int) -> bool:
+            return haversine_distance(route[end], main[end]) <= SAME_HARBOUR_NM
+
+        return TripLimits(
+            self.draught_m,
+            self.night_ok,
+            self.departure_access if shared(0) else None,
+            self.arrival_access if shared(-1) else None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RouteFacts:
+    payload: dict[str, Any]
+    card: dict[str, Any]
+
+
+def day_range_m(curve: TideCurve | None) -> float:
+    """The largest rise or fall on the curve, 0 without one."""
+    if curve is None:
+        return 0.0
+    heights = [e.height_m for e in curve.extremes]
+    return max((abs(a - b) for a, b in itertools.pairwise(heights)), default=0.0)
+
+
+def tide_matters(curves: tuple[TideCurve | None, TideCurve | None]) -> list[str]:
+    """The ends where the tide can close a harbour."""
+    return [
+        end
+        for end, curve in zip(("departure", "arrival"), curves, strict=True)
+        if day_range_m(curve) >= TIDAL_RANGE_M
+    ]
+
+
+def _instant(t: datetime, tz: tzinfo | None) -> str:
+    """An instant exactly as ``server._in_zone`` sends it: the key the card matches on."""
+    return (t.astimezone(tz) if tz is not None else t).isoformat(timespec="minutes")
+
+
+def _departure(
+    report: Any,
+    row: dict[str, Any],
+    route: Sequence[Point],
+    curves: tuple[TideCurve | None, TideCurve | None],
+    limits: TripLimits,
+    first_departure: datetime,
+) -> Departure:
+    tz = first_departure.tzinfo
+    leaves = report.departure_time.astimezone(tz)
+    lands = report.arrival_time.astimezone(tz)
+    start, end = route[0], route[-1]
+    sun_out = sun_times(start.lat, start.lon, leaves.date(), tz)
+    sun_in = sun_times(end.lat, end.lon, lands.date(), tz)
+    gusts = [s.gust_kn for s in report.segments if s.gust_kn is not None]
+    against = next((n["message"] for n in row["notices"] if n["code"] == _AGAINST), None)
+
+    def reading(rule: AccessRule | None, t: datetime, curve: TideCurve | None):
+        return rule and read_access(
+            rule, t, curve=curve, draught_m=limits.draught_m, hours_from=first_departure
+        )
+
+    return Departure(
+        key=_instant(leaves, tz),
+        departure=leaves,
+        arrival=lands,
+        duration_h=report.duration_h,
+        level=row["level"],
+        tws_max_kn=max((s.tws_kn for s in report.segments), default=None),
+        gust_max_kn=max(gusts, default=None),
+        wind_against_current=against,
+        departure_access=reading(limits.departure_access, leaves, curves[0]),
+        arrival_access=reading(limits.arrival_access, lands, curves[1]),
+        departs_at_night=night_departure(start.lat, start.lon, leaves),
+        arrives_at_night=night_arrival(end.lat, end.lon, lands),
+        sunrise=sun_out.sunrise if sun_out else None,
+        sunset=sun_in.sunset if sun_in else None,
+        left_after_sunset=sun_out.sunset
+        if sun_out and sun_out.sunset and leaves > sun_out.sunset
+        else None,
+    )
+
+
+def route_facts(
+    reports: Sequence[Any],
+    rows: Sequence[dict[str, Any]],
+    route: Sequence[Point],
+    *,
+    curves: tuple[TideCurve | None, TideCurve | None],
+    limits: TripLimits,
+    first_departure: datetime,
+) -> RouteFacts:
+    """The facts of one route, for the model and for the card.
+
+    ``rows``, one per report: its ``level``, its coded ``notices`` and its
+    ``departure_tide`` / ``arrival_tide`` readings where an atlas gives one.
+    """
+    departures = [
+        _departure(r, row, route, curves, limits, first_departure)
+        for r, row in zip(reports, rows, strict=True)
+    ]
+    ends = tide_matters(curves)
+    facts: TripFacts = trip_facts(
+        departures, draught_m=limits.draught_m, night_ok=limits.night_ok, tidal=bool(ends)
+    )
+    card = card_view(
+        departures,
+        facts,
+        warnings={
+            d.key: [n["message"] for n in row["notices"] if n["code"] not in _SAID_BY_A_FACT]
+            for d, row in zip(departures, rows, strict=True)
+        },
+        tides={
+            d.key: (row.get("departure_tide"), row.get("arrival_tide"))
+            for d, row in zip(departures, rows, strict=True)
+        },
+        draught_m=limits.draught_m,
+        tidal=bool(ends),
+    )
+    payload = facts.payload(labels_of(departures))
+    if ends and limits.nothing_said:
+        # check_passage was skipped: the plan stands, and says what it lacks.
+        payload["look_up_access"] = ends
+    return RouteFacts(payload, card)
+
+
+def single_payload(facts: RouteFacts) -> dict[str, Any]:
+    """The facts of one departure: a list."""
+    [own] = facts.payload["facts_by_departure"].values()
+    return {
+        "facts": own,
+        **{
+            k: v
+            for k, v in facts.payload.items()
+            if k in ("not_given", "not_checked", "look_up_access")
+        },
+    }

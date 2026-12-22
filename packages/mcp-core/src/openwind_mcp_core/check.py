@@ -19,7 +19,6 @@ Pure: the caller predicts the curves and the sun.
 from __future__ import annotations
 
 import itertools
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -27,6 +26,8 @@ from typing import Any
 
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.routing.archetypes import BoatPolar, lookup_polar
+
+from .facts import TIDAL_RANGE_M
 
 # Seas where a missing height is not worth a question, as (south, north, west,
 # east) boxes: their tide stays under about a metre. A height can be missing on
@@ -43,9 +44,6 @@ _LITTLE_TIDE = (
 # The Gulf of Gabès, near 2 m at springs, is in the first box.
 _BIG_TIDE_WITHIN = ((33.2, 35.3, 9.8, 12.0),)
 MAX_DAYS = 3
-# From this range on, the tide can close a harbour.
-TIDAL_RANGE_M = 2.0
-DRAUGHT_MAX_M = 10.0
 
 _CRUISE_TWS_KN = 12.0
 _CRUISE_TWA_DEG = (60.0, 90.0, 120.0, 150.0)
@@ -72,16 +70,6 @@ class End:
     curve: TideCurve | None
     unknown_reason: str | None = None
     little_tide: bool = False
-
-
-def parse_draught(value: Any) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError(f"draught_m must be a number of metres, got {value!r}")
-    if not 0.0 < value <= DRAUGHT_MAX_M:
-        raise ValueError(f"draught_m must be in (0, {DRAUGHT_MAX_M:g}] m, got {value}")
-    return float(value)
 
 
 def cruise_speed_kn(polar: BoatPolar | None, efficiency: float) -> float:
@@ -219,7 +207,7 @@ def _next_step(
     if not steps:
         return "Nothing to look up or ask: call plan_passage now."
     steps.append(
-        "Then call plan_passage and weigh what you learnt against the height of water it gives "
-        "at both ends of each departure."
+        "Then call plan_passage with what you learnt (draught_m, night_ok, departure_access, "
+        "arrival_access)."
     )
     return " ".join(steps)

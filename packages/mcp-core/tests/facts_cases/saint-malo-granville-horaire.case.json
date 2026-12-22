@@ -1,0 +1,613 @@
+{
+ "mode": "multi_window",
+ "note": "plan_passage de dev.ohmywind.fr, 22/12/2026, pas de 1 h ; heures et hauteurs de basse mer de la nuit arrondies",
+ "user": {
+  "draught_m": 1.4,
+  "night_ok": false
+ },
+ "windows": [
+  {
+   "departure": "2026-12-23T07:00+01:00",
+   "arrival": "2026-12-23T12:54+01:00",
+   "duration_h": 5.91,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 4
+   },
+   "conditions_summary": {
+    "tws_min_kn": 11.8,
+    "tws_max_kn": 19.2,
+    "hs_min_m": 0.62,
+    "hs_max_m": 0.8
+   },
+   "warnings": [
+    "Vent contre courant : courant 1.9 kt opposé sur 5 nm, mer hachée probable"
+   ],
+   "departure_tide": {
+    "height_m": 10.74,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 2.27,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 12.3
+    },
+    "next": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "cycle_range_m": 10.17
+   }
+  },
+  {
+   "departure": "2026-12-23T08:00+01:00",
+   "arrival": "2026-12-23T13:55+01:00",
+   "duration_h": 5.93,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 5
+   },
+   "conditions_summary": {
+    "tws_min_kn": 13.7,
+    "tws_max_kn": 20,
+    "hs_min_m": 0.64,
+    "hs_max_m": 0.82
+   },
+   "warnings": [
+    "Vent contre courant : courant 1.9 kt opposé sur 5 nm, mer hachée probable"
+   ],
+   "departure_tide": {
+    "height_m": 9.4,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 2.4,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T09:00+01:00",
+   "arrival": "2026-12-23T14:48+01:00",
+   "duration_h": 5.81,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 4
+   },
+   "conditions_summary": {
+    "tws_min_kn": 13.8,
+    "tws_max_kn": 19.1,
+    "hs_min_m": 0.66,
+    "hs_max_m": 0.82
+   },
+   "warnings": [
+    "Vent contre courant : courant 1.7 kt opposé sur 5 nm, mer hachée probable"
+   ],
+   "departure_tide": {
+    "height_m": 7.57,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 3.84,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T10:00+01:00",
+   "arrival": "2026-12-23T15:15+01:00",
+   "duration_h": 5.26,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 3
+   },
+   "conditions_summary": {
+    "tws_min_kn": 13.8,
+    "tws_max_kn": 16.9,
+    "hs_min_m": 0.66,
+    "hs_max_m": 0.84
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 5.61,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 5.01,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T11:00+01:00",
+   "arrival": "2026-12-23T15:50+01:00",
+   "duration_h": 4.84,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 3
+   },
+   "conditions_summary": {
+    "tws_min_kn": 11.5,
+    "tws_max_kn": 17.2,
+    "hs_min_m": 0.66,
+    "hs_max_m": 0.86
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 3.81,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 6.77,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T12:00+01:00",
+   "arrival": "2026-12-23T16:24+01:00",
+   "duration_h": 4.4,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 3
+   },
+   "conditions_summary": {
+    "tws_min_kn": 10.5,
+    "tws_max_kn": 17,
+    "hs_min_m": 0.66,
+    "hs_max_m": 0.86
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 2.44,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 8.52,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T13:00+01:00",
+   "arrival": "2026-12-23T17:09+01:00",
+   "duration_h": 4.15,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 3
+   },
+   "conditions_summary": {
+    "tws_min_kn": 10.3,
+    "tws_max_kn": 15.9,
+    "hs_min_m": 0.64,
+    "hs_max_m": 0.88
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 1.81,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "06:10",
+     "height_m": 11.19
+    },
+    "next": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "cycle_range_m": 9.38
+   },
+   "arrival_tide": {
+    "height_m": 10.59,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T14:00+01:00",
+   "arrival": "2026-12-23T18:08+01:00",
+   "duration_h": 4.15,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 3
+   },
+   "conditions_summary": {
+    "tws_min_kn": 11.3,
+    "tws_max_kn": 15.7,
+    "hs_min_m": 0.64,
+    "hs_max_m": 0.88
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 2.34,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "next": {
+     "type": "high",
+     "time": "18:30",
+     "height_m": 11.28
+    },
+    "cycle_range_m": 9.47
+   },
+   "arrival_tide": {
+    "height_m": 12.19,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:20",
+     "height_m": 2.13
+    },
+    "next": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "cycle_range_m": 10.29
+   }
+  },
+  {
+   "departure": "2026-12-23T15:00+01:00",
+   "arrival": "2026-12-23T19:32+01:00",
+   "duration_h": 4.54,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 2
+   },
+   "conditions_summary": {
+    "tws_min_kn": 11.1,
+    "tws_max_kn": 13.4,
+    "hs_min_m": 0.62,
+    "hs_max_m": 0.86
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 4.21,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "next": {
+     "type": "high",
+     "time": "18:30",
+     "height_m": 11.28
+    },
+    "cycle_range_m": 9.47
+   },
+   "arrival_tide": {
+    "height_m": 11.97,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "next": {
+     "type": "low",
+     "time": "25:50",
+     "height_m": 2.06
+    },
+    "cycle_range_m": 10.36
+   }
+  },
+  {
+   "departure": "2026-12-23T16:00+01:00",
+   "arrival": "2026-12-23T21:00+01:00",
+   "duration_h": 5.01,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 2
+   },
+   "conditions_summary": {
+    "tws_min_kn": 9.2,
+    "tws_max_kn": 12.9,
+    "hs_min_m": 0.6,
+    "hs_max_m": 0.86
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 6.95,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "next": {
+     "type": "high",
+     "time": "18:30",
+     "height_m": 11.28
+    },
+    "cycle_range_m": 9.47
+   },
+   "arrival_tide": {
+    "height_m": 9.68,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "next": {
+     "type": "low",
+     "time": "25:50",
+     "height_m": 2.06
+    },
+    "cycle_range_m": 10.36
+   }
+  },
+  {
+   "departure": "2026-12-23T17:00+01:00",
+   "arrival": "2026-12-23T22:28+01:00",
+   "duration_h": 5.48,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 2
+   },
+   "conditions_summary": {
+    "tws_min_kn": 9.2,
+    "tws_max_kn": 11.6,
+    "hs_min_m": 0.56,
+    "hs_max_m": 0.84
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 9.54,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "next": {
+     "type": "high",
+     "time": "18:30",
+     "height_m": 11.28
+    },
+    "cycle_range_m": 9.47
+   },
+   "arrival_tide": {
+    "height_m": 6.69,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "next": {
+     "type": "low",
+     "time": "25:50",
+     "height_m": 2.06
+    },
+    "cycle_range_m": 10.36
+   }
+  },
+  {
+   "departure": "2026-12-23T18:00+01:00",
+   "arrival": "2026-12-24T00:11+01:00",
+   "duration_h": 6.19,
+   "distance_nm": 22.4,
+   "complexity": {
+    "level": 2
+   },
+   "conditions_summary": {
+    "tws_min_kn": 8.7,
+    "tws_max_kn": 13.1,
+    "hs_min_m": 0.54,
+    "hs_max_m": 0.84
+   },
+   "warnings": [],
+   "departure_tide": {
+    "height_m": 11.05,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "13:10",
+     "height_m": 1.81
+    },
+    "next": {
+     "type": "high",
+     "time": "18:30",
+     "height_m": 11.28
+    },
+    "cycle_range_m": 9.47
+   },
+   "arrival_tide": {
+    "height_m": 3.5,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "18:40",
+     "height_m": 12.42
+    },
+    "next": {
+     "type": "low",
+     "time": "25:50",
+     "height_m": 2.06
+    },
+    "cycle_range_m": 10.36
+   }
+  }
+ ],
+ "context": {
+  "sun": {
+   "sunrise": "08:57",
+   "sunset": "17:12",
+   "civil_dusk": "17:50"
+  },
+  "boat": {
+   "length_ft": 30,
+   "draught_m": 1.4
+  },
+  "harbours": [
+   {
+    "name": "Bas-Sablons",
+    "sill_drying_height_m": 2.0
+   },
+   {
+    "name": "Hérel (Granville)",
+    "gate_opens_above_m": 6.65
+   }
+  ]
+ }
+}

@@ -1,0 +1,208 @@
+{
+ "mode": "multi_window",
+ "windows": [
+  {
+   "departure": "2026-12-23T08:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T20:09+01:00",
+   "duration_h": 12.16,
+   "distance_nm": 19.1,
+   "complexity": {
+    "level": 4,
+    "label": "exigeant",
+    "rationale": "vent max 12 kn (modéré), mer max Hs=2.6 m (forte)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 5.5,
+    "tws_max_kn": 11.9,
+    "predominant_sail_angle": "travers",
+    "hs_min_m": 2.52,
+    "hs_max_m": 2.62
+   },
+   "warnings": [
+    "Mer forte : Hs 2.5-2.6 m sur 19 nm",
+    "vent faible : vitesse mini 1.7 kn, passage très lent"
+   ],
+   "departure_tide": {
+    "height_m": 1.94,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "04:40",
+     "height_m": 3.46
+    },
+    "next": {
+     "type": "low",
+     "time": "11:10",
+     "height_m": 0.49
+    },
+    "cycle_range_m": 2.97,
+    "coefficient": 91
+   },
+   "arrival_tide": {
+    "height_m": 1.31,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "15:50",
+     "height_m": 4.23
+    },
+    "next": {
+     "type": "low",
+     "time": "21:50",
+     "height_m": 0.62
+    },
+    "cycle_range_m": 3.61,
+    "coefficient": 97
+   }
+  },
+  {
+   "departure": "2026-12-23T11:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T23:25+01:00",
+   "duration_h": 12.42,
+   "distance_nm": 19.1,
+   "complexity": {
+    "level": 3,
+    "label": "soutenu",
+    "rationale": "vent max 9 kn (calme), mer max Hs=2.4 m (formée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 5.9,
+    "tws_max_kn": 8.7,
+    "predominant_sail_angle": "travers",
+    "hs_min_m": 2.3,
+    "hs_max_m": 2.4
+   },
+   "warnings": [
+    "Mer formée : Hs 2.3-2.4 m sur 19 nm",
+    "vent faible : vitesse mini 2.0 kn, passage très lent"
+   ],
+   "departure_tide": {
+    "height_m": 0.5,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "04:40",
+     "height_m": 3.46
+    },
+    "next": {
+     "type": "low",
+     "time": "11:10",
+     "height_m": 0.49
+    },
+    "cycle_range_m": 2.97,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 1.14,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "21:50",
+     "height_m": 0.62
+    },
+    "next": {
+     "type": "high",
+     "time": "04:10 (24/12)",
+     "height_m": 4.46
+    },
+    "cycle_range_m": 3.84,
+    "coefficient": 101
+   }
+  },
+  {
+   "departure": "2026-12-23T14:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-24T06:22+01:00",
+   "duration_h": 16.38,
+   "distance_nm": 19.1,
+   "complexity": {
+    "level": 3,
+    "label": "soutenu",
+    "rationale": "vent max 9 kn (calme), mer max Hs=2.2 m (formée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 6.2,
+    "tws_max_kn": 8.7,
+    "predominant_sail_angle": "pres",
+    "hs_min_m": 2.14,
+    "hs_max_m": 2.24
+   },
+   "warnings": [
+    "Mer formée : Hs 2.1-2.2 m sur 19 nm",
+    "vent faible : vitesse mini 1.6 kn, passage très lent"
+   ],
+   "departure_tide": {
+    "height_m": 1.92,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "11:10",
+     "height_m": 0.49
+    },
+    "next": {
+     "type": "high",
+     "time": "17:10",
+     "height_m": 3.43
+    },
+    "cycle_range_m": 2.94,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 3.36,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "04:10",
+     "height_m": 4.46
+    },
+    "next": {
+     "type": "low",
+     "time": "10:20",
+     "height_m": 0.44
+    },
+    "cycle_range_m": 4.02,
+    "coefficient": 101
+   }
+  }
+ ],
+ "context": {
+  "sun": {
+   "sunrise": "08:39",
+   "sunset": "17:28"
+  },
+  "sea_at_the_bar": {
+   "08:00": {
+    "hs_m": 2.76,
+    "period_s": 11.1
+   },
+   "11:00": {
+    "hs_m": 2.54,
+    "period_s": 10.9
+   },
+   "14:00": {
+    "hs_m": 2.32,
+    "period_s": 10.8
+   },
+   "17:00": {
+    "hs_m": 2.16,
+    "period_s": 10.6
+   }
+  },
+  "current_at_the_bar": {
+   "08:00": "0.65 kt vers l'ouest (sortant)",
+   "11:00": "0.1 kt (renverse)",
+   "14:00": "0.6 kt vers l'est (entrant)"
+  },
+  "boat": {
+   "length_ft": 20
+  }
+ }
+}
