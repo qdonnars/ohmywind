@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from openwind_data.adapters.base import MarineDataAdapter
+from openwind_data.currents.router import with_streams
 from openwind_data.currents.tide_curve import tide_ends, tide_fields
 from openwind_data.routing.complexity import score_complexity
 from openwind_data.routing.notices import Notice
@@ -70,8 +71,12 @@ def _adapter(request: Request, parsed: PassageRequest) -> MarineDataAdapter:
     itself a bare ``OpenMeteoAdapter`` instead, so a live REST plan through
     the Raz de Sein read its currents off an 8 km global model while the
     identical plan asked over MCP read them off the SHOM atlas (audit M2).
+
+    The atlases follow the boat along the route through both doors: the
+    browser samples a corridor every few miles, and a race is one mile wide.
     """
-    return parsed.adapter or request.app.state.services.marine
+    marine = request.app.state.services.marine
+    return marine if parsed.adapter is None else with_streams(parsed.adapter, marine)
 
 
 def _note_forecast_cache(request: Request, parsed: PassageRequest) -> None:

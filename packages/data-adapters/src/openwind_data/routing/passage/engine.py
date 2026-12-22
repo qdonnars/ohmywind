@@ -16,9 +16,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
     ForecastBundle,
     ForecastHorizonError,
     MarineDataAdapter,
+    StreamingAdapter,
+    StreamPoint,
+    StreamReader,
     WindPoint,
 )
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
@@ -30,8 +34,10 @@ from openwind_data.routing.notices import Notice, notice
 from openwind_data.routing.passage.constants import (
     CURRENT_STEP,
     LIGHT_WIND_THRESHOLD_KN,
+    MAX_STREAM_STATIONS,
     MAX_WIND_READINGS,
     MIN_BOAT_SPEED_KN,
+    STREAM_SPACING_NM,
 )
 from openwind_data.routing.passage.models import PassageReport, SegmentReport
 from openwind_data.routing.passage.physics import (
@@ -48,7 +54,7 @@ from openwind_data.routing.passage.sampling import (
     _sample_route,
     _weather_between,
 )
-from openwind_data.routing.sea_state import as_printed, sea_flag, sea_level
+from openwind_data.routing.sea_state import SeaFlag, as_printed, sea_flag, sea_level
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +89,18 @@ def _sailing(seg: Segment, polar: BoatPolar, wp: WindPoint) -> _Sailing:
 
 
 @dataclass(frozen=True, slots=True)
+class _Reading:
+    """The current of one step of the walk."""
+
+    # Hours from the known end of the segment, at the middle of the step.
+    hours: float
+    # Where it was read, ``None`` at the middle of the segment.
+    place: StreamPoint | None
+    speed_kn: float | None
+    direction_to_deg: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class _Crossing:
     """One segment sailed from its known end, in the wind of ``wind.time``."""
 
@@ -97,6 +115,17 @@ class _Crossing:
     # The strongest current met that the boat could not hold the route
     # against (`physics._apply_current`), ``None`` when it held it throughout.
     overpowered_kn: float | None
+    # Every current read on the way, from the known end.
+    readings: tuple[_Reading, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _ReportedCurrent:
+    speed_kn: float | None
+    direction_to_deg: float | None
+    source: str | None
+    confidence: str | None
+    strongest: _Reading | None = None
 
 
 class _SegmentWalker:
@@ -118,6 +147,7 @@ class _SegmentWalker:
         polar: BoatPolar,
         efficiency: float,
         use_wave_correction: bool,
+        places: tuple[StreamPoint, ...] = (),
     ) -> None:
         self.seg = seg
         self.bundle = bundle
@@ -125,6 +155,9 @@ class _SegmentWalker:
         self._polar = polar
         self._efficiency = efficiency
         self._use_wave_correction = use_wave_correction
+        # Where the current is read along the segment, in route order, each at
+        # the middle of its equal share. Empty: at the middle of the segment.
+        self._places = places
         self._sailings: dict[datetime, _Sailing] = {}
         self._currents: dict[str | None, tuple[bool, str | None, str | None]] = {}
 
@@ -149,6 +182,21 @@ class _SegmentWalker:
         """The current the boat meets, ``(speed, direction_to)``, or ``None`` twice."""
         speed, to, source = _current_at(self.bundle.sea.points, when)
         return (speed, to) if self._current_standing(source)[0] else (None, None)
+
+    def _current_near(
+        self, place: StreamPoint | None, when: datetime
+    ) -> tuple[float | None, float | None]:
+        """The current at ``place``: its atlas's, or the global model's where none answers."""
+        if place is None:
+            return self.current_at(when)
+        if place.source is None:
+            sea = self.bundle.sea if self.bundle.open_sea is None else self.bundle.open_sea
+            speed, to, source = _current_at(sea.points, when)
+            # A series that comes with the atlases already in it (the web
+            # app's) may hold a race a few miles off: nothing to say of here.
+            here = source in (GLOBAL_CURRENT_SOURCE, None) and place.known_from(source)
+            return (speed, to) if here else (None, None)
+        return place.at(when) if place.known_from(place.source) else (None, None)
 
     def wind_at(self, when: datetime) -> WindPoint:
         """The wind of the hour closest to ``when``.
@@ -188,7 +236,7 @@ class _SegmentWalker:
         boat_speed, motor_used = _apply_motor(self._polar, sail_speed)
         # Under engine the boat heads where it wants: no tacks, one speed.
         sailed = boat_speed if motor_used else sailing.sailed_polar * self._efficiency * derate
-        hours, sog, overpowered_kn = self._follow_the_current(
+        hours, sog, overpowered_kn, readings = self._follow_the_current(
             anchor, boat_speed, sailed, backward=backward
         )
         return _Crossing(
@@ -200,29 +248,41 @@ class _SegmentWalker:
             sog=sog,
             duration=timedelta(hours=hours),
             overpowered_kn=overpowered_kn,
+            readings=readings,
         )
 
     def _follow_the_current(
         self, anchor: datetime, boat_speed: float, sailed: float, *, backward: bool
-    ) -> tuple[float, float | None, float | None]:
+    ) -> tuple[float, float | None, float | None, tuple[_Reading, ...]]:
         """Follow the current from ``anchor`` until the segment is behind.
 
         Return the hours it takes, the mean speed over ground (``None`` when
-        no current is known on the way) and the strongest current the boat
-        could not hold the route against (``None`` when it always could).
+        no current is known on the way), the strongest current the boat
+        could not hold the route against (``None`` when it always could) and
+        the currents read.
 
         Each step sails in the current of its middle, so a stream that turns
         while the boat is in it slows it first and helps it after, and one that
-        stops it lets it go when it eases.
+        stops it lets it go when it eases. A step ends with its hour, or with
+        the share of the segment its place speaks for: a race a mile wide then
+        slows the boat for a mile, not for the ten of the segment.
         """
-        left = self.seg.distance_nm
+        places: tuple[StreamPoint | None, ...] = self._places or (None,)
+        if backward:
+            places = places[::-1]
+        share = self.seg.distance_nm / len(places)
+        reached, left = 0, share
+        readings: list[_Reading] = []
         step_h = CURRENT_STEP.total_seconds() / 3600.0
         hours, current_met = 0.0, False
         overpowered_kn: float | None = None
         while True:
-            middle = timedelta(hours=hours + min(step_h, left / boat_speed) / 2)
+            middle_h = hours + min(step_h, left / boat_speed) / 2
+            middle = timedelta(hours=middle_h)
             at = anchor - middle if backward else anchor + middle
-            cur_kn, cur_to = self.current_at(at)
+            place = places[reached]
+            cur_kn, cur_to = self._current_near(place, at)
+            readings.append(_Reading(middle_h, place, cur_kn, cur_to))
             over_ground = _apply_current(
                 boat_speed, self.seg.bearing_deg, cur_kn, cur_to, sailed_speed_kn=sailed
             )
@@ -230,12 +290,49 @@ class _SegmentWalker:
             current_met = current_met or over_ground is not None
             if not held and cur_kn is not None:
                 overpowered_kn = max(cur_kn, overpowered_kn or 0.0)
-            if left <= speed * step_h:
-                total = hours + left / speed
+            if left > speed * step_h:
+                left -= speed * step_h
+                hours += step_h
+                continue
+            total = hours + left / speed
+            reached += 1
+            if reached == len(places):
                 mean = speed if hours == 0.0 else self.seg.distance_nm / total
-                return total, mean if current_met else None, overpowered_kn
-            left -= speed * step_h
-            hours += step_h
+                return total, mean if current_met else None, overpowered_kn, tuple(readings)
+            hours, left = total, share
+
+    def _reported_current(self, crossing: _Crossing, halfway: datetime) -> _ReportedCurrent:
+        """What the report says of the current, once the crossing is settled."""
+        if not self._places:
+            sea = _closest_sea_point(self.bundle.sea.points, halfway)
+            cur_kn, cur_to = self.current_at(halfway)
+            _, source, confidence = self._current_standing(sea.current_source if sea else None)
+            return _ReportedCurrent(cur_kn, cur_to, source, confidence)
+        middle_h = crossing.duration.total_seconds() / 7200.0
+        middle = min(crossing.readings, key=lambda r: abs(r.hours - middle_h))
+        assert middle.place is not None
+        open_sea = _closest_sea_point((self.bundle.open_sea or self.bundle.sea).points, halfway)
+        open_source = open_sea.current_source if open_sea is not None else None
+        # A documented zone or a pass its source cannot see, anywhere on the
+        # segment: its current is not known, whatever the water around it says.
+        known, source, confidence = self._current_standing(middle.place.source or open_source)
+        blind = any(
+            p.source != UNKNOWN_CURRENT_SOURCE and not p.known_from(p.source or open_source)
+            for p in self._places
+        )
+        if blind or not known:
+            return _ReportedCurrent(None, None, UNKNOWN_CURRENT_SOURCE, None)
+        if middle.speed_kn is None:
+            return _ReportedCurrent(None, None, source, confidence)
+        met = [r for r in crossing.readings if r.speed_kn is not None]
+        followed = any(p.source is not None for p in self._places)
+        return _ReportedCurrent(
+            middle.speed_kn,
+            middle.direction_to_deg,
+            source,
+            confidence,
+            strongest=max(met, key=lambda r: r.speed_kn or 0.0) if followed else None,
+        )
 
     def report(self, crossing: _Crossing, start_time: datetime) -> SegmentReport:
         """The segment as reported, once its crossing is settled.
@@ -246,12 +343,31 @@ class _SegmentWalker:
         seg, wp, sailing = self.seg, crossing.wind, crossing.sailing
         halfway = start_time + crossing.duration / 2
         sea = _closest_sea_point(self.bundle.sea.points, halfway)
+        current = self._reported_current(crossing, halfway)
+        strongest = current.strongest
         # Always surface Hs and currents so callers see sea state and
         # ground-track corrections, even if wave correction is off.
         hs_m = sea.wave_height_m if sea else None
         tp_s = sea.wave_period_s if sea else None
-        cur_kn, cur_to = self.current_at(halfway)
-        _, cur_src, cur_conf = self._current_standing(sea.current_source if sea else None)
+
+        def flag(speed_kn: float | None, direction_to_deg: float | None) -> SeaFlag | None:
+            return sea_flag(
+                twd_deg=wp.direction_deg,
+                twa_deg=sailing.twa,
+                hs_m=hs_m,
+                wave_period_s=tp_s,
+                current_speed_kn=speed_kn,
+                current_direction_to_deg=direction_to_deg,
+            )
+
+        sea_state = flag(current.speed_kn, current.direction_to_deg)
+        if strongest is not None and any(
+            flag(r.speed_kn, r.direction_to_deg) == "wind_against_current"
+            for r in crossing.readings
+        ):
+            # The race may be a mile of a ten-mile segment: it is where the sea
+            # breaks, and the middle of the segment may not be in it.
+            sea_state = "wind_against_current"
         return SegmentReport(
             start=seg.start,
             end=seg.end,
@@ -269,23 +385,20 @@ class _SegmentWalker:
             # Under engine the sea did not slow the boat (the motoring speed is
             # taken as is): the report says so rather than the sail's derate.
             wave_derate_factor=1.0 if crossing.motor_used else crossing.derate,
-            current_speed_kn=cur_kn,
-            current_direction_to_deg=cur_to,
+            current_speed_kn=current.speed_kn,
+            current_direction_to_deg=current.direction_to_deg,
             sog_kn=crossing.sog,
-            current_source=cur_src,
-            current_confidence=cur_conf,
+            current_source=current.source,
+            current_confidence=current.confidence,
             gust_kn=wp.gust_kn,
             wave_period_s=tp_s,
             model_used=self._model,
             motor_used=crossing.motor_used,
             sea_level=sea_level(hs_m),
-            sea_flag=sea_flag(
-                twd_deg=wp.direction_deg,
-                twa_deg=sailing.twa,
-                hs_m=hs_m,
-                wave_period_s=tp_s,
-                current_speed_kn=cur_kn,
-                current_direction_to_deg=cur_to,
+            sea_flag=sea_state,
+            current_max_kn=strongest.speed_kn if strongest is not None else None,
+            current_max_direction_to_deg=(
+                strongest.direction_to_deg if strongest is not None else None
             ),
         )
 
@@ -341,6 +454,26 @@ def _reading_gap(crossing: _Crossing, start_time: datetime) -> timedelta:
     """
     gap = abs(crossing.wind.time - (start_time + crossing.duration / 2))
     return gap if gap > timedelta(minutes=30) else timedelta(0)
+
+
+def _stream_places(
+    reader: StreamReader | None, seg: Segment, route_nm: float
+) -> tuple[StreamPoint, ...]:
+    """Where to read the current along ``seg``, empty for "at its middle"."""
+    if reader is None or seg.distance_nm <= 0.0:
+        return ()
+    spacing = max(STREAM_SPACING_NM, route_nm / MAX_STREAM_STATIONS)
+    # An odd number: the one in the middle is the middle of the segment.
+    count = math.ceil(seg.distance_nm / spacing) | 1
+    places = reader.along(
+        seg.start.lat,
+        seg.start.lon,
+        seg.end.lat,
+        seg.end.lon,
+        count,
+    )
+    # No atlas on the way: one value for the segment, and nothing to follow.
+    return places if any(p.source is not None for p in places) else ()
 
 
 def _unknown_current_zone(start: Point, end: Point, source: str | None) -> str | None:
@@ -562,9 +695,12 @@ async def _estimate_with_model(
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
     overpowered: list[tuple[SegmentReport, float]] = []
+    reader = sampling.adapter.streams() if isinstance(sampling.adapter, StreamingAdapter) else None
+    route_nm = sum(s.distance_nm for s in sampling.segments)
     for i in order:
         walker = _SegmentWalker(
             sampling.segments[i],
+            places=_stream_places(reader, sampling.segments[i], route_nm),
             bundle=sampling.bundles[i],
             model=sampling.models[i],
             polar=polar,

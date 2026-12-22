@@ -25,10 +25,20 @@ sous-segment au suivant.
   par point, et les atlas de marée sont locaux.
 - Au-delà de la portée du modèle de vent, ses dernières heures sont conservées
   jusqu'à la fin de la route. `max_sampling_drift_h` donne l'écart restant.
-- Le courant d'un sous-segment (10 milles en général, jusqu'à 30 sur une longue
-  route) est celui de son milieu géographique : ses variations d'un bout à
-  l'autre ne sont pas détaillées. `sog_kn` est la moyenne du sous-segment,
-  `current_speed_kn` le courant au milieu du passage.
+- Là où un atlas de marée répond, le courant est aussi suivi **le long de la
+  route**, tous les 0,5 mille (`STREAM_SPACING_NM`, espacé au-delà de
+  `MAX_STREAM_STATIONS` lectures par route) : un sous-segment fait 10 milles en
+  général, un raz un seul (`currents/atlas_streams.py`). Même cascade et mêmes
+  valeurs horaires qu'au milieu du sous-segment, sans requête. La météo envoyée
+  par l'application passe par la même lecture.
+- Hors de tout atlas, le courant reste celui du modèle global au milieu du
+  sous-segment : sa maille de 8 km ne dit rien de plus un demi-mille plus loin.
+- `sog_kn` est la moyenne du sous-segment, `current_speed_kn` le courant au
+  milieu du passage, `current_max_kn` le plus fort rencontré, avec
+  `current_max_direction_to_deg`. Le drapeau « vent contre courant » est cherché
+  sur toutes les lectures.
+- Une passe que la source ne voit pas rend le courant du sous-segment inconnu
+  dans le rapport ; la durée tient compte du courant du reste du sous-segment.
 
 ## Triangle des courants
 

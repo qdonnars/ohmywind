@@ -91,7 +91,7 @@ Conséquence concrète : un tronçon de 8 milles reste entier (1 segment, vent p
 
 ### 3. Vent au milieu de chaque sous-segment
 
-Pour chaque sous-segment, on lit le vent, la mer et le courant **au milieu géographique** (point médian sur le grand cercle) et **à l'heure où le bateau y passe**. Puis on calcule la vitesse réelle via le polaire interpolé.
+Pour chaque sous-segment, on lit le vent et la mer **au milieu géographique** (point médian sur le grand cercle) et **à l'heure où le bateau y passe**. Puis on calcule la vitesse réelle via le polaire interpolé. Le courant, lui, change en moins d'un mille dans un raz : là où un atlas de marée répond, il est lu **tous les demi-milles le long de la route**, à l'heure où le bateau s'y trouve. Sur une très longue route, les lectures s'espacent. Ailleurs, c'est celui du modèle global au milieu du sous-segment.
 
 Cette heure dépend de la durée du sous-segment, qui dépend elle-même du vent et du courant du moment. OhMyWind avance donc sous-segment par sous-segment : il calcule la durée avec le vent d'une heure supposée, en déduit l'heure de passage, et recommence si le vent de cette heure-là n'est pas le même. Le sous-segment suivant part de l'heure ainsi obtenue, si bien que l'écart ne s'accumule pas le long de la route. Pour une arrivée choisie, le même calcul remonte de l'arrivée vers le départ.
 
@@ -190,7 +190,7 @@ $$
 
 **La durée est prudente quand le courant de travers s'inverse en route.** Le calcul suppose que le bateau reste sur la route à tout instant, et compense donc le courant dans un sens, puis dans l'autre. Sur une longue traversée, un équipage peut se laisser dériver et laisser les deux marées se compenser : il arrive alors plus tôt, en s'écartant de la route tracée.
 
-La vitesse sur le fond affichée est la moyenne sur le sous-segment, le courant affiché est celui du milieu du passage. La durée totale du passage est la somme des durées des sous-segments.
+La vitesse sur le fond affichée est la moyenne sur le sous-segment, le courant affiché est celui du milieu du passage. Les avertissements, eux, tiennent compte du courant le plus fort rencontré en route. La durée totale du passage est la somme des durées des sous-segments.
 
 ## Comment on note la complexité
 

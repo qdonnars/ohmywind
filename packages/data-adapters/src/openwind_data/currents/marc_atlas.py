@@ -66,7 +66,7 @@ from openwind_data.currents.serving_policy import (
 # one footer per tile at start-up.
 _TILE_SIZE_DEG = 0.5
 # m/s to knots — conversion shared with the runtime adapters layer.
-_MS_TO_KN = 1.0 / 0.514444
+MS_TO_KN = 1.0 / 0.514444
 # Metres per degree of latitude, the flat-earth constant the cell-distance
 # check has always used. Named here because the tile-edge search compares
 # distances to tile boundaries against distances to cells and the two have to
@@ -125,6 +125,16 @@ class AtlasMeta:
         """
         zone = self.zone or self.name.lower()
         return f"{self.source_short}_{zone}_{self.resolution_m}m"
+
+
+@dataclass(frozen=True, slots=True)
+class CurrentConstants:
+    """The harmonic constants of the current at a point, and the atlas they come from."""
+
+    atlas: AtlasMeta
+    u: dict[str, tuple[float, float]]
+    v: dict[str, tuple[float, float]]
+    dead: bool  # water the model cut off from the tide: withhold
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +260,7 @@ def _max_tide_kt(
     """Spring tidal current of one cell, in knots: the maximum over the window."""
     u_ms = schureman_predict(_WEAK_TIDE_WINDOW, dict(u))
     v_ms = schureman_predict(_WEAK_TIDE_WINDOW, dict(v))
-    return float(np.max(np.hypot(u_ms, v_ms)) * _MS_TO_KN)
+    return float(np.max(np.hypot(u_ms, v_ms)) * MS_TO_KN)
 
 
 def _m2_amp(found: tuple[pl.DataFrame, int], col: str) -> float:
@@ -1027,30 +1037,58 @@ class MarcAtlasRegistry:
                 return None
         return None
 
+    def _current_cells(
+        self, atlas: AtlasMeta, lat: float, lon: float
+    ) -> tuple[tuple[pl.DataFrame, int] | None, tuple[pl.DataFrame, int] | None, bool]:
+        """The cells answering for U and V, and whether the water there is dead.
+
+        Per-variable nearest cell with finite data. M2 is the canonical proxy
+        (always present in every MARC atlas). Each may land in a different
+        tile when the query sits near a boundary, so each carries the frame it
+        was found in.
+        """
+        u_found = self._best_cell(atlas, lat, lon, required_col="M2_u_amp", neighbours=True)
+        v_found = self._best_cell(atlas, lat, lon, required_col="M2_v_amp", neighbours=True)
+        coastal = atlas.rank >= COASTAL_MIN_RANK and bool(atlas.constituents_u)
+        if not coastal or (_alive(u_found) and _alive(v_found)):
+            return u_found, v_found, False
+        # Coastal atlas: a dead nearest cell is either land fringe, with a
+        # living sea cell a cell or two away, or water the model cut off
+        # from the tide. Look three cells around; past that, say dead.
+        live = self._nearest_live_current(atlas, lat, lon, 3.0 * atlas.resolution_m)
+        return live, live, live is None
+
+    def current_constants_at(self, lat: float, lon: float) -> CurrentConstants | None:
+        """What ``cell_at`` says of the current alone, without looking for the height.
+
+        For a route read every half mile: the height costs a search of its own
+        at each point, for a value nobody asks. Not memoised here.
+        """
+        atlas = self.covers(lat, lon)
+        if atlas is None:
+            return None
+        u_found, v_found, dead = self._current_cells(atlas, lat, lon)
+        return CurrentConstants(
+            atlas,
+            _extract_constants(u_found[0], u_found[1], "u") if u_found else {},
+            _extract_constants(v_found[0], v_found[1], "v") if v_found else {},
+            dead,
+        )
+
     def _cell_at_uncached(self, lat: float, lon: float) -> CellPrediction | None:
         atlas = self.covers(lat, lon)
         if atlas is None:
             return None
-        # Per-variable nearest cell with finite data. M2 is the canonical
-        # proxy (always present in every MARC atlas). Each may land in a
-        # different tile when the query sits near a boundary, so each carries
-        # the frame it was found in.
         height = self._height_cell(atlas, lat, lon)
         h_found = height.found if height is not None else None
-        u_found = self._best_cell(atlas, lat, lon, required_col="M2_u_amp", neighbours=True)
-        v_found = self._best_cell(atlas, lat, lon, required_col="M2_v_amp", neighbours=True)
-        anchor = h_found if h_found is not None else (u_found or v_found)
+        u_found, v_found, current_dead = self._current_cells(atlas, lat, lon)
+        # Dead water keeps no current cell, but it is an answer: anchored on
+        # the nearest cell, whatever it holds, in an atlas without heights.
+        anchor = h_found or u_found or v_found
+        if anchor is None and current_dead:
+            anchor = self._best_cell(atlas, lat, lon, neighbours=True)
         if anchor is None:
             return None
-        current_dead = False
-        if atlas.rank >= COASTAL_MIN_RANK and atlas.constituents_u:
-            # Coastal atlas: a dead nearest cell is either land fringe, with a
-            # living sea cell a cell or two away, or water the model cut off
-            # from the tide. Look three cells around; past that, say dead.
-            if not _alive(u_found) or not _alive(v_found):
-                live = self._nearest_live_current(atlas, lat, lon, 3.0 * atlas.resolution_m)
-                u_found = v_found = live
-                current_dead = live is None
         anchor_df, anchor_idx = anchor
         cell_lat = float(anchor_df["lat"].to_numpy()[anchor_idx])
         cell_lon = float(anchor_df["lon"].to_numpy()[anchor_idx])
@@ -1095,7 +1133,7 @@ class MarcAtlasRegistry:
         # MARS2D: u is zonal (east+), v is meridional (north+). Convert to
         # speed + nautical "to" direction (compass, 0° = north, 90° = east).
         speed_ms = float(np.hypot(u_ms, v_ms))
-        speed_kn = speed_ms * _MS_TO_KN
+        speed_kn = speed_ms * MS_TO_KN
         direction_to_deg = float((np.rad2deg(np.arctan2(u_ms, v_ms))) % 360.0)
         return speed_kn, direction_to_deg, cell.atlas_name
 
@@ -1117,7 +1155,7 @@ class MarcAtlasRegistry:
             return None
         u_ms = schureman_predict(times, cell.u_constants)
         v_ms = schureman_predict(times, cell.v_constants)
-        speeds_kn = np.hypot(u_ms, v_ms) * _MS_TO_KN
+        speeds_kn = np.hypot(u_ms, v_ms) * MS_TO_KN
         dirs_to_deg = (np.rad2deg(np.arctan2(u_ms, v_ms))) % 360.0
         return speeds_kn, dirs_to_deg, cell.atlas_name
 

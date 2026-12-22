@@ -32,6 +32,13 @@ WIND_FETCH_WINDOW = timedelta(hours=3)
 CURRENT_STEP = timedelta(hours=1)
 
 
+# Where the tidal atlases answer, the current is also followed along the
+# route, at this spacing: the width of a race or of a narrows. A route long
+# enough to need more than ``MAX_STREAM_STATIONS`` readings spaces them out.
+STREAM_SPACING_NM = 0.5
+MAX_STREAM_STATIONS = 200
+
+
 # How many times a segment may be sailed again because the wind it was sailed
 # in is not that of the hour it leads to. Two hours of wind can each point at
 # the other; past this count the last one stands.
