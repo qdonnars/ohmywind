@@ -293,6 +293,7 @@ function SlotRow({
         aria-checked={checked}
         onClick={onOpen}
         aria-label={status ? `${label}, ${status.text}` : label}
+        data-plan-slot={active ? "" : undefined}
         className="block w-full text-left pl-3 pr-3 py-[9px]"
         style={{ borderTop: "1px solid var(--ow-line)", ...(checked ? PLAN_ROW : null) }}
       >
@@ -313,6 +314,7 @@ function SlotRow({
       onClick={onOpen}
       aria-label={`${label}. ${t("panel.compare.row.open")}`}
       aria-current={active ? "true" : undefined}
+      data-plan-slot={active ? "" : undefined}
       title={t("panel.compare.row.open")}
       className="block w-full text-left px-4 py-[9px] transition-colors hover:bg-[var(--ow-bg-2)]"
       style={{ borderTop: "1px solid var(--ow-line)", ...(active ? PLAN_ROW : null) }}

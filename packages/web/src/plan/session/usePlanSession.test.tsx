@@ -126,9 +126,12 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   departure: "2026-09-10T08:00",
   timeAnchor: "departure",
   mode: "single",
+  compareAxis: "slots",
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,
+  fromCompareLink: false,
+  tracks: [],
   passage: null,
   complexity: null,
   windows: null,
@@ -139,7 +142,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   center: null,
   link: null,
   urlError: null,
-  mount: { rewriteUrl: false, fetch: false },
+  mount: { rewriteUrl: false, fetch: null },
   sources: { route: "url", boat: "url", departure: "url" },
   ...over,
 });
@@ -645,12 +648,15 @@ describe("the comparison's history entry", () => {
     const initial = session({
       mode: "compare",
       windows: [windowWithDetail()],
-      mount: { rewriteUrl: true, fetch: false },
+      mount: { rewriteUrl: true, fetch: null },
       sources: { route: "cache", boat: "cache", departure: "cache" },
     });
     const { result } = renderHook(() => useSessionWithCompareLayer(initial));
-    const planUrl = here();
-    expect(planUrl).toContain("wpts=43.29000,5.37000;43.00000,6.20000");
+    // The address says the comparison while it is on screen, and only then.
+    const comparison = "&compare=slots&from=2026-09-10T08%3A00&to=2026-09-12T08%3A00&step=3";
+    expect(here()).toContain("wpts=43.29000,5.37000;43.00000,6.20000");
+    expect(here().endsWith(comparison)).toBe(true);
+    const planUrl = here().replace(comparison, "");
     // Seed: the rewrite used to run after the layer had pushed its entry, so
     // it landed on that entry and wiped its token: `history.state` was null
     // right after mount, and « ‹ Plan » could not pop the entry.
@@ -667,6 +673,7 @@ describe("the comparison's history entry", () => {
     // « ‹ Plan » on the comparison reopened: same outcome, from the inside.
     act(() => result.current.actions.openCompare("slots"));
     expect(isLayerEntry(window.history.state)).toBe(true);
+    expect(here()).toBe(planUrl + comparison);
     act(() => result.current.actions.closeCompare());
     await settle();
     expect(window.history.state).toBeNull();

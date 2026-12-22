@@ -78,9 +78,12 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   departure: "2026-09-10T08:00",
   timeAnchor: "departure",
   mode: "single",
+  compareAxis: "slots",
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,
+  fromCompareLink: false,
+  tracks: [],
   passage: null,
   complexity: null,
   windows: null,
@@ -91,7 +94,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   center: null,
   link: null,
   urlError: null,
-  mount: { rewriteUrl: false, fetch: false },
+  mount: { rewriteUrl: false, fetch: null },
   sources: { route: "url", boat: "url", departure: "url" },
   ...over,
 });
@@ -102,6 +105,12 @@ const start = (over: Partial<InitialSession> = {}) => createInitialState(session
 function run(state: PlanState, ...actions: PlanAction[]): PlanState {
   return actions.reduce(planReducer, state);
 }
+
+/** What comes with the passage of an option. */
+const META = {
+  configFingerprint: "arome|cruiser_30ft",
+  forecastUpdatedAt: "2026-09-09T06:00:00Z",
+};
 
 const succeedSweep = (requestId: number): PlanAction => ({
   type: "FETCH_SUCCEEDED",
@@ -366,14 +375,14 @@ describe("the track axis", () => {
   it("computes each option on its own request, and drops a reply the departure outran", () => {
     const s = run(drawn(), { type: "VARIANT_FINISHED", id: "v1", createdAt: "x" }, { type: "TRACK_STARTED", trackId: "v1", requestId: 7 });
     expect(s.trackRequests.v1).toEqual({ id: 7, editSeq: s.editSeq });
-    const done = run(s, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity() });
+    const done = run(s, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity(), ...META });
     expect(done.tracks[1].passage).not.toBeNull();
     expect(done.trackRequests.v1).toBeUndefined();
     // Superseded id: ignored. Edited meanwhile: dropped, and the axis says stale.
-    expect(run(s, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 6, passage: passage(), complexity: complexity() })).toBe(s);
+    expect(run(s, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 6, passage: passage(), complexity: complexity(), ...META })).toBe(s);
     const edited = run(s, { type: "DEPARTURE_CHANGED", departure: "2026-09-11T08:00" });
     expect(edited.tracksStale).toBe(true);
-    const late = run(edited, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity() });
+    const late = run(edited, { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity(), ...META });
     expect(late.tracks[1].passage).toBeNull();
     expect(late.trackRequests.v1).toBeUndefined();
     // A failure is kept on the row.
@@ -385,7 +394,7 @@ describe("the track axis", () => {
       drawn(),
       { type: "VARIANT_FINISHED", id: "v1", createdAt: "x" },
       { type: "TRACK_STARTED", trackId: "v1", requestId: 7 },
-      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity() },
+      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity(), ...META },
     );
     const opened = run(s, { type: "TRACK_OPENED", id: "v1", configFingerprint: "x" });
     expect(opened.mode).toBe("single");
@@ -411,7 +420,7 @@ describe("the track axis", () => {
       succeedSweep(1),
       { type: "VARIANT_FINISHED", id: "v1", createdAt: "x" },
       { type: "TRACK_STARTED", trackId: "v1", requestId: 7 },
-      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity() },
+      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity(), ...META },
     );
     expect(s.windows).toHaveLength(1);
     const chosen = run(s, { type: "TRACK_SELECTED", id: "v1", configFingerprint: "x" });
@@ -429,7 +438,7 @@ describe("the track axis", () => {
       drawn({ passage: passage(), complexity: complexity() }),
       { type: "VARIANT_FINISHED", id: "v1", createdAt: "x" },
       { type: "TRACK_STARTED", trackId: "v1", requestId: 7 },
-      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity() },
+      { type: "TRACK_COMPUTED", trackId: "v1", requestId: 7, passage: passage(), complexity: complexity(), ...META },
     );
     // The plan is on its own track: that one stays, the variant can go.
     expect(run(s, { type: "TRACK_REMOVED", id: "plan" })).toBe(s);
@@ -487,7 +496,7 @@ describe("computing", () => {
     expect(s.persist?.cache).toMatchObject({ departure: "2026-09-10T07:30" });
   });
 
-  it("does not rewrite the address bar for a sweep, whose range the URL cannot carry", () => {
+  it("leaves the address of the plan alone for a sweep, which the shell adds to it", () => {
     const s = run(
       start({ mode: "compare" }),
       { type: "FETCH_STARTED", requestId: 1, kind: "sweep" },
@@ -919,7 +928,7 @@ describe("persist commands", () => {
     // The first command of the session, so it is applied in the layout phase
     // like every other URL write: before the page's layers push their
     // history entries, not on top of them.
-    const s = start({ mount: { rewriteUrl: true, fetch: false } });
+    const s = start({ mount: { rewriteUrl: true, fetch: null } });
     expect(s.persist).toEqual({ seq: 1, url: expect.stringContaining("/plan?wpts=43.29000,5.37000;43.00000,6.20000") });
     expect(s.persist?.url).toContain(`departure=${encodeURIComponent("2026-09-10T08:00")}`);
     expect(s.persistSeq).toBe(1);

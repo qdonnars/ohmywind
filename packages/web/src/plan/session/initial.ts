@@ -28,11 +28,12 @@
  * | boat | custom polar (pinned) > draft > URL > cache > /config default |
  * | departure | draft > URL > cache > tomorrow, same hour, on the hour |
  * | time anchor | draft > departure |
- * | mode | draft > cache > single |
- * | sweep range and step | draft > cache > derived from the departure |
+ * | mode | URL (`compare`) > draft > cache > single |
+ * | sweep range and step | URL (`from`, `to`, `step`) > draft > cache > derived from the departure |
+ * | options of the route axis | URL (`alt`, `names`) > none |
  * | engine and efficiency | URL (`motor`, `eff`) > /config, for this plan only |
  *
- * Three rules cut across the table:
+ * Four rules cut across the table:
  *
  * - **Freshness.** A departure already behind us is never seeded, whatever
  *   supplied it: a draft left overnight or a bookmarked link from last week
@@ -59,26 +60,38 @@
  * | A, B | empty (drawn from scratch) | the URL |
  * | A, B | unknown (pre-`originWaypoints`) | the URL |
  *
+ * - **A link to a comparison is a link to what it shows.** With a readable
+ *   `compare`, the draft is not read at all, even on the same route. This
+ *   does not cost a reload its edits: an edited plan leaves the comparison's
+ *   parameters out of the address (`comparisonOnScreen`), so the reload finds
+ *   the draft. A sweep that began before now starts at its first departure
+ *   still ahead; one that has none left, or that the page could not run
+ *   (`validateSweep`), is dropped and the plan opens.
+ *
  * ## Restoring results
  *
  * Persisted results are handed back only when the cache is about the same
  * route, the same boat and the same `/config` fingerprint. A departure that
  * does not match the seeded one keeps the single-mode block out but leaves the
- * compare table in, since the sweep range is not encoded in the URL.
+ * compare table in, unless the link names another sweep than the cached one.
  *
  * ## What the caller still has to do
  *
  * `mount.rewriteUrl` and `mount.fetch` say whether the address bar has to be
- * synced with the restored session and whether a computation is owed. A
- * restored draft asks for neither: it is by construction the most recent state
- * and it has no results, so the page opens stale and waits for « Recalculer ».
+ * synced with the restored session and which computation is owed: the plan,
+ * the sweep, or each option of the route axis. A restored draft asks for
+ * neither: it is by construction the most recent state and it has no results,
+ * so the page opens stale and waits for « Recalculer ».
  */
 
-import type { LinkSettings, ParseResult } from "../parseUrl";
+import type { LinkSettings, ParseResult, PlanCompare } from "../parseUrl";
 import { isParsedOk } from "../parseUrl";
 import type { PlanDraft } from "../draft";
 import type { LastSimulation } from "../lastSimulation";
-import { waypointsEqual } from "../lastSimulation";
+import { LAST_SIMULATION_LIMITS, waypointsEqual } from "../lastSimulation";
+import { validateSweep } from "../validateSweep";
+import { spanHours, windowCount, type CompareAxis } from "../compare/slots";
+import { PLAN_TRACK_ID, type Track } from "../compare/tracks";
 import type { PassageReport, ComplexityScore, Notice, PassageWindow } from "../types";
 import type { PolarConfig } from "../../config/polarConfig";
 import { initialPlanBoat, isPersoActive } from "../../config/polarConfig";
@@ -116,9 +129,16 @@ export interface InitialSession {
   departure: string;
   timeAnchor: TimeAnchor;
   mode: PlanMode;
+  /** Which comparison `mode` "compare" opens on. */
+  compareAxis: CompareAxis;
   sweepEarliest: string;
   sweepLatest: string;
   sweepIntervalHours: number;
+  /** The link opened on a comparison: the plan behind it is still owed, and
+      the list brings the departure it chose into view. */
+  fromCompareLink: boolean;
+  /** The options a link compares, the plan's own route first; else empty. */
+  tracks: Track[];
 
   /** Results restored from the cache, all null when nothing was restored. */
   passage: PassageReport | null;
@@ -141,10 +161,11 @@ export interface InitialSession {
   urlError: string | null;
 
   mount: {
-    /** Sync the address bar with the restored session (URL was silent). */
+    /** Sync the address bar with the restored session (the URL was silent,
+        or named a comparison whose dates may have been brought up to now). */
     rewriteUrl: boolean;
-    /** Nothing usable was restored for this route: compute it. */
-    fetch: boolean;
+    /** Nothing usable was restored for this route: what to compute. */
+    fetch: "single" | "sweep" | "tracks" | null;
   };
 
   sources: {
@@ -176,12 +197,30 @@ function isFuture(value: string | undefined | null, now: number): value is strin
   return !!value && new Date(value).getTime() >= now;
 }
 
+/** The comparison of a link as it stands now, or null when its dates no
+    longer make a sweep this page would run. */
+function currentCompare(compare: PlanCompare | null, now: number): PlanCompare | null {
+  if (compare?.axis !== "slots") return compare;
+  const { latest, intervalHours } = compare.sweep;
+  const from = new Date(compare.sweep.earliest).getTime();
+  const step = intervalHours * 3_600_000;
+  // On the link's own grid, so the hours left are hours it showed.
+  const earliest =
+    from >= now
+      ? compare.sweep.earliest
+      : toNaiveLocal(new Date(from + Math.ceil((now - from) / step) * step));
+  return validateSweep(earliest, latest, intervalHours, now).ok
+    ? { axis: "slots", sweep: { earliest, latest, intervalHours } }
+    : null;
+}
+
 export function resolveInitialSession(input: InitialSessionInput): InitialSession {
   const { url, draft, cache, polarConfig, configFingerprint, now } = input;
 
   const urlOk = isParsedOk(url);
   const urlWaypoints = urlOk ? url.waypoints : [];
   const urlHasWaypoints = urlWaypoints.length >= 2;
+  const compare = urlOk ? currentCompare(url.compare, now) : null;
 
   // A draft speaks for the route it was started from and for no other. An
   // unknown origin (a draft written before the field existed, or one drawn on
@@ -189,7 +228,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
   const draftOwnsUrlRoute =
     !urlHasWaypoints ||
     (draft?.originWaypoints != null && waypointsEqual(draft.originWaypoints, urlWaypoints));
-  const seedDraft = draftOwnsUrlRoute ? draft : null;
+  const seedDraft = draftOwnsUrlRoute && compare === null ? draft : null;
 
   // The cache seeds nothing while the URL carries a route: a shared link wins
   // over what this browser happens to have computed last.
@@ -239,6 +278,10 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
   } else if (urlOk && isFuture(url.departure, now)) {
     departure = url.departure;
     departureSource = "url";
+  } else if (compare?.axis === "slots") {
+    // The departure chosen has passed, some of those compared have not.
+    departure = compare.sweep.earliest;
+    departureSource = "url";
   } else if (isFuture(cachedDeparture, now)) {
     departure = cachedDeparture;
     departureSource = "cache";
@@ -249,13 +292,20 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
 
   // ── mode, anchor, sweep ────────────────────────────────────────────────────
   const timeAnchor: TimeAnchor = seedDraft?.timeAnchor ?? "departure";
-  const mode: PlanMode = seedDraft?.mode ?? seedCache?.mode ?? "single";
+  const mode: PlanMode = compare ? "compare" : (seedDraft?.mode ?? seedCache?.mode ?? "single");
+  const linkSweep = compare?.axis === "slots" ? compare.sweep : null;
   const sweepEarliest =
-    seedDraft?.sweepEarliest ?? seedCache?.compare?.sweepEarliest ?? departure;
+    linkSweep?.earliest ?? seedDraft?.sweepEarliest ?? seedCache?.compare?.sweepEarliest ?? departure;
   const sweepLatest =
-    seedDraft?.sweepLatest ?? seedCache?.compare?.sweepLatest ?? defaultSweepLatest(departure);
+    linkSweep?.latest ??
+    seedDraft?.sweepLatest ??
+    seedCache?.compare?.sweepLatest ??
+    defaultSweepLatest(departure);
   const sweepIntervalHours =
-    seedDraft?.sweepIntervalHours ?? seedCache?.compare?.sweepIntervalHours ?? 3;
+    linkSweep?.intervalHours ??
+    seedDraft?.sweepIntervalHours ??
+    seedCache?.compare?.sweepIntervalHours ??
+    3;
 
   const base = {
     waypoints,
@@ -266,9 +316,12 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
     departure,
     timeAnchor,
     mode,
+    compareAxis: compare?.axis ?? "slots",
     sweepEarliest,
     sweepLatest,
     sweepIntervalHours,
+    fromCompareLink: compare !== null,
+    tracks: [] as Track[],
     passage: null,
     complexity: null,
     windows: null,
@@ -280,7 +333,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
     center: urlOk ? url.center : null,
     link: urlOk ? url.link : null,
     urlError: urlOk ? null : url.error,
-    mount: { rewriteUrl: false, fetch: false },
+    mount: { rewriteUrl: false, fetch: null },
     sources: { route: routeSource, boat: boatSource, departure: departureSource },
   } satisfies InitialSession;
 
@@ -307,6 +360,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
       // the persisted result is stale relative to the active preferences. A
       // missing fingerprint is a pre-config-era cache and never matches.
       cache.configFingerprint === configFingerprint;
+    if (compare) return withComparison(base, compare, matches ? cache : null, now);
     if (matches) {
       // The single-mode block is restored only when its departure is the one
       // seeded above: the URL owns the departure here, and showing a passage
@@ -321,7 +375,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
       // only followed a stale bookmark, so it belongs to its own decision.
       if (cache.single || cache.compare) return { ...base, ...restored };
     }
-    return { ...base, mount: { rewriteUrl: false, fetch: true } };
+    return { ...base, mount: { rewriteUrl: false, fetch: "single" } };
   }
 
   // Path B, the URL is silent and the cache supplied the route. Sync the
@@ -333,7 +387,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
     // the cached run may predate the fix for #220). Route, boat and departure
     // stay seeded either way.
     if (seedCache.configFingerprint !== configFingerprint || seedCache.archetype !== archetype) {
-      return { ...base, mount: { rewriteUrl: true, fetch: true } };
+      return { ...base, mount: { rewriteUrl: true, fetch: "single" } };
     }
     // No departure check here, unlike path A: the departure itself was seeded
     // from this very cache, and when the cached one has expired the user is
@@ -347,11 +401,58 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
     return {
       ...base,
       ...restored,
-      mount: { rewriteUrl: true, fetch: nothingRestored },
+      mount: { rewriteUrl: true, fetch: nothingRestored ? "single" : null },
     };
   }
 
   return base;
+}
+
+/** A session opened on the comparison its link names. `cache` is null unless
+    it is about this route, boat and preferences. */
+function withComparison(
+  base: InitialSession,
+  compare: PlanCompare,
+  cache: LastSimulation | null,
+  now: number,
+): InitialSession {
+  const restored = cache ? restoreFrom(cache, { requireDepartureMatch: base.departure }) : null;
+  if (compare.axis === "tracks") {
+    const createdAt = toNaiveLocal(new Date(now));
+    const drawn = { createdAt, passage: null, complexity: null, error: null };
+    return {
+      ...base,
+      ...restored,
+      tracks: [
+        {
+          ...drawn,
+          id: PLAN_TRACK_ID,
+          name: compare.name,
+          waypoints: base.waypoints,
+          passage: restored?.passage ?? null,
+          complexity: restored?.complexity ?? null,
+        },
+        ...compare.alternatives.map((a, i) => ({ ...drawn, ...a, id: `link${i + 1}` })),
+      ],
+      mount: { rewriteUrl: true, fetch: "tracks" },
+    };
+  }
+  // The cache keeps a bounded number of departures: a longer sweep comes back
+  // cut, and the end of the list would be missing without a word.
+  const { earliest, latest, intervalHours } = compare.sweep;
+  const swept = cache?.compare;
+  const sameSweep =
+    swept !== undefined &&
+    swept.sweepEarliest === earliest &&
+    swept.sweepLatest === latest &&
+    swept.sweepIntervalHours === intervalHours &&
+    windowCount(spanHours(earliest, latest), intervalHours) <= LAST_SIMULATION_LIMITS.MAX_WINDOWS;
+  return {
+    ...base,
+    ...restored,
+    ...(sameSweep ? null : { windows: null, metaWarnings: [] }),
+    mount: { rewriteUrl: true, fetch: sameSweep ? null : "sweep" },
+  };
 }
 
 /** The subset of the state that comes back from a matching cache. */

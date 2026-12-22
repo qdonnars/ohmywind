@@ -81,7 +81,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.later": "{time} dopo",
   "plan.tracks.back": "Tornare al piano",
   "plan.tracks.retain": "Scegliere l'opzione {n}",
+  "plan.tracks.retainNamed": "Scegliere «{name}»",
   "plan.toast.optionKept": "Opzione {n} scelta",
+  "plan.toast.namedOptionKept": "Rotta scelta: {name}",
   "plan.toast.optionRestored": "Rotta precedente ripristinata",
   // ── Altre partenze (telefono) ─────────────────────────────────────────────
   "plan.departures.frozenRoute": "Rotta fissa",

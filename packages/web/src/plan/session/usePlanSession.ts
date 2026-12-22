@@ -51,7 +51,7 @@ import {
   savePolarConfig,
   type PolarConfig,
 } from "../../config/polarConfig";
-import type { LinkSettings } from "../parseUrl";
+import { withCompare, type LinkSettings } from "../parseUrl";
 import { toTzAware } from "../../domain/datetime";
 import type { PassageWindow } from "../types";
 import type { TimeAnchor } from "../ModeToggle";
@@ -61,6 +61,7 @@ import { prepareRoute } from "../repair/client";
 import { noteIfOffline } from "../../offline/offlineNotice";
 import { t } from "../../i18n";
 import {
+  comparisonOnScreen,
   createInitialState,
   planReducer,
   isFetching,
@@ -420,8 +421,10 @@ export function usePlanSession(initial: InitialSession): PlanSession {
             type: "TRACK_COMPUTED",
             trackId: track.id,
             requestId,
+            configFingerprint: currentConfigFingerprint(link),
             passage: res.passage,
             complexity: res.complexity,
+            forecastUpdatedAt: res.forecast_updated_at,
             repairedRoute: route.repaired,
           });
         })
@@ -525,14 +528,29 @@ export function usePlanSession(initial: InitialSession): PlanSession {
   // `window.history` with `useBackDismiss` (see `applyUrlWrite`). Storage
   // waits for the passive pass so a big simulation is never stringified
   // between a commit and its paint.
+  //
+  // `planUrl` is the address of the plan alone, as last committed, or as the
+  // page was opened on until something is. What is written is that address
+  // plus the comparison on screen, whichever of the two moved.
   const appliedUrlSeq = useRef(0);
+  const planUrl = useRef<string | null>(null);
   const writtenUrl = useRef<string | null>(null);
   useLayoutEffect(() => {
+    const opened = window.location.pathname + window.location.search;
+    let committed = false;
     const command = state.persist;
     if (command && command.seq > appliedUrlSeq.current) {
       appliedUrlSeq.current = command.seq;
-      if (command.url !== undefined) writtenUrl.current = command.url;
-      applyUrlWrite(command);
+      if (command.url !== undefined) {
+        planUrl.current = command.url;
+        committed = true;
+      }
+    }
+    planUrl.current ??= opened;
+    const url = withCompare(planUrl.current, comparisonOnScreen(state));
+    if (committed || url !== (writtenUrl.current ?? opened)) {
+      writtenUrl.current = url;
+      applyUrlWrite(url);
     }
   }, [state]);
 
@@ -554,6 +572,19 @@ export function usePlanSession(initial: InitialSession): PlanSession {
     }
     syncDraft(state);
   }, [state]);
+
+  // A link opened on a comparison promised a plan behind it. The comparison
+  // usually brings its passage (the slot of the plan's departure, the plan's
+  // own option); a departure off the sweep's grid, a failure or a return
+  // before the answer leaves none. Once, on the way back to the plan.
+  const planOwed = useRef(initial.fromCompareLink);
+  useEffect(() => {
+    if (!planOwed.current || state.mode === "compare") return;
+    planOwed.current = false;
+    const { passage, isStale, pending, waypoints, archetype, departure, timeAnchor } = state;
+    if (passage !== null || isStale || pending?.kind === "single" || waypoints.length < 2) return;
+    runSingle(waypoints, archetype, departure, timeAnchor);
+  }, [state, runSingle]);
 
   const actions = useMemo<PlanActions>(
     () => ({

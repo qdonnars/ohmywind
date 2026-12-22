@@ -110,9 +110,12 @@ const baseSession: InitialSession = {
   departure: "2026-09-10T08:00",
   timeAnchor: "departure",
   mode: "single",
+  compareAxis: "slots",
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,
+  fromCompareLink: false,
+  tracks: [],
   passage: null,
   complexity: null,
   windows: null,
@@ -123,7 +126,7 @@ const baseSession: InitialSession = {
   center: null,
   link: null,
   urlError: null,
-  mount: { rewriteUrl: false, fetch: false },
+  mount: { rewriteUrl: false, fetch: null },
   sources: { route: "url", boat: "url", departure: "url" },
 };
 
@@ -747,6 +750,33 @@ describe("the comparison", () => {
     vi.mocked(value.notify).mock.calls[0][1]!();
     expect(value.actions.selectTrack).toHaveBeenLastCalledWith("plan");
     expect(value.notify).toHaveBeenLastCalledWith("Itinéraire précédent rétabli");
+  });
+
+  it("calls the options of a link by their names, and says which were retraced at sea", async () => {
+    const repair = { original: [MARSEILLE, PORQUEROLLES] as [number, number][], changes: [] };
+    const tracks = [
+      { id: "plan", name: "Par le nord", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "link1", name: "Par le sud", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null, repair },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "link1" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios[0].getAttribute("aria-label")).toMatch(/^Par le nord, dans le plan/);
+    expect(radios[1].getAttribute("aria-label")).toMatch(/^Par le sud, sélectionnée/);
+    expect(screen.queryByText(/^Option \d$/)).toBeNull();
+    expect(screen.getAllByText("Route ajustée pour rester en mer")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Retenir «\u00a0Par le sud\u00a0»" }));
+    expect(value.notify).toHaveBeenCalledWith("Itinéraire retenu : Par le sud", expect.any(Function));
+  });
+
+  it("says a window no chip stands for, and only that one", () => {
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-10T18:00", sweepIntervalHours: 1 });
+    expect(screen.getByText("jeu. 10 sept. 07:00 – 18:00")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-12T18:00", sweepIntervalHours: 1 });
+    expect(screen.getByText("jeu. 10 sept. 07:00 – sam. 12 sept. 18:00")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-12T07:00", sweepIntervalHours: 3 });
+    expect(screen.queryByText(/jeu. 10 sept. 07:00/)).toBeNull();
   });
 
   it("on a phone, says a later arrival in hours past the hour, out of the accent", () => {
