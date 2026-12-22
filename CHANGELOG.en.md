@@ -25,7 +25,6 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The sounding shown under a point is the one of that very spot: near a quay or a bank, it could come from the water next to it and announce depth where the ground dries (#683).
 - Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
 - In the installed app, a link to a trip opens even when a plan is already on screen (#684).
-- At the back of harbours where the current is unknown, such as Vannes or Ars-en-Ré, the height of water comes from the tidal atlas, no longer from the global model, which was metres off.
 - At the back of harbours where the current is unknown, such as Vannes or Ars-en-Ré, the height of water comes from the tidal atlas, no longer from the global model, which was metres off (#688).
 
 ## 1.16.3 · 2026-12-22 · The association's page
