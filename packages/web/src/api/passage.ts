@@ -61,6 +61,7 @@ export function formatRetryDelay(seconds: number | null): string {
  * | code | situation |
  * |---|---|
  * | `forecast_horizon` | date past what the weather models cover |
+ * | `no_model_covered` | no model of the chain has wind over part of the route |
  * | `too_few_waypoints` | fewer than two points |
  * | `waypoint_out_of_range` | a latitude or longitude outside its range |
  * | `too_many_waypoints` | route too long to sample |
@@ -222,6 +223,10 @@ const ERROR_COPY: Record<
   // demande explicitement de ne pas recharger la page (sinon la
   // planification en cours est perdue).
   forecast_horizon: () => t("plan.api.errors.forecastHorizon"),
+  // The date is within reach but no model of the chain has wind at one of
+  // the route's points: off the grid of every model tried. Before this entry
+  // the plan showed the engine's English sentence as is.
+  no_model_covered: () => t("plan.api.errors.noModelCovered"),
   too_few_waypoints: () => t("plan.api.errors.tooFewWaypoints"),
   waypoint_out_of_range: () => t("plan.api.errors.waypointOutOfRange"),
   too_many_waypoints: () => t("plan.api.errors.tooManyWaypoints"),
@@ -288,6 +293,9 @@ const ERROR_COPY: Record<
 function matchErrorText(raw: string): string {
   if (/forecast horizon exceeded/i.test(raw)) {
     return ERROR_COPY.forecast_horizon(null);
+  }
+  if (/no model in chain .* returned wind data/i.test(raw)) {
+    return ERROR_COPY.no_model_covered(null);
   }
   if (/at least 2 waypoints/i.test(raw)) return ERROR_COPY.too_few_waypoints(null);
   if (/waypoint \d+: (lat|lon)=.* out of range/i.test(raw)) {

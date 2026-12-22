@@ -11,7 +11,7 @@ import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { useOnline } from "../hooks/useOnline";
 import { useOpenMeteoQuota } from "../hooks/useOpenMeteoQuota";
 import { openMeteoQuotaMessage } from "../api/openMeteoQuota";
-import { MODEL_META, type ModelName } from "../config/modelConfig";
+import { MODEL_META, modelShortLabel, type ModelName } from "../config/modelConfig";
 import { useT, t as translate } from "../i18n";
 import { circularMean, directionSpreadDeg, MODEL_DIRECTION_SPREAD_DEG } from "../domain/thresholds";
 import { DirectionArrow } from "./DirectionArrow";
@@ -24,11 +24,6 @@ function modelStep(name: string): number {
 
 function modelLabel(name: string): string {
   return MODEL_META[name as ModelName]?.label ?? name;
-}
-
-function modelShortLabel(name: string): string {
-  const meta = MODEL_META[name as ModelName];
-  return meta?.shortLabel ?? meta?.label ?? name;
 }
 
 function modelDescription(name: string): string {

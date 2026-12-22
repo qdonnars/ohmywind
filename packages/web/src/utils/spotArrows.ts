@@ -27,6 +27,7 @@
  */
 
 import type { MarineHourly, ModelForecast } from "../types";
+import { modelShortLabel } from "../config/modelConfig";
 
 /** Centre of the arrow canvas, i.e. the spot itself. */
 export const SPOT_CX = 150;
@@ -184,7 +185,10 @@ export function windArrowItems(
     if (dir == null || spd == null) continue;
     const rad = ((dir + 180) * Math.PI) / 180;
     const length = Math.min(72 + spd * 4.8, 240);
-    items.push(buildArrowItem(rad, length, String(Math.round(spd)), forecast.modelName, color));
+    // The caption is the model's short human name, the one the table
+    // prints on a phone: a model standing in for one that does not cover
+    // the point came out as its internal name (« ARPEGE_EU »).
+    items.push(buildArrowItem(rad, length, String(Math.round(spd)), modelShortLabel(forecast.modelName), color));
   }
   return items;
 }
