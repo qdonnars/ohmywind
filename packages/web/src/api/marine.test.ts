@@ -960,11 +960,19 @@ describe("a spot beside a pass its source reads too low", () => {
     expect(isCurrentsRelevant(m)).toBe(true);
   });
 
+  it("quotes the measured pass rather than the vaguer gap", async () => {
+    // Grey Dogs, 5 km from Corryvreckan.
+    stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });
+    const m = (await fetchMarine(56.2008, -5.6944))!;
+    expect(m.underestimated?.zone).toMatch(/Grey Dogs/);
+    expect(m.tidal_gap).toBeUndefined();
+  });
+
   it.each([
-    // Withheld already: a coarse atlas beside a listed pass.
-    ["unknown", 52.785, -4.79, "marc_atlne_2000m", "current_unknown"],
-    // Grey Dogs, 5 km from Corryvreckan: the gap already warns there.
-    ["a tidal gap", 56.2008, -5.6944, "cmems_nws_1500m", "tidal_gap"],
+    // Withheld already: a coarse atlas that sets the wrong way at the pass.
+    ["unknown", 51.735, -5.259, "marc_atlne_2000m", "current_unknown"],
+    // Off Kintyre the atlas holds 91 % of the race: only the gap warns.
+    ["a tidal gap", 55.3, -5.8, "cmems_nws_1500m", "tidal_gap"],
   ] as const)("leaves the message to %s", async (_, lat, lon, source, field) => {
     stub({ current_source: source, atlas_resolution_m: source === "cmems_nws_1500m" ? 1500 : 2000 });
     const m = (await fetchMarine(lat, lon))!;

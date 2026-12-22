@@ -46,6 +46,11 @@ FR_TEMPLATES: dict[str, str] = {
         "Nous travaillons à élargir la couverture, mais les données ne sont pas toutes "
         "en libre accès."
     ),
+    "currents.underestimated": (
+        "courant sous-estimé ({zones}) : le courant publié y atteint {spring_range} kt en "
+        "vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec "
+        "leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales."
+    ),
     "currents.unknown": (
         "courant inconnu ({zones}) : aucune de nos sources n'y décrit le courant réel, "
         "l'heure d'arrivée y est calculée sans courant. Consultez les instructions "

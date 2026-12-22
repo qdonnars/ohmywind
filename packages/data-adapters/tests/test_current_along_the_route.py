@@ -246,3 +246,19 @@ async def test_a_race_already_in_the_weather_is_not_spread_past_its_atlas() -> N
     (leg,) = (await sail(adapter)).segments
     v = leg.boat_speed_kn
     assert leg.duration_h == pytest.approx(11 * SHARE / (v + 2.0) + 10 * SHARE / v, rel=0.002)
+
+
+async def test_each_part_of_a_leg_is_held_against_the_atlas_read_there() -> None:
+    # Up the Etel river: SUDBZH reads 2 % of the bar's current, another atlas
+    # answers at the middle of the leg, where the report takes its source.
+    def drawn(lat: float) -> str:
+        return "marc_sudbzh_250m" if lat > 47.62 else ATLAS
+
+    route = [Point(47.50, -3.2105), Point(47.64, -3.2105)]
+    adapter = DrawnAdapter(lambda lat, lon, when: (0.1, 0.0), source_at=drawn)
+    report = await estimate_passage(
+        route, DEPARTURE, "cruiser_30ft", adapter=adapter, segment_length_nm=20.0
+    )
+    assert [s.current_source for s in report.segments] == [ATLAS]
+    [low] = [n for n in report.notices if n.code == "currents.underestimated"]
+    assert low.params["zones"] == "Barre d'Étel"

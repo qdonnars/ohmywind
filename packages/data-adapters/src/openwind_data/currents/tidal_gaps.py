@@ -23,13 +23,18 @@ a kilometre from Saltstraumen). :func:`unresolved_pass_at` is how the
 confidence tag learns that a fine grid is blind there, so the notice above
 still fires.
 
-A third kind, ``underestimated_pass``, is not read by the passage engine yet,
-only by the API and the web (which has its own copy of the rule): every
+A pass may also carry ``served_by``: the sources whose stream turns there
+within an hour of the published time or, where none is published, with nothing
+against it (``docs/tidal-world/zones-inconnues.md`` says which). Only a wrong
+direction is dangerous, so their value is kept, and :func:`unknown_pass_along`
+lets them by.
+
+A third kind, ``underestimated_pass``, only ever warns: every
 pass where some served source, fine or coarse, answers within 500 m under
 60 % of the published current, with the ratio the builder measured for each
 such source (``underestimated_by``). It backs
-:func:`underestimated_pass_along`, meant to keep the value and warn with the
-published figure where the rules above withdraw it.
+:func:`underestimated_pass_along`, which the engine, the API and the web (its
+own copy of the rule) use to keep the value and quote the published figure.
 
 numpy only, loaded once, no runtime dependency on the atlases.
 """
@@ -89,6 +94,7 @@ class _Pass:
     lon: float
     max_spring_kt: float | None
     unresolved_by: frozenset[str] = frozenset()  # source labels blind to this pass
+    served_by: frozenset[str] = frozenset()  # source labels kept here all the same
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +170,7 @@ def _load() -> _Gaps:
                     float(lon),
                     None if kt is None else float(kt),
                     frozenset(str(x) for x in props.get("unresolved_by") or ()),
+                    frozenset(str(x) for x in props.get("served_by") or ()),
                 )
             )
         elif props.get("kind") == "underestimated_pass":
@@ -361,18 +368,29 @@ def unknown_pass_along(
     holds the passes no fine source serves. Within the blind spot the value
     on file is a coarse cell's average of a race, not a current anyone
     should add to a boat speed.
+
+    Except where the source is one the pass is ``served_by``: weak or not, it
+    runs the right way, and the closest value beats none. Asked with no
+    source, to name a leg already known to be blind, a pass no source serves
+    comes before one that some do.
     """
     gaps = _load()
     if not gaps.passes:
         return None
     d = _leg_distances_km(gaps.pass_lat, gaps.pass_lon, lat1, lon1, lat2, lon2)
+    served: TidalGap | None = None
     for i in np.argsort(d):
         if d[i] > radius_km:
             break
         p = gaps.passes[int(i)]
+        if source is not None and source in p.served_by:
+            continue
         if not fine or (source is not None and source in p.unresolved_by):
-            return TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
-    return None
+            hit = TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
+            if source is not None or not p.served_by:
+                return hit
+            served = served or hit
+    return served
 
 
 def underestimated_pass_along(

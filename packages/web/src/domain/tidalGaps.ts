@@ -28,7 +28,7 @@ export interface TidalGap {
 
 type GapProps =
   | { kind: "mask"; threshold_kt: number }
-  | { kind: "pass"; name: string; max_spring_kt: number | null; unresolved_by?: string[] }
+  | { kind: "pass"; name: string; max_spring_kt: number | null; unresolved_by?: string[]; served_by?: string[] }
   | { kind: "underestimated_pass"; name: string; max_spring_kt: number; underestimated_by: Record<string, number> };
 
 export interface UnderestimatedPass {
@@ -138,12 +138,18 @@ export async function tidalGapForSource(lat: number, lon: number, source: string
  * the server's ``unknown_pass_along`` rule: a fine atlas only where the map
  * builder measured it blind, any coarser source (the 8 km global model, a
  * 2 km atlas) at every listed pass, since the list holds the passes no fine
- * source serves. There the honest answer is "unknown", not a number.
+ * source serves. There the honest answer is "unknown", not a number. Not for
+ * a source the pass is ``served_by``: weak or not, nothing says its stream
+ * runs the wrong way, so the value stays, with its warning.
  */
 export async function blindPassAt(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<TidalGap | null> {
   const kind = describeCurrentSource(source, resolutionM, null);
   if (kind.kind === "shom") return null;
-  const gaps = await load();
+  const all = await load();
+  const gaps = {
+    ...all,
+    features: all.features.filter((f) => f.properties.kind !== "pass" || !source || !f.properties.served_by?.includes(source)),
+  };
   if (kind.kind === "marc" && kind.resolutionM <= 1000) {
     return source ? findUnresolvedPass(lat, lon, source, gaps) : null;
   }

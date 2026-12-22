@@ -43,7 +43,12 @@ IN_THE_MED = {"lat": 43.0, "lon": 5.0}
 
 
 def _write_atlas(
-    root: Path, name: str, resolution_m: int, square: list, cell: tuple[float, float]
+    root: Path,
+    name: str,
+    resolution_m: int,
+    square: list,
+    cell: tuple[float, float],
+    **meta: object,
 ) -> Path:
     """One atlas of a single cell with an M2 tide and stream, as in the router tests."""
     d = root / name
@@ -58,6 +63,7 @@ def _write_atlas(
                 "constituents_u": ["M2"],
                 "constituents_v": ["M2"],
                 "schema_version": 2,
+                **meta,
             }
         )
     )
@@ -158,6 +164,33 @@ async def test_a_server_without_atlases_says_so() -> None:
     out = await _stream(build_server(adapter=StubAdapter()), **IN_ATLAS)
     assert out["covered"] is False
     assert "no tidal atlas" in out["reason"]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "said"),
+    [
+        # Served, though the atlas holds a fraction of the published stream.
+        (57.2548, -5.641, "Kyle Rhea: this atlas holds about 11%"),
+        (55.30, -5.80, "Mull of Kintyre: the atlas does not resolve"),
+        (56.155, -5.7278, "Corryvreckan: "),
+    ],
+)
+async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
+    tmp_path: Path, lat: float, lon: float, said: str
+) -> None:
+    square = [
+        [lon - 1, lat - 1],
+        [lon + 1, lat - 1],
+        [lon + 1, lat + 1],
+        [lon - 1, lat + 1],
+        [lon - 1, lat - 1],
+    ]
+    label = {"source": {"short": "cmems"}, "zone": "nws"}
+    root = _write_atlas(tmp_path, "CMEMS_NWS", 1500, square, (lat, lon), **label)
+    server, _ = _server_with_atlas(root)
+    out = await _stream(server, lat=lat, lon=lon)
+    assert said in out["warning"]
+    assert "stronger than these values" in out["warning"]
 
 
 async def test_window_is_capped(atlas_dir: Path) -> None:

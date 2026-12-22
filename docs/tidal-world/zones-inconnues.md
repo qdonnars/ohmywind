@@ -7,7 +7,7 @@ Rédigé le 2026-10-11, à la suite de la revue du chantier des courants de mar�
 Un chiffre faux avec une étiquette de confiance est pire qu'une absence de chiffre. Le moteur, l'API et le web **retirent** donc le courant (et, si la zone le dit, la hauteur d'eau) dans deux cas :
 
 1. **Une zone documentée** de `packages/data-adapters/src/openwind_data/currents/unknown_zones.geojson`, où aucune source servie ne décrit le courant réel.
-2. **À moins de 3 km d'une passe connue que la source ne voit pas** (`tidal_gaps.geojson`) : une grille fine que le constructeur de la carte a mesurée aveugle (`unresolved_by`), ou toute source grossière (plus de 1 km, SMOC) devant une passe de la liste, puisque la liste ne contient que les passes qu'aucune source fine ne sert.
+2. **À moins de 3 km d'une passe connue que la source ne voit pas** (`tidal_gaps.geojson`) : une grille fine que le constructeur de la carte a mesurée aveugle (`unresolved_by`), ou toute source grossière (plus de 1 km, SMOC) devant une passe de la liste, puisque la liste ne contient que les passes qu'aucune source fine ne sert. Exception : les sources que la passe nomme dans `served_by`, parce que leur courant y tourne à moins d'une heure de l'heure publiée ou, faute d'heure publiée, que rien n'indique un mauvais sens. Leur valeur est gardée, avec un avertissement : la seule erreur dangereuse est le mauvais sens.
 
 Effet, partout le même :
 
@@ -18,7 +18,7 @@ Effet, partout le même :
 
 Une zone ne corrige aucune valeur : elle la retire et cite pourquoi. C'est la différence avec les boîtes de passes dessinées à la main que `narrow_pass` a abandonnées en 2026-09, qui dégradaient une confiance par intuition.
 
-Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, sous 60 % du courant publié). À moins de 1 km d'une telle passe, l'API et la fiche du spot gardent la valeur, avertissent et donnent le courant publié. Le calcul de passage n'en tient pas encore compte : voir « Passes sous-estimées, décision par passe ».
+Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, sous 60 % du courant publié). À moins de 1 km d'une telle passe, l'API, la fiche du spot et le calcul de passage (notice `currents.underestimated`) gardent la valeur, avertissent et donnent le courant publié. Voir « Passes sous-estimées, décision par passe ».
 
 Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ».
 
@@ -60,28 +60,30 @@ Autres pistes, sans signal dans les atlas : les détroits où le vent domine (Bo
 
 ## Passes sous-estimées, décision par passe
 
-Proposition du 2026-12-22, pour l'étape où le calcul de passage lira `underestimated_pass`. Elle n'est pas appliquée : aujourd'hui aucune valeur retirée n'est rendue, aucune valeur servie n'est retirée.
+Appliquée depuis le 2026-12-22, quand le calcul s'est mis à lire le courant tous les demi-milles au lieu du milieu de chaque tronçon : avant, ni la valeur ni le rapport mesuré ne parlaient de la passe.
 
 **Le principe.** Un rapport faible ne suffit pas à retirer une valeur, le mauvais sens oui. On compare donc l'heure de renverse de la source à l'heure publiée (Copernicus NWS 1,5 km sauf mention, sur 29 jours).
 
+**Où cela s'écrit.** Dans `map/gazetteer.geojson`, passe par passe et source par source :
+
+- `served_by: [étiquettes]` : la passe reste dans la liste, mais ces sources y sont servies. Toute autre source grossière y est retirée, modèle global compris ;
+- `engine: warn` : la passe n'entre pas dans la liste, rien n'est retiré, elle avertit seulement ;
+- ni l'un ni l'autre : une source grossière est retirée.
+
 | Décision | Passes | Pourquoi |
 |---|---|---|
-| Servir, avertir, donner le courant publié, confiance moyenne | Pentland Skerries, Kyle Rhea, Strangford, Kintyre, Ramsey, Bardsey, Sound of Islay, Grey Dogs, Westray, Mull of Galloway, Gibraltar, Messine | Renverse à 1 h près de l'heure publiée. À Messine, les sources publiées se contredisent. |
-| Idem, renverse pas encore comparée | Étel, pont Lorois, Adour, Lorient, Saint-Malo, Ferlas, Chausey, Auray, Arcachon, Gironde, Montoir, Cordemais, Teignouse, Port-Navalo, Berder, Sumburgh, Lundy, Shoots, St Alban, Needles, Portland, Hurst, Westerschelde, Elbe, Stronsay, Marsdiep | Sens à mi-marée plausible à Auray, Arcachon et Montoir. À la barre de la Gironde, le flot commence 1,5 h trop tôt dans AQUI. |
-| Servir, avertir aussi sur l'heure de renverse | Merry Men of Mey, Holyhead | Écart de 1 à 1,5 h. |
-| Retirer | Jack Sound, Corryvreckan, Dursey, Cuan | Sens opposé 4,8 h par jour à Jack Sound ; renverse 1,5 h trop tard à Corryvreckan, 2,8 h trop tard à Dursey, 4 h trop tôt à Cuan (ATLNE). Dursey est servie aujourd'hui, avec l'avertissement ; les trois autres sont déjà retirées. |
+| Servir (`served_by`), avertir | Pentland Skerries, Kyle Rhea, Strangford, Kintyre, Ramsey, Bardsey | Renverse à 1 h près de l'heure publiée. À Kyle Rhea et dans d'autres chenaux étroits, l'atlas n'a de cellules que sur une partie du chenal : ailleurs le modèle global répondrait, il est retiré, et le tronçon reste souvent « inconnu ». |
+| Idem | Messine (Copernicus MED), Gibraltar (modèle global, meilleur que les atlas, écartés du détroit) | À Messine, les sources publiées se contredisent. |
+| Idem, renverse **pas comparée** à une heure publiée (aucune trouvée le 2026-12-22) | Sumburgh, Marsdiep, Lundy, Shoots, canal de Bristol, Westerschelde | Deux modèles d'accord entre eux aux Shoots (ATLNE s'oppose à NWS 0,8 h par jour), dans le canal de Bristol (1,8 h) et à Vlissingen (MANGA, jamais). Une seule source à Sumburgh, Marsdiep et Lundy : aucun contrôle, à faire avec les instructions nautiques. |
+| Avertir seulement (`engine: warn`) | Étel, pont Lorois, Adour, Lorient, Saint-Malo, Ferlas, Chausey, Auray, Arcachon, Gironde, Montoir, Cordemais, Sound of Islay, Grey Dogs, Westray, Stronsay, Mull of Galloway | Déjà servies. Sens à mi-marée plausible à Auray, Arcachon et Montoir. À la barre de la Gironde, le flot commence 1,5 h trop tôt dans AQUI. |
+| Retirer | Jack Sound, Corryvreckan, Dursey, Cuan | Sens opposé 4,8 h par jour à Jack Sound ; renverse 1,5 h trop tard à Corryvreckan, 2,8 h trop tard à Dursey, 4 h trop tôt à Cuan (ATLNE). |
+| Retirer, à revoir | Merry Men of Mey, Holyhead, Rathlin, Torr Head | Renverse décalée de 1 à 2,2 h : plusieurs heures de mauvais sens par jour. |
 | Restent inconnues | Menai, Falls of Lora, Euripe | Aucun atlas servi n'a de cellule assez près : rien à mesurer. |
-| À trancher | Rathlin, Torr Head, Bluemull, Eynhallow, Dorus Mor, Sanda | Renverse 1,4 à 2,2 h trop tôt à Rathlin et Torr Head ; heures publiées contradictoires à Bluemull ; pas de comparaison pour les trois autres. |
+| Avertir, à trancher | Bluemull, Eynhallow, Dorus Mor, Sanda | Heures publiées contradictoires à Bluemull ; pas de comparaison pour les trois autres. |
+
+`test_the_passes_the_engine_withholds_change_on_purpose_only` fige cette liste : changer une décision, c'est changer le gazetteer, régénérer (`--write-gaps`), mettre à jour ce tableau et ce test.
 
 **Ferlas, vérifié le 2026-12-22.** MANGA y porte à l'ouest à mi-montante, MANW à l'est. MANGA n'y répond jamais : sur une grille de 100 m, de 6 km en latitude sur 12 km en longitude autour de la passe, la cascade choisit MANW ou les points SHOM de Bréhat, ou déclare l'eau morte. Rien à exclure.
-
-**Ce qui attend l'échantillonnage fin de la route.** Le calcul lit le courant au milieu de chaque tronçon. Sur un tronçon de plusieurs milles, ce milieu tombe à côté de la passe, et ni la valeur ni le rapport mesuré ne parlent d'elle. Avant de rendre une valeur aujourd'hui retirée, il faut donc un courant lu tous les 0,5 à 1 mille. En dépendent :
-
-- les passes retirées aujourd'hui parce que leur source est grossière, et que le tableau propose de servir : Pentland Skerries, Merry Men of Mey, Kyle Rhea, Strangford, Kintyre, Ramsey, Bardsey, Holyhead, Sumburgh, Lundy, Shoots, Marsdiep, Gibraltar, Messine ;
-- le rapport mesuré à 500 m, qui ne vaut que pour un tronçon passant dans le chenal (rayon de 1 km ; 3 km à envisager pour les raz larges comme le Pentland Firth) ;
-- la décision elle-même, à écrire par passe et par source dans le gazetteer, plutôt que déduite du rapport.
-
-Le jour venu, `test_the_features_the_engine_reads_are_those_of_2026_10_11` change exprès, et les clés `engine` et `engine_point` du gazetteer disparaissent.
 
 ## Ajouter une zone
 

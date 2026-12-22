@@ -396,15 +396,13 @@ d'Étel sous SUDBZH 250 m, 16 % à la Citadelle de Lorient, 11 % à Kyle Rhea so
 Copernicus NWS.
 
 Ces entités ont leur propre `kind` parce qu'une entité `pass` fait **retirer**
-le courant de toute source grossière à moins de 3 km. Dans le gazetteer,
-`engine: pending` tient une passe hors des entités `pass`, et `engine_point`
-garde au moteur l'ancienne position d'une passe déplacée (Berder). Un test
-fige l'empreinte de ce que le moteur lit
-(`test_the_features_the_engine_reads_are_those_of_2026_10_11`) : elle ne
-changera qu'avec la règle qui sert la valeur et avertit
-(`tidal_gaps.underestimated_pass_along`).
+le courant de toute source grossière à moins de 3 km, sauf celles que la passe
+nomme dans `served_by`. Le gazetteer décide passe par passe (`served_by`, ou
+`engine: warn` pour une passe qui avertit sans rien retirer) ; le tableau des
+décisions est dans [`zones-inconnues.md`](zones-inconnues.md), et un test fige
+l'empreinte de ce que le moteur retire.
 
-Ce qui s'en sert : l'API (`underestimated` dans `/marine/marc` et `/explain`),
+Ce qui s'en sert : le calcul de passage (notice `currents.underestimated`), l'API (`underestimated` dans `/marine/marc` et `/explain`),
 la fiche du spot, qui applique la même règle à sa copie du cliché
 (`findUnderestimatedPass` ; `underestimated_points.json` est lu par les deux
 tests), et la carte publique. Celle-ci peint en brun une passe que la cascade

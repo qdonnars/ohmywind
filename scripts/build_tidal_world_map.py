@@ -1015,7 +1015,7 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
 
 
 # Gazetteer keys addressed to this script: they never leave it.
-BUILDER_KEYS = ("engine", "engine_point")
+BUILDER_KEYS = ("engine", "served_by")
 
 GAPS_FILES = (
     REPO / "packages/data-adapters/src/openwind_data/currents/tidal_gaps.geojson",
@@ -1050,10 +1050,13 @@ def server_gaps(
 
     ``underestimated`` (from :func:`underestimated_passes`) adds one
     ``underestimated_pass`` feature per pass some source reads too low, with
-    its ratios. A kind of its own, which the passage engine skips today:
-    a ``pass`` within 3 km withdraws the current of any coarse source, so
-    the passes the ``gazetteer`` marks ``engine: pending`` get no ``pass``
-    feature, and one with an ``engine_point`` keeps its former position in it.
+    its ratios. A kind of its own: it only warns, while a ``pass`` within
+    3 km withdraws the current of any coarse source. The ``gazetteer``
+    decides, pass by pass. ``engine: warn`` gives no ``pass`` feature, the
+    value is kept whatever the source. ``served_by`` lists the sources whose
+    current is kept beside a ``pass`` all the same, because nothing says
+    their stream runs the wrong way. Without either, a coarse
+    source is withheld there.
     """
     from shapely.geometry import mapping, shape
     from shapely.ops import unary_union
@@ -1086,7 +1089,7 @@ def server_gaps(
         if f["geometry"]["type"] != "Point":
             continue
         hold = held.get(p["name"], {})
-        if hold.get("engine") == "pending":
+        if hold.get("engine") == "warn":
             continue
         blind = (unresolved or {}).get(p["name"], {}).get("unresolved_by") or []
         if (
@@ -1103,10 +1106,11 @@ def server_gaps(
         }
         if blind:
             props["unresolved_by"] = blind
-        geometry = f["geometry"]
-        if hold.get("engine_point"):
-            geometry = {"type": "Point", "coordinates": hold["engine_point"]}
-        feats.append({"type": "Feature", "properties": props, "geometry": geometry})
+        if hold.get("served_by"):
+            props["served_by"] = hold["served_by"]
+        feats.append(
+            {"type": "Feature", "properties": props, "geometry": f["geometry"]}
+        )
     for f in gaps["features"]:
         name = f["properties"].get("name")
         low = (underestimated or {}).get(name, {}).get("underestimated_by")
@@ -1134,9 +1138,10 @@ def server_gaps(
             "et moyenne, monde entier. Points : passes et raz connus sans source fine ni "
             "moyenne (courant de vive-eau publié en nœuds) ; unresolved_by liste les "
             "atlas à 1 km ou plus fin dont le maximum reconstruit à 3 km reste sous la "
-            "moitié du courant publié. underestimated_pass : passes dont une source servie "
+            "moitié du courant publié, served_by les sources dont la valeur est gardée malgré "
+            "tout, rien n'indiquant un mauvais sens. underestimated_pass : passes dont une source servie "
             "lit moins de 60 % du courant publié à 500 m, avec le rapport mesuré par source "
-            "(underestimated_by) ; lues par l'API et le web, pas encore par le calcul de passage. Généré par "
+            "(underestimated_by) ; la valeur est gardée, avec un avertissement. Généré par "
             "scripts/build_tidal_world_map.py --write-gaps le "
             f"{datetime.now(UTC).date().isoformat()} ; à régénérer quand un atlas est ajouté."
         ),
@@ -1178,6 +1183,7 @@ def mark_underestimated(
         lon, lat = f["geometry"]["coordinates"]
         if any(
             (coarse or label in b["properties"].get("unresolved_by", ()))
+            and label not in b["properties"].get("served_by", ())
             and _km_between(lat, lon, *reversed(b["geometry"]["coordinates"]))
             <= UNRESOLVED_RADIUS_KM
             for b in blind_spots
