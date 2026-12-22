@@ -481,8 +481,51 @@
     const multiHour = () => ROUTES.some(route=>route.runs.length > 1);
     // The same departure on another route, which may not have it.
     const sameHour = (route, r) => route && r && route.runs.find(x=>x.departure === r.departure);
-    // The address of what is chosen.
-    const linkOf = r => (r && r.url) || (SC && SC.openwind_url) || WEB_PLAN;
+
+    // <plan-link>
+    // The link of one entry, opened on a comparison: its route, its departure
+    // and its settings (engine, efficiency, draught, night) as the server
+    // wrote them, then what it is compared with. The same address as
+    // build_ohmywind_url (render.py): change both together, the tests hold
+    // them to it.
+    const inUrl = s => encodeURIComponent(s).replace(/[!'()*]/g, c=>`%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    const queryOf = url => String(url).split("?")[1] || "";
+    const paramOf = (url, key) => {
+      const pair = queryOf(url).split("&").find(p=>p.startsWith(`${key}=`));
+      return pair === undefined ? null : pair.slice(key.length + 1);
+    };
+    function planLink(url, compare){
+      const kept = queryOf(url).split("&").filter(p=>p && !/^(compare|from|to|step|alt|names)=/.test(p));
+      if(compare && compare.slots){
+        const {from, to, step} = compare.slots;
+        kept.push("compare=slots", `from=${inUrl(from)}`, `to=${inUrl(to)}`, `step=${step}`);
+      }
+      if(compare && compare.tracks){
+        const {alts, names} = compare.tracks;
+        kept.push("compare=tracks", ...alts.map(wpts=>`alt=${wpts}`),
+          `names=${inUrl(names.map(n=>String(n).replace(/\|/g, "/")).join("|"))}`);
+      }
+      return String(url).split("?")[0] + (kept.length ? `?${kept.join("&")}` : "");
+    }
+
+    // The address of what is chosen: the other routes at this departure when
+    // there are several, else every departure computed, which the answer's
+    // compare_url tells (more than the card shows when a target arrival
+    // narrowed them).
+    function linkOf(r){
+      const url = r && r.url;
+      if(!url) return askedPlanUrl();
+      if(multiRoute()){
+        const others = ROUTES.filter((_, j)=>j !== selRoute);
+        const wptsOf = route => (route.runs[0] && paramOf(route.runs[0].url, "wpts"))
+          || (route.pts || []).map(p=>p.map(x=>x.toFixed(3)).join(",")).join(";");
+        return planLink(url, {tracks: {alts: others.map(wptsOf), names: [ROUTES[selRoute], ...others].map(x=>x.label)}});
+      }
+      const [from, to, step] = ["from", "to", "step"].map(k=>paramOf((SC && SC.compare_url) || "", k));
+      return planLink(url, from && to && step
+        ? {slots: {from: decodeURIComponent(from), to: decodeURIComponent(to), step}} : null);
+    }
+    // </plan-link>
 
     // Two facts on the departures of the chosen route: the least difficult
     // (the shortest of them when several tie) and the shortest. The server
