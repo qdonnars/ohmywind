@@ -107,6 +107,10 @@ describe("fetchDepthM", () => {
     expect(maxLat).toBeGreaterThan(47.485);
     expect(minLon).toBeLessThan(-3.075);
     expect(maxLon).toBeGreaterThan(-3.075);
+    // Well inside one 115 m cell (1/960 of a degree): as wide as the cell,
+    // the box reads the neighbour's depth half of the time.
+    expect(maxLat - minLat).toBeLessThan(1 / 960 / 5);
+    expect(maxLon - minLon).toBeLessThan(1 / 960 / 5);
     expect(url.searchParams.get("crs")).toBe("EPSG:4326");
   });
 });
