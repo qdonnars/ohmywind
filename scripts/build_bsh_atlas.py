@@ -82,13 +82,18 @@ _NAME_RE = re.compile(
 _MISSING_THRESHOLD = 9000.0  # BSH packs missing as 9999; currents never reach 9000 m/s
 _PARAM_U, _PARAM_V = 2, 3
 _TILE_DEG = 0.5
+_ELBE_AREAS = frozenset({"AusAlt", "CuxBru", "BruPag", "PagHam"})
 
 # What a shelf-sea current atlas should carry, in the order the Rayleigh
 # selection tries them. Everything not resolved but present here is a
-# candidate for inference from the reference atlas.
+# candidate for inference from the reference atlas. ``MU2`` comes before ``2N2``
+# because only one of the two fits in a record under 206 days, and in shallow
+# water ``MU2`` (which carries the overtide 2MS2) is the larger: swapping them
+# cuts the error of a December forecast from an October-November fit by 2 to
+# 9 % in the Elbe (2026-12-22). ``2N2`` is then inferred from ``N2``.
 WANTED: tuple[str, ...] = (
     "M2", "S2", "N2", "K1", "O1", "M4", "MS4", "K2", "P1", "Q1", "MN4", "M6",
-    "2N2", "NU2", "MU2", "L2", "2MS6", "MK4",
+    "MU2", "2N2", "NU2", "L2", "2MS6", "MK4",
 )  # fmt: skip
 
 AREA_INFO: dict[str, dict[str, object]] = {
@@ -113,24 +118,24 @@ class ArchivedFile:
 
     @property
     def first_valid(self) -> datetime:
-        """00:15 UTC of the day this file covers.
+        """00:15 UTC of the day this file covers: the run's day plus ``day``.
 
-        BSH numbers the files per run, not per calendar day: the 00 UTC run
-        ships ``_00`` for its own day, the 12 UTC run ships ``_01`` for its own
-        day (its first twelve hours are then a hindcast). Checked on the
-        message validity times on 2026-09-19; :func:`read_file` re-checks
-        every file against this rule and refuses a mismatch.
+        True for every area and both runs, but the GRIB messages of the Elbe
+        areas say otherwise: their 12 UTC runs are dated one day early (see
+        :func:`_date_shift`). The file name is right, the dates inside are not.
         """
         day0 = self.run.replace(hour=0, minute=0)
-        offset = self.day - (1 if self.run.hour >= 12 else 0)
-        return day0 + timedelta(days=offset, minutes=15)
+        return day0 + timedelta(days=self.day, minutes=15)
 
     def valid_times(self) -> list[datetime]:
         return [self.first_valid + timedelta(minutes=15 * k) for k in range(96)]
 
 
 def scan_archive(
-    archive_dir: Path, area: str, exclude_runs: set[str]
+    archive_dir: Path,
+    area: str,
+    exclude_runs: set[str],
+    since: datetime | None = None,
 ) -> list[ArchivedFile]:
     found: list[ArchivedFile] = []
     for path in sorted(archive_dir.rglob("Current_*.grb2*")):
@@ -138,6 +143,8 @@ def scan_archive(
         if m is None or m["area"] != area or m["run"] in exclude_runs:
             continue
         run = datetime.strptime(m["run"], "%Y%m%d%H").replace(tzinfo=UTC)
+        if since is not None and run < since:
+            continue
         found.append(ArchivedFile(path, area, run, int(m["day"])))
     return found
 
@@ -185,6 +192,34 @@ def _grid_from_message(gid: int) -> Grid:
     return Grid(lat0 + dlat * np.arange(nj), lon0 + dlon * np.arange(ni))
 
 
+def _date_shift(path: Path, first_message_day: datetime) -> timedelta:
+    """What to add to the validity dates of ``path`` to get the real ones.
+
+    BSH dates the messages of the 12 UTC runs of the Elbe areas 24 hours too
+    early: ``Current_CuxBru_2026111012_01`` says 10 November, yet it matches
+    the 00 UTC run's file for the 11th to 0.04 kt, and misses the one for the
+    10th by 0.53 kt. Same in September, same for AusAlt and PagHam, never for
+    the 00 UTC runs nor the North Sea areas (checked 2026-12-22). A day is
+    50 minutes of M2, so believing the dates puts the turn of the tide an hour
+    out. Anything but "as named" or "one day early on a 12 UTC Elbe run" is
+    refused.
+    """
+    m = _NAME_RE.match(path.name)
+    if m is None:
+        raise ValueError(f"{path.name}: not a BSH current file")
+    run = datetime.strptime(m["run"], "%Y%m%d%H").replace(tzinfo=UTC)
+    named = run.replace(hour=0) + timedelta(days=int(m["day"]))
+    late = named - first_message_day.replace(hour=0, minute=0)
+    if late == timedelta(0):
+        return late
+    if late == timedelta(days=1) and run.hour == 12 and m["area"] in _ELBE_AREAS:
+        return late
+    raise ValueError(
+        f"{path.name}: messages dated {first_message_day:%Y-%m-%d}, "
+        f"{named:%Y-%m-%d} expected"
+    )
+
+
 def read_file(
     path: Path, wanted: set[datetime]
 ) -> tuple[Grid, dict[datetime, dict[int, np.ndarray]]]:
@@ -196,6 +231,7 @@ def read_file(
         raw = path.read_bytes()
     out: dict[datetime, dict[int, np.ndarray]] = {}
     grid: Grid | None = None
+    shift: timedelta | None = None
     with tempfile.NamedTemporaryFile(suffix=".grb2") as tmp:
         tmp.write(raw)
         tmp.flush()
@@ -212,6 +248,9 @@ def read_file(
                     t = datetime.strptime(f"{date}{hhmm:04d}", "%Y%m%d%H%M").replace(
                         tzinfo=UTC
                     )
+                    if shift is None:  # first message: 00:15 of the day covered
+                        shift = _date_shift(path, t)
+                    t += shift
                     param = ec.codes_get(gid, "parameterNumber")
                     if t not in wanted or param not in (_PARAM_U, _PARAM_V):
                         continue
@@ -272,9 +311,10 @@ def build(
     inference: bool,
     exclude_dates: set[str] = frozenset(),
     reference_point: tuple[float, float] | None = None,
+    since: datetime | None = None,
 ) -> dict:
     t0 = time.perf_counter()
-    files = scan_archive(archive_dir, area, exclude_runs)
+    files = scan_archive(archive_dir, area, exclude_runs, since)
     if not files:
         sys.exit(f"no archived file for area {area!r} under {archive_dir}")
     plan = choose_best_lead(files, exclude_dates)
@@ -457,7 +497,7 @@ def build(
             "inference_reference": ref_label,
             "excluded_runs": sorted(exclude_runs),
             "excluded_dates": sorted(exclude_dates),
-            "mean_is_weather": record_hours < 24 * 30,
+            "mean_is_weather": record_hours < 24 * 365,
         },
         "cells": int(valid.sum()),
         "tiles": n_tiles,
@@ -565,6 +605,14 @@ def main(argv: list[str] | None = None) -> int:
         "for an area the reference atlas does not reach, e.g. the Elbe above "
         "Brunsbuettel",
     )
+    parser.add_argument(
+        "--since",
+        type=lambda s: datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=UTC),
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="ignore the runs before this day (UTC): a hole in the archive "
+        "stretches the record without adding to what it can separate",
+    )
     parser.add_argument("--rayleigh", type=float, default=1.0)
     parser.add_argument("--no-inference", action="store_true")
     args = parser.parse_args(argv)
@@ -580,6 +628,7 @@ def main(argv: list[str] | None = None) -> int:
         not args.no_inference,
         set(args.exclude_date),
         args.reference_point,
+        args.since,
     )
     return 0
 
