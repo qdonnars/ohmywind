@@ -60,6 +60,8 @@ export const panel = {
   "panel.link.motor":
     "moteur à {speed} kn quand la voile fait moins de {threshold} kn",
   "panel.link.efficiency": "coefficient de performance {percent} %",
+  "panel.link.avoidNight": "nuit à éviter",
+  "panel.link.nightOk": "nuit acceptée",
   "panel.link.useMine": "Revenir à mes réglages",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   // The server repaired a route that crossed land; the changes themselves are

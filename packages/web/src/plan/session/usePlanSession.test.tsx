@@ -756,6 +756,11 @@ describe("the settings a link carries", () => {
     expect(resolveEfficiency(null, cfg)).toBe(cfg.coefficient);
   });
 
+  it("keeps the computed plan when all the link says is the night", () => {
+    expect(currentConfigFingerprint({ motor: null, efficiency: null, avoidNight: true })).toBe(currentConfigFingerprint());
+    expect(currentConfigFingerprint(LINK)).not.toBe(currentConfigFingerprint());
+  });
+
   it("goes back to the reader's settings: parameters out of the address bar, plan recomputed", async () => {
     const saved = saveOwnSettings();
     fetchPassage.mockResolvedValue(ok());

@@ -1281,6 +1281,14 @@ describe("the settings a link carries (#534)", () => {
     expect(row.textContent).not.toContain("moteur");
   });
 
+  it("names the night only when it is not what the reader already set", () => {
+    const link = { motor: null, efficiency: null, avoidNight: true };
+    mount({ passage: passage(), complexity: complexity(), link });
+    expect(screen.getByTestId("link-settings").textContent).toContain("nuit à éviter");
+    act(() => saveAvoidNight(true));
+    expect(screen.queryByTestId("link-settings")).toBeNull();
+  });
+
   it("shows in the form too, before the plan has a result", () => {
     mount({ link: LINK });
     expect(screen.getByTestId("link-settings")).toBeTruthy();

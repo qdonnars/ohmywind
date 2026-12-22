@@ -260,8 +260,11 @@ describe("a value that cannot be read", () => {
     await waitFor(() => expect(result.current.state.passage).not.toBeNull());
   });
 
-  it("the draught and the night travel without being read yet", () => {
-    expect(landOn(`${CONTRACT.slots}&draught=1.4&night=0`)).toEqual(landOn(CONTRACT.slots));
+  it("the night is this plan's, the draught travels without being read yet", () => {
+    expect(landOn(`${CONTRACT.slots}&draught=1.4&night=0`)).toEqual({
+      ...landOn(CONTRACT.slots),
+      link: { motor: null, efficiency: null, avoidNight: true },
+    });
     expect(landOn(`${CONTRACT.plan}&draught=abc&night=`)).toEqual(landOn(CONTRACT.plan));
   });
 });

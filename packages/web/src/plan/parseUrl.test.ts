@@ -134,6 +134,17 @@ describe("buildPlanUrl", () => {
     expect(back.departure).toBe("2026-09-10T08:00");
   });
 
+  it("reads the night the way the connector writes it: 0 is to avoid, 1 suits", () => {
+    expect(parsed(`?${ROUTE}&night=0`).link).toEqual({ motor: null, efficiency: null, avoidNight: true });
+    expect(parsed(`?${ROUTE}&night=1&eff=0.9`).link).toEqual({ motor: null, efficiency: 0.9, avoidNight: false });
+    expect(parsed(`?${ROUTE}&night=`).link).toBeNull();
+    expect(parsed(`?${ROUTE}&night=no`).link).toBeNull();
+    for (const night of ["0", "1"]) {
+      const { link } = parsed(`?${ROUTE}&night=${night}`);
+      expect(buildPlanUrl(wpts, "2026-09-10T08:00", "cruiser_30ft", link)).toMatch(new RegExp(`&night=${night}$`));
+    }
+  });
+
   it("writes only the setting the link carries", () => {
     const onlyEff = buildPlanUrl(wpts, "2026-09-10T08:00", "cruiser_30ft", {
       motor: null,

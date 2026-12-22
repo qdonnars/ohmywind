@@ -58,6 +58,8 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.link.motor":
     "engine at {speed} kn when sailing below {threshold} kn",
   "panel.link.efficiency": "performance coefficient {percent}%",
+  "panel.link.avoidNight": "night to avoid",
+  "panel.link.nightOk": "night accepted",
   "panel.link.useMine": "Use my settings",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Route adjusted to stay at sea",
