@@ -38,7 +38,7 @@ Le rang est écrit dans le `metadata.json` de l'atlas, pas déduit de la maille.
 
 ### Hauteur d'eau
 
-La hauteur ne suit pas toujours la source du courant. SHOM, BSH et Copernicus n'en ont pas. L'API web renvoie la hauteur de l'atlas retenu au point s'il en a une, sinon le site garde celle d'Open-Meteo. Dans la cascade Python (`router.py`), un point servi par SHOM garde la hauteur d'Open-Meteo.
+La hauteur ne suit pas toujours la source du courant : SHOM, BSH et Copernicus n'en ont pas. Sous un point SHOM, elle vient de l'atlas MARC. Elle est lue dans la cellule saine la plus proche, car une cellule qui découvre coupe la marée ; sans cellule saine, elle est rendue inconnue avec sa raison. Le zéro des cartes est recalé sur les niveaux publiés par le Shom (`port_levels.py`). Sans atlas MARC, le site garde la hauteur d'Open-Meteo, autour du niveau moyen.
 
 ## Ce que contient chaque source
 
@@ -72,6 +72,6 @@ Les mentions exactes, avec leurs liens, sont dans le tableau « Sources et licen
 | BSH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), `ftp://ftp.bsh.de/Stroemungsvorhersagen/LICENSE.txt` | Mention, lien vers la licence, signaler les modifications | Oui |
 | Copernicus NWS, IBI, MED, global | [Licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | « Generated using E.U. Copernicus Marine Service Information » et DOI de chaque produit | Oui |
 | Open-Meteo | [CC BY 4.0](https://open-meteo.com/en/licence) | Lien à côté des données. L'accès gratuit est réservé à un usage non commercial | Sans objet, lu en direct |
-| MARC PREVIMER | Conditions d'accès PREVIMER (2015) | Citer [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) | **À confirmer**, voir ci-dessous |
+| MARC PREVIMER | Conditions d'accès PREVIMER (formulaire de 2014) | Citer [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) | Fichiers d'origine : non, voir ci-dessous |
 
-**MARC : un accord reste à obtenir.** Les conditions PREVIMER (2015) interdisent de redistribuer les fichiers d'origine. Elles ne disent rien de la diffusion d'un dérivé, comme nos tuiles ou les valeurs servies par l'API. Tant que l'Ifremer n'a pas donné son accord, les tuiles restent dans le jeu de données privé et rien ne permet d'écrire que le dérivé est autorisé.
+**MARC.** Le formulaire PREVIMER interdit de redistribuer les fichiers d'origine sans accord écrit, et ne parle pas des produits dérivés. Les tuiles que nous en tirons restent dans un jeu de données privé : elles ne se copient ni dans ce dépôt, ni ailleurs.

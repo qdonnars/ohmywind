@@ -258,8 +258,7 @@ Tidal currents (tide only, all modified by OhMyWind):
 - Generated using E.U. Copernicus Marine Service Information: [NWS](https://doi.org/10.48670/moi-00054), [IBI](https://doi.org/10.48670/moi-00027), [MED](https://doi.org/10.48670/mds-00359).
 
 The prebuilt atlases live in a **private** HF dataset, and stay private: the
-PREVIMER terms forbid redistributing the original MARC files and say nothing
-of derived ones, so the Space pulls them with a read token rather than
+PREVIMER terms forbid redistributing the original MARC files, so the Space pulls them with a read token rather than
 shipping them here. Building without that token is supported and falls back to
 the global current model.
 
