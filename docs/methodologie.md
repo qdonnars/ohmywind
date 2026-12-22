@@ -84,11 +84,24 @@ Le serveur normalise explicitement quand il compare vent et courant
   signées.
 - **MARC PREVIMER** ne publie pas de constante Z0-XE (analyse harmonique
   faite sur l'anomalie de niveau, moyenne pré-soustraite).
-- Pour l'affichage en convention française : on calcule **Z0 hydrographique**
-  (= niveau du zéro hydrographique relatif au MSL) comme le **minimum de la
-  prédiction sur 19 ans** par cellule, dans les zones MARC. Hors zones MARC,
-  on garde l'affichage MSL (les zones non-MARC sont la Méditerranée et le
-  large, où le marnage est faible).
+- Pour l'affichage en convention française : le constructeur calcule le
+  **minimum de la prédiction sur 19 ans** par cellule (`z0_hydro_m`), dans les
+  zones MARC. Hors zones MARC, on garde l'affichage MSL.
+- Ce minimum n'est pas le zéro des cartes du Shom : il est trop haut de 19 cm en
+  médiane (valeur absolue), donc on annonçait trop peu d'eau. Il est recalé sur
+  les « Références altimétriques maritimes » du Shom
+  (`currents/port_levels.csv`, 182 ports, construit par
+  `scripts/build_port_levels.py`), interpolées entre les ports à moins de
+  30 km. Chaque port prédit par les autres seuls : 8 cm en médiane, 24 cm au
+  90e centile.
+- Une cellule qui découvre a une marée coupée : ses hauteurs sont des écarts
+  autour d'une moyenne que la coupure relève. La hauteur (jamais le courant)
+  est lue dans la cellule entière la plus proche : signes et seuils dans
+  `currents/serving_policy.py` (`HEIGHT_*`). S'il n'y en a aucune à moins de
+  5 km, ou si le marnage publié du port la contredit de plus de 20 %, la hauteur
+  est inconnue, avec la raison (`currents/tide_curve.py`).
+- Reste sous-estimé de 13 à 19 % en amplitude : bassin d'Arcachon, Gironde,
+  Fromentine, Vannes. Non corrigé.
 
 ### Coefficient de marée
 
@@ -122,6 +135,7 @@ les zones MARC.
 | Open-Meteo Forecast / Marine | CC BY 4.0 | open-meteo.com |
 | AROME (via Open-Meteo) | Open Etalab 2.0 | Météo-France |
 | SHOM Atlas C2D | Licence Ouverte Etalab 2.0 | SHOM, via data.gouv.fr |
+| Références altimétriques maritimes (RAM) | Licence Ouverte Etalab 2.0 | Shom, 2025, https://dx.doi.org/10.17183/MAREE_COURANTS_RAM |
 | Atlas MARC PREVIMER | Engagement non-redistribution NetCDF brut, Parquet dérivé OK | Pineau-Guillou (2013), URL ci-dessus |
 | Marégraphes REFMAR (validation) | Libre, source obligatoire | "REFMAR. http://dx.doi.org/10.17183/REFMAR#RONIM" |
 | Code OhMyWind | AGPL-3.0-or-later, hors nom « OhMyWind » et identité visuelle | [LICENSE](../LICENSE), [TRADEMARK.md](../TRADEMARK.md) |

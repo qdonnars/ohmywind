@@ -216,7 +216,9 @@ The server normalises explicitly when it compares wind and current (wind-against
 On sea levels:
 
 - In the Mediterranean and offshore, the display stays in MSL.
-- In the MARC area (Atlantic), we compute a local **chart datum** (the minimum of a 19-year prediction, per cell) to line up with the French convention.
+- In the MARC area (Atlantic, Channel), the height of water is given above **chart datum**. The atlas gives a first value (the lowest tide predicted over 19 years), adjusted to the levels the Shom publishes port by port. Out of reach of those ports, the atlas value stands as it is.
+- At the back of a harbour, the atlas cells that dry out hold a cut tide. The height is then read in the nearest cell whose tide is whole, 5 km away at most. Where there is none, OhMyWind answers that the height is unknown. The current is still read as close as possible.
+- Expect about 30 cm of difference with a tide table, and more in the Arcachon basin and the Gironde, where the atlas underestimates the range. Wind and pressure, which raise or lower the sea, are not included.
 
 ## What OhMyWind does not do
 
@@ -239,6 +241,7 @@ Limitations of the data that we accept:
 | Open-Meteo Forecast / Marine  | CC BY 4.0                                            | open-meteo.com                                                  |
 | AROME (via Open-Meteo)        | Open Etalab 2.0                                      | Météo-France                                                    |
 | SHOM Atlas C2D                | Licence Ouverte Etalab 2.0                           | SHOM, via data.gouv.fr                                          |
+| Shom maritime altimetric references (port levels) | Licence Ouverte Etalab 2.0 | Shom, 2025, dx.doi.org/10.17183/MAREE_COURANTS_RAM |
 | MARC PREVIMER atlases         | Undertaking not to redistribute the raw NetCDF       | Pineau-Guillou (2013)                                           |
 | REFMAR tide gauges            | Free to use, source must be credited                 | REFMAR, dx.doi.org/10.17183/REFMAR#RONIM                        |
 | Shoreline (route repair)      | ODbL 1.0                                             | © OpenStreetMap contributors                                    |

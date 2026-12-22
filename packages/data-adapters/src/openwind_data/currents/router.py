@@ -154,9 +154,9 @@ class CompositeMarineAdapter:
         if zone is not None:
             return _withhold(bundle, zone)
         # Try SHOM first (highest priority). When it covers, override the
-        # currents only — wave and tide fields stay on Open-Meteo / MARC.
+        # currents; waves stay on Open-Meteo, the tide height is MARC's.
         if shom is not None and shom.covers(lat, lon):
-            return self._apply_shom(bundle, lat, lon, shom)
+            return self._apply_shom(bundle, lat, lon, marc, shom)
         atlas = marc.covers(lat, lon)
         if atlas is None:
             return bundle  # outside SHOM and MARC, keep Open-Meteo
@@ -238,14 +238,19 @@ class CompositeMarineAdapter:
         )
 
     def _apply_shom(
-        self, bundle: ForecastBundle, lat: float, lon: float, shom: ShomReader
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader,
     ) -> ForecastBundle:
         """Override the bundle's currents with SHOM Atlas C2D predictions.
 
-        Wave fields stay on Open-Meteo. Tide height also stays on
-        Open-Meteo (or falls through to MARC if a separate MARC override
-        also applies — currently mutually exclusive in the cascade since
-        SHOM takes priority). The source label embeds atlas id + zone
+        Wave fields stay on Open-Meteo. The C2D ships no height: the tide is
+        MARC's where MARC holds one, and nothing where every cell around is
+        cut, rather than the global model's (4.9 m of range at Vannes for
+        2.7 in the gulf). The source label embeds atlas id + zone
         name, e.g. ``"shom_c2d_558_morbihan"``.
         """
         times = [p.time for p in bundle.sea.points]
@@ -255,6 +260,9 @@ class CompositeMarineAdapter:
         if result is None:
             return bundle
         speeds_kn, dirs_to_deg, source_label = result
+        heights = marc.predict_height_series(lat, lon, times)
+        cell = marc.cell_at(lat, lon) if heights is None else None
+        height_dead = cell is not None and cell.height_dead
         new_points: list[SeaPoint] = []
         for i, p in enumerate(bundle.sea.points):
             new_points.append(
@@ -267,7 +275,11 @@ class CompositeMarineAdapter:
                     swell_wave_height_m=p.swell_wave_height_m,
                     current_speed_kn=float(speeds_kn[i]),
                     current_direction_to_deg=float(dirs_to_deg[i]),
-                    tide_height_m=p.tide_height_m,
+                    tide_height_m=(
+                        float(heights[0][i])
+                        if heights is not None
+                        else (None if height_dead else p.tide_height_m)
+                    ),
                     current_source=source_label,
                 )
             )

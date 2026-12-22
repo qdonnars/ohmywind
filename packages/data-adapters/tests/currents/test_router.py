@@ -308,6 +308,11 @@ async def test_shom_overrides_marc_when_both_cover(fixture_atlas: Path, tmp_path
         assert p.current_source is not None and p.current_source.startswith("shom_c2d_")
         # Wave fields untouched.
         assert p.wave_height_m == 1.0
+    # The C2D ships no height: the tide is MARC's, not the global model's.
+    times = [p.time for p in out.sea.points]
+    predicted = marc.predict_height_series(48.355, -4.795, times)
+    assert predicted is not None
+    assert [p.tide_height_m for p in out.sea.points] == pytest.approx(list(predicted[0]))
 
 
 @pytest.mark.asyncio

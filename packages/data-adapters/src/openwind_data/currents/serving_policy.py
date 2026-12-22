@@ -62,6 +62,44 @@ COASTAL_MIN_RANK = 2
 DEAD_CURRENT_M2_MS = 0.01
 DEAD_HEIGHT_M2_M = 0.05
 
+# A height cell that dries out holds a cut tide: the model's low waters stop
+# at the seabed. Its heights are anomalies around its own mean, which the cut
+# raises, so both the range and the level come out wrong (Les Sables: an M2
+# of 0.56 m for 1.6 in the harbour; 440 m east of Saint-Malo's marina, a high
+# water 5.4 m short). Three signs, set against the 176 French ports of the
+# SHOM's reference levels (``port_levels``), where they bring the ports off by
+# more than 20 % from 16 down to 3:
+#
+# - the tide is lopsided: M4 / M2 times the cosine of their relative phase
+#   (2 g_M2 - g_M4) says how much both high and low waters are lifted. Up to
+#   0.05 at every sound French port, 0.18 to 0.38 where the cell dries. True of
+#   the fine atlases, all on French coasts; the tide of the southern North Sea
+#   is lopsided by nature (0.06 to 0.25 at the Dutch gauges), so a coarser
+#   atlas is judged against its strongest neighbour instead;
+# - M2 is weaker than in the water around it;
+# - the lowest predicted tide does not go as low as around it, the first thing
+#   to go when only the spring low waters are cut.
+#
+# A basin whose tide is really damped (the Gulf of Morbihan) has none of the
+# first sign and runs late on the water outside: a neighbour whose M2 phase is
+# too far is another tide, not a sounder reading of this one.
+HEIGHT_MAX_SKEW = 0.06
+HEIGHT_MIN_M2_RATIO = 0.90
+HEIGHT_MIN_LOW_RATIO = 0.98
+HEIGHT_MAX_PHASE_GAP_DEG = 12.0
+HEIGHT_RADIUS_M = 2000.0
+# Where the nearest cell of a fine atlas dries and nothing within that radius
+# has the tide of the open water (the Fier d'Ars, the Trieux at Lézardrieux),
+# a sound cell this far answers: the high water of a drying bay is the one of
+# the water that fills it.
+HEIGHT_FAR_RADIUS_M = 5000.0
+# Last check, against the port itself: a cell this far from the published
+# range of a port at its doorstep describes other water (Rochefort and the
+# Loire above Donges in the coarse atlases, Étel behind its bar).
+HEIGHT_MAX_PORT_GAP = 0.20
+HEIGHT_PORT_RADIUS_M = 1000.0
+HEIGHT_PORT_RADIUS_COARSE_M = 3000.0
+
 WITHHELD_ATLASES: frozenset[str] = frozenset(
     {
         "NORKYST_SKAGERRAK",
