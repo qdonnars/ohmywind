@@ -222,6 +222,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.reason.weakTideBuild": "tide under 0.2 kt, cell dropped when the atlas was built: the general current matters more",
   "config.methodo.tidal.reason.excludedBox": "set aside here ({box}): its tide alone would erase the general current",
   "config.methodo.tidal.box.gibraltar": "Strait of Gibraltar",
+  "config.methodo.tidal.reason.modelEdgeBox": "set aside here ({box}): this model ends there and barely sees the tide",
+  "config.methodo.tidal.box.bristol": "Bristol Channel and north Cornwall",
   "config.methodo.tidal.reason.noAtlas": "no tidal atlas here: the global model answers with the general current",
   "config.methodo.tidal.status.weakTide": "general currents: {kt} kt of tide at most ({atlas}), no tidal detail here",
   "config.methodo.tidal.popup.unknownTitle": "Here the app shows no current",

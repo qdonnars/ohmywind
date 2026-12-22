@@ -891,6 +891,35 @@ def test_gibraltar_is_cut_out_of_the_copernicus_tide(tmp_path: Path) -> None:
     assert atlas is not None and atlas.source_label == "cmems_ibi_3000m"
 
 
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(51.3, -3.4), (51.4, -3.1), (51.0, -5.3), (50.56, -4.98), (50.3, -5.3), (50.23, -5.5)],
+    ids=["Minehead", "Weston", "Hartland", "Padstow", "Perranporth", "St Ives"],
+)
+def test_manga_gives_way_in_the_bristol_channel(tmp_path: Path, lat: float, lon: float) -> None:
+    """The Channel model ends there with a tenth of the stream: the coarser
+    Atlantic atlas, which sees the tide of the channel, answers instead."""
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    _write_single_cell_atlas(tmp_path, "ATLNE", _meta("ATLNE", 1, 2000), lat, lon)
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    atlas = registry.covers(lat, lon)
+    assert atlas is not None and atlas.name == "ATLNE"
+    assert [(d.atlas.name, d.reason, d.box) for d in registry.declined_at(lat, lon)] == [
+        ("MANGA", "excluded", "bristol")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(50.12, -5.50), (50.14, -5.03), (50.32, -4.60), (50.30, -4.15), (50.60, -3.40), (50.7, -2.9)],
+    ids=["Penzance", "Falmouth", "Fowey", "Plymouth", "Exmouth", "Lyme Regis"],
+)
+def test_manga_keeps_the_south_coast(tmp_path: Path, lat: float, lon: float) -> None:
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    atlas = MarcAtlasRegistry.from_directory(tmp_path).covers(lat, lon)
+    assert atlas is not None and atlas.name == "MANGA"
+
+
 def _meta(name: str, rank: int, resolution_m: int) -> dict:
     return {
         "atlas": name,

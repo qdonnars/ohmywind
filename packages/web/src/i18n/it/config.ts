@@ -224,6 +224,8 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.reason.weakTideBuild": "marea sotto 0,2 kn, cella scartata già alla costruzione dell'atlante: conta di più la corrente generale",
   "config.methodo.tidal.reason.excludedBox": "scartato qui ({box}): la sua sola marea cancellerebbe la corrente generale",
   "config.methodo.tidal.box.gibraltar": "stretto di Gibilterra",
+  "config.methodo.tidal.reason.modelEdgeBox": "scartato qui ({box}): questo modello finisce lì e quasi non vede più la marea",
+  "config.methodo.tidal.box.bristol": "canale di Bristol e nord della Cornovaglia",
   "config.methodo.tidal.reason.noAtlas": "nessun atlante di marea qui: il modello globale risponde con la corrente generale",
   "config.methodo.tidal.status.weakTide": "correnti generali: al massimo {kt} kn di marea ({atlas}), qui nessun dettaglio di marea",
   "config.methodo.tidal.popup.unknownTitle": "Qui l'app non mostra alcuna corrente",

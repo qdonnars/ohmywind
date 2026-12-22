@@ -232,6 +232,8 @@ export const config = {
   "config.methodo.tidal.reason.weakTideBuild": "marée sous 0,2 kt, cellule écartée dès la construction de l'atlas : le courant général compte plus",
   "config.methodo.tidal.reason.excludedBox": "écarté ici ({box}) : sa marée seule y effacerait le courant général",
   "config.methodo.tidal.box.gibraltar": "détroit de Gibraltar",
+  "config.methodo.tidal.reason.modelEdgeBox": "écarté ici ({box}) : ce modèle s'y arrête et n'y voit presque plus la marée",
+  "config.methodo.tidal.box.bristol": "canal de Bristol et nord de la Cornouailles",
   "config.methodo.tidal.reason.noAtlas": "aucun atlas de marée ici : le modèle global répond avec le courant général",
   "config.methodo.tidal.status.weakTide": "courants généraux : {kt} kt de marée au plus ({atlas}), pas de détail de marée ici",
   "config.methodo.tidal.popup.unknownTitle": "Ici, l'application n'affiche aucun courant",
