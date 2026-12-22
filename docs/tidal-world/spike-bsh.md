@@ -5,6 +5,12 @@ und Hydrographie), `ftp://ftp.bsh.de/Stroemungsvorhersagen/`, GRIB2, licence
 CC BY 4.0 (`LICENSE.txt` du FTP daté du 3 août 2026, lu le 2026-09-19).
 Passage-test : Cuxhaven → Helgoland, et le chenal Cuxhaven → Brunsbüttel.
 
+> **Corrigé le 2026-12-22.** Les runs de 12 UTC des quatre zones de l'Elbe
+> sont datés un jour trop tôt dans leurs messages GRIB, et les atlas Elbe de
+> septembre et d'octobre les ont lus tels quels. Tous les chiffres de l'Elbe
+> antérieurs à la section « Reconstruction du 2026-12-22 » portent ce défaut,
+> côté atlas comme côté vérité. Les zones `db` et `idb` ne sont pas touchées.
+
 Tout ce qui suit est reproductible avec les trois scripts de
 `scripts/` (`archive_bsh_currents.py`, `build_bsh_atlas.py`,
 `validate_bsh_atlas.py`) et les artefacts sous `build/bsh/` (gitignoré).
@@ -33,10 +39,12 @@ Tout ce qui suit est reproductible avec les trois scripts de
   (7,76 à 8,99 E, 53,23 à 54,25 N), `db` 387 × 240 (6,17 à 9,49 E, 53,23
   à 56,45 N), `CuxBru` 156 × 410 à 0,000833° × 0,001389° (≈ 93 × 91 m),
   `AusAlt` 72 960 cellules.
-- Nommage `Current_<zone>_<YYYYMMDDHH>_<VV>` : **le run de 12 UTC numérote
-  `_01` le jour même** (ses douze premières heures sont un hindcast), le run
-  de 00 UTC numérote `_00`. Découvert sur les dates de validité des
-  messages ; le builder vérifie chaque fichier contre cette règle.
+- Nommage `Current_<zone>_<YYYYMMDDHH>_<VV>` : le fichier couvre le jour du
+  run plus `VV`, pour toutes les zones et les deux runs (le run de 12 UTC
+  commence à `_01`, le lendemain). **Dans les zones de l'Elbe, les messages
+  des runs de 12 UTC portent une date 24 h trop tôt** [vérifié le
+  2026-12-22] : ce spike avait cru les messages, le builder croit désormais
+  le nom et refuse tout autre écart.
 - Rétention sur le FTP : 3 jours (Elbe : 12 runs, du 16/09 12 UTC au 19/09
   00 UTC ; mer du Nord : le seul run du 19/09 00 UTC, jours 0 à 2).
 - Modèle derrière le produit [source : page BSH « Hydrodynamik » et
@@ -55,8 +63,7 @@ Tout ce qui suit est reproductible avec les trois scripts de
    rapatrie les `.grb2.bz2` absents, écrit un manifeste JSONL (nom, taille,
    sha256, heure). Idempotent. 63 fichiers, 380 Mo, en 4 minutes.
 2. **Série par cellule** : pour chaque instant de 15 min, le fichier au
-   délai de prévision le plus court (le hindcast du run le plus récent
-   gagne). Les jours tenus à l'écart pour la validation sont retirés ici.
+   délai de prévision le plus court (en pratique le run de 00 UTC du jour). Les jours tenus à l'écart pour la validation sont retirés ici.
 3. **Analyse harmonique** : `openwind_data.currents.harmonic_analysis`
    (nouveau, numpy seulement). Moindres carrés dans la convention exacte du
    prédicteur (mêmes V0, u, f), `GridAnalysis` accumule les équations
@@ -249,3 +256,135 @@ prévisions : M2, K1, M4 et M6 résolus, S2 et N2 inférés d'ATLNE au centre du
 domaine (section validation). Un atlas d'un mois d'archive les remplacera
 sans changer le format ; c'est le critère de « done » de l'étape 1 de la
 roadmap, et il demande d'activer `archive-bsh-currents.yml`.
+## Reconstruction du 2026-12-22 : deux mois d'archive
+
+Six atlas reconstruits sous `build/bsh/atlas_2026-12`. Archive `Qdonnars/ohmywind-bsh-archive` (11,2 Go, dont 4,2 Go
+téléchargés), une prévision par instant, celle du délai le plus court : du
+19/10 (21/10 pour `db` et `idb`) au 22/12, sans trou, 63 à 65 jours.
+
+### Un jour de décalage dans les fichiers de l'Elbe
+
+Les runs de 12 UTC d'AusAlt, CuxBru et PagHam sont datés 24 h trop tôt
+[vérifié] ; BruPag, qui coïncide avec CuxBru et PagHam sur leurs cellules
+communes, suit. `Current_CuxBru_2026111012_01` se dit du 10 novembre : il
+s'écarte de 0,04 kt du fichier du 11 du run de 00 UTC et de 0,53 kt de celui
+du 10. Même constat en septembre. Un jour vaut 50 minutes de M2 et rien de
+S2 : lus tels quels, les produits à 90 m retardaient de 56 minutes sur ceux
+à 926 m, 9 minutes une fois redatés. Contrôle indépendant à Cuxhaven,
+renverse du flot au jusant après la pleine mer du marégraphe (constantes
+TICON-4) : PM + 173 min avec les dates des messages, PM + 118 redaté, PM + 87
+dans l'atlas à 926 m, contre 74 à 103 min mesurées par la WSV.
+
+Les atlas AusAlt et CuxBru publiés mélangent trois jours mal datés et deux
+jours justes.
+
+### Ondes retenues
+
+Le critère de Rayleigh à 1,0 et à 1,5 retient **les mêmes 13 ondes** sur
+cette durée (M2, S2, N2, K1, O1, M4, MS4, Q1, MN4, M6, MU2, L2, 2MS6) : les
+deux séries d'atlas sont identiques. Rien ne se sépare entre 32 et 182 jours.
+K2, P1, 2N2 et MK4 restent inférés d'ATLNE. Le surajustement vu en octobre à
+1,0 tenait à la série trop courte. Trois variantes comparées à la place, sur
+une prévision de décembre par un ajustement d'octobre et novembre :
+
+- MU2 avant 2N2 (une seule des deux tient sous 206 jours) : erreur réduite
+  de 2 à 9 % dans l'Elbe et sur `idb`. **Retenu.**
+- Sans inférence : 4 à 8 % de plus dans l'Elbe. Inférence gardée.
+- Toutes les ondes séparables (31, dont MM et MSF) : meilleur sur les jours
+  réservés de `db` et `idb`, égal dans l'Elbe, mais plus mauvais de 5 à 9 %
+  en prévision partout, sans doute parce qu'elles absorbent la météo. Écarté.
+
+### Jours réservés
+
+Choisis sur la marée seule (M2, S2, N2, K2 et 2N2 d'ATLNE), avant tout
+calcul d'erreur. Vives-eaux : 28/10, 12/11, 27/11, 13/12. Mortes-eaux :
+05/11, 19/11, 05/12, 19/12. Vérité : la prévision BSH, météo comprise.
+Atlas : marée seule, comme le runtime. Maximum et renverse sont pris sur le
+quart de cellules le plus rapide ; « contresens » est la part des instants à
+plus de 1 kt où l'atlas pointe à plus de 90°. « Avant » = atlas publié, ou
+celui du 2026-10-17, jamais publié, pour BruPag et PagHam. Vive-eau /
+morte-eau dans chaque case.
+
+| Zone | Erreur vectorielle avant (kt) | après | Maximum du jour avant | après | Renverse avant (min) | après | Contresens avant | après |
+|---|---|---|---|---|---|---|---|---|
+| DB | 0,69 / 0,49 | 0,60 / 0,44 | -8 / -24 % | -21 / -25 % | 48 / 47 | 28 / 28 | 3,9 / 1,7 % | 2,5 / 0,6 % |
+| IDB | 0,54 / 0,43 | 0,32 / 0,28 | +20 / -6 % | -3 / -6 % | 37 / 39 | 10 / 14 | 0,7 / 1,0 % | 0,0 / 0,0 % |
+| AusAlt | 0,63 / 0,55 | 0,51 / 0,42 | -10 / -30 % | -14 / -21 % | 23 / 33 | 21 / 26 | 0,6 / 1,3 % | 0,3 / 0,2 % |
+| CuxBru | 0,65 / 0,58 | 0,49 / 0,43 | +3 / -25 % | -8 / -14 % | 23 / 26 | 16 / 22 | 0,7 / 1,5 % | 0,4 / 0,3 % |
+| BruPag | 0,63 / 0,55 | 0,41 / 0,39 | +15 / -17 % | -1 / -8 % | 20 / 25 | 13 / 20 | 0,4 / 1,7 % | 0,2 / 0,2 % |
+| PagHam | 0,55 / 0,48 | 0,35 / 0,33 | +23 / -13 % | +6 / -2 % | 16 / 27 | 11 / 21 | 0,2 / 1,9 % | 0,1 / 0,3 % |
+
+Un ajustement qui inclut les jours réservés ne gagne que 0,01 kt : ce qui
+reste est surtout de la météo ou des ondes que ces deux mois ne séparent
+pas. En vive-eau, DB, AusAlt et CuxBru donnent un maximum plus faible
+qu'avant. L'écart absolu moyen par cellule y est inchangé sur DB et CuxBru
+(0,44 et 0,47 kt), un peu plus grand sur AusAlt (0,52 contre 0,47) : l'ancien
+atlas compensait une modulation trop forte. Sur DB, deux des quatre
+vives-eaux sont à -33 et -36 %.
+
+### Contre les radars COSYNA
+
+Mêmes 433 cellules et mêmes heures que le banc du 2026-10-11 (décembre 2020
+et janvier 2021), erreur vectorielle en nœuds :
+
+| Candidat | Seul | Avec la circulation de SMOC |
+|---|---|---|
+| `BSH_DB` publié | 0,417 | 0,383 |
+| `BSH_DB` reconstruit | **0,377** | **0,341** |
+| SMOC total | 0,393 | |
+| SMOC sans dérive de Stokes | 0,382 | |
+
+L'atlas passe devant le modèle global, de 4 % ; le biais de vitesse tombe de
++0,12 à +0,01 kt. M2 est 6 % trop forte au lieu de 22 % (médiane, calcul
+refait sur les heures du radar ; le banc donnait 24 %), avec un retard de
+phase de 9°, soit 19 minutes, absent de l'atlas publié. Contre trois ans de
+radar (six points hors du port de Helgoland), M2 va de -14 à +16 %, contre
++6 à +31 %. **N2 se dégrade** : +1 à +54 %, contre +3 à +39 %, sans doute
+parce que NU2 n'en est pas séparable avant 206 jours [supposé].
+
+Sur les six cellules radar servies par `BSH_AUSALT`, au bord de la
+couverture, l'erreur reste de 1,05 kt (1,06 avant), à peine mieux que
+l'absence de courant (1,12) et moins bien que SMOC (0,93).
+
+### Confiance proposée
+
+| Atlas | Étiquette | Raison |
+|---|---|---|
+| BSH_IDB | haute | 0,3 kt, renverse à 10 à 14 min, pas de contresens, M2 à +11 à +24 % du radar |
+| BSH_CUXBRU, BSH_BRUPAG, BSH_PAGHAM | haute, par rapport au modèle | aucune mesure de courant dans le chenal ne les a vérifiés, seulement l'heure de renverse à Cuxhaven |
+| BSH_DB | moyenne | maximum sous-estimé d'un cinquième à un quart, renverse à 28 min |
+| BSH_AUSALT | moyenne | maximum sous-estimé de 14 à 21 %, pas d'habileté contre le radar au large |
+
+Ces étiquettes sont dans les `metadata.json`. **Elles ne changent rien à
+l'app aujourd'hui** : `source_confidence` (`narrow_pass.py`) décide sur la
+maille seule et dit « haute » sous 1 km. Les rendre effectives demande un
+changement de code.
+
+### Limites
+
+- Automne et début d'hiver seulement : ni saison, ni moyenne, et N2 dérivera
+  hors de cette période.
+- La vérité des jours réservés est le modèle dont l'atlas est tiré ; seul le
+  radar est indépendant.
+- Un jour réservé a ses voisins dans l'ajustement. La prévision de décembre,
+  plus sévère, donne 0,46 kt sur AusAlt et CuxBru, 0,41 sur BruPag, 0,35 sur
+  PagHam, 0,31 sur `idb` et 0,51 sur `db`.
+
+### Publication
+
+Le 2026-12-22, `BSH_DB`, `BSH_IDB`, `BSH_AUSALT` et `BSH_CUXBRU` sont sur la
+branche `dev` du jeu de données (commit
+`1a65d32b9a53df9cd7a9ade8f6ace8301ba37c39`), que le `Dockerfile` du Space
+désigne par `HF_DATASET_REVISION`. La production garde la version précédente,
+`4cb5b587bfbe26f042d519d052408fe4329a4593`, jusqu'à la promotion. Les deux
+atlas de l'Elbe en amont de Brunsbüttel (`BSH_BRUPAG`, `BSH_PAGHAM`) sont
+construits et validés mais pas publiés : ils viendront avec leur carte.
+
+Reconstruire :
+
+```
+uv run scripts/build_bsh_atlas.py --area CuxBru --since 2026-10-19 \
+    --archive-dir build/bsh/archive_2026-12 --reference-atlas-dir build/marc \
+    --output-dir build/bsh/atlas_2026-12/BSH_CUXBRU
+# BruPag et PagHam : ajouter --reference-point 53.8919,8.9648
+```

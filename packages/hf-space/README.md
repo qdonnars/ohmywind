@@ -195,6 +195,17 @@ mask and the other harmonic atlases) from the private dataset
 secret (Settings, Variables and secrets, Secrets: a token with read access to
 the dataset).
 
+The version is pinned: `HF_DATASET_REVISION` in the `Dockerfile` is the hash of
+a commit of the dataset. Uploading an atlas therefore changes no server. To
+publish one:
+
+1. upload it to the dataset, and copy the hash of the commit this creates;
+2. put that hash in the `Dockerfile`, in a pull request to `dev`: the dev Space
+   rebuilds with the new atlases, production keeps its own;
+3. the promotion from `dev` to `main` brings them to production with the code.
+
+Going back is reverting that line.
+
 **The build fails when they do not come down**: no token, an expired one, the
 dataset unreachable, or a dataset without the seven MARC atlases (ATLNE,
 MANGA, FINIS, MANW, MANE, SUDBZH, AQUI), the SHOM C2D files or the land mask.
