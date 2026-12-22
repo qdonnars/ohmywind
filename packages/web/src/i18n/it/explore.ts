@@ -43,8 +43,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Sostenere su Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Sfondi cartografici: <osm>© i contributori di OpenStreetMap</osm> (dati con licenza ODbL), tile <ofm>OpenFreeMap</ofm> sullo schema <omt>© OpenMapTiles</omt>. Segnalamenti marittimi (boe, mede, fari, fanali): <seamap>© i contributori di OpenSeaMap</seamap>, tile con licenza CC BY-SA su dati OpenStreetMap. Questo livello è un aiuto alla preparazione, non un documento di navigazione: non sostituisce né le carte ufficiali dello SHOM né gli avvisi ai naviganti. Ricerca di luoghi: <photon>Photon</photon> e Open-Meteo Geocoding, entrambi su dati OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Fondali sotto i waypoint: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), riferiti al livello di riferimento delle carte come su una carta nautica. La griglia è di circa 115 m: risponde bene alla domanda «quanta acqua c'è su questa tratta», ed è cieca allo scoglio isolato tra due nodi. Da non utilizzare per la navigazione.",
 
   // Metric pills
   "explore.pills.groupLabel": "Tipo di previsione",

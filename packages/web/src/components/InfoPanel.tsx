@@ -257,11 +257,6 @@ export function InfoPanel({ whatsNewUnseen = false }: { whatsNewUnseen?: boolean
             photon: ext("https://photon.komoot.io"),
           })}
         </p>
-        <p className="text-xs leading-relaxed mt-2" style={{ color: "var(--ow-fg-2)" }}>
-          {rich(t("explore.infoPanel.credits.bathymetry"), {
-            emodnet: ext("https://emodnet.ec.europa.eu/en/bathymetry"),
-          })}
-        </p>
       </footer>
     </div>
   );

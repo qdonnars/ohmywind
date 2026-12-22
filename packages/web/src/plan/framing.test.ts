@@ -38,7 +38,7 @@ describe("routeBottomPadding", () => {
     expect(routeBottomPadding(460, 150, 40, 0, 40)).toBe(40);
   });
 
-  it("clears the pills, with room for a waypoint and its sounding above them", () => {
+  it("clears the pills, with room for a waypoint above them", () => {
     // Pills 64 px high from the bottom edge: the lowest waypoint sits 104 px up.
     expect(routeBottomPadding(460, 150, 40, 64, 40)).toBe(104);
   });

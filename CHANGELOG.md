@@ -30,7 +30,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans une passe où notre source donne un courant trop faible, comme à la barre d'Étel, à l'entrée de Saint-Malo ou à l'entrée de la rade de Lorient, la page du spot vous prévient et indique le courant publié. La carte des sources de courant montre ces passes, et 23 nouvelles (#690).
 - Dans le canal de Bristol et au nord de la Cornouailles, les courants et les hauteurs d'eau ne sont plus largement sous-estimés (#681).
 - Le coefficient de marée suit la définition officielle : l'écart avec l'annuaire passe de 6 à 2 points en moyenne. Les courants du SHOM, qui en dépendent, y gagnent aussi, surtout après une grande marée (#681).
-- La sonde affichée sous un point est celle de l'endroit même : près d'un quai ou d'un banc, elle pouvait venir de l'eau voisine et annoncer du fond là où ça découvre (#683).
+- La carte du plan n'affiche plus de profondeur sous vos points. Ces valeurs venaient d'une grille trop grossière : une roche pouvait affleurer là où 10 m étaient annoncés. Pour les fonds, fiez-vous à votre carte marine (#703).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
 - Au fond des ports où le courant est inconnu, comme à Vannes ou à Ars-en-Ré, la hauteur d'eau vient de l'atlas de marée et non plus du modèle global, faux de plusieurs mètres (#688).

@@ -44,8 +44,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Auf Ko-fi unterstützen",
   "explore.infoPanel.credits.basemap":
     "Kartengrundlagen: <osm>© OpenStreetMap-Mitwirkende</osm> (Daten unter der Lizenz ODbL), Kacheln <ofm>OpenFreeMap</ofm> nach dem Schema <omt>© OpenMapTiles</omt>. Seezeichen (Tonnen, Baken, Leuchttürme, Feuer): <seamap>© OpenSeaMap-Mitwirkende</seamap>, Kacheln unter der Lizenz CC BY-SA auf OpenStreetMap-Daten. Diese Ebene hilft bei der Vorbereitung, sie ist kein Navigationsdokument: Sie ersetzt weder die amtlichen Seekarten des SHOM noch die Nachrichten für Seefahrer. Ortssuche: <photon>Photon</photon> und Open-Meteo Geocoding, beide auf OpenStreetMap-Daten.",
-  "explore.infoPanel.credits.bathymetry":
-    "Wassertiefen unter den Wegpunkten: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), bezogen auf Kartennull wie auf einer Seekarte. Das Gitter misst rund 115 m: Es beantwortet gut „wie viel Wasser auf diesem Schlag“, und es ist blind für den einzelnen Felsen zwischen zwei Gitterpunkten. Nicht für die Navigation verwenden.",
 
   // Metric pills
   "explore.pills.groupLabel": "Art der Vorhersage",

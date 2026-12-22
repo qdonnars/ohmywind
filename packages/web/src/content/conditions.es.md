@@ -3,7 +3,7 @@
 *Esta página es una traducción. En caso de discrepancia, la versión francesa
 ([/conditions](/conditions)) es la de referencia.*
 
-*Última actualización: 24 de noviembre de 2026*
+*Última actualización: 22 de diciembre de 2026*
 
 ## Editor
 
@@ -69,8 +69,8 @@ licencia y quedan reservados: consulte la
 
 Los datos mostrados proceden de terceros, cada uno bajo su propia licencia: Open-Meteo
 (previsiones de viento y mar), SHOM, Ifremer y otros servicios hidrográficos (mareas y
-corrientes), OpenStreetMap y sus colaboradores (cartografía y nombres de lugares),
-EMODnet (batimetría). La lista completa y las atribuciones están en la
+corrientes), OpenStreetMap y sus colaboradores (cartografía y nombres de lugares).
+La lista completa y las atribuciones están en la
 [metodología](/methodologie#sources-and-licences).
 
 ## Ley aplicable

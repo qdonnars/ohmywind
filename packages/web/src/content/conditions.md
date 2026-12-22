@@ -1,6 +1,6 @@
 # Conditions d'utilisation
 
-*Dernière mise à jour : 24 novembre 2026*
+*Dernière mise à jour : 22 décembre 2026*
 
 ## Éditeur
 
@@ -66,7 +66,7 @@ licence et restent réservés : voir la
 Les données affichées proviennent de tiers, chacun sous sa propre licence :
 Open-Meteo (prévisions de vent et de mer), SHOM, Ifremer et d'autres services
 hydrographiques (marées et courants), OpenStreetMap et ses contributeurs (cartographie
-et noms de lieux), EMODnet (bathymétrie). La liste complète et les attributions sont
+et noms de lieux). La liste complète et les attributions sont
 dans la [méthodologie](/methodologie#sources-et-licences).
 
 ## Droit applicable

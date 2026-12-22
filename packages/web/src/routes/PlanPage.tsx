@@ -28,7 +28,6 @@ import { computeLegSegmentRanges, focusedSegmentIndex } from "../plan/aggregateL
 import { loadPolarConfig } from "../config/polarConfig";
 import { LocateButton } from "../components/LocateButton";
 import { useSeamarks } from "../hooks/useSeamarks";
-import { useWaypointDepths } from "../hooks/useWaypointDepths";
 import { useGeolocation } from "../hooks/useGeolocation";
 import { useBackDismiss } from "../hooks/useBackDismiss";
 import { useMapView } from "../hooks/useMapView";
@@ -699,7 +698,6 @@ export function PlanPage() {
     [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId, isDesktop],
   );
 
-  const waypointDepths = useWaypointDepths(mapWaypoints);
   const [archetypes, setArchetypes] = useState<Archetype[]>([]);
 
   // The passing note under the search, one at a time: what just happened,
@@ -1027,7 +1025,6 @@ export function PlanPage() {
             onViewChange={onViewChange}
             initialZoom={handedView?.zoom ?? null}
             showSeamarks={seamarks}
-            depths={waypointDepths}
             highlightedSegmentRange={drawing ? null : highlightedSegmentRange}
             focusedSegmentIdx={drawing ? null : focusedSegmentIdx}
             // At the top of the column of the map's controls along the right

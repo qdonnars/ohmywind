@@ -3,7 +3,7 @@
 *Diese Seite ist eine Übersetzung. Maßgeblich ist im Fall von Abweichungen die
 französische Fassung ([/confidentialite](/confidentialite)).*
 
-*Letzte Aktualisierung: 24. November 2026*
+*Letzte Aktualisierung: 22. Dezember 2026*
 
 OhMyWind ist ein quelloffener Planer für Segeltörns, verfügbar unter
 [ohmywind.fr](https://ohmywind.fr) und als mobile Anwendung. Verantwortlicher für die
@@ -48,8 +48,6 @@ Was Ihr Gerät verlässt, und wozu:
 - **Ein auf der Karte geöffneter Ort**, oder Ihr Standort, wenn Sie ihn freigegeben
   haben: Seine Koordinaten werden an Open-Meteo für die Vorhersagen gesendet und an das
   OhMyWind-Backend für Küstenlinie, Gezeiten und Strömungen.
-- **Ein Wegpunkt**, sobald er auf der Planerkarte gesetzt wird: Seine Koordinaten werden
-  an EMODnet gesendet, um die Wassertiefe anzuzeigen.
 - **Eine Route, die Sie berechnen oder vergleichen**: Ihre Koordinaten werden an
   Open-Meteo und an das OhMyWind-Backend gesendet, für Vorhersagen, Gezeiten und
   Strömungen entlang der Strecke. Für eine Passageberechnung erhält das Backend außerdem
@@ -90,7 +88,6 @@ hinaus übermittelten Anwendungsdaten.
 | [Nominatim / OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Koordinaten des Punkts, an dem Sie einen Spot anlegen; angezeigter Kartenausschnitt, auf den seltenen Geräten, die den üblichen Kartenhintergrund nicht darstellen können | Ortsname (umgekehrte Geokodierung); Ersatz-Kartenhintergrund |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | Angezeigter Kartenausschnitt | Kartenhintergründe (Kacheln) |
 | [OpenSeaMap](https://www.openseamap.org/index.php?id=imprint) | Angezeigter Kartenausschnitt, wenn die Seezeichen-Ebene aktiv ist | Seezeichen-Overlay (Tonnen, Baken, Leuchttürme) |
-| [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/privacy-statement) | Koordinaten Ihrer Wegpunkte | Wassertiefe unter jedem Wegpunkt |
 | [Ko-fi](https://more.ko-fi.com/privacy) | Nichts, außer wenn Sie bewusst auf den Unterstützungslink klicken | Spenden |
 
 Diese Dienste sind unabhängige technische Auftragsverarbeiter und unterliegen ihren

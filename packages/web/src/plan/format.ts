@@ -43,16 +43,6 @@ export function fmtSpanSafe(start: string | null | undefined, end: string | null
   return Number.isFinite(min) ? fmtMinutes(min) : "—";
 }
 
-/**
- * Sounding under a waypoint, in metres below chart datum. One decimal below
- * 10 m, rounded above, because the metre that matters under the keel is the
- * shallow one. e.g. 4.62 → "4,6 m" in French, "4.6 m" in English, 23.4 → "23 m".
- */
-export function fmtDepthM(m: number): string {
-  if (m < 10) return `${num1(m)} m`;
-  return `${Math.round(m)} m`;
-}
-
 const NUM_BY_LOCALE = new Map<string, Intl.NumberFormat>();
 
 /** `n` with exactly `digits` decimals in the active language: 0.3 → "0,3"

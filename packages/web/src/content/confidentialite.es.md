@@ -3,7 +3,7 @@
 *Esta página es una traducción. En caso de discrepancia, la versión francesa
 ([/confidentialite](/confidentialite)) es la referencia.*
 
-*Última actualización: 24 de noviembre de 2026*
+*Última actualización: 22 de diciembre de 2026*
 
 OhMyWind es un planificador de navegación a vela de código abierto, disponible en
 [ohmywind.fr](https://ohmywind.fr) y en forma de aplicación móvil. El responsable del
@@ -48,8 +48,6 @@ Lo que sale de su dispositivo, y para qué:
 - **Un lugar abierto en el mapa**, o su posición si usted la ha autorizado: sus
   coordenadas se envían a Open-Meteo para las previsiones, y al backend de OhMyWind para
   la línea de costa, la marea y las corrientes.
-- **Un punto de paso**, en cuanto se coloca en el mapa del planificador: sus coordenadas
-  se envían a EMODnet para mostrar la sonda.
 - **Una ruta que usted estima o compara**: sus coordenadas se envían a Open-Meteo y al
   backend de OhMyWind para las previsiones, la marea y las corrientes a lo largo del
   recorrido. Para una estimación de travesía, el backend recibe además la fecha de
@@ -89,7 +87,6 @@ aplicación que se transmiten además.
 | [Nominatim / OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Coordenadas del punto donde usted crea un spot; zona del mapa mostrada, en los raros dispositivos que no pueden mostrar el mapa base habitual | Nombre del lugar (geocodificación inversa); mapa base de reserva |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | Zona del mapa mostrada | Mapas base (teselas) |
 | [OpenSeaMap](https://www.openseamap.org/index.php?id=imprint) | Zona del mapa mostrada, cuando la capa de balizamiento está activa | Balizamiento superpuesto (boyas, balizas, faros) |
-| [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/privacy-statement) | Coordenadas de sus puntos de paso | Sonda (profundidad) bajo cada punto de paso |
 | [Ko-fi](https://more.ko-fi.com/privacy) | Nada, salvo si usted hace clic voluntariamente en el enlace de apoyo | Donaciones |
 
 Estos servicios son encargados del tratamiento técnicos independientes, regidos por sus
