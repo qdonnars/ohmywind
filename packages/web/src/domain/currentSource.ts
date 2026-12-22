@@ -9,7 +9,8 @@
  * SMOC otherwise. Each answers a different question and ignores different
  * things: SHOM and the atlases (MARC, BSH, Copernicus, any label ending in
  * its pitch) are tidal streams only (no wind, no general circulation), SMOC
- * folds tide, circulation and Stokes drift together on an 8 km grid. The caption under the currents table says which, with the one
+ * folds tide, circulation (wind-driven included) and Stokes drift together on
+ * an 8 km grid. The caption under the currents table says which, with the one
  * number that qualifies the value: the distance to the SHOM point sampled,
  * or the size of the MARC cell.
  *
@@ -57,7 +58,7 @@ export function formatGridSize(resolutionM: number): string {
 }
 
 /**
- * The SHOM sampling distance in metres, rounded to 10 m: what "relevé à
+ * The SHOM sampling distance in metres, rounded to 10 m: what "point à
  * 300 m" reads from. Anything under 50 m is the point itself for the
  * caption's purposes (the caller words that case separately).
  */

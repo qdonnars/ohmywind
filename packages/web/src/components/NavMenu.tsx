@@ -15,7 +15,7 @@ import { openSettings } from "../config/openSettings";
 import { rememberAboutReturnPath } from "../config/returnPath";
 import { useWhatsNewDot } from "../config/whatsNewSeen";
 import { useBackDismiss } from "../hooks/useBackDismiss";
-import { useT, type Key } from "../i18n";
+import { rich, useT, type Key } from "../i18n";
 
 /**
  * Where the reader is in the app. The three destinations the menu offers,
@@ -251,6 +251,15 @@ interface NavDrawerProps {
  * Left to the router, the page change unmounts the drawer and the cleanup
  * finds its entry already gone.
  */
+/** A credit of the menu's last line, in a new tab: the page stays open. */
+function SourceLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      {children}
+    </a>
+  );
+}
+
 function NavDrawer({ current, mapQuery, onClose }: NavDrawerProps) {
   const { t } = useT();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -443,7 +452,10 @@ function NavDrawer({ current, mapQuery, onClose }: NavDrawerProps) {
         </nav>
 
         <p className="mt-auto text-xs leading-normal" style={{ padding: "16px 10px 0", color: "var(--ow-fg-1)" }}>
-          {t("common.nav.sourcesNote")}
+          {rich(t("common.nav.sourcesNote"), {
+            om: (c) => <SourceLink href="https://open-meteo.com/">{c}</SourceLink>,
+            cc: (c) => <SourceLink href="https://creativecommons.org/licenses/by/4.0/">{c}</SourceLink>,
+          })}
         </p>
       </div>
     </div>

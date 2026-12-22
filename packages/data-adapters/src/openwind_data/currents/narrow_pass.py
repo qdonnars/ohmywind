@@ -63,9 +63,12 @@ def confidence_for_point(lat: float, lon: float, source: str | None) -> Confiden
     """Confidence tag for the current value at (lat, lon) with given source.
 
     - ``None`` source → ``None`` (no current data, nothing to qualify).
-    - SHOM Atlas C2D (``"shom_c2d_*"``) → ``"high"``: French navigation
-      reference, hand-placed points on flow features, validated against
-      in-situ measurements.
+    - SHOM Atlas C2D (``"shom_c2d_*"``) → ``"high"``: outputs of 1988 to
+      2002 tidal models, adjusted on a few point measurements and resampled
+      on a lattice, not measurements. Served only within 500 m of a point
+      (``ShomC2dRegistry._MAX_NEAREST_KM``). SHOM states a mean error under
+      15 % on spring maxima for most areas, and assesses none for the
+      Iroise, Ouessant and the Rade de Brest.
     - An atlas label ending in its resolution (``"marc_finis_250m"``,
       ``"bsh_cuxbru_90m"``) → ``"high"`` at 1 km or finer, ``"medium"``
       above (``"marc_atlne_2000m"``): a 2 km cell resolves neither a pass

@@ -18,7 +18,7 @@ Ce fichier donne les règles et dit où chercher. Il ne recopie pas ce que le co
 | `packages/edge-proxy`, `packages/app-link` | Workers Cloudflare (`mcp.ohmywind.fr`, `go.ohmywind.fr`), déployés à la main par wrangler |
 | `scripts` | Construction des atlas et bancs de mesure, hors ligne |
 
-À lire selon le sujet : `docs/architecture.md` (découpage), `docs/methodologie.md` (calculs), `docs/tidal-world/README.md` (sources de courant), `docs/releases.md` (versions, stores), `docs/qa/user-journeys.md` (recette), le `README.md` de chaque paquet.
+À lire selon le sujet : `docs/architecture.md` (découpage), `packages/web/src/content/methodologie.md` (calculs), `docs/courants.md` (sources de courant : qui répond, contenu, licences), `docs/tidal-world/README.md` (sources étudiées), `docs/releases.md` (versions, stores), `docs/qa/user-journeys.md` (recette), le `README.md` de chaque paquet.
 
 ## Branches et déploiement
 

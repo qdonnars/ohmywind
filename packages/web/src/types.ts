@@ -67,6 +67,9 @@ export interface MarineHourly {
   // model or a coarse atlas: the small print under the currents table then
   // warns that the values are probably wrong. Absent everywhere else.
   tidal_gap?: { zone: string; kind: "pass" | "mask"; max_spring_kt: number | null };
+  // The atlases were asked and did not answer: what is shown is the global
+  // model, where a finer source may exist. The tables say so.
+  atlas_unreachable?: true;
   // Set where we know that we do not know (domain/unknownCurrent): a
   // documented zone such as the Rance basin, or a pass the source cannot
   // see. The listed fields are blanked and the currents table says why.

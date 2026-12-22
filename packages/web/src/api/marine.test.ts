@@ -339,6 +339,77 @@ describe("an overlay that knows the height but not the current (a harbour basin)
   });
 });
 
+describe("atlases that do not answer", () => {
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    resetMarcBatchSupport();
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Every call answers but the overlay's, down until `up()` says otherwise. */
+  function stub(fail: () => Promise<Response>) {
+    let down = true;
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    const answer: MarcOverlay = {
+      covered: true,
+      current_source: "marc_finis_250m",
+      atlas_resolution_m: 250,
+      times: ["2026-06-30T22:00:00+00:00"],
+      current_speed_kn: [5.9],
+      current_direction_to_deg: [340],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/coverage")) return json({ atlases: [MED_BOX] });
+      if (url.includes("/marine/marc")) {
+        if (down) return fail();
+        return json(url.includes("/batch") ? { overlays: [answer] } : answer);
+      }
+      return json({
+        hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [0.2], sea_level_height_msl: [1] },
+      });
+    }));
+    return { up: () => { down = false; } };
+  }
+
+  const AT = { lat: 47.9, lon: -5.3 };
+  const readers = {
+    spot: () => fetchMarine(AT.lat, AT.lon),
+    corridor: async () => (await fetchMarineCorridor([AT]))[0],
+  };
+  const failures = {
+    "an error": async () => new Response("", { status: 503 }),
+    "a dead link": async () => Promise.reject(new TypeError("Failed to fetch")),
+  };
+
+  for (const [who, read] of Object.entries(readers)) {
+    for (const [what, fail] of Object.entries(failures)) {
+      it(`says so on ${what}, then asks again a minute later (${who})`, async () => {
+        const server = stub(fail);
+        const first = (await read())!;
+        expect(first.atlas_unreachable).toBe(true);
+        expect(isCurrentsRelevant(first)).toBe(true);
+        server.up();
+        vi.setSystemTime(Date.now() + 61_000);
+        const second = (await read())!;
+        expect(second.atlas_unreachable).toBeUndefined();
+        expect(second.current_speed_kn).toEqual([5.9]);
+      });
+    }
+  }
+
+  it("says nothing where no atlas could answer", async () => {
+    stub(failures["an error"]);
+    const m = (await fetchMarine(42.5, 5.0))!;
+    expect(m.atlas_unreachable).toBeUndefined();
+  });
+});
+
 describe("isTidesRelevant with MARC ZH", () => {
   it("uses ZH series when present (linear shift, same range)", () => {
     const m = emptyMarine();

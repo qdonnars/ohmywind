@@ -126,6 +126,31 @@ describe("MarineTable, currents", () => {
   });
 });
 
+describe("MarineTable, currents source", () => {
+  function renderSource(over: Partial<MarineHourly>) {
+    render(
+      <MarineTable metric="currents" marine={{ ...MARINE, ...over }} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />,
+    );
+  }
+
+  it("calls a SHOM point a computed value, never a measurement", () => {
+    renderSource({ current_source: "shom_c2d_558_morbihan", shom_nearest_km: 0.3 });
+    const note = screen.getByText(/atlas SHOM/);
+    expect(note.textContent).toContain("calculé (atlas SHOM), point à 300 m : ni vent ni courant général");
+    expect(note.textContent).not.toMatch(/relevé|mesuré/);
+  });
+
+  it("says the global model holds the tide, the wind and the waves", () => {
+    renderSource({});
+    expect(screen.getByText(/Modèle global/).textContent).toContain("marée, circulation, vent et vagues");
+  });
+
+  it("links to the page that credits the sources", () => {
+    renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
+    expect(screen.getByRole("link", { name: "Sources" }).getAttribute("href")).toBe("/methodologie/courants");
+  });
+});
+
 describe("MarineTable, currents warning", () => {
   const withGap: MarineHourly = { ...MARINE, tidal_gap: { zone: "Raz de Sein", kind: "pass", max_spring_kt: 6 } };
 

@@ -36,6 +36,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Un courant qui traverse la route la rallonge : le bateau compense pour rester sur son tracé, et la durée en tient compte. Si le courant est plus fort que le bateau, un avertissement le dit. La durée est prudente quand le courant s'inverse en route (#693).
 - Sur le site et dans l'application, un courant contraire qui ralentit beaucoup le bateau, comme au Fromveur, n'est plus prolongé tel quel jusqu'à l'arrivée : la durée tient compte de la renverse (#695).
 - Dans l'estuaire de l'Elbe et la baie allemande, l'heure de la renverse est plus juste : les courants viennent maintenant de deux mois de prévisions allemandes au lieu de cinq jours, dont certains étaient datés de la veille (#694).
+- Les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées et non des relevés. Chaque source de courant est créditée, avec un lien sous le tableau (#689).
+- Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure (#689).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

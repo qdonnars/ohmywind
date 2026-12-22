@@ -113,6 +113,23 @@
   background: var(--ow-bg-2);
   font-weight: 600;
 }
+/* The credits table: three columns, the last one a sentence with its links.
+   On a phone they do not fit side by side and the whole page slid sideways:
+   each source becomes a block, its licence and its credit under its name. */
+@media (max-width: 640px) {
+  .methodo-credits thead { display: none; }
+  .methodo-credits table, .methodo-credits tbody, .methodo-credits tr, .methodo-credits td { display: block; }
+  .methodo-credits tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--ow-line-2);
+  }
+  .methodo-credits td {
+    padding: 0.1rem 0;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+  .methodo-credits td:first-child { font-weight: 600; color: var(--ow-fg-0); }
+}
 .prose-methodo img {
   display: block;
   max-width: 100%;

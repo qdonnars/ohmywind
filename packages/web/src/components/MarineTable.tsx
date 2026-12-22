@@ -13,15 +13,17 @@ import { t, useLang, useT, type Key } from "../i18n";
 import { numFixed } from "../plan/format";
 import { describeCurrentSource, formatGridSize, shomDistanceM } from "../domain/currentSource";
 import { PanelNote } from "./PanelNote";
+import { NOTE_LINK_CLASS } from "./noteLink";
 import { CurrentCaveat } from "./CurrentCaveat";
 
 type MarineMetric = Exclude<MetricView, "wind">;
 
 /**
  * The line under the currents table: which source, and the one number that
- * qualifies it. Tidal streams only for SHOM and MARC, so the wind is the
- * thing to remember they leave out; SMOC has everything folded into an 8 km
- * cell, so the grid is the thing to remember.
+ * qualifies it. Tidal streams only for SHOM and the atlases, so the wind and
+ * the general current are the things to remember they leave out; SMOC has
+ * everything folded into an 8 km cell, so the grid is the thing to remember.
+ * A SHOM point is a model output too, never called a measurement.
  */
 function currentSourceNote(marine: MarineHourly): string {
   const src = describeCurrentSource(
@@ -532,6 +534,9 @@ export function MarineTable({
           </table>
         </div>
       </div>
+      {metric === "currents" && marine.atlas_unreachable && !marine.current_unknown && (
+        <PanelNote>{t("explore.marineTable.unreachable.current")}</PanelNote>
+      )}
       {metric === "currents" && marine.current_unknown && (
         <CurrentCaveat
           headline={
@@ -545,7 +550,14 @@ export function MarineTable({
           {t(UNKNOWN_NOTE[marine.current_unknown.reason], { zone: marine.current_unknown.zone })}
         </CurrentCaveat>
       )}
-      {metric === "currents" && !marine.current_unknown && !marine.tidal_gap && <PanelNote>{currentSourceNote(marine)}</PanelNote>}
+      {metric === "currents" && !marine.atlas_unreachable && !marine.current_unknown && !marine.tidal_gap && (
+        <PanelNote>
+          {currentSourceNote(marine)}{" "}
+          <a href="/methodologie/courants" className={NOTE_LINK_CLASS}>
+            {t("explore.marineTable.sources")}
+          </a>
+        </PanelNote>
+      )}
       {metric === "currents" && !marine.current_unknown && marine.tidal_gap && (
         <CurrentCaveat
           headline={
