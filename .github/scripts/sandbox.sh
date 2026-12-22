@@ -33,7 +33,6 @@ DOMAINS=(
   mcp-dev.ohmywind.fr open-meteo.com photon.komoot.io
   tiles.openfreemap.org tiles.openseamap.org
   tile.openstreetmap.org nominatim.openstreetmap.org
-  ows.emodnet-bathymetry.eu
 )
 
 echo "::group::Outils"

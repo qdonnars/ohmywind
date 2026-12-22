@@ -34,7 +34,7 @@ const MIN_ROUTE_FRAME_PX = 96;
  * (« Comparer », « Nouvel itinéraire ») float over the bottom of the map:
  * `bottomCoverPx` is the height they hide, counted from the bottom edge, and
  * `markerRoomPx` what a waypoint needs under its centre to stay whole above
- * them (its disc and its sounding). The cover is kept clear as far as the map
+ * them (its disc and some air). The cover is kept clear as far as the map
  * leaves the route a frame of `MIN_ROUTE_FRAME_PX`; on a shorter map the
  * padding gives back what the frame lacks, down to the bare padding.
  */

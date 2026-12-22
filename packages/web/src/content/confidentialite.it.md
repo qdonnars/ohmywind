@@ -3,7 +3,7 @@
 *Questa pagina è una traduzione. In caso di discordanza fa fede la versione francese
 ([/confidentialite](/confidentialite)).*
 
-*Ultimo aggiornamento: 24 novembre 2026*
+*Ultimo aggiornamento: 22 dicembre 2026*
 
 OhMyWind è un pianificatore di navigazione a vela open source, disponibile su
 [ohmywind.fr](https://ohmywind.fr) e sotto forma di applicazione mobile. Il titolare del
@@ -48,8 +48,6 @@ Che cosa esce dal dispositivo, e perché:
 - **Un luogo aperto sulla mappa**, o la posizione se la si è autorizzata: le sue
   coordinate vengono inviate a Open-Meteo per le previsioni e al backend OhMyWind per la
   linea di costa, la marea e le correnti.
-- **Un punto di passaggio**, non appena viene posato sulla mappa del pianificatore: le
-  sue coordinate vengono inviate a EMODnet per mostrare il fondale.
 - **Una rotta che si stima o si confronta**: le sue coordinate vengono inviate a
   Open-Meteo e al backend OhMyWind per le previsioni, la marea e le correnti lungo il
   percorso. Per una stima di traversata, il backend riceve anche la data di partenza o di
@@ -90,7 +88,6 @@ applicativi trasmessi in aggiunta.
 | [Nominatim / OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Coordinate del punto in cui si crea uno spot; area di mappa visualizzata, sui rari dispositivi che non possono mostrare lo sfondo cartografico abituale | Nome del luogo (geocodifica inversa); sfondo cartografico di riserva |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | Area di mappa visualizzata | Sfondi cartografici (tasselli) |
 | [OpenSeaMap](https://www.openseamap.org/index.php?id=imprint) | Area di mappa visualizzata, quando il livello dei segnalamenti è attivo | Segnalamenti marittimi in sovrapposizione (boe, mede, fari) |
-| [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/privacy-statement) | Coordinate dei punti di passaggio | Fondale (profondità) sotto ogni punto di passaggio |
 | [Ko-fi](https://more.ko-fi.com/privacy) | Nulla, salvo che si scelga di cliccare sul link di sostegno | Donazioni |
 
 Questi servizi sono responsabili del trattamento tecnici e indipendenti, disciplinati

@@ -45,8 +45,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Support on Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Base maps: <osm>© OpenStreetMap contributors</osm> (data under the ODbL licence), tiles <ofm>OpenFreeMap</ofm> on the <omt>© OpenMapTiles</omt> schema. Sea marks (buoys, beacons, lighthouses, lights): <seamap>© OpenSeaMap contributors</seamap>, tiles under CC BY-SA on OpenStreetMap data. This layer is an aid to preparation, not a navigation document: it replaces neither the official SHOM charts nor the notices to mariners. Place search: <photon>Photon</photon> and Open-Meteo Geocoding, both on OpenStreetMap data.",
-  "explore.infoPanel.credits.bathymetry":
-    "Soundings under the waypoints: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), referenced to chart datum as on a nautical chart. The grid is about 115 m: it answers “how much water on this leg” well, and it is blind to the isolated rock between two nodes. Not to be used for navigation.",
 
   // Metric pills
   "explore.pills.groupLabel": "Forecast metric",

@@ -57,7 +57,9 @@ export const LOCAL_STORAGE_KEYS = {
   modelConfig: "ow_model_config_v1",
   /** Last spot opened, so the app reopens where the user left off. */
   lastSpot: "ow_last_spot_v1",
-  /** EMODnet soundings already resolved for a waypoint, keyed by position. */
+  /** Soundings once shown under the waypoints. They are gone (a 115 m grid
+      hides rocks), nothing writes the key any more; it stays listed so the
+      transfer and the backup of a storage that still holds it skip it. */
   waypointDepths: "ow_waypoint_depths_v1",
   /** Height of the mobile plan drawer, in vh. */
   drawerHeight: "ow_drawer_vh_v1",
