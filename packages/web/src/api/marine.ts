@@ -5,7 +5,7 @@ import type {
   MarineHourly,
 } from "../types";
 import { API_BASE } from "./config";
-import { tidalGapForSource } from "../domain/tidalGaps";
+import { tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
 import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold } from "../domain/unknownCurrent";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
@@ -595,15 +595,18 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
 
 /**
  * Stamp the tidal gap on a spot whose currents come from the global model or
- * a coarse atlas, so the currents panel can warn. Best-effort: a failure to
- * load the gap file leaves the data untouched.
+ * a coarse atlas, so the currents panel can warn; or else the pass next to
+ * it whose current the source reads too low. One warning, never both.
+ * Best-effort: a failure to load the gap file leaves the data untouched.
  */
 async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
   if (data.current_unknown) return data;
   try {
     const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
-    if (!gap) return data;
-    return { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } };
+    if (gap) return { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } };
+    const low = await underestimatedPassAt(lat, lon, data.current_source);
+    if (!low) return data;
+    return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
   } catch {
     return data;
   }
@@ -718,7 +721,8 @@ export function isCurrentsRelevant(marine: MarineHourly | null): boolean {
   if (marine.current_unknown || marine.atlas_unreachable) return true;
   return marine.current_speed_kn.some(
     (v): v is number => v != null && v >= CURRENT_RELEVANCE_THRESHOLD_KN
-  );
+    // A pass read at 2 % of its current looks calm: the tab is where it says so.
+  ) || marine.underestimated != null;
 }
 
 export function isTidesRelevant(marine: MarineHourly | null): boolean {

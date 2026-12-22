@@ -23,6 +23,7 @@ function series(): MarineHourly {
     current_source: "marc_manw_250m",
     marc_resolution_m: 250,
     tidal_gap: { zone: "x", kind: "pass", max_spring_kt: null },
+    underestimated: { zone: "x", max_spring_kt: 6, ratio: 0.1 },
   };
 }
 
@@ -45,6 +46,7 @@ describe("unknown currents", () => {
     expect(out.wave_height_m).toEqual([0.4, 0.5]);
     expect(out.current_source).toBe("unknown");
     expect(out.tidal_gap).toBeUndefined();
+    expect(out.underestimated).toBeUndefined();
     expect(out.current_unknown?.zone).toBe("Rance");
     // The currents tab stays, since it is where the spot says why.
     expect(isCurrentsRelevant(out)).toBe(true);

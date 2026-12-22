@@ -82,6 +82,11 @@ export interface MarineHourly {
   // (Brest-anchored, integer in [20, 120]). Surfaced whenever the SHOM
   // registry is loaded on the server side. Null otherwise.
   tide_coefficient?: number | null;
+  // The pass next to the spot that its source, fine or coarse, reads far
+  // under the published spring current (``ratio``, 0 to 0.6). The values stay
+  // on screen and the currents panel gives the published figure. Never set
+  // together with ``tidal_gap`` or ``current_unknown``, which say more.
+  underestimated?: { zone: string; max_spring_kt: number; ratio: number };
 }
 
 export type MetricView = "wind" | "waves" | "tides" | "currents";
