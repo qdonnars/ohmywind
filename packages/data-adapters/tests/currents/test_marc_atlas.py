@@ -19,6 +19,7 @@ import pytest
 
 from openwind_data.currents.harmonic import predict as schureman_predict
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.port_levels import chart_datum_shift_m
 
 
 @pytest.fixture
@@ -117,7 +118,8 @@ def test_cell_at_pulls_constants(fixture_atlas: Path) -> None:
     assert cell.atlas_name == "FINIS"
     assert cell.lat == pytest.approx(48.35)
     assert cell.lon == pytest.approx(-4.80)
-    assert cell.z0_hydro_m == pytest.approx(-3.85)
+    # The atlas's lowest tide, brought to the chart datum of the ports around.
+    assert cell.z0_hydro_m == pytest.approx(-3.85 - chart_datum_shift_m(48.35, -4.80))
     assert cell.h_constants == {"M2": (2.05, 108.0)}
     assert cell.u_constants == {"M2": (0.5, 80.0)}
     assert cell.v_constants == {"M2": (0.3, 120.0)}

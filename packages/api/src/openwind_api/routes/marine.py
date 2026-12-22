@@ -266,6 +266,10 @@ def overlay_for_point(
         # render the "Coef 87, vives-eaux" pill alongside the tide chart.
         "tide_coefficient": coefficient.value(),
     }
+    if cell is not None and cell.height_dead:
+        # The current is alive but every height cell around dries out: say so,
+        # so the client withholds the tide instead of keeping its global one.
+        payload["unknown"] = {"zone": None, "reason": "no_healthy_cell", "fields": ["tide"]}
     if h_result is not None:
         payload["tide_height_m"] = [round(float(v), 4) for v in h_result[0]]
     if c_speeds_dirs_source is not None:
@@ -333,6 +337,9 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       listed fields rather than keep its Open-Meteo baseline. Same shape
       with ``"zone": null, "reason": "model_edge"`` on dead water of a
       coastal atlas (a river beyond the model).
+      A covered answer may carry ``"unknown": {"zone": null, "reason":
+      "no_healthy_cell", "fields": ["tide"]}`` and no ``tide_height_m``: the
+      current is known, the height is not (every cell around dries out).
       Either shape may carry ``"declined": [{"atlas", "label",
       "resolution_m", "reason", "max_tide_kt"?, "box"?}]``: the atlases that
       hold the point and pass on it (``weak_tide``: a coarse atlas under

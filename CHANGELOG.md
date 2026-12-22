@@ -4,6 +4,14 @@ Toutes les versions d'OhMyWind, de la plus récente à la plus ancienne. Le site
 
 Chaque version est aussi publiée sur la page [Releases](https://github.com/qdonnars/ohmywind/releases) du dépôt, et l'application affiche ce journal sur sa page « Quoi de neuf ». La marche à suivre pour publier une version est dans [docs/releases.md](docs/releases.md). English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.17.0 · Prochaine version · La hauteur d'eau au port
+
+### Corrections
+
+- La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#NNN).
+- Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#NNN).
+- Là où la hauteur d'eau n'est pas fiable, par exemple à Rochefort, elle n'est plus affichée (#NNN).
+
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
 ### Nouveautés

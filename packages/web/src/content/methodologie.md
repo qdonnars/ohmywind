@@ -214,7 +214,9 @@ Le serveur normalise explicitement quand il compare vent et courant (détection 
 Côté niveaux de mer :
 
 - En Méditerranée et au large, l'affichage reste en MSL.
-- En zone MARC (Atlantique), on calcule un **zéro hydrographique** local (minimum de prédiction sur 19 ans par cellule) pour s'aligner sur la convention française.
+- En zone MARC (Atlantique, Manche), la hauteur d'eau est donnée au-dessus du **zéro des cartes**. L'atlas en donne une première valeur (la plus basse mer prédite sur 19 ans), recalée sur les niveaux que le Shom publie port par port. Hors de portée de ces ports, la valeur de l'atlas reste telle quelle.
+- Au fond d'un port, les mailles de l'atlas qui découvrent ont une marée coupée. La hauteur est alors lue dans la maille la plus proche dont la marée est entière, à 5 km au plus. S'il n'y en a pas, OhMyWind répond que la hauteur est inconnue. Le courant, lui, reste lu au plus près.
+- Il faut compter environ 30 cm d'écart avec un annuaire des marées, et davantage dans le bassin d'Arcachon et en Gironde, où l'atlas sous-estime le marnage. Le vent et la pression, qui font monter ou baisser la mer, ne sont pas compris.
 
 ## Ce qu'OhMyWind ne fait pas
 
@@ -237,6 +239,7 @@ Limites assumées des données :
 | Open-Meteo Forecast / Marine  | CC BY 4.0                                            | open-meteo.com                                                  |
 | AROME (via Open-Meteo)        | Open Etalab 2.0                                      | Météo-France                                                    |
 | SHOM Atlas C2D                | Licence Ouverte Etalab 2.0                           | SHOM, via data.gouv.fr                                          |
+| Références altimétriques maritimes (niveaux des ports) | Licence Ouverte Etalab 2.0  | Shom, 2025, dx.doi.org/10.17183/MAREE_COURANTS_RAM              |
 | Atlas MARC PREVIMER           | Engagement non-redistribution NetCDF brut            | Pineau-Guillou (2013)                                           |
 | Marégraphes REFMAR            | Libre, source obligatoire                            | REFMAR, dx.doi.org/10.17183/REFMAR#RONIM                        |
 | Trait de côte (réparation des routes) | ODbL 1.0                                       | © les contributeurs d'OpenStreetMap                            |

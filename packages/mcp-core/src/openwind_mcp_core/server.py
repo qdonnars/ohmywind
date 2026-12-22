@@ -72,7 +72,7 @@ from openwind_data.currents.narrow_pass import confidence_for_point, source_conf
 from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import unknown_pass_along
-from openwind_data.currents.tide_facts import TideCurve, curve_times, tide_reading
+from openwind_data.currents.tide_curve import tide_ends, tide_fields
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
 from openwind_data.routing import (
     BoatPolar,
@@ -2156,7 +2156,7 @@ async def _sweep_one_route(
         if unmatched is not None:
             meta_notices.append(unmatched)
     if reports:
-        curves = _tide_ends(
+        curves = tide_ends(
             adapter,
             route_pts,
             min(r.departure_time for r in reports),
@@ -2165,7 +2165,7 @@ async def _sweep_one_route(
         if curves != (None, None):
             for w in windows:
                 w.update(
-                    _tide_fields(
+                    tide_fields(
                         adapter,
                         curves,
                         datetime.fromisoformat(w["departure"]),
@@ -2533,100 +2533,12 @@ def _bare_bundle(lat: float, lon: float, times: list[datetime]) -> ForecastBundl
     )
 
 
-def _tide_curve(
-    adapter: MarineDataAdapter, lat: float, lon: float, start: datetime, end: datetime
-) -> TideCurve | None:
-    """The atlas tide curve at a point, framing ``start`` to ``end``, or None.
-
-    Same cascade as ``get_tidal_stream``, no weather request. Chart datum
-    where the MARC cell carries its ``z0_hydro_m`` and the height is MARC's;
-    around mean sea level otherwise. None outside every atlas (most of the
-    Mediterranean) and in a documented zone where no source is trusted.
-    """
-    if not isinstance(adapter, CompositeMarineAdapter):
-        return None
-    times = curve_times(start.astimezone(UTC), end.astimezone(UTC))
-    points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
-    source = next((p.current_source for p in points if p.current_source), None)
-    if source is None or source == UNKNOWN_CURRENT_SOURCE:
-        return None
-    heights: list[float | None] = [p.tide_height_m for p in points]
-    from_marc = source.startswith("marc_")
-    if any(h is None for h in heights):
-        # SHOM C2D carries the current, not the height: MARC still has it.
-        predicted = adapter.marc.predict_height_series(lat, lon, times)
-        atlas = adapter.marc.covers(lat, lon)
-        if predicted is None or atlas is None:
-            return None
-        heights = [float(v) for v in predicted[0]]
-        source, from_marc = atlas.source_label, True
-    cell = adapter.marc.cell_at(lat, lon) if from_marc else None
-    return TideCurve.build(
-        times,
-        heights,
-        source=source,
-        z0_hydro_m=cell.z0_hydro_m if cell is not None else None,
-    )
-
-
-def _tide_ends(
-    adapter: MarineDataAdapter,
-    route: list[Point],
-    first_departure: datetime,
-    last_arrival: datetime,
-) -> tuple[TideCurve | None, TideCurve | None]:
-    """The tide curves at the route's first and last waypoints, over the whole sweep."""
-    start, end = route[0], route[-1]
-    return (
-        _tide_curve(adapter, start.lat, start.lon, first_departure, last_arrival),
-        _tide_curve(adapter, end.lat, end.lon, first_departure, last_arrival),
-    )
-
-
-def _tide_fields(
-    adapter: MarineDataAdapter,
-    curves: tuple[TideCurve | None, TideCurve | None],
-    departure: datetime,
-    arrival: datetime,
-    tz: tzinfo | None,
-) -> dict[str, Any]:
-    """``departure_tide`` and ``arrival_tide`` where an atlas covers each end.
-
-    Facts only: the height, its datum, the trend, the high and low water
-    around it and the scale of the day. Whether that is water enough for a
-    harbour is the harbour's soundings against the boat's draught, which
-    this server does not know. An end no atlas covers gets no key.
-    """
-    out: dict[str, Any] = {}
-    for key, curve, t in (
-        ("departure_tide", curves[0], departure),
-        ("arrival_tide", curves[1], arrival),
-    ):
-        if curve is None:
-            continue
-        local = t.astimezone(tz) if tz is not None else t
-        coefficient = None
-        if (
-            curve.source.startswith(("shom_c2d", "marc_"))
-            and isinstance(adapter, CompositeMarineAdapter)
-            and adapter.shom is not None
-            and adapter.shom.ref_ports
-        ):
-            coefficient = adapter.shom.tide_coefficient(t)
-        reading = tide_reading(curve, local, coefficient=coefficient)
-        if reading is not None:
-            out[key] = reading
-    return out
-
-
 def _single_tide(
     adapter: MarineDataAdapter, route: list[Point], report: Any, tz: tzinfo | None
 ) -> dict[str, Any]:
     """The tide fields of one passage (single mode)."""
-    curves = _tide_ends(adapter, route, report.departure_time, report.arrival_time)
-    if curves == (None, None):
-        return {}
-    return _tide_fields(adapter, curves, report.departure_time, report.arrival_time, tz)
+    curves = tide_ends(adapter, route, report.departure_time, report.arrival_time)
+    return tide_fields(adapter, curves, report.departure_time, report.arrival_time, tz)
 
 
 def _tidal_stream_view(

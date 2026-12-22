@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -35,6 +35,8 @@ PORQUEROLLES = [43.00, 6.20]
 class _StubReport:
     distance_nm: float = 42.0
     duration_h: float = 7.5
+    departure_time: datetime = ARRIVAL - timedelta(hours=7.5)
+    arrival_time: datetime = ARRIVAL
 
 
 @dataclasses.dataclass
@@ -78,7 +80,14 @@ class TestEnvelope:
         resp = await passage_routes.api_passage_by_eta(FakeRequest(_body()))
         assert resp.status_code == 200
         payload = _payload(resp)
-        assert set(payload) == {"passage", "complexity", "eta", "forecast_updated_at"}
+        assert set(payload) == {
+            "passage",
+            "complexity",
+            "eta",
+            "forecast_updated_at",
+            "departure_tide",
+            "arrival_tide",
+        }
         assert payload["passage"]["distance_nm"] == 42.0
         assert payload["complexity"]["score"] == 2
 

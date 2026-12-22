@@ -4,6 +4,14 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.17.0 · Next release · The height of water in harbour
+
+### Fixes
+
+- The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#NNN).
+- Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#NNN).
+- Where the height of water is not reliable, in Rochefort for instance, it is no longer shown (#NNN).
+
 ## 1.16.3 · 2026-12-22 · The association's page
 
 ### New

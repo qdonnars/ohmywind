@@ -16,9 +16,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from openwind_data.adapters.base import MarineDataAdapter
+from openwind_data.currents.tide_curve import tide_ends, tide_fields
 from openwind_data.routing.complexity import score_complexity
 from openwind_data.routing.notices import Notice
 from openwind_data.routing.passage import (
+    PassageReport,
     estimate_passage,
     estimate_passage_for_arrival,
     estimate_passage_windows,
@@ -82,6 +84,38 @@ def _note_forecast_cache(request: Request, parsed: PassageRequest) -> None:
     request.scope.setdefault("state", {})["forecast_cache"] = parsed.adapter is not None
 
 
+def _tides(
+    request: Request, parsed: PassageRequest, reports: list[PassageReport]
+) -> list[dict[str, Any]]:
+    """``departure_tide`` and ``arrival_tide`` of each report, in order.
+
+    The same reading as the MCP server's, off the process-wide atlases: a
+    ``forecast_cache`` carries the weather of the corridor, never a tide at
+    its two ends. An end without a height says why (``{"unknown": reason}``)
+    rather than go missing. No weather request.
+    """
+    if not reports:
+        return []
+    marine = request.app.state.services.marine
+    curves = tide_ends(
+        marine,
+        parsed.waypoints,
+        min(r.departure_time for r in reports),
+        max(r.arrival_time for r in reports),
+    )
+    return [
+        tide_fields(
+            marine,
+            curves,
+            r.departure_time,
+            r.arrival_time,
+            r.departure_time.tzinfo,
+            with_unknown=True,
+        )
+        for r in reports
+    ]
+
+
 async def _repair(
     request: Request, parsed: PassageRequest
 ) -> tuple[PassageRequest, dict[str, Any]]:
@@ -136,8 +170,8 @@ async def api_passage(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
         latest_raw = body.get("latest_departure")
         if latest_raw is not None:
-            return await _sweep(body, departure, parsed, latest_raw, adapter, repaired)
-        return await _single(departure, parsed, adapter, repaired)
+            return await _sweep(request, body, departure, parsed, latest_raw, adapter, repaired)
+        return await _single(request, departure, parsed, adapter, repaired)
     except RequestError as exc:
         return exc.response()
 
@@ -184,11 +218,13 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
             "eta": {"target_arrival": plan.target_arrival.isoformat()},
             "forecast_updated_at": datetime.now(UTC).isoformat(),
         }
+        | _tides(request, parsed, [plan.report])[0]
         | repaired
     )
 
 
 async def _single(
+    request: Request,
     departure: datetime,
     parsed: PassageRequest,
     adapter: MarineDataAdapter,
@@ -215,11 +251,13 @@ async def _single(
     return JSONResponse(
         passage_envelope(passage, complexity)
         | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | _tides(request, parsed, [passage])[0]
         | repaired
     )
 
 
 async def _sweep(
+    request: Request,
     body: Any,
     departure: datetime,
     parsed: PassageRequest,
@@ -268,7 +306,7 @@ async def _sweep(
     skipped_count = max(0, expected_windows - len(reports))
 
     windows: list[dict[str, Any]] = []
-    for report in reports:
+    for report, tides in zip(reports, _tides(request, parsed, reports), strict=True):
         score = score_complexity(report)
         window = window_view(report, score)
         # The full passage + complexity per window, so a frontend drill-down
@@ -276,6 +314,7 @@ async def _sweep(
         # the shared fields: the order is the contract.
         window["passage"] = passage_view(report)
         window["complexity_full"] = complexity_view(score)
+        window.update(tides)
         windows.append(window)
 
     meta_notices: list[Notice] = []
