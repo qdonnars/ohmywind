@@ -28,6 +28,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from openwind_api.access import AccessLogMiddleware
 from openwind_api.routes.archetypes import api_archetypes, api_client_debug
 from openwind_api.routes.health import healthz
+from openwind_api.routes.how_it_works import PATH as HOW_IT_WORKS_PATH
+from openwind_api.routes.how_it_works import SKILL_PATH, how_it_works_route, skill_zip_route
 from openwind_api.routes.land_tiles import api_land_tile, api_land_tiles_index
 from openwind_api.routes.landing import ICON_REDIRECTS, icon_redirect, index, static_asset_route
 from openwind_api.routes.marine import (
@@ -124,6 +126,7 @@ def create_app(
     mcp_app: ASGIApp | None = None,
     *,
     services: Services | None = None,
+    skill_zip: bytes | None = None,
 ) -> Starlette:
     """Build the REST application.
 
@@ -138,6 +141,11 @@ def create_app(
             ``build_server()`` for the two shells to share one cache, one
             connection pool and one set of atlases. Everyone else leaves it
             out.
+        skill_zip: the OhMyWind skill as a zip file, served for download at
+            ``/skill/ohmywind-skipper.zip`` and offered on ``/how-it-works``.
+            ``None`` leaves the offer out of the page and answers 404 there.
+            The deployment passes it because the skill is written in the MCP
+            package, which this one must not import.
 
     The application keeps its ``Services`` on ``app.state.services``, which is
     how a handler reaches the atlases and the adapter, and how a test replaces
@@ -150,6 +158,8 @@ def create_app(
     # below is a ``Mount``, and Starlette takes both as ``BaseRoute``.
     routes: list[BaseRoute] = [
         Route("/", index),
+        Route(HOW_IT_WORKS_PATH, how_it_works_route(with_skill=bool(skill_zip)), methods=["GET"]),
+        Route(SKILL_PATH, skill_zip_route(skill_zip), methods=["GET"]),
         Route("/healthz", healthz, methods=["GET"]),
         *[Route(path, icon_redirect, methods=["GET"]) for path in ICON_REDIRECTS],
         Route("/static/{asset}", static_asset_route(settings.static_dir), methods=["GET"]),
