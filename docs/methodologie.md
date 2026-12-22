@@ -78,6 +78,17 @@ Mixte par phénomène (standard métier, pas normalisé) :
 Le serveur normalise explicitement quand il compare vent et courant
 (détection vent contre courant pour le score de complexité).
 
+### Lever, coucher et nuit
+
+Lever et coucher du soleil sont ceux des almanachs : bord supérieur du disque
+sur l'horizon de la mer, réfraction standard comprise (centre du soleil à
+0,833° sous l'horizon). Calculés par `openwind_data/sun.py`, sans donnée
+externe, à la minute près des heures de l'US Naval Observatory.
+
+Un départ ou une arrivée est **de nuit** plus de 35 minutes avant le lever ou
+plus de 35 minutes après le coucher. Sous le soleil de minuit il n'y a pas de
+nuit ; pendant la nuit polaire il n'y a que de la nuit, midi compris.
+
 ### Référentiel hauteur
 
 - **Open-Meteo** publie le niveau relatif au MSL (Mean Sea Level), valeurs
