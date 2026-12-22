@@ -61,13 +61,14 @@ export interface MarcOverlay {
   // Only when SHOM primes: how far the sampled C2D point is (km).
   shom_nearest_km?: number;
   atlas_resolution_m?: number;
-  z0_hydro_m?: number;
+  z0_hydro_m?: number | null;
   times?: string[];
   tide_height_m?: (number | null)[];
   current_speed_kn?: (number | null)[];
   current_direction_to_deg?: (number | null)[];
   // Set when the server withholds the current at this point: a documented
   // zone, or dead water of a coastal atlas (``reason: "model_edge"``, no zone).
+  // ``fields`` may name the height alone: the current then stands.
   unknown?: { zone?: string | null; reason?: string; fields?: string[] };
   // National tidal coefficient at the start of the requested window
   // (Brest-anchored, integer in [20, 120]). Surfaced by the server when
@@ -411,24 +412,22 @@ async function fetchMarcOverlays(
   return out;
 }
 
-// Merge MARC overlay into the OM-shaped MarineHourly, index-by-index. Tide
-// and current arrays from MARC override SMOC on matching hours; uncovered or
-// non-matching hours keep SMOC. Always populates ``tide_height_zh_m`` when
-// MARC covers (chart-datum reference, always ≥ 0 — what nautical charts and
-// SHOM annuals display).
+// Merge the atlas overlay into the OM-shaped MarineHourly, index by index.
+// The current and the height are two separate answers: only the MARC atlases
+// carry both, BSH and the Copernicus ones hold the current alone. Each series
+// the overlay brings overrides the global model on matching hours, the other
+// keeps it. ``tide_height_zh_m`` (chart datum, what nautical charts and SHOM
+// annuals display) exists only when the overlay has a height and its datum.
 export function mergeMarcOverlay(
   data: MarineHourly,
   overlay: MarcOverlay | null,
 ): MarineHourly {
-  if (!overlay || !overlay.covered) return data;
-  if (
-    !overlay.times ||
-    !overlay.tide_height_m ||
-    !overlay.current_speed_kn ||
-    !overlay.current_direction_to_deg
-  ) {
-    return data;
-  }
+  if (!overlay || !overlay.covered || !overlay.times) return data;
+  const heights = overlay.tide_height_m;
+  const speeds = overlay.current_speed_kn;
+  const directions = overlay.current_direction_to_deg;
+  const hasCurrent = speeds != null && directions != null;
+  if (!heights && !hasCurrent) return data;
   const marcIdxByMinuteMs = new Map<number, number>();
   for (let i = 0; i < overlay.times.length; i++) {
     const ms = Date.parse(overlay.times[i]);
@@ -439,37 +438,45 @@ export function mergeMarcOverlay(
 
   const n = data.time.length;
   const tideMsl = data.tide_height_m.slice();
-  const tideZh: (number | null)[] = new Array(n).fill(null);
+  const z0 = overlay.z0_hydro_m;
+  const tideZh: (number | null)[] | undefined =
+    heights && z0 != null ? new Array(n).fill(null) : undefined;
   const speed = data.current_speed_kn.slice();
   const dirTo = data.current_direction_to_deg.slice();
-  const z0 = overlay.z0_hydro_m;
 
   for (let i = 0; i < n; i++) {
     const utcMs = parisIsoToUtcMs(data.time[i]);
     const key = Math.floor(utcMs / 60000) * 60000;
     const j = marcIdxByMinuteMs.get(key);
     if (j == null) continue;
-    const tm = overlay.tide_height_m[j];
-    const sp = overlay.current_speed_kn[j];
-    const dr = overlay.current_direction_to_deg[j];
+    const tm = heights?.[j];
     if (tm != null) {
       tideMsl[i] = tm;
-      if (z0 != null) tideZh[i] = tm - z0;
+      if (tideZh && z0 != null) tideZh[i] = tm - z0;
     }
-    if (sp != null) speed[i] = sp;
-    if (dr != null) dirTo[i] = dr;
+    if (hasCurrent) {
+      const sp = speeds[j];
+      const dr = directions[j];
+      if (sp != null) speed[i] = sp;
+      if (dr != null) dirTo[i] = dr;
+    }
   }
 
   return {
     ...data,
     tide_height_m: tideMsl,
-    tide_height_zh_m: tideZh,
+    ...(tideZh ? { tide_height_zh_m: tideZh, z0_hydro_m: z0! } : {}),
     current_speed_kn: speed,
     current_direction_to_deg: dirTo,
-    z0_hydro_m: z0,
-    current_source: overlay.current_source,
-    shom_nearest_km: overlay.shom_nearest_km,
-    marc_resolution_m: overlay.atlas_resolution_m,
+    // The label names the source of the current: without one from the overlay,
+    // the numbers on screen are still the global model's.
+    ...(hasCurrent
+      ? {
+          current_source: overlay.current_source,
+          shom_nearest_km: overlay.shom_nearest_km,
+          marc_resolution_m: overlay.atlas_resolution_m,
+        }
+      : {}),
     tide_coefficient: overlay.tide_coefficient ?? null,
   };
 }
@@ -548,10 +555,12 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
   const baseData = toMarineHourly(raw);
   if (!baseData) return null;
   const merged = mergeMarcOverlay(baseData, overlay);
+  const told = overlay?.unknown ? fromOverlay(overlay.unknown) : null;
+  const shown = told ? withhold(merged, told) : merged;
   const data = await withTidalGap(
     lat,
     lon,
-    overlay?.unknown ? withhold(merged, fromOverlay(overlay.unknown)) : await withUnknown(lat, lon, merged),
+    told?.fields.includes("current") ? shown : await withUnknown(lat, lon, shown),
   );
   storeBounded(cache, key, { data, fetchedAt: Date.now() }, CACHE_TTL, MARINE_CACHE_MAX);
   return data;
@@ -671,9 +680,11 @@ export async function fetchMarineCorridor(
     // Documented zones only: the pass rule needs the 360 kB gap file, and
     // the passage engine applies it again on the server for every leg.
     const merged = mergeMarcOverlay(baseData, overlays[k]);
-    const told = overlays[k]?.unknown;
-    const zone = told ? fromOverlay(told) : unknownZoneAt(coords[i].lat, coords[i].lon);
-    const data = zone ? withhold(merged, zone) : merged;
+    const unknown = overlays[k]?.unknown;
+    const told = unknown ? fromOverlay(unknown) : null;
+    const shown = told ? withhold(merged, told) : merged;
+    const zone = told?.fields.includes("current") ? null : unknownZoneAt(coords[i].lat, coords[i].lon);
+    const data = zone ? withhold(shown, zone) : shown;
     const key = marineCacheKey(coords[i].lat, coords[i].lon);
     storeBounded(cache, key, { data, fetchedAt }, CACHE_TTL, MARINE_CACHE_MAX);
     for (const idx of indicesByKey.get(key) ?? [i]) out[idx] = data;
