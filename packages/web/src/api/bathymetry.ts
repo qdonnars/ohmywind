@@ -27,9 +27,11 @@ const WMS = "https://ows.emodnet-bathymetry.eu/wms";
     elevation, negative values are metres below chart datum. */
 const LAYER = "emodnet:mean";
 
-/** Half-width of the queried box, in degrees. Small enough that the single
-    pixel we read back lands inside one DTM cell. */
-const BOX_HALF_DEG = 0.0005;
+/** Half-width of the queried box, in degrees: 10 m wide in all, a tenth of
+    a DTM cell. A box as wide as the cell makes the server resample, and it
+    then answers with the neighbour's depth as often as not: 6.8 m of water
+    in the Bas-Sablons, on a cell that dries by 4 m. */
+const BOX_HALF_DEG = 0.00005;
 
 const TIMEOUT_MS = 8000;
 

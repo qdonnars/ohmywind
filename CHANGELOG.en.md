@@ -18,6 +18,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - A spot's page and the plan map now show the detailed currents of the North Sea, the Elbe estuary, the British Isles and the Mediterranean. The app was keeping the global model's values, or saying "current unknown", as off Cuxhaven (#679).
 - In the Bristol Channel and off north Cornwall, currents and water heights are no longer far too low (#681).
 - The tidal coefficient follows the official definition: its gap with the published tables drops from 6 points to 2 on average. The SHOM currents, which depend on it, improve too, above all after a big spring tide (#681).
+- The sounding shown under a point is the one of that very spot: near a quay or a bank, it could come from the water next to it and announce depth where the ground dries (#683).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 
