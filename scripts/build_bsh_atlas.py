@@ -96,13 +96,27 @@ WANTED: tuple[str, ...] = (
     "MU2", "2N2", "NU2", "L2", "2MS6", "MK4",
 )  # fmt: skip
 
+# ``confidence`` overrides the "1 km or finer is high" rule where the hold-out
+# of 2026-12-22 says otherwise (docs/tidal-world/spike-bsh.md): ``db`` misses
+# the turn of the tide by 28 minutes and the day's peak by a fifth, ``AusAlt``
+# the peak by 14 to 21 %.
 AREA_INFO: dict[str, dict[str, object]] = {
-    "AusAlt": {"label": "Aussenelbe bis Altenbruch", "resolution_m": 90, "rank": 3},
+    "AusAlt": {
+        "label": "Aussenelbe bis Altenbruch",
+        "resolution_m": 90,
+        "rank": 3,
+        "confidence": "medium",
+    },
     "CuxBru": {"label": "Cuxhaven bis Brunsbuettel", "resolution_m": 90, "rank": 3},
     "BruPag": {"label": "Brunsbuettel bis Pagensand", "resolution_m": 90, "rank": 3},
     "PagHam": {"label": "Pagensand bis Hamburg", "resolution_m": 90, "rank": 3},
     "idb": {"label": "Innere Deutsche Bucht", "resolution_m": 926, "rank": 1},
-    "db": {"label": "Deutsche Bucht", "resolution_m": 926, "rank": 1},
+    "db": {
+        "label": "Deutsche Bucht",
+        "resolution_m": 926,
+        "rank": 1,
+        "confidence": "medium",
+    },
     "nfi": {"label": "Nordfriesische Inseln", "resolution_m": 926, "rank": 1},
     "ofi": {"label": "Ostfriesische Inseln", "resolution_m": 926, "rank": 1},
     "no": {"label": "Nordsee", "resolution_m": 5556, "rank": 0},
@@ -429,7 +443,8 @@ def build(
         "rank": info["rank"],
         "resolution_m": info["resolution_m"],
         "effective_resolution_m": info["resolution_m"],
-        "confidence": "high" if info["resolution_m"] <= 1000 else "medium",
+        "confidence": info.get("confidence")
+        or ("high" if info["resolution_m"] <= 1000 else "medium"),
         "validity_bbox": None,
         "grid": {
             "type": "regular_ll",
@@ -574,7 +589,10 @@ def _sha256(path: Path) -> str:
 
 def _git_commit() -> str | None:
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        # The script's own checkout, not the directory it was launched from.
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent, text=True
+        ).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
 
