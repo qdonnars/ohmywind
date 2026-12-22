@@ -38,6 +38,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans l'estuaire de l'Elbe et la baie allemande, l'heure de la renverse est plus juste : les courants viennent maintenant de deux mois de prévisions allemandes au lieu de cinq jours, dont certains étaient datés de la veille (#694).
 - Les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées et non des relevés. Chaque source de courant est créditée, avec un lien sous le tableau.
 - Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure.
+- Les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées et non des relevés. Chaque source de courant est créditée, avec un lien sous le tableau (#689).
+- Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure (#689).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

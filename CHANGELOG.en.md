@@ -38,6 +38,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the Elbe estuary and the German Bight, the time the stream turns is more accurate: the currents now come from two months of German forecasts instead of five days, some of which were dated a day early (#694).
 - SHOM currents are now described as what they are, computed values rather than measurements. Every current source is credited, with a link under the table.
 - When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour.
+- SHOM currents are now described as what they are, computed values rather than measurements. Every current source is credited, with a link under the table (#689).
+- When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour (#689).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 
