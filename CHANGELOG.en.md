@@ -15,7 +15,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the trip in OhMyWind (#686).
 - Before computing a trip, OhMyWind gives your assistant the tide at both harbours, sunrise and sunset, and what is worth checking or asking you: harbour access, your draught, night sailing (#692).
 - Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. Nothing is shown where the tide does not matter, as in the Mediterranean (#687).
-- Under the height of water, a warning says that it is calculated and can be wrong inside a harbour: check the tide tables (#NNN).
+- Under the height of water, a warning says that it is calculated and can be wrong inside a harbour: check the tide tables (#705).
 - In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
 - A line under the threshold speed recalls what this engine setting is for (#687).
 - In your assistant's card, each departure shows what matters at that hour: water missing at the harbour, the wait at a gate, a night arrival, with the water height at both ends. Your assistant can take into account your draught and the harbour's access rule, with its source (#697).
