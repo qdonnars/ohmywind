@@ -63,6 +63,56 @@ describe("noticeText", () => {
   });
 });
 
+describe("the gusts in a wind warning", () => {
+  afterEach(async () => {
+    await setLang("fr");
+  });
+
+  const wind = (params: Record<string, string>) => ({
+    code: "complexity.wind.4",
+    params: { tws_range: "20-22", nm: "9", ...params },
+    message: "phrase du serveur",
+  });
+
+  it("states them when the server sent them, in the five languages", async () => {
+    const said: Record<string, string> = {};
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      said[lang] = noticeText(wind({ gust_range: "25-27" }));
+    }
+    expect(said).toEqual({
+      fr: "Vent fort : TWS 20–22 kn, rafales 25–27 kn sur 9 nm",
+      en: "Strong wind: TWS 20–22 kn, gusts 25–27 kn over 9 nm",
+      de: "Starker Wind: TWS 20–22 kn, Böen 25–27 kn auf 9 nm",
+      it: "Vento forte: TWS 20–22 kn, raffiche 25–27 kn su 9 nm",
+      es: "Viento fuerte: TWS 20–22 kn, rachas 25–27 kn en 9 nm",
+    });
+  });
+
+  it("keeps the plain sentence without them: an older server, a model with no gusts", async () => {
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      expect(noticeText(wind({}))).not.toMatch(/[{}]|rafales|gusts|Böen|raffiche|rachas/);
+    }
+  });
+
+  it("ignores a value its entry has no place for, as a build older than the server does", async () => {
+    // What the builds before the gusts do with `gust_range`: the entry of the
+    // code, in the reader's language, and the extra value goes unsaid.
+    await setLang("en");
+    const sea = { code: "complexity.sea.3", params: { hs_range: "1.5", nm: "9", gust_range: "27" }, message: "" };
+    expect(noticeText(sea)).toBe("Moderate sea: Hs 1.5 m over 9 nm");
+  });
+
+  it("says strong gusts in the five languages", async () => {
+    const n = { code: "strong_gust", params: { gust_range: "34-38", nm: "8" }, message: "phrase du serveur" };
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      expect(noticeText(n)).toMatch(/^.+ ?: 34–38 kn .+ 8 nm$/);
+    }
+  });
+});
+
 describe("localiseParams", () => {
   afterEach(async () => {
     await setLang("fr");

@@ -64,8 +64,20 @@ export function localiseParams(params: Notice["params"]): Notice["params"] {
   return out;
 }
 
+/**
+ * The dictionary entry that says the notice. A wind warning has one code and
+ * two sentences: the server adds the gusts to its values (`gust_range`) when
+ * the forecast has them, and the entry under `.gusts` is then the one with a
+ * place for them. A server that sends none, or an older one, gets the other.
+ */
+function entryFor(n: Notice): string {
+  const key = `plan.notice.${n.code}`;
+  const withGusts = `${key}.gusts`;
+  return n.params.gust_range !== undefined && hasKey(withGusts) ? withGusts : key;
+}
+
 /** The notice in the active language, or the server's own sentence. */
 export function noticeText(n: Notice): string {
-  const key = `plan.notice.${n.code}`;
+  const key = entryFor(n);
   return n.code !== "" && hasKey(key) ? t(key, localiseParams(n.params)) : n.message;
 }

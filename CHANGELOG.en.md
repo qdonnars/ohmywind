@@ -6,6 +6,10 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ## 1.17.0 · Next release · The height of water in harbour
 
+### New
+
+- When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change (#685).
+
 ### Fixes
 
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).

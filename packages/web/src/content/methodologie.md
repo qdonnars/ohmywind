@@ -200,7 +200,9 @@ Deux signaux distincts viennent ensuite **incrémenter le niveau de +1** (plafon
 
 Les deux signaux peuvent coexister sur un même passage, mais **partagent un seul bump** (+1 total) : ils décrivent le même phénomène physique de mer cassée et ne se cumulent pas.
 
-Les avertissements (vent fort, mer formée, vent contre courant, clapot court) sont rattachés à la portion de route concernée et restitués tels quels. L'état de mer de chaque pas de la route (son palier, un clapot, un vent contre courant) est décidé une seule fois, par le serveur : l'application et l'assistant lisent la même décision, avec les mêmes mots.
+**Les rafales** sont dites, pas notées : le palier de vent reste celui du vent moyen. Quand la prévision en donne et qu'elles dépassent le vent moyen, elles figurent dans l'avertissement de vent, et à partir de 34 nœuds (force 8) elles font l'objet d'un avertissement à part, quelle que soit la taille du bateau.
+
+Les avertissements (vent fort, fortes rafales, mer formée, vent contre courant, clapot court) sont rattachés à la portion de route concernée et restitués tels quels. L'état de mer de chaque pas de la route (son palier, un clapot, un vent contre courant) est décidé une seule fois, par le serveur : l'application et l'assistant lisent la même décision, avec les mêmes mots.
 
 ## Les conventions du domaine
 

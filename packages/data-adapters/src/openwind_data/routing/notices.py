@@ -59,6 +59,18 @@ FR_TEMPLATES: dict[str, str] = {
     "complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",
+    # The same three, when the forecast has gusts above the mean wind: see
+    # ``GUSTS_SUFFIX``. Not codes of their own.
+    "complexity.wind.3.gusts": (
+        "Vent soutenu : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "complexity.wind.4.gusts": (
+        "Vent fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "complexity.wind.5.gusts": (
+        "Vent très fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "strong_gust": "Fortes rafales : {gust_range} kn sur {nm} nm",
     "complexity.sea.3": "Mer formée : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",
@@ -95,6 +107,14 @@ FR_TEMPLATES: dict[str, str] = {
     ),
 }
 
+# A wind warning keeps its code whether or not the gusts are known, and only
+# its sentence changes: with a ``gust_range`` among the values, the template is
+# the one under ``<code>.gusts``, on the web side too. A code of its own would
+# have reached every build already in service as an unknown one, shown in
+# French whatever the reader's language; this way an older build says the wind
+# as it always did and ignores the value it does not know.
+GUSTS_SUFFIX = ".gusts"
+
 
 @dataclass(frozen=True, slots=True)
 class Notice:
@@ -111,4 +131,7 @@ def notice(code: str, **params: str | int) -> Notice:
     Raises ``KeyError`` on a code without a template: a warning the web app
     could not translate is a bug here, not a runtime condition.
     """
-    return Notice(code=code, params=dict(params), message=FR_TEMPLATES[code].format(**params))
+    template = FR_TEMPLATES[code]
+    if "gust_range" in params:
+        template = FR_TEMPLATES.get(code + GUSTS_SUFFIX, template)
+    return Notice(code=code, params=dict(params), message=template.format(**params))

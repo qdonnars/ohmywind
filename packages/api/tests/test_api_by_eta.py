@@ -73,6 +73,8 @@ def solved(monkeypatch):
 
     monkeypatch.setattr(passage_routes, "estimate_passage_for_arrival", _stub)
     monkeypatch.setattr(passage_routes, "score_complexity", lambda _report: _StubComplexity())
+    # The stub report has no route: the sun over it is pinned by the goldens.
+    monkeypatch.setattr(passage_routes, "daylight_view", lambda _report, _tz: {})
 
 
 class TestEnvelope:
