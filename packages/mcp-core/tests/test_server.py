@@ -77,8 +77,8 @@ class TestBuildServer:
         server = build_server(adapter=StubAdapter())
         assert isinstance(server, MCPServer)
 
-    async def test_lists_five_tools(self) -> None:
-        # Four functional tools + read_me for methodology Q&A.
+    async def test_lists_six_tools(self) -> None:
+        # Five functional tools + read_me for methodology Q&A.
         # `feedback` was removed before publication: an unauthenticated,
         # unrate-limited write endpoint on a public server ingests whatever a
         # prompt injection decides to send, and we would be storing it.
@@ -90,6 +90,7 @@ class TestBuildServer:
             "list_boat_archetypes",
             "get_marine_forecast",
             "get_tidal_stream",
+            "check_passage",
             "plan_passage",
         }
 

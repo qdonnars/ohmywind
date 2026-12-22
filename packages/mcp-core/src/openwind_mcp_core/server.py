@@ -39,6 +39,7 @@ by design (see PR #74 for the full reasoning).
 from __future__ import annotations
 
 import functools
+import itertools
 import json
 import math
 import os
@@ -73,7 +74,7 @@ from openwind_data.currents.narrow_pass import confidence_for_point, source_conf
 from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import unknown_pass_along
-from openwind_data.currents.tide_curve import tide_ends, tide_fields
+from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
 from openwind_data.routing import (
     BoatPolar,
@@ -100,9 +101,10 @@ from openwind_data.routing.custom_polar import (
     POLAR_MAX_TWS_ENTRIES,
     parse_polar,
 )
-from openwind_data.routing.geometry import Point
+from openwind_data.routing.geometry import Point, haversine_distance
 from openwind_data.routing.land_check import land_crossings, waypoints_ashore
 from openwind_data.routing.notices import Notice
+from openwind_data.sun import night_arrival, night_departure, sun_times
 from openwind_data.views import (
     filter_windows_by_target_eta,
     passage_envelope,
@@ -113,6 +115,7 @@ from openwind_data.views import (
 )
 from pydantic import ConfigDict, Field
 
+from .check import End, check_view, cruise_speed_kn, little_tide, parse_draught
 from .guards import guarded, tool_timeout_from_env
 from .plan_card import PLAN_CARD_HTML
 from .render import (
@@ -160,18 +163,27 @@ mistral eases, the thermal breeze, whether the models agree): \
 get_marine_forecast.
 - When to be at a pass, slack water, high or low water, the tidal \
 coefficient: get_tidal_stream. It costs no weather request.
-- A trip from A to B (does it go, how long, which departure): plan_passage, \
-comparing departures unless the user pins a time. A day out and back is two \
-trips: plan the return as well.
+- A trip from A to B (does it go, how long, which departure): check_passage \
+first, then plan_passage, comparing departures unless the user pins a time. A \
+day out and back is two trips: plan the return as well. The same trip at \
+another hour goes straight to plan_passage.
 - Two ways to go (north or south of an island, two destinations): one \
 plan_passage call with alternatives.
 - A cruise of several days (a week out of Biograd, a loop of the islands) is \
 not one passage: read the days ahead at the cruising area with one \
 get_marine_forecast call, and plan only the next leg.
 - How OhMyWind computes: read_me.
+check_passage costs no weather request: it gives the tide at both harbours \
+and the daylight, and names what to look up and what to ask before computing. \
+OhMyWind holds no harbour rule. Where the tide can close a harbour, search the \
+web for its sill, gate or lock, keep the source, and compare it with the tide \
+plan_passage gives at both ends; never make one up, and ask the user when \
+nothing is found. Ask only what can change the departure, two questions at \
+most in one message (draught, night), and not again what the user already \
+said: the server remembers nothing.
 Don't call OhMyWind's tools for questions that are not about weather, sea \
 or tide (gear, \
-regulations, marinas, formalities), nor for typical seasonal weather beyond \
+regulations, berths and prices, formalities), nor for typical seasonal weather beyond \
 about 16 days (the meltem in July): no forecast reaches that far.
 Send every time with the user's UTC offset: the answers come back in that \
 offset, so read them as the user's clock, and each departure carries its \
@@ -619,14 +631,28 @@ but the underlying complexity is unchanged.
 
 ## Data attributions
 
-- Wind: Open-Meteo Forecast API (CC BY 4.0). AROME by Meteo-France.
-- Sea state and global currents: Open-Meteo Marine API (Mercator SMOC).
+- Wind, waves, sea level and global currents: Weather data by
+  Open-Meteo.com (https://open-meteo.com/, CC BY 4.0). AROME by
+  Meteo-France. Marine data generated using E.U. Copernicus Marine
+  Service Information, https://doi.org/10.48670/moi-00016 and
+  https://doi.org/10.48670/moi-00017.
+- Tidal streams, French coasts: SHOM Atlas C2D, 2005 edition (Licence
+  Ouverte 2.0). Model output, not to be used for navigation.
 - High-resolution French tide / current atlases: PREVIMER MARC project
   (Ifremer + SHOM cofinancement EU). Cite when republishing predictions
   derived from MARC: Pineau-Guillou Lucia (2013), "PREVIMER -
   Validation des atlas de composantes harmoniques de hauteurs et
   courants de maree", Rapport Ifremer, 89 p.
   http://archimer.ifremer.fr/doc/00157/26801/
+- Tidal streams, German Bight and Elbe: Data provided by Bundesamt für
+  Seeschifffahrt und Hydrographie (BSH), CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+- Tidal streams, British Isles, Iberia and Mediterranean: Generated using
+  E.U. Copernicus Marine Service Information,
+  https://doi.org/10.48670/moi-00054, https://doi.org/10.48670/moi-00027
+  and https://doi.org/10.48670/mds-00359.
+- The tidal streams are modified by OhMyWind: tide only, no wind, no
+  general current.
 - Shoreline of the route repair: © OpenStreetMap contributors, ODbL 1.0
   (https://www.openstreetmap.org/copyright).
 
@@ -1649,6 +1675,105 @@ def build_server(
         heading = None if heading_deg is None else heading_deg % 360
         return _tool_result(
             _tidal_stream_view(fetch_adapter, lat, lon, times, heading), tz=start_dt.tzinfo
+        )
+
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Check a passage before planning it",
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+        ),
+    )
+    @functools.partial(guarded, timeout_s=timeout_s)
+    async def check_passage(
+        waypoints: list[dict[str, float]],
+        departure: str,
+        latest_departure: str | None = None,
+        archetype: str | None = None,
+        draught_m: float | None = None,
+        night_ok: bool | None = None,
+    ) -> Annotated[CallToolResult, dict[str, Any]]:
+        """What to look up and ask before planning a trip from A to B.
+
+        Call it once per trip, before ``plan_passage``. It costs no weather
+        request and shows no card: the tide at both ends from the tidal
+        atlases, the daylight, and a rough duration at the boat's cruising
+        speed. Not needed for the same trip at another hour.
+
+        Args:
+            waypoints: list of ``{"lat": ..., "lon": ...}``, the two harbours
+                at least; the points of the route in between refine the
+                duration.
+            departure: ISO-8601 datetime with the user's UTC offset, the
+                earliest departure considered.
+            latest_departure: optional, the latest one. Leave it out when the
+                user named one precise hour.
+            archetype: optional, as in ``plan_passage``.
+            draught_m, night_ok: what the user already said, so it is not
+                suggested again.
+
+        Returns:
+
+        - ``daylight``: sunrise and sunset at the departure.
+        - ``estimate_h``: duration without wind forecast or current, to size
+          the day and nothing else. Never an arrival time.
+        - ``departure_end`` / ``arrival_end``: ``high_waters`` and
+          ``low_waters`` (time, height in metres above ``datum``, ``"ZH"``
+          being chart datum) and ``day_max_range_m``. Instead, ``tide``
+          with ``status: unknown`` and its reason where no source answers:
+          the height is not known, which never means that water is missing.
+        - ``suggest``: ``look_up_access``, the harbours whose sill, gate or
+          lock is worth a web search, and ``ask``, what only the user knows.
+          Empty lists: compute at once.
+        - ``next_step``: the same, as one instruction.
+        """
+        pts = parse_waypoints(waypoints)
+        draught = parse_draught(draught_m)
+        boat = None
+        if archetype is not None:
+            try:
+                boat = get_polar(archetype)
+            except KeyError as exc:
+                raise ValueError(f"unknown archetype: {exc}") from exc
+        dep = datetime.fromisoformat(departure)
+        latest = datetime.fromisoformat(latest_departure) if latest_departure else None
+        if dep.tzinfo is None or (latest is not None and latest.tzinfo is None):
+            raise ValueError("departure and latest_departure must be timezone-aware")
+        if latest is not None and latest < dep:
+            raise ValueError("latest_departure must not be before departure")
+        distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(pts))
+        estimate_h = distance / cruise_speed_kn(boat, DEFAULT_EFFICIENCY)
+        lands = dep + timedelta(hours=estimate_h)
+        ends = [
+            End(None, tide.reason, little_tide=little_tide(p.lat, p.lon))
+            if isinstance(tide, TideUnknown)
+            else End(tide)
+            for p, tide in zip(
+                (pts[0], pts[-1]),
+                tide_ends(fetch_adapter, pts, dep, (latest or dep) + timedelta(hours=estimate_h)),
+                strict=True,
+            )
+        ]
+        sun = sun_times(pts[0].lat, pts[0].lon, dep.date(), dep.tzinfo)
+        return _tool_result(
+            check_view(
+                *ends,
+                departure=dep,
+                latest_departure=latest,
+                estimate_h=estimate_h,
+                sunrise=sun.sunrise if sun else None,
+                sunset=sun.sunset if sun else None,
+                asked_at_night=latest is None
+                and (
+                    night_departure(pts[0].lat, pts[0].lon, dep)
+                    or night_arrival(pts[-1].lat, pts[-1].lon, lands)
+                ),
+                draught_m=draught,
+                night_ok=night_ok,
+            ),
+            tz=dep.tzinfo,
         )
 
     async def plan_passage(

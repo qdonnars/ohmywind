@@ -13,6 +13,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - While a comparison is on screen, its address keeps it: reload it, save it or send it, and the same comparison opens (#684).
 - A compared route that the app moved to stay at sea now says so on its row (#684).
 - In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the trip in OhMyWind (#686).
+- Before computing a trip, OhMyWind gives your assistant the tide at both harbours, sunrise and sunset, and what is worth checking or asking you: harbour access, your draught, night sailing (#000).
 
 ### Fixes
 

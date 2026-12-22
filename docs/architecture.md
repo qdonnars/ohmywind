@@ -21,12 +21,14 @@ on the server.
         │   ┌── list_boat_archetypes                    │
         │   ├── get_marine_forecast                     │
         │   ├── get_tidal_stream (atlases, no request)  │
+        │   ├── check_passage   (tide, daylight, what   │
+        │   │                    to ask; no request)    │
         │   ├── plan_passage    (single + compare-      │
         │   │                    windows mode; declares │
         │   │                    MCP Apps UI resource)  │
         │   └── read_me                                 │
         │                                               │
-        │   All five are read-only. Nothing on the      │
+        │   All six are read-only. Nothing on the      │
         │   public surface writes.                      │
         └────────────┬─────────────────────────────────┘
                      │  mounted at "/" by a deployment
@@ -70,14 +72,19 @@ A typical Claude Desktop conversation produces this tool sequence:
 2. **Sample the forecast.** `get_marine_forecast(lat, lon, start, end)` for the
    route's midpoint(s) and the candidate window. AROME is the default model
    for the Mediterranean. Claude reads wind, gusts, and (when relevant) Hs.
-3. **Plan the passage.** `plan_passage(waypoints, departure, archetype)`
+3. **Check before computing.** `check_passage(waypoints, departure)` gives the
+   tide at both harbours and the daylight, and names what to look up (a sill, a
+   gate) and what to ask (draught, night). The server holds no harbour rule:
+   the client finds it, with its source, and compares it with the tide at both
+   ends that `plan_passage` returns.
+4. **Plan the passage.** `plan_passage(waypoints, departure, archetype)`
    returns, in a single call: per-segment timing (TWA, polar speed,
    warnings), a 1-5 complexity score, and an `ohmywind.fr/plan?...`
    deep-link. The server fetches one wind bundle per segment (single-pass
    approximation; no convergence loop). When the caller passes
    `latest_departure`, the same call sweeps hourly windows over the route
    and returns a list — the LLM compares qualitatively.
-4. **Render & narrate.** The tool declares
+5. **Render & narrate.** The tool declares
    `_meta.ui.resourceUri = ui://openwind/plan-passage`, so MCP-Apps-aware
    hosts (Claude, Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman,
    MCPJam) auto-render the live ohmywind.fr/plan view in a sandboxed
