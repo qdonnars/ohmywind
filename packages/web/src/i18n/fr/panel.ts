@@ -60,6 +60,8 @@ export const panel = {
   "panel.link.motor":
     "moteur à {speed} kn quand la voile fait moins de {threshold} kn",
   "panel.link.efficiency": "coefficient de performance {percent} %",
+  "panel.link.avoidNight": "nuit à éviter",
+  "panel.link.nightOk": "nuit acceptée",
   "panel.link.useMine": "Revenir à mes réglages",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   // The server repaired a route that crossed land; the changes themselves are
@@ -205,7 +207,28 @@ export const panel = {
   "panel.results.alertKind.wind": "vent",
   "panel.results.alertKind.sea": "mer",
   "panel.results.alertKind.current": "courant",
+  "panel.results.alertKind.night": "nuit",
   "panel.results.alertKind.other": "autre",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Départ de nuit : lever du soleil à {time}",
+  "panel.results.night.departure.sunset": "Départ de nuit : coucher du soleil à {time}",
+  "panel.results.night.departure.noSun": "Départ de nuit : le soleil ne se lève pas ce jour-là",
+  "panel.results.night.arrival.sunrise": "Arrivée de nuit : lever du soleil à {time}",
+  "panel.results.night.arrival.sunset": "Arrivée de nuit : coucher du soleil à {time}",
+  "panel.results.night.arrival.noSun": "Arrivée de nuit : le soleil ne se lève pas ce jour-là",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "au départ :",
+  "panel.water.unknown": "hauteur d'eau inconnue",
+  "panel.water.chart.rising": "hauteur d'eau {height}\u00a0m, montante",
+  "panel.water.chart.falling": "hauteur d'eau {height}\u00a0m, descendante",
+  "panel.water.mean.above.rising": "eau à {height}\u00a0m au-dessus du niveau moyen, montante",
+  "panel.water.mean.above.falling": "eau à {height}\u00a0m au-dessus du niveau moyen, descendante",
+  "panel.water.mean.below.rising": "eau à {height}\u00a0m sous le niveau moyen, montante",
+  "panel.water.mean.below.falling": "eau à {height}\u00a0m sous le niveau moyen, descendante",
+
   "panel.window.every": "Toutes les",
   "panel.window.adjustDates": "Ajuster les dates",
 } as const;

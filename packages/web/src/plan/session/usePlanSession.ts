@@ -136,8 +136,9 @@ const MAX_COLD_START_RETRIES = 4;
 export function currentConfigFingerprint(link: LinkSettings | null = null): string {
   const base = `${activeModels(loadModelConfig()).join(",")}|${polarFingerprint(loadPolarConfig())}`;
   // A plan computed on a link's settings is not one computed on /config's:
-  // neither may be restored for the other from the last-simulation cache.
-  if (!link) return base;
+  // neither may be restored for the other from the last-simulation cache. The
+  // night is no part of it: it changes what is said, not what is computed.
+  if (!link || (link.motor === null && link.efficiency === null)) return base;
   const motor = link.motor ? `${link.motor.thresholdKn}/${link.motor.speedKn}` : "";
   return `${base}|link:m${motor}|e${link.efficiency ?? ""}`;
 }

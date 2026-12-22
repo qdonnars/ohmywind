@@ -142,8 +142,8 @@ describe("reading the windows", () => {
   });
 
   it("counts the alerts the server folded into the window", () => {
-    expect(alertCount(aWindow("2026-09-13T15:00", { warnings: ["a", "b"] }))).toBe(2);
-    expect(alertCount(aWindow("2026-09-13T15:00"))).toBe(0);
+    expect(alertCount(aWindow("2026-09-13T15:00", { warnings: ["a", "b"] }), false)).toBe(2);
+    expect(alertCount(aWindow("2026-09-13T15:00"), true)).toBe(0);
   });
 
   it("knows the plan's own departure", () => {

@@ -59,6 +59,8 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.link.motor":
     "Motor mit {speed} kn, sobald das Boot unter Segeln langsamer als {threshold} kn ist",
   "panel.link.efficiency": "Leistungsfaktor {percent} %",
+  "panel.link.avoidNight": "Nacht vermeiden",
+  "panel.link.nightOk": "Nachtfahrt in Ordnung",
   "panel.link.useMine": "Meine Einstellungen verwenden",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Route angepasst, um auf See zu bleiben",
@@ -202,7 +204,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "Wind",
   "panel.results.alertKind.sea": "See",
   "panel.results.alertKind.current": "Strömung",
+  "panel.results.alertKind.night": "Nacht",
   "panel.results.alertKind.other": "Sonstiges",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Abfahrt bei Nacht: Sonnenaufgang um {time}",
+  "panel.results.night.departure.sunset": "Abfahrt bei Nacht: Sonnenuntergang um {time}",
+  "panel.results.night.departure.noSun": "Abfahrt bei Nacht: Die Sonne geht an diesem Tag nicht auf",
+  "panel.results.night.arrival.sunrise": "Ankunft bei Nacht: Sonnenaufgang um {time}",
+  "panel.results.night.arrival.sunset": "Ankunft bei Nacht: Sonnenuntergang um {time}",
+  "panel.results.night.arrival.noSun": "Ankunft bei Nacht: Die Sonne geht an diesem Tag nicht auf",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "bei der Abfahrt:",
+  "panel.water.unknown": "Wasserstand unbekannt",
+  "panel.water.chart.rising": "Wasserstand {height}\u00a0m, steigend",
+  "panel.water.chart.falling": "Wasserstand {height}\u00a0m, fallend",
+  "panel.water.mean.above.rising": "Wasser {height}\u00a0m über dem mittleren Meeresspiegel, steigend",
+  "panel.water.mean.above.falling": "Wasser {height}\u00a0m über dem mittleren Meeresspiegel, fallend",
+  "panel.water.mean.below.rising": "Wasser {height}\u00a0m unter dem mittleren Meeresspiegel, steigend",
+  "panel.water.mean.below.falling": "Wasser {height}\u00a0m unter dem mittleren Meeresspiegel, fallend",
+
   "panel.window.every": "Alle",
   "panel.window.adjustDates": "Daten anpassen",
 };

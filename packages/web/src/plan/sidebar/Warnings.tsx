@@ -5,13 +5,13 @@ import { useState } from "react";
 import { AlertChip, AlertIcon } from "../../components/AlertChip";
 import { ChevronIcon } from "../compare/icons";
 import { useT, type Key } from "../../i18n";
-import type { Alert, AlertKind } from "./alerts";
+import { ALERT_KINDS, type Alert, type AlertKind } from "./alerts";
 
-const KIND_ORDER: readonly AlertKind[] = ["wind", "sea", "current", "other"];
 const KIND_KEYS: Record<AlertKind, Key> = {
   wind: "panel.results.alertKind.wind",
   sea: "panel.results.alertKind.sea",
   current: "panel.results.alertKind.current",
+  night: "panel.results.alertKind.night",
   other: "panel.results.alertKind.other",
 };
 
@@ -24,7 +24,7 @@ export function Warnings({ alerts }: { alerts: Alert[] }) {
   const { t, tn } = useT();
   const [open, setOpen] = useState(false);
   if (alerts.length === 0) return null;
-  const kinds = KIND_ORDER.filter((k) => alerts.some((a) => a.kind === k));
+  const kinds = ALERT_KINDS.filter((k) => alerts.some((a) => a.kind === k));
   return (
     <div style={{ borderBottom: "1px solid var(--ow-line)" }}>
       <button

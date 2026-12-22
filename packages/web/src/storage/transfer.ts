@@ -40,6 +40,7 @@ export const TRANSFER_POLICY: Readonly<Record<LocalStorageKeyName, TransferDecis
   seamarks: keep(8),
   lastSpot: keep(9),
   keepAwake: keep(10),
+  avoidNight: keep(19),
   // Hints already seen: without them the app greets a regular as a newcomer.
   onboarding: keep(11),
   compareHint: keep(12),

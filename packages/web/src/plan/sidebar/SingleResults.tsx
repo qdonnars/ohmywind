@@ -7,6 +7,7 @@ import { computeLegSegmentRanges, focusedSegmentIndex } from "../aggregateLegs";
 import { TimeAnchorToggle } from "../ModeToggle";
 import { RecapButton, HeroStats } from "../PlanStates";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { ResetButton } from "./ResetButton";
 import { CompareDoor } from "../CompareDoor";
 import { Warnings } from "./Warnings";
@@ -19,6 +20,7 @@ import { RepairStats } from "./RepairStats";
 import { RouteRepairRow } from "./RouteRepairRow";
 import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StalePlaceholder } from "./parts";
 import { DepartureRow } from "./DepartureRow";
+import { DepartureWater } from "./WaterLevel";
 import { isRouteStale } from "../session/reducer";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
@@ -76,11 +78,8 @@ export function SingleResults({
     [actions, focusedSegmentIdx, legRanges],
   );
 
-  // Both lists are guarded rather than read straight: `parse.ts` checks the
-  // shape of a live response, but a passage restored from `ow_last_simulation_v1`
-  // was written by whatever build the reader had last week.
-  const hasWarnings =
-    (complexity.warnings?.length ?? 0) > 0 || (passage.warnings?.length ?? 0) > 0;
+  const avoidNight = useAvoidNight();
+  const { ends } = passage;
 
   return (
     <div className="animate-fade-in">
@@ -99,6 +98,8 @@ export function SingleResults({
               { day: capitalise(fmtDay(departure)), time: fmtClock(departure) },
             )}
             secondary={boatLabel}
+            // The departure's water, on the departure as computed only.
+            note={!isStale && <DepartureWater ends={ends} timeAnchor={timeAnchor} className="basis-full px-4 pb-2.5 -mt-1" />}
             isOpen={isEditingParams}
             onClick={() => setIsEditingParams((v) => !v)}
             trailing={
@@ -129,7 +130,10 @@ export function SingleResults({
               the totals, and the drawer folds to it (PlanPage); the
               departure comes under it, reached by pulling the drawer up. */}
           {routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />}
-          <DepartureRow boatLabel={boatLabel} />
+          <DepartureRow
+            boatLabel={boatLabel}
+            note={!isStale && <DepartureWater ends={ends} timeAnchor={timeAnchor} className="pl-[44px] pr-4 pb-2 -mt-1" />}
+          />
         </>
       )}
 
@@ -159,9 +163,7 @@ export function SingleResults({
 
       {/* The alerts belong to the passage as computed: once the route moved
           they describe a plan that is gone, like the legs below. */}
-      {hasWarnings && !isStale && (
-        <Warnings alerts={alertsOf(passage, complexity)} />
-      )}
+      {!isStale && <Warnings alerts={alertsOf(passage, complexity, avoidNight)} />}
 
       {/* Legs. Click any row to see the build-up.
           Hidden while the plan is stale: re-mapping old segments to a freshly

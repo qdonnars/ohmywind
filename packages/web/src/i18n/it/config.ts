@@ -88,8 +88,15 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.boat.essentials.coefficientHintImported":
     "Polare misurata sulla propria barca? In quel caso il 100 % si giustifica.",
 
+  "config.boat.night.legend": "Notte (opzionale)",
+  "config.boat.night.avoid": "Evitare la notte",
+  "config.boat.night.avoidSubtitle": "Partenza e arrivo",
+  "config.boat.night.hint":
+    "Una partenza o un arrivo di notte si aggiunge allora agli avvisi del piano, con l'ora dell'alba o del tramonto. Il calcolo del passaggio non cambia.",
+
   "config.boat.motor.legend": "Motore (opzionale)",
   "config.boat.motor.thresholdLabel": "Velocità di soglia (kn)",
+  "config.boat.motor.thresholdSubtitle": "Sotto questa velocità a vela si accende il motore",
   "config.boat.motor.speedLabel": "Velocità a motore (kn)",
   "config.boat.motor.thresholdPlaceholder": "es. 2",
   "config.boat.motor.speedPlaceholder": "es. 5",
