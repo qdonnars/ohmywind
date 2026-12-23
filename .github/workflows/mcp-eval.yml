@@ -1,0 +1,112 @@
+# Compare the MCP server of a pull request to production with the evaluation of
+# packages/mcp-core/evals: an assistant answers sailors' questions through both,
+# and one comment on the pull request holds the comparison.
+#
+# Pull requests to main only, from this repository only: the job holds the
+# Claude and Hugging Face tokens, and a fork must never reach them. Before a
+# pull request to dev, run the same thing locally (see evals/README.md).
+#
+# The atlases are private: they are downloaded for the run, never cached (a
+# cache of a public repository is readable from a fork) nor kept as artifacts.
+
+name: MCP evaluation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/mcp-core/**"
+      - "packages/data-adapters/**"
+      - "packages/hf-space/Dockerfile"
+      - ".github/workflows/mcp-eval.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-eval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: MCP evaluation
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: new
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          path: ref
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
+
+      - name: Install both versions
+        run: |
+          for v in ref new; do
+            (cd "$v/packages/mcp-core" && uv sync --frozen)
+          done
+          npm install --global @anthropic-ai/claude-code@2.1.345
+
+      - name: Download the tidal atlases
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ATLAS_DATA_DIR: ${{ runner.temp }}/atlas
+        run: |
+          # The dataset and the revision the new version's own image pins.
+          eval "$(sed -n 's/^ENV \(HF_DATASET_[A-Z]*=[A-Za-z0-9/_.-]*\)$/export \1/p' new/packages/hf-space/Dockerfile)"
+          uv run --no-project --with huggingface_hub==2.7.0 new/packages/hf-space/fetch_atlases.py
+
+      - name: Compare
+        id: compare
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          MARC_ATLAS_DIR: ${{ runner.temp }}/atlas
+          SHOM_C2D_DIR: ${{ runner.temp }}/atlas
+          LAND_MASK_DIR: ${{ runner.temp }}/atlas
+        run: |
+          cd new/packages/mcp-core/evals
+          ../.venv/bin/python run.py --ref "$GITHUB_WORKSPACE/ref" --new "$GITHUB_WORKSPACE/new" \
+            --out "$RUNNER_TEMP/eval" --passes 2 --again 3
+
+      - name: Comment on the pull request
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/comment.md"
+          {
+            echo "<!-- mcp-eval -->"
+            echo "# Évaluation du MCP : production et cette PR"
+            echo
+            echo "Commit ${SHA:0:8}, [détail du lancement]($RUN). Petite série : un écart isolé se vérifie avant de conclure."
+            echo
+            if [ -s "$RUNNER_TEMP/eval/report.md" ]; then
+              cat "$RUNNER_TEMP/eval/report.md"
+            else
+              echo "L'évaluation n'a pas abouti, aucun résultat."
+            fi
+          } > "$body"
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- mcp-eval -->"))) | .id' | head -1)
+          if [ -n "$previous" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$previous" -F body=@"$body" --silent
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$body" --silent
+          fi
