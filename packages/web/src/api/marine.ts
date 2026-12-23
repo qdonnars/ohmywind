@@ -28,6 +28,19 @@ const MARINE_VARS =
 // 1 nautical mile = 1852 m → 1 kn = 1.852 km/h.
 const KMH_TO_KN = 1 / 1.852;
 
+// Open-Meteo declares the grid of its Météo-France marine models (currents, sea
+// level and waves alike) half a cell too far north and east: the nodes are on
+// multiples of 1/12°, it puts them 1/24° further. For three points in
+// four the cell it picks is then not the nearest, up to 10 km off, 2 kt of
+// difference near Ushant. Asking half a cell further north-east gives the nearest one. No value
+// is changed: this only chooses the cell. Mirrors MARINE_GRID_SHIFT_DEG in
+// packages/data-adapters/.../openmeteo.py (open-meteo/open-meteo, issue 2494).
+//
+// The day the grid is corrected, the answers show it (`marineGridShift`) and
+// the shift stops by itself. Both can then go.
+const MARINE_GRID_SHIFT_DEG = 1 / 24;
+let gridShift = MARINE_GRID_SHIFT_DEG;
+
 // MARC PREVIMER overlay served by our HF Space wrapper. Returns hourly tide
 // + current resampled from harmonic constants when the spot lies inside one
 // of the 7 published atlases (ATLNE, MANGA, FINIS, MANW, MANE, SUDBZH, AQUI).
@@ -44,6 +57,12 @@ const UNREACHABLE_TTL = 60 * 1000;
 // 16 to 28 KiB an entry: room for the spots of a session and a dozen
 // corridors, a few megabytes at most.
 const MARINE_CACHE_MAX = 300;
+
+interface RawPoint {
+  latitude?: number | null;
+  longitude?: number | null;
+  hourly?: RawHourly;
+}
 
 interface RawHourly {
   time?: string[];
@@ -515,7 +534,7 @@ function marineCacheKey(lat: number, lon: number): string {
 }
 
 /** Open-Meteo's hourly block, reshaped into our units and null-padded. */
-function toMarineHourly(raw: { hourly?: RawHourly } | null): MarineHourly | null {
+function toMarineHourly(raw: RawPoint | null): MarineHourly | null {
   const h = raw?.hourly;
   if (!h || !h.time) return null;
   const n = h.time.length;
@@ -534,33 +553,82 @@ function toMarineHourly(raw: { hourly?: RawHourly } | null): MarineHourly | null
 
 const MARINE_QUERY = `hourly=${MARINE_VARS}&timezone=Europe/Paris&forecast_days=7`;
 
+/**
+ * How far off the grid of an answer is, `null` when it does not say.
+ *
+ * Each element names the cell it was read at: on a multiple of 1/12° when the
+ * grid is right, half a cell further when it is not. A multiple of 0.25° proves
+ * nothing: it may come from the ECMWF wave model that stands in when the
+ * Météo-France one is late.
+ */
+function marineGridShift(answer: (RawPoint | null)[]): number | null {
+  for (const el of answer) {
+    if (el?.latitude == null || el.longitude == null) continue;
+    const cells = [el.latitude * 12, el.longitude * 12];
+    const off = cells.map((c) => Math.abs(c - Math.round(c)));
+    if (Math.min(...off) > 0.4) return MARINE_GRID_SHIFT_DEG;
+    if (Math.max(...off) < 0.1 && cells.some((c) => Math.round(c) % 3 !== 0)) return 0;
+  }
+  return null;
+}
+
+/** Five decimals, about a metre: enough to choose a cell of 9 km. */
+function shifted(deg: number, by: number): number {
+  return Math.round((deg + by) * 1e5) / 1e5;
+}
+
+/**
+ * One Open-Meteo Marine request for all the points, one element per point in
+ * the same order, `null` when it was refused or failed. Asked a second time
+ * only when the answer shows that the grid is not the one it was written for.
+ * May reject, like `fetch`.
+ */
+async function askMarine(points: { lat: number; lon: number }[]): Promise<(RawPoint | null)[] | null> {
+  let answer: (RawPoint | null)[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const shift = gridShift;
+    const lats = points.map((p) => shifted(p.lat, shift)).join(",");
+    const lons = points
+      .map((p) => shifted(p.lon, p.lon + shift > 180 ? shift - 360 : shift))
+      .join(",");
+    const resp = await fetch(`${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`);
+    // A 429 is recorded for the screens to name the quota; it is not a
+    // forecast, so it answers null like any other failure.
+    if (await noteIfRefused(resp)) return null;
+    if (!resp.ok) return null;
+    const json: unknown = await resp.json();
+    // Multi-coordinate answers with an array; a single coordinate comes back
+    // as a bare object, so normalise before aligning to the points.
+    const arr: unknown[] = Array.isArray(json) ? json : [json];
+    answer = points.map((_, k) => (arr[k] ?? null) as RawPoint | null);
+    const shown = marineGridShift(answer);
+    if (shown === null || shown === shift) break;
+    gridShift = shown;
+  }
+  return answer;
+}
+
 export async function fetchMarine(lat: number, lon: number): Promise<MarineHourly | null> {
   const key = marineCacheKey(lat, lon);
   const cached = cache.get(key);
   if (cached && isFresh(cached, Date.now())) {
     return cached.data;
   }
-  const url = `${MARINE_URL}?latitude=${lat}&longitude=${lon}&${MARINE_QUERY}`;
   const [startIso, endIso] = marcWindow();
-  let raw: { hourly?: RawHourly } | null;
+  let raw: RawPoint | null;
   let overlay: MarcOverlay | null = null;
   try {
     // Coverage is resolved in parallel with the forecast, and the overlay
     // chains off it, so the only cost of asking is on a cold session: after
     // that the answer comes from memory or from localStorage.
-    const [omResp, marcOverlay] = await Promise.all([
-      fetch(url).then(async (r) => {
-        // A 429 is recorded for the screens to name the quota; it is not a
-        // forecast, so it answers null like any other failure.
-        if (await noteIfRefused(r)) return null;
-        return r.ok ? ((await r.json()) as { hourly?: RawHourly }) : null;
-      }),
+    const [answer, marcOverlay] = await Promise.all([
+      askMarine([{ lat, lon }]),
       fetchMarcCoverage().then((atlases) =>
         fetchMarcOverlayIfCovered(lat, lon, startIso, endIso, atlases),
       ),
     ]);
-    if (!omResp) return null;
-    raw = omResp;
+    if (!answer) return null;
+    raw = answer[0];
     overlay = marcOverlay;
   } catch {
     return null;
@@ -667,20 +735,12 @@ export async function fetchMarineCorridor(
   const overlaysPromise = fetchMarcCoverage()
     .then((atlases) => fetchMarcOverlays(missingPoints, startIso, endIso, atlases))
     .catch(() => missingPoints.map((): MarcOverlay | null => null));
-  const lats = missing.map((i) => coords[i].lat).join(",");
-  const lons = missing.map((i) => coords[i].lon).join(",");
-  const url = `${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`;
 
-  let byMissingIndex: ({ hourly?: RawHourly } | null)[];
+  let byMissingIndex: (RawPoint | null)[];
   try {
-    const resp = await fetch(url);
-    if (await noteIfRefused(resp)) return out;
-    if (!resp.ok) return out;
-    const json: unknown = await resp.json();
-    // Multi-coordinate answers with an array; a single coordinate may come
-    // back as a bare object, so normalise before aligning to `missing`.
-    const arr: unknown[] = Array.isArray(json) ? json : [json];
-    byMissingIndex = missing.map((_, k) => (arr[k] ?? null) as { hourly?: RawHourly } | null);
+    const answer = await askMarine(missingPoints);
+    if (!answer) return out;
+    byMissingIndex = answer;
   } catch {
     return out;
   }
@@ -707,9 +767,11 @@ export async function fetchMarineCorridor(
   return out;
 }
 
-/** Test seam: drop every cached point. Not used by the app. */
+/** Test seam: drop every cached point, and what was learned of the grid. Not
+    used by the app. */
 export function clearMarineCache(): void {
   cache.clear();
+  gridShift = MARINE_GRID_SHIFT_DEG;
 }
 
 export function isCurrentsRelevant(marine: MarineHourly | null): boolean {

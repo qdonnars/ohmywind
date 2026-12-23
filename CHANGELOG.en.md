@@ -52,6 +52,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Near a pass our source sees poorly, the warning gives the published current, on the spot page and in the plan, and says the value shown is probably too weak rather than wrong (#711).
 - In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
+- Waves, and the current and sea level when they come from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away, sometimes on the other side of a headland or an island (#714).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 
