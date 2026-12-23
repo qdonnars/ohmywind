@@ -61,6 +61,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 - Une page présente Libramer, l'association qui édite OhMyWind : sa mission, son fonctionnement, ses informations légales et comment participer. Vous y accédez depuis « À propos » (#671).
 
+### Corrections
+
+- La page de l'association dit « sans compte ni abonnement », et les conditions d'utilisation en allemand décrivent mieux le statut de Libramer (#675).
+
 ### Coulisses
 
 - Le QR code de nos flyers ouvrira directement l'application sur iPhone quand elle est installée, à partir de sa prochaine version (#657).
