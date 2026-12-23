@@ -18,8 +18,14 @@
 # changement produit un nouveau nom. Ils peuvent donc etre caches un an sans
 # revalidation. Sans cet en-tete, le TTL de zone Cloudflare a 4 h forcait une
 # revalidation de tout le bundle a chaque lancement passe ce delai.
+#
+# Le cache du domaine, lui, ne garde rien : pendant une mise en ligne, un
+# fichier neuf peut etre demande au deploiement precedent, qui ne l'a pas, et
+# la mauvaise reponse restait servie a tout le monde (dev, 2026-12-23). Pages a
+# deja son propre cache pour ces fichiers. Voir aussi public/assets/404.html.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+  Cloudflare-CDN-Cache-Control: no-store
 
 # Le service worker doit etre revalide a chaque lancement, sinon le
 # navigateur peut resservir l'ancien pendant des heures et les PWA/TWA

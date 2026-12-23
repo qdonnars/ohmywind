@@ -29,6 +29,8 @@ export const PRECACHE_GLOB_IGNORES = [
   // first opened (see `vite.config.ts`); before that, offline, the page
   // opens with its text and an empty map.
   "methodologie/**",
+  // What the host answers for a missing file: never asked for by its name.
+  "assets/404.html",
   // The example polar offered for download from /config.
   "polars/**",
   // The HTML copies of the legal pages (plugins/legalPages.ts) only serve

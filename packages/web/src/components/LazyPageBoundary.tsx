@@ -40,6 +40,9 @@ export class LazyPageBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     console.error("Chargement de page interrompu", error, info.componentStack);
+    // Without waiting for the button: on the network, a missing file is a
+    // release under way, over within seconds.
+    if (isModuleLoadError(error)) void window.owRecoverFiles?.();
   }
 
   // A reload rather than a state reset: see lazyPage.ts, the module map keeps
