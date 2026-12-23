@@ -1276,6 +1276,17 @@ def _cell_at_cached(registry: MarcAtlasRegistry, lat: float, lon: float) -> Cell
     return registry._cell_at_uncached(lat, lon)
 
 
+def cache_stats() -> dict[str, dict[str, int]]:
+    """What this module holds in memory, for a health check: counters only."""
+    cells, tides = _cell_at_cached.cache_info(), _cell_tide_kt.cache_info()
+    return {
+        "tiles_searched": _SEARCHED.stats(),
+        "tiles_constants": _CONSTANTS.stats(),
+        "cells": {"entries": cells.currsize, "max_entries": cells.maxsize or 0},
+        "weak_tides": {"entries": tides.currsize, "max_entries": tides.maxsize or 0},
+    }
+
+
 # The name new code should use. The class keeps its historical name so that
 # the API, the MCP server and the tests keep importing it unchanged.
 HarmonicAtlasRegistry = MarcAtlasRegistry
