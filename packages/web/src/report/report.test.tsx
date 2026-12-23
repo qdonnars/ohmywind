@@ -84,6 +84,9 @@ describe("a report", () => {
     expect(buildReport({ ...base, announced: null, answers: {} })).toMatchObject({ lat: 48.04, lon: -4.73 });
     // A place picked elsewhere stays the place picked.
     expect(buildReport({ ...base, lat: 47.5, announced: null, answers: {} }).lat).toBe(47.5);
+    // The series of the exact cell would give the place back.
+    expect(buildReport({ ...base, announced, answers: {} }).series).toBeNull();
+    expect(buildReport({ ...base, lat: 47.5, announced, answers: {} }).series).not.toBeNull();
   });
 
   it("rounds a place put on one's own dot of the map", () => {

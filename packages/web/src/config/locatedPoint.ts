@@ -42,7 +42,8 @@ function savedSpots(): { latitude?: unknown; longitude?: unknown; located?: unkn
   }
 }
 
-function isLocatedPoint(lat: number, lon: number): boolean {
+/** Whether a point is where the reader is, or was, rather than a chosen place. */
+export function isLocatedPoint(lat: number, lon: number): boolean {
   const spots = [loadLastSpot(), ...savedSpots()].flatMap((s) =>
     s?.located === true && typeof s.latitude === "number" && typeof s.longitude === "number"
       ? [{ lat: s.latitude, lon: s.longitude }]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { shareablePoint } from "../config/locatedPoint";
+import { isLocatedPoint, shareablePoint } from "../config/locatedPoint";
 import type { Lang } from "../i18n";
 import { APP_VERSION } from "../utils/version";
 import type { AnnouncedAt } from "./announced";
@@ -145,7 +145,9 @@ export function buildReport(input: {
       origin: announced.hour.origin,
       turn_at: announced.turnAt == null ? null : iso(announced.turnAt),
     },
-    series: announced && seriesAround(announced, at),
+    // Thirteen hours of a 250 m cell would point back at the exact place the
+    // rounding just hid.
+    series: announced && !isLocatedPoint(input.lat, input.lon) ? seriesAround(announced, at) : null,
     app_version: APP_VERSION,
     lang,
   };
