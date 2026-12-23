@@ -49,6 +49,9 @@ const loadAbout = () => import("./routes/AboutPage").then((m) => ({ default: m.A
 // seuls les journalistes ouvriront : meme traitement, a la demande.
 const loadPressRelease = () =>
   import("./routes/PressReleasePage").then((m) => ({ default: m.PressReleasePage }));
+// « Votre retour » : une page de formulaire, ouverte depuis les courants.
+const loadCurrentReport = () =>
+  import("./routes/CurrentReportPage").then((m) => ({ default: m.CurrentReportPage }));
 // La page de transfert ne s'ouvre que depuis l'application native, une fois
 // par installation : rien a faire payer au chunk d'entree.
 const loadTransfer = () => import("./routes/TransferPage").then((m) => ({ default: m.TransferPage }));
@@ -130,6 +133,8 @@ export function Routes() {
       return <LazyPageBoundary key={key} load={loadMethodologie} fallback={<AppPageFallback />} />;
     case "methodologie-courants":
       return <LazyPageBoundary key={key} load={loadMethodologieCourants} fallback={<AppPageFallback />} />;
+    case "current-report":
+      return <LazyPageBoundary key={key} load={loadCurrentReport} fallback={<AppPageFallback />} />;
     case "confidentialite":
       return <LazyPageBoundary key={key} load={loadConfidentialite} fallback={<AppPageFallback />} />;
     case "conditions":

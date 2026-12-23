@@ -276,7 +276,7 @@ function App() {
         setFlyToStamp(fix.stamp);
         // Not selectSpot: nobody asked for this spot, so back must not have
         // to dismiss it before leaving the app.
-        setSpot(previewSpot(fix.lat, fix.lon));
+        setSpot({ ...previewSpot(fix.lat, fix.lon), located: true });
       }
     });
   // Run once on mount; the customSpots check covers the returning-user case.

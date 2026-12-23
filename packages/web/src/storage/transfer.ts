@@ -77,6 +77,8 @@ export const TRANSFER_POLICY: Readonly<Record<LocalStorageKeyName, TransferDecis
   // app never shows the invitation, and a reader back on the site later is
   // asked again on the site's own schedule.
   installInvite: SKIP,
+  // Sent from where it was written, the next time that browser has a network.
+  reportQueue: SKIP,
 };
 
 /** Storage names that transfer, most precious first. */

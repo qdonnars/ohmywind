@@ -1,0 +1,350 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SPDX-FileCopyrightText: 2026 Quentin Donnars */
+
+/* « Votre retour » (/courants/retour). Every rule sits under .report-root:
+   the order of the stylesheets differs between the dev server and the build,
+   and these must win over Tailwind's reset in both. */
+
+.report-root {
+  --report-edge: color-mix(in srgb, var(--ow-fg-0) 36%, transparent);
+  background: var(--ow-bg-1);
+  color: var(--ow-fg-0);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.report-root .report-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  /* iPhone: the status bar area, see .safe-top in index.css. */
+  padding: env(safe-area-inset-top, 0px) 6px 0;
+  border-bottom: 1px solid var(--ow-line-2);
+  background: var(--ow-bg-1);
+  font-size: 16px;
+  font-weight: 600;
+}
+.report-root .report-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.report-root .report-main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+}
+.report-root h1 {
+  font-size: 23px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.report-root h1:focus {
+  outline: none;
+}
+
+.report-root .report-link {
+  min-height: 44px;
+  padding: 0;
+  color: var(--ow-accent);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report-root .report-link:disabled {
+  opacity: 0.5;
+}
+
+.report-root .report-when {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ow-fg-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-root .report-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 2px 0 12px;
+}
+.report-root .report-editor[hidden],
+.report-root .report-extra[hidden] {
+  display: none;
+}
+.report-root .report-days {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--ow-bg-2);
+}
+.report-root .report-days label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 9px;
+  color: var(--ow-fg-1);
+  font-weight: 600;
+  cursor: pointer;
+}
+.report-root .report-days label:has(input:checked) {
+  background: var(--ow-fg-0);
+  color: var(--ow-bg-1);
+}
+.report-root .report-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.report-root .report-time select {
+  min-height: 48px;
+  min-width: 68px;
+  padding: 0 10px;
+  border: 1.5px solid var(--report-edge);
+  border-radius: 10px;
+  background: var(--ow-bg-1);
+  color: var(--ow-fg-0);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-root .report-body {
+  min-width: 0;
+}
+.report-root .report-announced {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ow-bg-2);
+}
+.report-root .report-announced small {
+  display: block;
+  color: var(--ow-fg-1);
+  font-size: 13px;
+}
+.report-root .report-announced strong {
+  margin-right: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.report-root .report-announced span {
+  white-space: nowrap;
+}
+.report-root .report-arrow {
+  flex: none;
+}
+
+.report-root .report-question {
+  min-width: 0;
+  margin-top: 22px;
+}
+/* A follow-up, tight under the answer that opened it. */
+.report-root .report-question:has(> legend.sr-only) {
+  margin-top: 8px;
+}
+.report-root .report-legend {
+  margin-bottom: 9px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.report-root .report-legend small {
+  color: var(--ow-fg-1);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.report-root .report-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.report-root .report-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--report-edge);
+  border-radius: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.report-root .report-option > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.report-root .report-cards .report-option {
+  min-height: 52px;
+}
+.report-root .report-option:has(input:checked) {
+  border-color: var(--ow-fg-0);
+  background: var(--ow-fg-0);
+  color: var(--ow-bg-1);
+  font-weight: 600;
+}
+.report-root .report-option:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+.report-root .report-chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+.report-root .report-chips .report-option {
+  padding: 6px 14px;
+}
+.report-root .report-compass {
+  grid-template-columns: repeat(4, 1fr);
+}
+.report-root :is(.report-pairs, .report-compass) .report-option {
+  justify-content: center;
+  text-align: center;
+}
+
+.report-root .report-option:has(input:focus-visible),
+.report-root .report-days label:has(input:focus-visible),
+.report-root :is(a, button, select, input, textarea):focus-visible {
+  outline: 2.5px solid var(--ow-accent);
+  outline-offset: 2px;
+}
+
+.report-root .report-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  text-decoration: none;
+}
+.report-root .report-more svg {
+  flex: none;
+}
+.report-root .report-extra {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+.report-root .report-extra label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-root .report-extra :is(input, textarea) {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--report-edge);
+  border-radius: 10px;
+  background: var(--ow-bg-1);
+  color: var(--ow-fg-0);
+  font-size: 16px;
+  font-weight: 400;
+}
+.report-root .report-extra input {
+  max-width: 140px;
+}
+.report-root .report-hint {
+  margin-top: -6px;
+  color: var(--ow-warn-ink);
+  font-size: 13.5px;
+}
+
+.report-root .report-failed {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--report-edge);
+  border-radius: 12px;
+}
+
+.report-root .report-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 18px;
+  border-radius: 12px;
+  background: var(--ow-accent-strong);
+  color: var(--ow-on-accent);
+  font-size: 16px;
+  font-weight: 600;
+}
+.report-root .report-send:disabled {
+  background: var(--ow-bg-2);
+  color: var(--ow-fg-1);
+}
+.report-root .report-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: report-spin 0.8s linear infinite;
+}
+@keyframes report-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-root .report-spinner {
+    animation-duration: 3s;
+  }
+}
+.report-root .report-privacy {
+  margin-top: 12px;
+  color: var(--ow-fg-1);
+  font-size: 13.5px;
+}
+
+.report-root .report-lead {
+  margin-top: 6px;
+  color: var(--ow-fg-1);
+}
+.report-root .report-receipt {
+  margin-top: 18px;
+  padding: 14px 16px 6px;
+  border: 1px solid var(--ow-line-2);
+  border-radius: 12px;
+}
+.report-root .report-receipt a {
+  color: var(--ow-accent);
+  font-weight: 600;
+}
+.report-root .report-number {
+  display: block;
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: text;
+  user-select: text;
+}

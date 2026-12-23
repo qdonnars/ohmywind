@@ -1,6 +1,6 @@
 # Conditions d'utilisation
 
-*Dernière mise à jour : 22 décembre 2026*
+*Dernière mise à jour : 23 décembre 2026*
 
 ## Éditeur
 
@@ -49,8 +49,8 @@ le fonctionnement du service ou à l'utiliser de manière abusive.
 
 ## Données personnelles
 
-OhMyWind ne demande aucun compte et ne tient aucun fichier sur vous ; ses journaux
-techniques sont décrits dans la
+OhMyWind ne demande aucun compte ; ses journaux techniques et les retours sur les
+courants que vous choisissez de lui envoyer sont décrits dans la
 [politique de confidentialité](/confidentialite).
 
 ## Propriété intellectuelle

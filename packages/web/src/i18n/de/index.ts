@@ -9,6 +9,7 @@ import { plan } from "./plan";
 import { panel } from "./panel";
 import { compare } from "./compare";
 import { press } from "./press";
+import { report } from "./report";
 import { settings } from "./settings";
 
-export const de: Dict = { ...common, ...config, ...explore, ...plan, ...panel, ...compare, ...press, ...settings };
+export const de: Dict = { ...common, ...config, ...explore, ...plan, ...panel, ...compare, ...press, ...report, ...settings };

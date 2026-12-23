@@ -111,6 +111,9 @@ export const LOCAL_STORAGE_KEYS = {
       store app (either button, or back): it stays away for a while after.
       Site on a phone only, see `install/invite.ts`. */
   installInvite: "ow_install_invite_v1",
+  /** What the reader reported of a current with no network, waiting to be
+      sent. Capped in number and in age, see `report/queue.ts`. */
+  reportQueue: "ow_report_queue_v1",
 } as const;
 
 /** Name of a `localStorage` entry, as the code refers to it. */

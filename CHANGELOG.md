@@ -25,6 +25,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 - La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster (#715).
+- Vous avez vu le courant sur l'eau ? La page « Votre retour » vous laisse nous dire, en deux touches, s'il était comme annoncé, plus faible, plus fort ou dans l'autre sens. Sans réseau, le retour attend sur votre appareil et part plus tard. Nous le gardons douze mois, sans votre nom, et son numéro permet de le faire effacer (#XXX).
 
 ### Corrections
 

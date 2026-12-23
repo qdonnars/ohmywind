@@ -3,7 +3,7 @@
 *Diese Seite ist eine Übersetzung. Maßgeblich ist im Fall von Abweichungen die
 französische Fassung ([/conditions](/conditions)).*
 
-*Zuletzt aktualisiert: 22. Dezember 2026*
+*Zuletzt aktualisiert: 23. Dezember 2026*
 
 ## Herausgeber
 
@@ -53,8 +53,8 @@ stören oder den Dienst missbräuchlich zu nutzen.
 
 ## Personenbezogene Daten
 
-OhMyWind verlangt kein Konto und führt keine Akte über Sie; seine technischen
-Protokolle sind beschrieben in der
+OhMyWind verlangt kein Konto; seine technischen Protokolle und die Rückmeldungen zu den
+Strömungen, die Sie freiwillig senden, sind beschrieben in der
 [Datenschutzerklärung](/confidentialite).
 
 ## Geistiges Eigentum

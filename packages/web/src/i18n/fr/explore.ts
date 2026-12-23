@@ -25,7 +25,7 @@ export const explore = {
   "explore.infoPanel.project.link": "Découvrir l'association Libramer",
   "explore.infoPanel.privacy.title": "Vos données",
   "explore.infoPanel.privacy.body":
-    "Aucun tracking, aucun compte, aucun fichier vous concernant. Vos spots et vos réglages restent sur votre appareil ; les requêtes météo et les calculs de trajet partent vers les services listés dans la politique de confidentialité.",
+    "Aucun tracking, aucun compte. Vos spots et vos réglages restent sur votre appareil ; un retour sur les courants ne part que si vous l'envoyez ; les requêtes météo et les calculs de trajet partent vers les services listés dans la politique de confidentialité.",
   "explore.infoPanel.privacy.link": "Lire la politique de confidentialité",
   "explore.infoPanel.privacy.termsLink": "Lire les conditions d'utilisation",
   "explore.infoPanel.sources.title": "Sources des données et méthodologie",

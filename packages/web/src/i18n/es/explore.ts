@@ -24,7 +24,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "Conocer la asociación Libramer",
   "explore.infoPanel.privacy.title": "Sus datos",
   "explore.infoPanel.privacy.body":
-    "Sin rastreo, sin cuenta, sin ningún fichero sobre usted. Sus spots y ajustes se quedan en su dispositivo; las peticiones meteorológicas y los cálculos de ruta van a los servicios indicados en la política de privacidad.",
+    "Sin rastreo, sin cuenta. Sus spots y ajustes se quedan en su dispositivo; un aviso sobre las corrientes solo sale si usted lo envía; las peticiones meteorológicas y los cálculos de ruta van a los servicios indicados en la política de privacidad.",
   "explore.infoPanel.privacy.link": "Leer la política de privacidad",
   "explore.infoPanel.privacy.termsLink": "Leer las condiciones de uso",
   "explore.infoPanel.sources.title": "Fuentes de datos y metodología",

@@ -10,7 +10,7 @@ import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold } from "../domai
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
-import { parisIsoToUtcMs } from "../domain/datetime";
+import { parisIsoToUtcMs, utcMsToParisIso } from "../domain/datetime";
 import {
   CURRENT_RELEVANCE_THRESHOLD_KN,
   TIDE_RANGE_RELEVANCE_THRESHOLD_M,
@@ -86,6 +86,8 @@ export interface MarcOverlay {
   // Only when SHOM primes: how far the sampled C2D point is (km).
   shom_nearest_km?: number;
   atlas_resolution_m?: number;
+  // Revision of the atlas set. Absent on a server that predates it.
+  atlas_version?: string | null;
   z0_hydro_m?: number | null;
   times?: string[];
   tide_height_m?: (number | null)[];
@@ -503,6 +505,7 @@ export function mergeMarcOverlay(
           current_source: overlay.current_source,
           shom_nearest_km: overlay.shom_nearest_km,
           marc_resolution_m: overlay.atlas_resolution_m,
+          ...(overlay.atlas_version ? { atlas_version: overlay.atlas_version } : {}),
         }
       : {}),
     tide_coefficient: overlay.tide_coefficient ?? null,
@@ -645,6 +648,47 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
   );
   storeBounded(cache, key, { data, fetchedAt: Date.now() }, CACHE_TTL, MARINE_CACHE_MAX);
   return data;
+}
+
+/** When the marine data of a point now in memory was fetched, null when none is. */
+export function marineFetchedAt(lat: number, lon: number): number | null {
+  return cache.get(marineCacheKey(lat, lon))?.fetchedAt ?? null;
+}
+
+/**
+ * The atlas current of a point over hours that may be behind us, computed
+ * again by the server and passed through the same rules as the table's.
+ *
+ * A tidal atlas gives yesterday as well as tomorrow. The global model does
+ * not: null then, as for any failure, and nothing is made up in its place.
+ */
+export async function fetchAtlasCurrent(
+  lat: number,
+  lon: number,
+  startMs: number,
+  endMs: number,
+): Promise<MarineHourly | null> {
+  const atlases = await fetchMarcCoverage();
+  const overlay = await fetchMarcOverlayIfCovered(
+    lat, lon, new Date(startMs).toISOString(), new Date(endMs).toISOString(), atlases,
+  );
+  if (!overlay?.covered || !overlay.times) return null;
+  const none = overlay.times.map(() => null);
+  const merged = mergeMarcOverlay(
+    {
+      time: overlay.times.map((t) => utcMsToParisIso(Date.parse(t))),
+      wave_height_m: none,
+      wave_period_s: none,
+      wave_direction_deg: none,
+      current_speed_kn: none,
+      current_direction_to_deg: none,
+      tide_height_m: none,
+    },
+    overlay,
+  );
+  const told = overlay.unknown ? fromOverlay(overlay.unknown) : null;
+  if (told?.fields.includes("current")) return withhold(merged, told);
+  return merged.current_source ? withUnknown(lat, lon, merged) : null;
 }
 
 /**
