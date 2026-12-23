@@ -400,7 +400,8 @@ def main(argv: list[str] | None = None) -> int:
     grids = final
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for old in args.out_dir.glob("*.png"):
-        old.unlink()
+        if not old.stem.startswith(("shom", "smoc")):  # build_source_pictures.py's
+            old.unlink()
     from openwind_data.currents.serving_policy import OPEN_SEA_MAX_RANK, weak_tide_kt
 
     manifest = []

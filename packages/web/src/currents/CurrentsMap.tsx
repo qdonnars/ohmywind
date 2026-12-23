@@ -109,7 +109,6 @@ function Legend({ showConfidence }: { showConfidence: boolean }) {
           ))}
         </span>
       )}
-      <span className="cur-legend-none">{t("currents.map.noColour")}</span>
     </div>
   );
 }

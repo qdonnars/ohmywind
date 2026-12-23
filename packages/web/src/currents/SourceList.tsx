@@ -133,7 +133,7 @@ export function SourceList({ sources, passes, open, onToggle, used }: SourceList
               </button>
               {isOpen && (
                 <div className="cur-source-detail">
-                  {s.id !== "smoc" && <SourceMap id={s.id} passes={passes} />}
+                  <SourceMap id={s.id} passes={passes} />
                   <div>
                     {used?.id === s.id && <p className="cur-used">{t("currents.sources.usedHere", { place: used.place })}</p>}
                     <dl>

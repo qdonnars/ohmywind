@@ -13,7 +13,7 @@ vi.mock("../config/currentsLinks", async (original) => ({
   CURRENT_REPORT_ENABLED: true,
 }));
 vi.mock("../utils/currentsChart", () => ({ addCurrentsChart: () => ({ setTheme: () => undefined }) }));
-vi.mock("../utils/speedRasters", () => ({ loadSpeedRasters: async () => [] }));
+vi.mock("../utils/speedRasters", () => ({ loadSpeedRasters: async () => [], loadSourceRasters: async () => [] }));
 
 // Shapes of the contract, with made-up figures.
 const TRUST = { place: "Raz de Sein", basis: "published", speed: { level: "good", error_pct: 20 }, timing: { level: "fair" } };

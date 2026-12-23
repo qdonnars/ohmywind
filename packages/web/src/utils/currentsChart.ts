@@ -12,7 +12,7 @@ import type { ThemeMode } from "../design/useTheme";
 import { getLang } from "../i18n";
 import { addBasemap } from "./basemapLayer";
 import { addSpeedLayer } from "./speedLayer";
-import { addSpeedImages, loadSpeedRasters, type SpeedRaster } from "./speedRasters";
+import { addSpeedImages, loadSpeedRasters, loadWorldRasters, type SpeedRaster } from "./speedRasters";
 
 interface Inks {
   land: string;
@@ -106,11 +106,14 @@ function addCoast(map: MaplibreMap, water: string, speeds: string, theme: ThemeM
   );
 }
 
-/** Lays the chart on a map; ``only`` keeps the speeds of some atlases. */
-export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: (raster: SpeedRaster) => boolean): { setTheme: (theme: ThemeMode) => void } {
+/** Lays the chart on a map: the speeds of every atlas over those of the global
+    model, or only the ones given. */
+export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: Promise<SpeedRaster[]>): { setTheme: (theme: ThemeMode) => void } {
+  let world: readonly SpeedRaster[] = [];
+  let atlases: readonly SpeedRaster[] = [];
   let rasters: readonly SpeedRaster[] = [];
   let shown: MaplibreMap | null = null;
-  let repaint: ((theme: ThemeMode) => void) | null = null;
+  const repaints: ((theme: ThemeMode) => void)[] = [];
   let current = theme;
   let gone = false;
   map.on("unload", () => {
@@ -121,17 +124,36 @@ export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: (raster: S
     const water = restyle(glMap, styled);
     if (water) addCoast(glMap, water, addSpeedLayer(glMap, water, styled, () => rasters), styled);
   });
-  void loadSpeedRasters().then((all) => {
-    if (gone) return;
-    rasters = only ? all.filter(only) : all;
+  const draw = () => {
+    const before = rasters;
+    rasters = [...world, ...atlases];
     if (basemap.vector) shown?.triggerRepaint();
-    else repaint = addSpeedImages(map, rasters, current);
+    else repaints.push(addSpeedImages(map, rasters.filter((r) => !before.includes(r)), current));
+  };
+  void (only ?? loadSpeedRasters()).then((all) => {
+    if (gone) return;
+    atlases = all;
+    draw();
   });
+  if (!only) {
+    const follow = () => {
+      const view = map.getBounds();
+      void loadWorldRasters([[view.getSouth(), view.getWest()], [view.getNorth(), view.getEast()]]).then((parts) => {
+        // Never fewer than before: an answer may come after the next one.
+        if (gone || parts.length <= world.length) return;
+        // The world's halves under Europe, which is finer to the eye.
+        world = [...parts.slice(1), parts[0]];
+        draw();
+      });
+    };
+    follow();
+    map.on("moveend", follow);
+  }
   return {
     setTheme: (next) => {
       current = next;
       basemap.setTheme(next);
-      repaint?.(next);
+      for (const repaint of repaints) repaint(next);
     },
   };
 }

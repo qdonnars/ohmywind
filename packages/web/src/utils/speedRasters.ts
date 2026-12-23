@@ -5,7 +5,7 @@ import L from "leaflet";
 import { CURRENTS_DATA_BASE } from "../api/currentsMap";
 import type { ThemeMode } from "../design/useTheme";
 import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
-import { closeSeams, decodePixel, isServed, speedRgb, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
+import { closeSeams, decodePixel, isServed, speedRgb, worldNeeded, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
 
 /** One atlas's image and the source it is from. */
 export interface SpeedRaster extends RasterPixels {
@@ -40,23 +40,58 @@ async function decode(entry: RasterEntry): Promise<SpeedRaster | null> {
   return { entry, sourceId: atlasSource(entry.atlas), bounds: entry.bounds, width: canvas.width, height: canvas.height, values };
 }
 
-let loading: Promise<SpeedRaster[]> | null = null;
+async function readManifest(file: string): Promise<RasterManifest> {
+  const resp = await fetch(`${CURRENTS_DATA_BASE}raster/${file}`);
+  if (!resp.ok) throw new Error(`${file}: HTTP ${resp.status}`);
+  return (await resp.json()) as RasterManifest;
+}
+
+const decodeAll = async (entries: readonly RasterEntry[]) => (await Promise.all(entries.map(decode))).filter((r): r is SpeedRaster => r !== null);
+
+let atlases: Promise<SpeedRaster[]> | null = null;
+let others: Promise<RasterManifest> | null = null;
 
 /** Every atlas image, coarse first as the manifest lists them, once per
     session. Without the manifest the map has no colour, and still works. */
 export function loadSpeedRasters(): Promise<SpeedRaster[]> {
-  loading ??= (async () => {
-    const resp = await fetch(`${CURRENTS_DATA_BASE}raster/rasters.json`);
-    if (!resp.ok) throw new Error(`rasters.json: HTTP ${resp.status}`);
-    const { rasters } = (await resp.json()) as RasterManifest;
-    const decoded = (await Promise.all(rasters.map(decode))).filter((r): r is SpeedRaster => r !== null);
+  atlases ??= (async () => {
+    const decoded = await decodeAll((await readManifest("rasters.json")).rasters);
     closeSeams(decoded);
     return decoded;
   })().catch(() => {
-    loading = null;
+    atlases = null;
     return [];
   });
-  return loading;
+  return atlases;
+}
+
+/** The images of what is no atlas: the SHOM, and the global model. */
+function readOthers(): Promise<RasterManifest> {
+  others ??= readManifest("sources.json").catch(() => {
+    others = null;
+    return { rasters: [] };
+  });
+  return others;
+}
+
+/** What a source of the list serves, as images. */
+export async function loadSourceRasters(id: CurrentSourceId): Promise<SpeedRaster[]> {
+  if (id !== "shom" && id !== "smoc") return (await loadSpeedRasters()).filter((r) => r.sourceId === id);
+  return decodeAll((await readOthers()).rasters.filter((r) => r.atlas === id));
+}
+
+const parts = new Map<string, Promise<SpeedRaster | null>>();
+
+/** The global model over a view, to go under the atlases: Europe at once, the
+    rest of the world only for who goes there. */
+export async function loadWorldRasters(view: RasterEntry["bounds"]): Promise<SpeedRaster[]> {
+  const needed = worldNeeded((await readOthers()).world ?? [], view);
+  const read = needed.map((entry) => {
+    const known = parts.get(entry.file) ?? decode(entry);
+    parts.set(entry.file, known);
+    return known;
+  });
+  return (await Promise.all(read)).filter((r): r is SpeedRaster => r !== null);
 }
 
 /** The colour of each pixel value of an atlas, four bytes each: transparent
@@ -94,7 +129,7 @@ export function addSpeedImages(map: L.Map, rasters: readonly SpeedRaster[], them
   if (!map.getPane(PANE)) map.createPane(PANE).style.zIndex = "350";
   const layers = rasters.map((raster) => ({
     raster,
-    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE }).addTo(map),
+    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE, zIndex: raster.sourceId === "smoc" ? 1 : 2 }).addTo(map),
   }));
   return (next) => {
     for (const { raster, layer } of layers) layer.setUrl(paint(raster, next));
