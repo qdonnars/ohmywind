@@ -1,27 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""Where tidal currents are probably strong and no fine source is served.
+"""The known passes no fine source serves, and those a source reads too low.
 
-``tidal_gaps.geojson`` next to this module holds two kinds of features,
-produced by ``scripts/build_tidal_world_map.py`` from the 2026-09 exploration
-(``docs/tidal-world/``): polygons where the current reconstructed from the
-MARC ATLNE atlas exceeds 1.5 kt and no atlas at 1 km or finer is served,
-and the known passes and races of the European target area that sit in the
-same situation, with the spring current the literature publishes for them.
-
-The engine asks :func:`tidal_gap_at` for every leg whose current does not
-come from a fine source, and raises one ``currents.tidal_gap`` notice per
-passage naming the zones hit. The data is a snapshot: adding an atlas means
+``tidal_gaps.geojson`` next to this module lists passes and races, with the
+spring current the literature publishes for them, produced by
+``scripts/build_tidal_world_map.py`` from the 2026-09 exploration
+(``docs/tidal-world/``). The data is a snapshot: adding an atlas means
 regenerating the file, which the map builder does in one command.
 
-A pass may also carry ``unresolved_by``: the source labels of the atlases
-that cover it but miss its current, measured by the builder as a
-reconstructed maximum below half the published spring current within
-3 km (an 800 m grid has no cell in a 150 m channel: NorKyst reads 0.3 kt
-a kilometre from Saltstraumen). :func:`unresolved_pass_at` is how the
-confidence tag learns that a fine grid is blind there, so the notice above
-still fires.
+Nothing here is said of a source from the size of its grid alone. A value is
+withheld or warned about where it was compared with a published current, or
+where its source cannot see a pass; anywhere else the source is trusted.
+
+A ``pass`` is one no fine source serves. It may carry ``unresolved_by``: the
+source labels of the atlases that cover it but miss its current, measured by
+the builder as a reconstructed maximum below half the published spring current
+within 3 km (an 800 m grid has no cell in a 150 m channel: NorKyst reads
+0.3 kt a kilometre from Saltstraumen). :func:`unresolved_pass_at` is how the
+confidence tag learns that a fine grid is blind there.
 
 A pass may also carry ``served_by``: the sources whose stream turns there
 within an hour of the published time or, where none is published, with nothing
@@ -29,7 +26,7 @@ against it (``docs/tidal-world/zones-inconnues.md`` says which). Only a wrong
 direction is dangerous, so their value is kept, and :func:`unknown_pass_along`
 lets them by.
 
-A third kind, ``underestimated_pass``, only ever warns: every
+The other kind, ``underestimated_pass``, only ever warns: every
 pass where some served source, fine or coarse, answers within 500 m under
 60 % of the published current, with the ratio the builder measured for each
 such source (``underestimated_by``). It backs
@@ -47,7 +44,7 @@ numpy only, loaded once, no runtime dependency on the atlases.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
 
@@ -55,9 +52,6 @@ import numpy as np
 
 from openwind_data.currents.levels import LEVELS
 
-# A pass influences the flow around it; at 15 km a leg midpoint sampled on
-# a 10 nm segment still lands in the race it crosses.
-DEFAULT_PASS_RADIUS_KM = 15.0
 # The blind spot of a grid around a channel it does not resolve: the spike
 # on NorKyst measured 1.8 kt at 2.9 km from Saltstraumen in the approach and
 # 0.3 kt closer in, so within 3 km the atlas value must not read as fine.
@@ -67,20 +61,14 @@ DEFAULT_UNRESOLVED_RADIUS_KM = 3.0
 # as far again. A leg 3 km off the Étel bar is not in the Étel current.
 DEFAULT_UNDERESTIMATED_RADIUS_KM = 1.0
 _KM_PER_DEG = 111.0
-# How many answers of :func:`tidal_gap_at` one snapshot remembers. A sweep
-# asks the same leg midpoints once per departure window (168 windows for a
-# week at 1 h), so a few hundred keys serve a whole request; the bound only
-# keeps a long-lived server from growing without limit.
-_MEMO_MAX = 4096
 
 
 @dataclass(frozen=True, slots=True)
-class TidalGap:
-    """One hit: the zone's name, the published spring current if known, the kind of feature."""
+class BlindPass:
+    """A pass near the point or leg whose current the source cannot see."""
 
     zone: str
-    max_spring_kt: float | None
-    kind: str  # "pass" or "mask"
+    max_spring_kt: float | None  # the published spring current, if known
     distance_km: float
 
 
@@ -115,34 +103,12 @@ class _Measured:
 
 @dataclass(frozen=True, slots=True)
 class _Gaps:
-    rings: tuple[tuple[np.ndarray, tuple[np.ndarray, ...]], ...]  # (outer, holes) per polygon
     passes: tuple[_Pass, ...]
     pass_lat: np.ndarray
     pass_lon: np.ndarray
     # Apart from ``passes``: a pass listed here changes no answer of the
     # functions the engine calls today.
     measured: tuple[_Measured, ...] = ()
-    # Derived, never passed: the box of each outer ring as (min lon, min lat,
-    # max lon, max lat), one row per polygon, so a point is tested against
-    # the few rings whose box holds it instead of every one of them.
-    ring_bbox: np.ndarray = field(init=False, repr=False, compare=False)
-    # The answers of :func:`tidal_gap_at` for this snapshot, by exact
-    # ``(lat, lon, pass_radius_km)``. Kept on the snapshot, not in a module
-    # cache, so a test that swaps ``_load`` never reads another one's answers.
-    memo: dict[tuple[float, float, float], TidalGap | None] = field(
-        init=False, repr=False, compare=False
-    )
-
-    def __post_init__(self) -> None:
-        bbox = np.array(
-            [
-                (outer[:, 0].min(), outer[:, 1].min(), outer[:, 0].max(), outer[:, 1].max())
-                for outer, _ in self.rings
-            ],
-            dtype=float,
-        ).reshape(-1, 4)
-        object.__setattr__(self, "ring_bbox", bbox)
-        object.__setattr__(self, "memo", {})
 
 
 def _polygons(geometry: dict) -> list[list[list[list[float]]]]:
@@ -157,17 +123,11 @@ def _polygons(geometry: dict) -> list[list[list[list[float]]]]:
 def _load() -> _Gaps:
     text = resources.files("openwind_data.currents").joinpath("tidal_gaps.geojson").read_text()
     fc = json.loads(text)
-    rings = []
     passes = []
     measured = []
     for feat in fc["features"]:
         props = feat.get("properties") or {}
-        if props.get("kind") == "mask":
-            for poly in _polygons(feat["geometry"]):
-                outer = np.asarray(poly[0], dtype=float)
-                holes = tuple(np.asarray(h, dtype=float) for h in poly[1:])
-                rings.append((outer, holes))
-        elif props.get("kind") == "pass":
+        if props.get("kind") == "pass":
             lon, lat = feat["geometry"]["coordinates"]
             kt = props.get("max_spring_kt")
             passes.append(
@@ -192,7 +152,6 @@ def _load() -> _Gaps:
                 )
             )
     return _Gaps(
-        rings=tuple(rings),
         passes=tuple(passes),
         pass_lat=np.array([p.lat for p in passes], dtype=float),
         pass_lon=np.array([p.lon for p in passes], dtype=float),
@@ -216,63 +175,11 @@ def _in_polygon(lon: float, lat: float, outer: np.ndarray, holes: tuple[np.ndarr
     return _in_ring(lon, lat, outer) and not any(_in_ring(lon, lat, h) for h in holes)
 
 
-def _in_mask(gaps: _Gaps, lon: float, lat: float) -> bool:
-    """Whether the point falls in one of the mask polygons.
-
-    Only the rings whose box holds the point are ray-cast. The box is
-    inclusive, and a point outside it cannot be inside the ring: a
-    horizontal ray from a point left of the box crosses the closed ring an
-    even number of times, one right of it or above or below crosses none.
-    So the answer is the one the plain loop over every ring gave.
-    """
-    b = gaps.ring_bbox
-    near = np.flatnonzero((b[:, 0] <= lon) & (lon <= b[:, 2]) & (b[:, 1] <= lat) & (lat <= b[:, 3]))
-    return any(_in_polygon(lon, lat, *gaps.rings[int(i)]) for i in near)
-
-
 def _pass_distances_km(gaps: _Gaps, lat: float, lon: float) -> np.ndarray:
     return np.hypot(
         (gaps.pass_lat - lat) * _KM_PER_DEG,
         (gaps.pass_lon - lon) * _KM_PER_DEG * np.cos(np.deg2rad(lat)),
     )
-
-
-def tidal_gap_at(
-    lat: float, lon: float, *, pass_radius_km: float = DEFAULT_PASS_RADIUS_KM
-) -> TidalGap | None:
-    """The tidal gap a point falls in, or ``None``.
-
-    A known pass within ``pass_radius_km`` wins over the mask, because it
-    carries a name and a published current the notice can quote; the mask
-    answers with a generic zone otherwise.
-
-    Answers are remembered per snapshot (see ``_Gaps.memo``): the engine asks
-    for every leg of every departure window of a sweep, the same midpoints
-    over and over, and a :class:`TidalGap` is immutable.
-    """
-    gaps = _load()
-    key = (lat, lon, pass_radius_km)
-    try:
-        return gaps.memo[key]
-    except KeyError:
-        pass
-    hit = _tidal_gap(gaps, lat, lon, pass_radius_km)
-    if len(gaps.memo) >= _MEMO_MAX:
-        gaps.memo.clear()
-    gaps.memo[key] = hit
-    return hit
-
-
-def _tidal_gap(gaps: _Gaps, lat: float, lon: float, pass_radius_km: float) -> TidalGap | None:
-    if gaps.passes:
-        d = _pass_distances_km(gaps, lat, lon)
-        i = int(np.argmin(d))
-        if d[i] <= pass_radius_km:
-            p = gaps.passes[i]
-            return TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
-    if _in_mask(gaps, lon, lat):
-        return TidalGap("zone > 1,5 kt", None, "mask", 0.0)
-    return None
 
 
 def _leg_distances_km(
@@ -296,13 +203,13 @@ def _leg_distances_km(
     return np.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
-def _blind_pass(gaps: _Gaps, d: np.ndarray, source: str, radius_km: float) -> TidalGap | None:
+def _blind_pass(gaps: _Gaps, d: np.ndarray, source: str, radius_km: float) -> BlindPass | None:
     for i in np.argsort(d):
         if d[i] > radius_km:
             break
         p = gaps.passes[int(i)]
         if source in p.unresolved_by:
-            return TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
+            return BlindPass(p.name, p.max_spring_kt, float(d[i]))
     return None
 
 
@@ -312,7 +219,7 @@ def unresolved_pass_at(
     source: str | None,
     *,
     radius_km: float = DEFAULT_UNRESOLVED_RADIUS_KM,
-) -> TidalGap | None:
+) -> BlindPass | None:
     """The nearest pass within ``radius_km`` that the atlas behind ``source`` misses.
 
     ``source`` is the ``current_source`` label of the leg. ``None`` when no
@@ -335,7 +242,7 @@ def unresolved_pass_along(
     source: str | None,
     *,
     radius_km: float = DEFAULT_UNRESOLVED_RADIUS_KM,
-) -> TidalGap | None:
+) -> BlindPass | None:
     """Like :func:`unresolved_pass_at`, for a whole leg from ``(lat1, lon1)`` to ``(lat2, lon2)``.
 
     The engine samples a leg at its midpoint, 5 nm from either end on the
@@ -365,7 +272,7 @@ def unknown_pass_along(
     *,
     fine: bool,
     radius_km: float = DEFAULT_UNRESOLVED_RADIUS_KM,
-) -> TidalGap | None:
+) -> BlindPass | None:
     """The nearest known pass within ``radius_km`` of the leg that its source cannot see.
 
     Where the engine stops quoting a current. A fine source (``fine``: SHOM,
@@ -385,7 +292,7 @@ def unknown_pass_along(
     if not gaps.passes:
         return None
     d = _leg_distances_km(gaps.pass_lat, gaps.pass_lon, lat1, lon1, lat2, lon2)
-    served: TidalGap | None = None
+    served: BlindPass | None = None
     for i in np.argsort(d):
         if d[i] > radius_km:
             break
@@ -393,7 +300,7 @@ def unknown_pass_along(
         if source is not None and source in p.served_by:
             continue
         if not fine or (source is not None and source in p.unresolved_by):
-            hit = TidalGap(p.name, p.max_spring_kt, "pass", float(d[i]))
+            hit = BlindPass(p.name, p.max_spring_kt, float(d[i]))
             if source is not None or not p.served_by:
                 return hit
             served = served or hit

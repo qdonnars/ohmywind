@@ -22,7 +22,7 @@ sees at less than a quarter of its strength (``too_weak``, within 1 km).
   served source gives, inside the shape of the measured points.
 
 The pass wins over the zone around it: a radar averages over kilometres and
-does not see a race. Nothing evaluated, nothing said.
+does not see a race. Nothing evaluated, nothing said: the source is trusted.
 
 A sailor's feedback never feeds this file.
 """
@@ -41,11 +41,8 @@ from openwind_data.currents.levels import speed_block, timing_level
 from openwind_data.currents.narrow_pass import source_confidence
 from openwind_data.currents.tidal_gaps import (
     _KM_PER_DEG,
-    DEFAULT_PASS_RADIUS_KM,
     DEFAULT_UNDERESTIMATED_RADIUS_KM,
-    TidalGap,
     _in_ring,
-    tidal_gap_at,
     too_weak_passes_along,
     unknown_pass_along,
 )
@@ -197,21 +194,3 @@ def confidence_at(lat: float, lon: float, source: str | None) -> dict[str, Any] 
     if source is None or unknown_current_at(lat, lon, source) is not None:
         return None
     return evaluations().at(lat, lon, source)
-
-
-def doubtful_gap_at(
-    lat: float, lon: float, source: str | None, *, pass_radius_km: float = DEFAULT_PASS_RADIUS_KM
-) -> TidalGap | None:
-    """The strong tide ``source`` is supposed too coarse for here, or ``None``.
-
-    For a source that is not fine. :func:`tidal_gap_at` only supposes, from the
-    size of the grid, that the current is announced too weak. Where it was
-    compared with the real one and is good, or not under it, that is untrue.
-    """
-    gap = tidal_gap_at(lat, lon, pass_radius_km=pass_radius_km)
-    if gap is None:
-        return None
-    speed = (confidence_at(lat, lon, source) or {}).get("speed")
-    if speed is not None and (speed["level"] == "good" or not speed.get("under")):
-        return None
-    return gap

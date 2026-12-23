@@ -68,10 +68,6 @@ export interface MarineHourly {
   // Revision of the atlas set the currents were read in, when the server says it.
   // A sailor's report carries it.
   atlas_version?: string;
-  // The tidal gap the spot sits in, when its currents come from the global
-  // model or a coarse atlas: the small print under the currents table then
-  // warns that the values are probably wrong. Absent everywhere else.
-  tidal_gap?: { zone: string; kind: "pass" | "mask"; max_spring_kt: number | null };
   // The atlases were asked and did not answer: what is shown is the global
   // model, where a finer source may exist. The tables say so.
   atlas_unreachable?: true;
@@ -86,7 +82,7 @@ export interface MarineHourly {
   // The pass next to the spot that its source, fine or coarse, reads far
   // under the published spring current (``ratio``, 0 to 0.6). The values stay
   // on screen and the currents panel gives the published figure. Never set
-  // together with ``tidal_gap`` or ``current_unknown``, which say more.
+  // together with ``current_unknown``, which says more.
   underestimated?: { zone: string; max_spring_kt: number; ratio: number };
   // How far the current here can be trusted, as the server judged it
   // (domain/currentConfidence). Absent where nothing was assessed, and with

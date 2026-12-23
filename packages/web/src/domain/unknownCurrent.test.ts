@@ -23,7 +23,6 @@ function series(): MarineHourly {
     tide_height_zh_m: [6.0, 5.5],
     current_source: "marc_manw_250m",
     marc_resolution_m: 250,
-    tidal_gap: { zone: "x", kind: "pass", max_spring_kt: null },
     underestimated: { zone: "x", max_spring_kt: 6, ratio: 0.1 },
   };
 }
@@ -51,7 +50,6 @@ describe("unknown currents", () => {
     expect(out.tide_height_zh_m).toEqual([null, null]);
     expect(out.wave_height_m).toEqual([0.4, 0.5]);
     expect(out.current_source).toBe("unknown");
-    expect(out.tidal_gap).toBeUndefined();
     expect(out.underestimated).toBeUndefined();
     expect(out.current_unknown?.zone).toBe("Rance");
     // The currents tab stays, since it is where the spot says why.
@@ -73,7 +71,7 @@ describe("unknown currents", () => {
     expect((await unknownCurrentAt(...JACK_SOUND, { current_source: undefined, marc_resolution_m: undefined }))?.zone).toBe("Jack Sound");
     // A 250 m grid is not listed as blind there.
     expect(await unknownCurrentAt(...JACK_SOUND, { current_source: "test_jack_250m", marc_resolution_m: 250 })).toBeNull();
-    // Beyond 3 km the value stays (the 15 km warning is the gap's business).
+    // Beyond 3 km the source is trusted.
     expect(await unknownCurrentAt(51.735, -5.31, { current_source: "marc_atlne_2000m", marc_resolution_m: 2000 })).toBeNull();
   });
 

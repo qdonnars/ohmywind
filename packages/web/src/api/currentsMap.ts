@@ -11,7 +11,7 @@
  */
 
 import type { CurrentConfidence } from "../domain/currentConfidence";
-import { answersForGap, readConfidence } from "../domain/currentConfidence";
+import { readConfidence } from "../domain/currentConfidence";
 import { readPasses, readServedSources, type Pass, type ServedSource } from "../domain/currentPasses";
 import { fromOverlay, type OverlayUnknown, type UnknownReason } from "../domain/unknownCurrent";
 import { API_BASE } from "./config";
@@ -46,15 +46,11 @@ export type PointAnswer =
       source?: string;
       place?: string;
       confidence?: CurrentConfidence;
-      /** A strong current this source is supposed too coarse to see, where no
-          assessment of its speed says better: too weak at a pass, as the
-          band under the spot's table says it, wrong in a wider zone. */
-      doubtful?: "weak" | "wrong";
     };
 
 interface Explain {
   answer?: { kind?: string; source?: string; zone?: string | null; reason?: string };
-  plan?: { blind_pass?: { name?: string }; tidal_gap?: { kind?: string } | null };
+  plan?: { blind_pass?: { name?: string } };
   unknown?: OverlayUnknown;
   confidence?: unknown;
 }
@@ -96,6 +92,5 @@ export async function fetchPointAnswer(lat: number, lon: number): Promise<PointA
     source: answer.source,
     ...(confidence?.place ? { place: confidence.place } : {}),
     ...(confidence ? { confidence } : {}),
-    ...(e.plan?.tidal_gap && !answersForGap(confidence?.speed) ? { doubtful: e.plan.tidal_gap.kind === "pass" ? "weak" : "wrong" } : {}),
   };
 }

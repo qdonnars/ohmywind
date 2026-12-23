@@ -237,7 +237,6 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-under { font-size: 13px; color: var(--ow-fg-1); }
 .cur-unknown { font-size: 28px; font-weight: 700; line-height: 1.25; }
 .cur-says { font-size: 13.5px; color: var(--ow-fg-1); }
-.cur-doubt { margin-top: 6px !important; font-size: 13.5px; font-weight: 600; color: var(--ow-warn-ink); }
 .cur-box {
   display: block;
   width: 100%;

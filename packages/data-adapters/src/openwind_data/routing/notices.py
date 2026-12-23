@@ -40,12 +40,6 @@ FR_TEMPLATES: dict[str, str] = {
         "modèle {model} sans données sur {fallback_count}/{total} points "
         "(probable hors zone de couverture) ; fallback automatique sur {others}"
     ),
-    "currents.tidal_gap": (
-        "courants de marée probablement forts ({zones}) et mal vus par nos sources : elles "
-        "n'ont qu'un point tous les 2 à 8 km, trop peu pour ces eaux, et les courants "
-        "annoncés y sont sans doute trop faibles. Nous travaillons à élargir la couverture, "
-        "mais les données ne sont pas toutes en libre accès."
-    ),
     "currents.underestimated": (
         "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kt en "
         "vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec "

@@ -46,10 +46,5 @@ export function readConfidence(raw: unknown): CurrentConfidence | undefined {
   return out;
 }
 
-/** Whether an assessment of the speed answers for the supposed gap of a coarse
-    source (``tidal_gap``): it does, unless it found our value under the
-    reference. A speed found good is never warned about. */
-export const answersForGap = (speed: CurrentConfidence["speed"]): boolean => !!speed && (speed.level === "good" || !speed.under);
-
 /** How many of the gauge's three notches a level fills. */
 export const CONFIDENCE_NOTCHES: Record<ConfidenceLevel, 1 | 2 | 3> = { good: 3, fair: 2, poor: 1 };

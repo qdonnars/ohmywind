@@ -90,8 +90,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente demasiado débiles aquí · {zone} · hasta {kt} kn",
-  "explore.marineTable.caveat.tidalGapZone": "Corrientes probablemente falsas aquí",
   "explore.marineTable.caveat.unknownAt": "Corriente desconocida aquí · {zone}",
   "explore.marineTable.caveat.unknownUpTo": "Corriente desconocida aquí · {zone} · hasta {kt} kn",
   "explore.marineTable.unreachable.current": "Nuestros atlas de marea no responden. Corriente del modelo global, a menudo demasiado débil cerca de la costa: vuelva a intentarlo en un minuto.",
@@ -99,8 +97,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Corriente desconocida aquí",
   "explore.marineTable.caveat.method": "Cómo se calculan las corrientes",
   "explore.marineTable.caveat.underestimated": "Corriente más fuerte de lo previsto aquí · {zone} · hasta {kt} kn",
-  "explore.marineTable.tidalGap.pass": "{zone}: nuestra fuente solo tiene aquí un punto cada {size} y probablemente da una corriente demasiado débil. Consulte el derrotero o las tablas de corrientes locales.",
-  "explore.marineTable.tidalGap.zone": "Atención: las corrientes indicadas aquí son probablemente falsas. La corriente de marea supera aquí 1,5 kn y nuestra fuente solo tiene un punto cada {size}, demasiado poco para verla. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
   "explore.marineTable.underestimated": "{zone}: nuestra fuente ve esta corriente demasiado débil. La corriente real es más fuerte que los valores mostrados, sobre todo en mareas vivas. Consulte el derrotero o las tablas de corrientes locales.",
   "explore.marineTable.unknown.managed": "Corriente desconocida aquí ({zone}): una obra regula las corrientes y el nivel, no la marea, y ninguna de nuestras fuentes la describe. En lugar de una cifra falsa, no mostramos nada. Consulte al operador de la obra y el derrotero.",
   "explore.marineTable.unknown.unresolved": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente que nuestras fuentes no son lo bastante finas para ver. En lugar de una cifra falsa, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",

@@ -18,8 +18,7 @@ whose published spring current an atlas misses by half or more within
 ``confidence_for_point`` drops a fine source to ``"medium"`` within
 :data:`~openwind_data.currents.tidal_gaps.DEFAULT_UNRESOLVED_RADIUS_KM` of
 such a pass. An 800 m grid has no cell in a 150 m channel: NorKyst reads
-0.3 kt a kilometre from Saltstraumen, and the ``currents.tidal_gap`` notice
-must survive that answer.
+0.3 kt a kilometre from Saltstraumen.
 """
 
 from __future__ import annotations

@@ -20,10 +20,12 @@ Vient ensuite un contrôle, le même pour l'API, le calcul de passage et le serv
 
 Sans aucun atlas MARC chargé, il n'y a pas de cascade : tout vient d'Open-Meteo (`compose_marine_adapter`).
 
-Le calcul de passage ajoute deux règles, par tronçon (`routing/passage/engine.py`) :
+Deux règles s'ajoutent près des passes, les mêmes partout :
 
-- à moins de `DEFAULT_UNRESOLVED_RADIUS_KM` d'une passe que la source ne voit pas, le courant du tronçon est retiré et un avis nomme la passe (`unknown_pass_along` dans `tidal_gaps.py`) ;
-- sans source fine près d'une zone de fort courant, la valeur est gardée et un avis la dit probablement trop faible (`tidal_gap_at`).
+- à moins de `DEFAULT_UNRESOLVED_RADIUS_KM` d'une passe que la source ne voit pas, le courant est retiré et un avis nomme la passe (`unknown_pass_along` dans `tidal_gaps.py`) ;
+- à moins de `DEFAULT_UNDERESTIMATED_RADIUS_KM` d'une passe où la source a été mesurée trop faible, la valeur est gardée et un avis donne le courant publié (`underestimated_pass_along`, seuil `LEVELS.underestimated_ratio`).
+
+**Sans comparaison, on fait confiance à la source.** Un avertissement demande une comparaison : la taille de la maille n'en est pas une. Là où rien n'a été comparé, la valeur est donnée telle quelle et la fiche du point dit « pas encore évaluée ».
 
 La confiance par maille (`narrow_pass.py`) est transmise par le serveur avec chaque tronçon. Le site ne l'affiche pas.
 

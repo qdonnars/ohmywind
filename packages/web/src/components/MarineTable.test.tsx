@@ -179,24 +179,9 @@ describe("MarineTable, currents source", () => {
 });
 
 describe("MarineTable, currents warning", () => {
-  const withGap: MarineHourly = { ...MARINE, tidal_gap: { zone: "Raz de Sein", kind: "pass", max_spring_kt: 6 } };
-
   function renderCurrents(marine: MarineHourly) {
     render(<MarineTable metric="currents" point={POINT} marine={marine} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />);
   }
-
-  it("says the warning on one line, and the full sentence only once unfolded", () => {
-    renderCurrents(withGap);
-    const line = screen.getByRole("button", { name: "Courants sans doute trop faibles ici · Raz de Sein · jusqu'à 6 kt" });
-    expect(line.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/notre source n'a ici/)).toBeNull();
-
-    fireEvent.click(line);
-    expect(line.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/Raz de Sein : notre source n'a ici qu'un point tous les 8 km/)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
-    expect(link.getAttribute("href")).toBe("/methodologie/courants#methode");
-  });
 
   it("names the place of an unknown current, and no place at the edge of the model", () => {
     renderCurrents({ ...MARINE, current_unknown: { reason: "unresolved", zone: "Saltstraumen", fields: ["current"] } });
@@ -206,12 +191,17 @@ describe("MarineTable, currents warning", () => {
     expect(screen.getByRole("button", { name: "Courant inconnu ici" })).toBeTruthy();
   });
 
-  it("keeps the values of an underestimated pass, with the figure on the line", () => {
+  it("keeps the values of an underestimated pass, with the figure on the line and the sentence once unfolded", () => {
     renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
     expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
     const line = screen.getByRole("button", { name: "Courant plus fort qu'annoncé ici · Barre d'Étel · jusqu'à 6 kt" });
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(/Le courant réel est plus fort/)).toBeNull();
     fireEvent.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText(/Le courant réel est plus fort que les valeurs affichées/)).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
+    expect(link.getAttribute("href")).toBe("/methodologie/courants#methode");
     cleanup();
     renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
     expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt$/ })).toBeTruthy();

@@ -40,8 +40,6 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.sheet.pick": "Tippen Sie auf eine Engstelle oder einen Punkt auf See.",
   "currents.sheet.loading": "Strömung wird gelesen…",
   "currents.sheet.unreachable": "Wir können die Strömung hier gerade nicht lesen. Prüfen Sie Ihre Verbindung und tippen Sie den Punkt erneut an.",
-  "currents.sheet.doubtful.wrong": "Strömung hier wahrscheinlich falsch: Unsere Quelle ist für diesen Ort nicht fein genug.",
-  "currents.sheet.doubtful.weak": "Strömung hier wahrscheinlich zu schwach: Unsere Quelle ist für diesen Ort nicht fein genug.",
   "currents.reason.too_weak": "Unsere Quelle sieht diese Strömung kaum.",
   "currents.reason.managed": "Das Gezeitenkraftwerk oder Bauwerk regelt die Strömung, nicht die Gezeiten.",
   "currents.reason.unresolved": "Unsere Quelle ist nicht fein genug, um diese Durchfahrt zu sehen.",

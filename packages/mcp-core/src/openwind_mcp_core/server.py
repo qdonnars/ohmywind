@@ -71,14 +71,12 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
-from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
 from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
-    DEFAULT_UNRESOLVED_RADIUS_KM,
     UnderestimatedPass,
     known_passes_near,
     too_weak_passes_along,
@@ -625,12 +623,7 @@ uses unless overridden by tool parameters.
   number of legs.
 - A ``currents.underestimated`` notice names the passes crossed with a value
   known to be far too weak, and the published spring stream: quote it.
-  A ``currents.tidal_gap`` notice is raised when a leg whose current is
-  not from a fine source crosses a zone where tidal streams are probably
-  strong (a known race within 15 km, or more than 1.5 kt reconstructed
-  with no fine atlas): the value is kept but probably too weak, and the
-  notice names the places. It is not raised where the source was compared
-  with the real current and is close to it, or stronger.
+  Where nothing was compared, the source is trusted and no notice is raised.
 
 - Minimum boat speed / SOG: 0.5 kn floor to avoid blow-up in extreme
   stalls or strongly opposing currents.
@@ -1759,10 +1752,6 @@ def _tidal_stream_view(
     # 5 kt run), a fine one only to the passes it was measured missing.
     fine = source_confidence(source) == "high"
     gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
-    if gap is None and not fine:
-        # A pass whose value is served although coarse: still not resolved.
-        near = doubtful_gap_at(lat, lon, source, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
-        gap = near if near is not None and near.kind == "pass" else None
     low = underestimated_pass_along(lat, lon, lat, lon, source)
     if low is not None:
         out["warning"] = (

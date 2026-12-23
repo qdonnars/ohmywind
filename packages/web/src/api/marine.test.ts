@@ -957,17 +957,15 @@ describe("a spot beside a pass its source reads too low", () => {
     const m = (await fetchMarine(47.64, -3.21))!;
     expect(m.current_speed_kn).toEqual([0.1]);
     expect(m.underestimated).toMatchObject({ zone: "Barre d'Étel", max_spring_kt: 6 });
-    expect(m.tidal_gap).toBeUndefined();
     expect(isCurrentsRelevant(m)).toBe(true);
   });
 
-  it("keeps the global model's current where the pass allows it, with the published figure", async () => {
+  it("keeps the global model's current where the pass allows it", async () => {
     // Tarifa: the value has no source label, and was withheld for it.
     stub({ covered: false });
     const m = (await fetchMarine(35.95, -5.6))!;
     expect(m.current_unknown).toBeUndefined();
     expect(m.current_speed_kn[0]).toBeGreaterThan(0);
-    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 5 });
   });
 
   it("warns at a pass the global model reads too low", async () => {
@@ -981,24 +979,29 @@ describe("a spot beside a pass its source reads too low", () => {
     expect((await fetchMarine(67.2303, 14.6164))!.current_unknown).toBeDefined(); // Saltstraumen
   });
 
-  it("quotes the measured pass rather than the vaguer gap", async () => {
-    // Grey Dogs, 5 km from Corryvreckan.
+  it("still warns in the Pentland Firth, where the atlas holds two fifths of the stream", async () => {
     stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });
-    const m = (await fetchMarine(56.2008, -5.6944))!;
-    expect(m.underestimated?.zone).toMatch(/Grey Dogs/);
-    expect(m.tidal_gap).toBeUndefined();
+    const m = (await fetchMarine(58.7, -3.2))!;
+    expect(m.current_speed_kn).toEqual([0.1]);
+    expect(m.underestimated).toMatchObject({ max_spring_kt: 16 });
+  });
+
+  it("leaves the message to « unknown » where the source cannot see the pass", async () => {
+    // Jack Sound: a coarse atlas that sets the wrong way there.
+    stub({ current_source: "marc_atlne_2000m", atlas_resolution_m: 2000 });
+    const m = (await fetchMarine(51.735, -5.259))!;
+    expect(m.current_unknown).toBeDefined();
+    expect(m.underestimated).toBeUndefined();
   });
 
   it.each([
-    // Withheld already: a coarse atlas that sets the wrong way at the pass.
-    ["unknown", 51.735, -5.259, "marc_atlne_2000m", "current_unknown"],
-    // Off Kintyre the atlas holds 91 % of the race: only the gap warns.
-    ["a tidal gap", 55.3, -5.8, "cmems_nws_1500m", "tidal_gap"],
-  ] as const)("leaves the message to %s", async (_, lat, lon, source, field) => {
-    stub({ current_source: source, atlas_resolution_m: source === "cmems_nws_1500m" ? 1500 : 2000 });
+    ["off Norfolk", 53.415, 1.548],
+    ["beside the Mull of Kintyre", 55.25, -5.8],
+  ])("trusts the source where nothing was compared, %s", async (_, lat, lon) => {
+    stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });
     const m = (await fetchMarine(lat, lon))!;
-    expect(m[field]).toBeDefined();
-    expect(m.underestimated).toBeUndefined();
+    expect(m.current_speed_kn).toEqual([0.1]);
+    for (const mark of ["tidal_gap", "underestimated", "current_unknown", "confidence"]) expect(m).not.toHaveProperty(mark);
   });
 });
 
@@ -1057,25 +1060,6 @@ describe("what the server says of a current's trust", () => {
     const before = asked.length;
     expect((await fetchMarine(48.2, -5.2))!.confidence?.place).toBe("Raz de Sein");
     expect(asked.length).toBe(before);
-  });
-
-  it("keeps the supposed gap where the speed was not assessed, or was found under the reference", async () => {
-    // Mull of Kintyre: a coarse atlas beside a listed pass.
-    const kintyre = { ...covered, current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 };
-    const cases = [
-      [undefined, true],
-      [{ level: "good" }, false],
-      [{ level: "good", under: true }, false],
-      [{ level: "fair" }, false],
-      [{ level: "fair", under: true }, true],
-      [{ level: "poor" }, false],
-      [{ level: "poor", under: true }, true],
-    ] as const;
-    for (const [speed, warned] of cases) {
-      clearMarineCache();
-      stub({ ...kintyre, ...(speed ? { confidence: { speed } } : {}) });
-      expect((await fetchMarine(55.3, -5.8))!.tidal_gap != null).toBe(warned);
-    }
   });
 
   it("gives no value where the server says its source barely sees the current", async () => {
