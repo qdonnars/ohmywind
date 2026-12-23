@@ -40,7 +40,7 @@ def test_a_pass_says_how_much_of_the_published_current_its_source_holds() -> Non
     assert confidence_at(p["lat"], p["lon"], "shom_c2d_560_sein") == {
         "place": "Raz de Sein",
         "basis": "published",
-        "speed": {"level": "good", "error_pct": 20},
+        "speed": {"level": "good", "error_pct": 20, "under": True},
     }
     # Two kilometres off, the race says nothing any more.
     assert confidence_at(p["lat"] + 0.018, p["lon"], "shom_c2d_560_sein") != confidence_at(
@@ -68,11 +68,17 @@ def test_a_pass_the_source_cannot_see_is_unresolved() -> None:
     assert confidence_at(p["lat"], p["lon"], "cmems_nws_1500m") is None
 
 
-def test_a_gap_is_supposed_only_where_nothing_was_compared() -> None:
+def test_a_gap_is_supposed_unless_the_comparison_says_otherwise() -> None:
     kintyre, nws = (55.30, -5.80), "cmems_nws_1500m"
     assert doubtful_gap_at(*kintyre, nws) is None  # good
+    # Fair, and 1.4 times the published stream: "too weak" would be untrue.
+    marsdiep = _pass("Marsdiep (Texel)")
+    assert marsdiep["confidence"]["speed"] == {"level": "fair", "error_pct": 30}
+    assert doubtful_gap_at(marsdiep["lat"], marsdiep["lon"], marsdiep["source"]) is None
+    # Fair too, but under it: the warning stays.
     ramsey = _pass("Ramsey Sound / The Bitches")
-    assert doubtful_gap_at(ramsey["lat"], ramsey["lon"], ramsey["source"]) is None  # fair
+    hit = doubtful_gap_at(ramsey["lat"], ramsey["lon"], ramsey["source"])
+    assert hit is not None and hit.zone == ramsey["name"]
     hit = doubtful_gap_at(*kintyre, None)
     assert hit is not None and hit.zone == "Mull of Kintyre"
     assert doubtful_gap_at(46.0, -5.0, nws) is None  # no strong tide there
@@ -84,7 +90,7 @@ def test_the_water_a_radar_saw_carries_a_confidence_and_its_hours() -> None:
     assert found == {
         "place": "Nord de la Cornouaille",
         "basis": "measured",
-        "speed": {"level": "good", "error_pct": 10},
+        "speed": {"level": "good", "error_pct": 10, "under": True},
         "timing": {"level": "good"},
     }
     # The same water, another source: nobody scored it as served.
@@ -139,7 +145,11 @@ def test_a_zone_stops_where_the_measurements_do(made_up: Evaluations) -> None:
 
 
 def test_a_zone_running_the_wrong_way_is_poor(made_up: Evaluations) -> None:
-    assert made_up.at(0.1, 0.1, "shom_c2d_1_a")["speed"] == {"level": "poor", "error_pct": 10}
+    assert made_up.at(0.1, 0.1, "shom_c2d_1_a")["speed"] == {
+        "level": "poor",
+        "error_pct": 10,
+        "under": True,
+    }
 
 
 def test_a_measured_zone_is_not_its_box() -> None:

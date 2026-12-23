@@ -31,7 +31,7 @@ La confiance par maille (`narrow_pass.py`) est transmise par le serveur avec cha
 
 Deux questions séparées, chacune en trois niveaux (`good`, `fair`, `poor`) : le courant sera-t-il aussi fort qu'annoncé, et ses heures sont-elles bonnes ? `confidence_at` (`confidence.py`) répond près d'une passe au courant publié (`basis: published`), ou dans une zone mesurée par un radar ou un courantomètre (`basis: measured`). La passe l'emporte sur la zone. Ailleurs, rien n'est dit.
 
-- **Erreur sur la vitesse** : relative à la valeur affichée, pas à la référence. Seuils dans `LEVELS`, nulle part ailleurs.
+- **Erreur sur la vitesse** : relative à la valeur affichée, pas à la référence. `under` dit que la source annonce moins que la référence, le côté qui cache du courant. Seuils dans `LEVELS`, nulle part ailleurs.
 - **Mauvais sens** plus d'un tiers du temps dans une zone mesurée : faible au mieux.
 - **Horaires** : seulement là où le décalage mesuré est net, critère dans [`evaluation.md`](tidal-world/evaluation.md).
 - **Données** : `current_confidence.json`, écrit par `scripts/build_tidal_world_map.py --write-gaps` à partir du gazetteer et de `evaluation.json`, jamais à la main. Les retours des navigateurs n'y entrent pas.

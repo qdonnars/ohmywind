@@ -629,7 +629,7 @@ uses unless overridden by tool parameters.
   strong (a known race within 15 km, or more than 1.5 kt reconstructed
   with no fine atlas): the value is kept but probably too weak, and the
   notice names the places. It is not raised where the source was compared
-  with the real current and found close enough.
+  with the real current and is close to it, or stronger.
 
 - Minimum boat speed / SOG: 0.5 kn floor to avoid blow-up in extreme
   stalls or strongly opposing currents.

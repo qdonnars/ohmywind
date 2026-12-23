@@ -22,7 +22,7 @@ Une zone ne corrige aucune valeur : elle la retire et cite pourquoi. C'est la di
 
 Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, entre le quart et 60 % du courant publié). À moins de 1 km d'une telle passe, l'API, la fiche du spot et le calcul de passage (notice `currents.underestimated`) gardent la valeur, avertissent et donnent le courant publié. Voir « Passes sous-estimées, décision par passe ».
 
-Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ». Il se tait là où la source a été comparée au courant réel et jugée bonne ou moyenne (`doubtful_gap_at`) : une mesure l'emporte sur une supposition tirée de la maille.
+Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ». Il se tait là où la source a été comparée au courant réel et se révèle bonne, ou annonce au moins autant que lui, comme au Marsdiep (`doubtful_gap_at`). Il reste là où elle annonce moins, comme à Ramsey Sound.
 
 ## Format d'une zone
 

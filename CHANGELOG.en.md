@@ -61,7 +61,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Waves, and the current and sea level when they come from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away, sometimes on the other side of a headland or an island (#714).
 - Where our source sees less than a quarter of the published current, the app no longer shows a figure: the current is given as "unknown", with the published current in its place. This is the case in fourteen passes, among them the Étel bar, the entrances to Saint-Malo and Lorient, and the Adour. The height of water stays, and in a plan only the water near the pass loses its current (#XXX).
 - Near a pass our source sees poorly, the warning gives the strongest value nautical publications state, no longer an average: up to 6 knots at La Teignouse, for instance (#XXX).
-- The "tidal streams probably strong" warning says more simply what our sources lack, and no longer appears in a plan where their current was compared with the real one and found close enough, as at the Mull of Kintyre (#XXX).
+- The "tidal streams probably strong" warning says more simply what our sources lack, and no longer appears in a plan where their current was compared with the real one and found close to it or stronger, as at the Mull of Kintyre and in the Marsdiep (#XXX).
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam has stopped them since 1970 (#XXX).
 
 ## 1.16.3 · 2026-12-22 · The association's page

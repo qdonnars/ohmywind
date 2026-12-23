@@ -1963,19 +1963,31 @@ class TestTidalGapNotice:
         assert "un point tous les 2 à 8 km" in gap[0].message
         assert any("courants de marée probablement forts" in w for w in report.warnings)
 
-    @pytest.mark.parametrize(("lat", "warned"), [(55.30, False), (55.25, True)])
-    async def test_a_source_found_sound_at_the_pass_raises_nothing(self, lat, warned) -> None:
-        # The Mull of Kintyre under Copernicus 1.5 km, nine tenths of the
-        # published stream; then three miles south, where nothing was compared.
+    @pytest.mark.parametrize(
+        ("lat", "lon", "source", "warned"),
+        [
+            (55.30, -5.80, "cmems_nws_1500m", False),  # Mull of Kintyre: nine tenths
+            (55.25, -5.80, "cmems_nws_1500m", True),  # three miles south: not compared
+            (52.98, 4.77, "cmems_nws_1500m", False),  # Marsdiep: 1.4 times the stream
+            (51.87, -5.33, "marc_atlne_2000m", True),  # Ramsey: 61 % of it
+            (51.393, -3.145, "marc_atlne_2000m", True),  # Lavernock: 74 % of it
+        ],
+    )
+    async def test_too_weak_is_not_said_where_the_comparison_says_otherwise(
+        self, lat, lon, source, warned
+    ) -> None:
         adapter = StubAdapter(
             tws_kn=12.0,
             twd_deg=270.0,
             current_kn=3.0,
             current_to_deg=10.0,
-            current_source="cmems_nws_1500m",
+            current_source=source,
         )
         report = await estimate_passage(
-            [Point(lat, -5.805), Point(lat, -5.795)], DEPARTURE, "cruiser_30ft", adapter=adapter
+            [Point(lat, lon - 0.005), Point(lat, lon + 0.005)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
         )
         gap = [n for n in report.notices if n.code == "currents.tidal_gap"]
         assert bool(gap) is warned

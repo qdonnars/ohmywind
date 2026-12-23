@@ -647,7 +647,7 @@ def _tidal_gap_warnings(
     ``currents.tidal_gap`` where it sits in a zone the exploration flagged
     (a known race within 15 km, or more than 1.5 kt reconstructed with no
     fine atlas): the value is kept, but it is probably too weak. Not where the
-    source was compared with the real current there and judged good or fair.
+    source was compared with the real current there and is good, or not under it.
 
     ``withheld`` goes with ``segments``: the places that took each leg's current
     away (``_SegmentWalker.unknown_places``). ``low`` are the passes crossed with a current measured well under the

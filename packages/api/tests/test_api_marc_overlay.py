@@ -411,7 +411,11 @@ class TestUnderestimated:
         assert overlay["current_speed_kn"] and "unknown" not in overlay
         assert overlay["underestimated"]["max_spring_kt"] == 6.0
         assert overlay["confidence"]["basis"] == "published"
-        assert overlay["confidence"]["speed"] == {"level": "poor", "error_pct": 80}
+        assert overlay["confidence"]["speed"] == {
+            "level": "poor",
+            "error_pct": 80,
+            "under": True,
+        }
         assert explain["confidence"] == overlay["confidence"]
 
     async def test_the_global_model_gone_too_at_cordemais(self) -> None:
@@ -437,14 +441,22 @@ class TestUnderestimated:
         assert explain["plan"]["blind_pass"]["name"] == "Jack Sound"
         assert "underestimated" not in overlay and "underestimated" not in explain
 
-    async def test_a_source_judged_sound_is_not_said_too_coarse(self, monkeypatch) -> None:
-        """The Mull of Kintyre under Copernicus 1.5 km, then a mile and a half off."""
-        monkeypatch.setattr(SERVICES, "marc", _Answering("cmems_nws_1500m"))
-        body, _ = marine_routes.explain_point(SERVICES, 55.30, -5.80)
-        assert body["confidence"]["speed"]["level"] == "good" and body["plan"] == {}
-        body, _ = marine_routes.explain_point(SERVICES, 55.28, -5.80)
-        assert "confidence" not in body
-        assert body["plan"]["tidal_gap"]["zone"] == "Mull of Kintyre"
+    @pytest.mark.parametrize(
+        ("lat", "lon", "source", "zone"),
+        [
+            (55.30, -5.80, "cmems_nws_1500m", None),  # Mull of Kintyre, good
+            (52.98, 4.77, "cmems_nws_1500m", None),  # Marsdiep, fair but over
+            (51.87, -5.33, "marc_atlne_2000m", "Ramsey Sound / The Bitches"),  # fair, under
+            (51.393, -3.145, "marc_atlne_2000m", "Lavernock Point (Bristol Channel)"),
+            (55.28, -5.80, "cmems_nws_1500m", "Mull of Kintyre"),  # not compared there
+        ],
+    )
+    async def test_too_coarse_is_not_said_against_the_comparison(
+        self, monkeypatch, lat, lon, source, zone
+    ) -> None:
+        monkeypatch.setattr(SERVICES, "marc", _Answering(source))
+        body, _ = marine_routes.explain_point(SERVICES, lat, lon)
+        assert (body["plan"].get("tidal_gap") or {}).get("zone") == zone
 
 
 class TestConfidence:
@@ -456,7 +468,7 @@ class TestConfidence:
         assert overlay["confidence"] == {
             "place": "Nord de la Cornouaille",
             "basis": "measured",
-            "speed": {"level": "good", "error_pct": 10},
+            "speed": {"level": "good", "error_pct": 10, "under": True},
             "timing": {"level": "good"},
         }
         explain = _payload(await marine_routes.api_marc_explain(_FakeRequest(params)))

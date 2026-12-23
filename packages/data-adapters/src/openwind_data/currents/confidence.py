@@ -205,11 +205,13 @@ def doubtful_gap_at(
     """The strong tide ``source`` is supposed too coarse for here, or ``None``.
 
     For a source that is not fine. :func:`tidal_gap_at` only supposes, from the
-    size of the grid; where the current was compared with the real one and
-    judged good or fair, the comparison wins and there is nothing to suppose.
+    size of the grid, that the current is announced too weak. Where it was
+    compared with the real one and is good, or not under it, that is untrue.
     """
     gap = tidal_gap_at(lat, lon, pass_radius_km=pass_radius_km)
     if gap is None:
         return None
     speed = (confidence_at(lat, lon, source) or {}).get("speed")
-    return None if speed is not None and speed["level"] != "poor" else gap
+    if speed is not None and (speed["level"] == "good" or not speed.get("under")):
+        return None
+    return gap

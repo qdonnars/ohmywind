@@ -20,10 +20,14 @@ from openwind_data.currents.levels import (
     ("place", "ratio", "expected"),
     [
         ("Goulet de Brest", 1.02, {"level": "good", "error_pct": 10}),
-        ("Raz de Sein", 0.83, {"level": "good", "error_pct": 20}),
-        ("Passage du Fromveur", 0.75, {"level": "fair", "error_pct": 30}),
-        ("Port-Navalo", 0.66, {"level": "fair", "error_pct": 50}),
-        ("Teignouse", 0.46, {"level": "poor", "error_pct": 100, "error_over": True}),
+        ("Raz de Sein", 0.83, {"level": "good", "error_pct": 20, "under": True}),
+        ("Passage du Fromveur", 0.75, {"level": "fair", "error_pct": 30, "under": True}),
+        ("Port-Navalo", 0.66, {"level": "fair", "error_pct": 50, "under": True}),
+        (
+            "Teignouse",
+            0.46,
+            {"level": "poor", "error_pct": 100, "error_over": True, "under": True},
+        ),
         ("Barre d'Étel", 0.02, None),
     ],
 )
@@ -79,6 +83,12 @@ def test_the_printed_error_is_a_ten_from_10_to_100(ratio: float, pct: int, over:
     assert block.get("error_over", False) is over
 
 
+def test_under_is_said_only_of_a_source_that_announces_less() -> None:
+    assert (speed_block(0.99) or {})["under"] is True
+    for ratio in (1.0, 1.44, 3.5):
+        assert "under" not in (speed_block(ratio) or {}), ratio
+
+
 def test_a_source_that_says_nothing_is_infinitely_wrong() -> None:
     assert speed_error(0.0) == float("inf")
 
@@ -86,7 +96,11 @@ def test_a_source_that_says_nothing_is_infinitely_wrong() -> None:
 def test_a_stream_announced_the_wrong_way_is_poor_at_best() -> None:
     assert speed_level(0.95, wrong_way_pct=33.0) == "good"
     assert speed_level(0.95, wrong_way_pct=34.0) == "poor"
-    assert speed_block(0.95, wrong_way_pct=34.0) == {"level": "poor", "error_pct": 10}
+    assert speed_block(0.95, wrong_way_pct=34.0) == {
+        "level": "poor",
+        "error_pct": 10,
+        "under": True,
+    }
     assert speed_level(0.2, wrong_way_pct=34.0) is None
 
 

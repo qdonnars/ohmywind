@@ -61,7 +61,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Les vagues, et le courant et le niveau de la mer quand ils viennent du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres, parfois de l'autre côté d'une pointe ou d'une île (#714).
 - Là où notre source voit moins du quart du courant publié, l'application n'affiche plus de chiffre : le courant est dit « inconnu », avec le courant publié à la place. C'est le cas dans quatorze passes, dont la barre d'Étel, l'entrée de Saint-Malo, celle de Lorient et l'Adour. La hauteur d'eau y reste affichée, et dans un plan seule l'eau voisine de la passe perd son courant (#XXX).
 - Près d'une passe mal vue par notre source, l'avertissement donne la valeur la plus forte que publient les documents nautiques, et non plus une moyenne : jusqu'à 6 nœuds à la Teignouse, par exemple (#XXX).
-- L'avertissement « courants de marée probablement forts » dit plus simplement ce qui manque à nos sources, et ne s'affiche plus dans un plan là où leur courant a été comparé au courant réel et trouvé assez proche, comme au Mull of Kintyre (#XXX).
+- L'avertissement « courants de marée probablement forts » dit plus simplement ce qui manque à nos sources, et ne s'affiche plus dans un plan là où leur courant a été comparé au courant réel et trouvé proche ou plus fort, comme au Mull of Kintyre et au Marsdiep (#XXX).
 - En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête depuis 1970 (#XXX).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association

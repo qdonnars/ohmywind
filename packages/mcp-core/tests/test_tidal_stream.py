@@ -267,10 +267,13 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     assert "stronger than these values" in out["warning"]
 
 
-async def test_a_pass_the_atlas_was_found_to_hold_carries_none(tmp_path: Path) -> None:
-    """The Mull of Kintyre itself: coarse grid, but nine tenths of the published stream."""
-    lat, lon = 55.30, -5.80
-    square = [[-6.8, 54.3], [-4.8, 54.3], [-4.8, 56.3], [-6.8, 56.3], [-6.8, 54.3]]
+@pytest.mark.parametrize(("lat", "lon"), [(55.30, -5.80), (52.98, 4.77)])
+async def test_a_pass_the_atlas_was_found_to_hold_carries_none(
+    tmp_path: Path, lat: float, lon: float
+) -> None:
+    """The Mull of Kintyre and the Marsdiep: nine tenths and 1.4 times the published stream."""
+    west, east, south, north = lon - 1, lon + 1, lat - 1, lat + 1
+    square = [[west, south], [east, south], [east, north], [west, north], [west, south]]
     label = {"source": {"short": "cmems"}, "zone": "nws"}
     root = _write_atlas(tmp_path, "CMEMS_NWS", 1500, square, (lat, lon), **label)
     server, _ = _server_with_atlas(root)

@@ -73,15 +73,19 @@ def speed_block(ratio: float, wrong_way_pct: float | None = None) -> dict[str, A
     """The ``speed`` of a confidence block, ``None`` where the current is unknown.
 
     ``error_pct`` is a multiple of ten, never under 10: a reference is no more
-    exact than that. Past 100 % it stays at 100, with ``error_over``.
+    exact than that. Past 100 % it stays at 100, with ``error_over``. ``under``
+    is there, true, when the source announces less than the reference: the side
+    of the error a sailor must know, since only that one hides current.
     """
     level = speed_level(ratio, wrong_way_pct)
     if level is None:
         return None
     pct = 100.0 * speed_error(ratio)
     if pct > 100.0:
-        return {"level": level, "error_pct": 100, "error_over": True}
-    return {"level": level, "error_pct": max(10, 10 * math.floor(pct / 10.0 + 0.5))}
+        block: dict[str, Any] = {"level": level, "error_pct": 100, "error_over": True}
+    else:
+        block = {"level": level, "error_pct": max(10, 10 * math.floor(pct / 10.0 + 0.5))}
+    return {**block, "under": True} if ratio < 1.0 else block
 
 
 def timing_level(late_min: float) -> Level:

@@ -463,8 +463,9 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       The client drops its own current as well.
       ``"confidence": {"place": "Raz de Sein", "basis": "published" |
       "measured", "speed": {"level": "good" | "fair" | "poor", "error_pct":
-      20, "error_over"?: true}, "timing": {"level": ...}}``: how the source
-      compares here with a published current or with a radar. ``speed`` and
+      20, "error_over"?: true, "under"?: true}, "timing": {"level": ...}}``:
+      how the source compares here with a published current or with a radar;
+      ``under`` when it announces less than it. ``speed`` and
       ``timing`` are each optional; no block where nothing was compared, nor
       where the current is unknown.
       ``"atlas_version"``: the revision of the atlases, or ``null``.
@@ -519,7 +520,8 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     decision (``unknown_zone`` for the one a documented zone overrides). ``plan`` says what a passage leg here gets on top: a pass
     within 3 km its source cannot see (the leg reads "unknown"), a strong
     tidal zone within 15 km its source is too coarse for (a warning), unless
-    that source was judged good or fair at this very place.
+    that source was judged good, or not under the real current, at this very
+    place.
     ``underestimated``, ``unknown``, ``confidence`` and ``atlas_version`` are
     the fields the overlay carries (:func:`_trust`). ``answer`` still names the
     source where a pass takes its value away: this is what would have answered.
