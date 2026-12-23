@@ -1107,6 +1107,29 @@ path.ow-spot-marker:focus-visible {
   background: var(--ow-bg-2);
   color: var(--ow-fg-2);
 }
+/* What we know we do not know: grey hatching, never a colour of the ramp. */
+.ow-hatch {
+  background: repeating-linear-gradient(45deg, var(--ow-hatch-line) 0 1.1px, transparent 1.1px 3.6px), var(--ow-bg-2);
+}
+/* The confidence gauge (ConfidenceGauge). */
+.ow-gauge {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.ow-gauge i {
+  width: 8.5px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--ow-gauge-off);
+}
+.ow-gauge i.is-on {
+  background: var(--ow-gauge-on);
+}
+.ow-gauge-sheet i {
+  width: 11px;
+  height: 8px;
+}
 /* ── Theme-aware search ──────────────────────────────────────── */
 .ow-search-input {
   background: color-mix(in srgb, var(--ow-bg-2) 80%, transparent);

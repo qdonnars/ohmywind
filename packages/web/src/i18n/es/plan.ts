@@ -166,7 +166,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.passage.model_fallback":
     "modelo {model} sin datos en {fallback_count}/{total} puntos (probablemente fuera de cobertura); recurso automático a {others}",
   "plan.notice.currents.tidal_gap": "Corrientes de marea probablemente fuertes ({zones}) y no resueltas por nuestras fuentes: las corrientes indicadas provienen de una malla de 2 a 8 km que no las ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
-  "plan.notice.currents.underestimated": "Corriente subestimada ({zones}): la corriente publicada alcanza allí {spring_range} kn en mareas vivas y nuestras fuentes ven mucha menos. La hora de llegada se calcula con su valor, demasiado débil. Consulte el derrotero o las tablas locales.",
+  "plan.notice.currents.underestimated": "Corriente más fuerte de lo previsto ({zones}): alcanza allí {spring_range} kn en mareas vivas y nuestras fuentes ven mucha menos. La hora de llegada se calcula con su valor, demasiado débil. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown": "Corriente desconocida ({zones}): ninguna de nuestras fuentes describe allí la corriente real, la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown_water": "Corriente desconocida en {count} tramo(s): el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa), la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.overpowered":

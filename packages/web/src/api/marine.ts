@@ -6,7 +6,8 @@ import type {
 } from "../types";
 import { API_BASE } from "./config";
 import { GLOBAL_CURRENT_SOURCE, tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
-import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold } from "../domain/unknownCurrent";
+import { readConfidence } from "../domain/currentConfidence";
+import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold, type OverlayUnknown, type UnknownCurrent } from "../domain/unknownCurrent";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
@@ -83,8 +84,6 @@ export interface MarcOverlay {
   // atlas cell found within its 5 km search radius.
   land?: boolean;
   current_source?: string;
-  // Only when SHOM primes: how far the sampled C2D point is (km).
-  shom_nearest_km?: number;
   atlas_resolution_m?: number;
   z0_hydro_m?: number | null;
   times?: string[];
@@ -94,7 +93,13 @@ export interface MarcOverlay {
   // Set when the server withholds the current at this point: a documented
   // zone, or dead water of a coastal atlas (``reason: "model_edge"``, no zone).
   // ``fields`` may name the height alone: the current then stands.
-  unknown?: { zone?: string | null; reason?: string; fields?: string[] };
+  unknown?: OverlayUnknown;
+  // How far the current here can be trusted (``domain/currentConfidence``).
+  // Sent whether or not an atlas covers the point: the global model is
+  // assessed too, and answers where ``covered`` is false.
+  confidence?: unknown;
+  // Revision of the atlases, null on a server without them.
+  atlas_version?: string | null;
   // National tidal coefficient at the start of the requested window
   // (Brest-anchored, integer in [20, 120]). Surfaced by the server when
   // the SHOM registry has Brest constants loaded; null otherwise.
@@ -115,14 +120,15 @@ async function fetchMarcOverlay(
   lon: number,
   startUtcIso: string,
   endUtcIso: string,
-): Promise<MarcOverlay | null> {
+  signal?: AbortSignal,
+): Promise<MarcOverlay> {
   const url =
     `${MARC_URL}?lat=${lat}&lon=${lon}` +
     `&start=${encodeURIComponent(startUtcIso)}` +
     `&end=${encodeURIComponent(endUtcIso)}` +
     `&step_minutes=60`;
   try {
-    const resp = await fetch(url);
+    const resp = await (signal ? fetch(url, { signal }) : fetch(url));
     if (!resp.ok) return UNREACHABLE;
     return (await resp.json()) as MarcOverlay;
   } catch {
@@ -299,16 +305,24 @@ export function clearMarcCoverageCache(): void {
   coverageInFlight = undefined;
 }
 
-/** The overlay for one point, or nothing when the atlases cannot cover it. */
-function fetchMarcOverlayIfCovered(
+/** How long a spot outside every atlas waits for the server. What it can
+    bring there is the confidence in the global model, never a value: the
+    forecast is not held back for it. */
+const UNCOVERED_TIMEOUT_MS = 2500;
+
+/** The overlay for one spot. Outside every atlas the server is still asked,
+    briefly: it is the one to say how far the global model can be trusted, and
+    no answer there is no loss of atlas to report. */
+async function fetchSpotOverlay(
   lat: number,
   lon: number,
   startUtcIso: string,
   endUtcIso: string,
   atlases: MarcAtlasBox[] | null,
 ): Promise<MarcOverlay | null> {
-  if (!marcMayCover(lat, lon, atlases)) return Promise.resolve(null);
-  return fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso);
+  if (marcMayCover(lat, lon, atlases)) return fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso);
+  const answer = await fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso, AbortSignal.timeout(UNCOVERED_TIMEOUT_MS));
+  return answer.unreachable ? null : answer;
 }
 
 // ── MARC overlays for a whole corridor ───────────────────────────────────────
@@ -439,6 +453,22 @@ async function fetchMarcOverlays(
   return out;
 }
 
+/** What the server says about the current, beside its values: carried whether
+    or not an atlas answered. */
+function withServerJudgement(data: MarineHourly, overlay: MarcOverlay | null): MarineHourly {
+  const confidence = readConfidence(overlay?.confidence);
+  const version = overlay?.atlas_version;
+  if (!confidence && !version) return data;
+  return { ...data, ...(confidence ? { confidence } : {}), ...(version ? { atlas_version: version } : {}) };
+}
+
+/** What the server withholds at a point, with the source it withholds: named
+    apart when it is, else the one of the answer itself. */
+function toldUnknown(overlay: MarcOverlay | null): UnknownCurrent | null {
+  if (!overlay?.unknown) return null;
+  return fromOverlay({ ...overlay.unknown, source: overlay.unknown.source ?? overlay.current_source });
+}
+
 // Merge the atlas overlay into the OM-shaped MarineHourly, index by index.
 // The current and the height are two separate answers: only the MARC atlases
 // carry both, BSH and the Copernicus ones hold the current alone. Each series
@@ -446,10 +476,11 @@ async function fetchMarcOverlays(
 // keeps it. ``tide_height_zh_m`` (chart datum, what nautical charts and SHOM
 // annuals display) exists only when the overlay has a height and its datum.
 export function mergeMarcOverlay(
-  data: MarineHourly,
+  base: MarineHourly,
   overlay: MarcOverlay | null,
 ): MarineHourly {
-  if (overlay?.unreachable) return { ...data, atlas_unreachable: true };
+  if (overlay?.unreachable) return { ...base, atlas_unreachable: true };
+  const data = withServerJudgement(base, overlay);
   if (!overlay || !overlay.covered || !overlay.times) return data;
   const heights = overlay.tide_height_m;
   const speeds = overlay.current_speed_kn;
@@ -501,7 +532,6 @@ export function mergeMarcOverlay(
     ...(hasCurrent
       ? {
           current_source: overlay.current_source,
-          shom_nearest_km: overlay.shom_nearest_km,
           marc_resolution_m: overlay.atlas_resolution_m,
         }
       : {}),
@@ -624,7 +654,7 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
     const [answer, marcOverlay] = await Promise.all([
       askMarine([{ lat, lon }]),
       fetchMarcCoverage().then((atlases) =>
-        fetchMarcOverlayIfCovered(lat, lon, startIso, endIso, atlases),
+        fetchSpotOverlay(lat, lon, startIso, endIso, atlases),
       ),
     ]);
     if (!answer) return null;
@@ -636,7 +666,7 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
   const baseData = toMarineHourly(raw);
   if (!baseData) return null;
   const merged = mergeMarcOverlay(baseData, overlay);
-  const told = overlay?.unknown ? fromOverlay(overlay.unknown) : null;
+  const told = toldUnknown(overlay);
   const shown = told ? withhold(merged, told) : merged;
   const data = await withTidalGap(
     lat,
@@ -665,6 +695,8 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
  * Stamp the pass next to a spot whose current the source reads too low; or
  * else the tidal gap it sits in, when its currents come from the global model
  * or a coarse atlas. One warning, never both: the one with a measure first.
+ * And none where the server has assessed this very current and trusts it: the
+ * gap only supposes from the size of the grid, the assessment compared.
  * Best-effort: a failure to load the gap file leaves the data untouched.
  */
 async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
@@ -672,6 +704,7 @@ async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promi
   try {
     const low = await underestimatedPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE);
     if (low) return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
+    if (data.confidence?.speed?.level === "good") return data;
     const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
     return gap ? { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } } : data;
   } catch {
@@ -755,8 +788,7 @@ export async function fetchMarineCorridor(
     // Documented zones only: the pass rule needs the 360 kB gap file, and
     // the passage engine applies it again on the server for every leg.
     const merged = mergeMarcOverlay(baseData, overlays[k]);
-    const unknown = overlays[k]?.unknown;
-    const told = unknown ? fromOverlay(unknown) : null;
+    const told = toldUnknown(overlays[k]);
     const shown = told ? withhold(merged, told) : merged;
     const zone = told?.fields.includes("current") ? null : unknownZoneAt(coords[i].lat, coords[i].lon);
     const data = zone ? withhold(shown, zone) : shown;

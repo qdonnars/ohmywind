@@ -264,15 +264,31 @@ code, seulement du dataset.
 
 ## 6. Carte interactive
 
-Deux rendus de la même donnée, générés par `scripts/build_tidal_world_map.py` :
-la sous-page « Courants de marée » de la méthodologie du site (`/methodologie/courants`, `packages/web`, composant `TidalSourcesMap`, avec un mode plein écran et, dans le registre, une colonne « accès et mise à jour » lue dans les champs `acquisition` et `update_plan` de `sources.geojson`,
-couches statiques écrites sous `public/methodologie/tidal/` par l'option
-`--web-dir`) et la page autonome `docs/tidal-world/map/index.html` (Leaflet,
-`data.js`, toutes les couches de travail).
+Deux rendus, générés par `scripts/build_tidal_world_map.py` : la page « Les
+courants » du site (`/methodologie/courants`, `packages/web`,
+`src/routes/CurrentsPage.tsx` et `src/currents/`), qui lit des fichiers écrits
+sous `public/methodologie/tidal/` par l'option `--web-dir`, et la page autonome
+`docs/tidal-world/map/index.html` (Leaflet, `data.js`, toutes les couches de
+travail).
 
-**Lecture par défaut : quatre couleurs** (demande du 2026-09-20). La carte du
-site ne montre que les zones où le courant tidal maximal dépasse 1,5 kt
-(masques calculés, ci-dessous) et les passes connues, colorées selon quatre
+**La page du site** répond à deux questions d'un marin : quel courant est
+annoncé ici, et à quel point s'y fier. La couleur (dégradé violet, 0 à 5 kt)
+dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance ;
+« Inconnu » est hachuré. Elle lit trois choses :
+
+- `raster/rasters.json` et ses images : le courant maximal des atlas servis,
+  recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel ;
+- `passes.json` et `served_sources.json` : les passes avec leur pointe et leur
+  confiance, les sources classées par surface servie. Sans ces fichiers, la
+  page se passe des pastilles et des décomptes ;
+- `/api/v1/marine/marc/explain` pour le point touché : la source, la valeur, la
+  confiance ou la raison d'un courant inconnu, telles que le serveur les donne.
+
+Les autres couches écrites par `--web-dir` (`gazetteer`, `status`, `objective`,
+`strong_general`, `negligible`, `coverage_built`, `sources`) servaient la carte
+à quatre couleurs, retirée du site : le web ne les lit plus.
+
+**La carte de travail : quatre couleurs** (demande du 2026-09-20), selon les
 statuts calculés par `zone_status()` et `pass_status()` :
 
 - **vert, couvert** : une source de marée à 5 km ou plus fin sert la zone
@@ -294,13 +310,6 @@ sans résolution déclarée (DMI DKSS) peut colorer une zone en orange, pas une
 passe. Les atlas construits mais pas encore publiés dans le dataset (BSH,
 Copernicus) comptent comme couverts : leur publication fait partie de la
 liste de merge, sinon la carte promet plus que le serveur.
-
-Le registre des sources est replié sous la carte : une ligne par source
-(nom, producteur, licence lue et datée, statut), une case pour dessiner son
-emprise, et une dernière ligne qui ouvre un courriel à contact@ohmywind.fr
-pour en proposer une. Un clic sur la mer interroge `/api/v1/marine/marc` et
-affiche la source que le serveur choisirait, sa précision, le statut de la
-zone et la passe connue la plus proche.
 
 Entrées du script :
 

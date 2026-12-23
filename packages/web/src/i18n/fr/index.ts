@@ -14,9 +14,10 @@ import { explore } from "./explore";
 import { plan } from "./plan";
 import { panel } from "./panel";
 import { compare } from "./compare";
+import { currents } from "./currents";
 import { press } from "./press";
 import { settings } from "./settings";
 
-export const fr = { ...common, ...config, ...explore, ...plan, ...panel, ...compare, ...press, ...settings } as const;
+export const fr = { ...common, ...config, ...explore, ...plan, ...panel, ...compare, ...currents, ...press, ...settings } as const;
 
 export type Dict = Record<keyof typeof fr, string>;

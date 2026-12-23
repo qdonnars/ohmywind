@@ -33,8 +33,10 @@ import { useRouter } from "./router";
 // de payloads lazy de la boundary.
 const loadMethodologie = () =>
   import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologiePage }));
-const loadMethodologieCourants = () =>
-  import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologieCourantsPage }));
+// La page des courants n'apporte que sa carte : son texte de methode, avec
+// react-markdown et KaTeX, attend qu'on le deplie.
+const loadCurrents = () =>
+  import("./routes/CurrentsPage").then((m) => ({ default: m.CurrentsPage }));
 const loadConfidentialite = () =>
   import("./routes/ConfidentialitePage").then((m) => ({ default: m.ConfidentialitePage }));
 const loadConditions = () => import("./routes/ConditionsPage").then((m) => ({ default: m.ConditionsPage }));
@@ -129,7 +131,7 @@ export function Routes() {
     case "methodologie":
       return <LazyPageBoundary key={key} load={loadMethodologie} fallback={<AppPageFallback />} />;
     case "methodologie-courants":
-      return <LazyPageBoundary key={key} load={loadMethodologieCourants} fallback={<AppPageFallback />} />;
+      return <LazyPageBoundary key={key} load={loadCurrents} fallback={<AppPageFallback />} />;
     case "confidentialite":
       return <LazyPageBoundary key={key} load={loadConfidentialite} fallback={<AppPageFallback />} />;
     case "conditions":

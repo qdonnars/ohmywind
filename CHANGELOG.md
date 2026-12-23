@@ -25,6 +25,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 - La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster (#715).
+- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier, pour la vitesse et pour les horaires. Rien n'est dit de ce que nous n'avons pas évalué (#XXX).
+- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez, avec sa valeur en pointe, l'erreur possible et la source. Les sources sont dessous, et le texte de méthode reste accessible, replié (#XXX).
 
 ### Corrections
 
@@ -59,6 +61,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Au détroit de Gibraltar, la page d'un spot affiche le courant au lieu de « courant inconnu », comme le plan (#711).
 - Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).
 - Les vagues, et le courant et le niveau de la mer quand ils viennent du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres, parfois de l'autre côté d'une pointe ou d'une île (#714).
+- Là où notre source ne voit presque pas le courant, comme à la barre d'Étel, le tableau affiche une bande hachurée « Inconnu », plutôt qu'une ligne vide (#XXX).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

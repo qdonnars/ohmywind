@@ -25,6 +25,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
 - The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust (#715).
+- Under a spot's currents, one line says where the value comes from and how far to trust it, for the speed and for the timing. Nothing is said of what we have not assessed (#XXX).
+- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap, with its peak value, the possible error and the source. The sources are below, and the text on our method is still there, folded (#XXX).
 
 ### Fixes
 
@@ -59,6 +61,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
 - Waves, and the current and sea level when they come from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away, sometimes on the other side of a headland or an island (#714).
+- Where our source barely sees the current, as at the Étel bar, the table shows a hatched "Unknown" band rather than an empty row (#XXX).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

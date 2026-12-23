@@ -163,7 +163,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.passage.model_fallback":
     "Modell {model} ohne Daten an {fallback_count}/{total} Punkten (vermutlich außerhalb der Abdeckung); automatischer Rückgriff auf {others}",
   "plan.notice.currents.tidal_gap": "Wahrscheinlich starke Gezeitenströme ({zones}), die unsere Quellen nicht auflösen: Die angezeigten Strömungen stammen aus einem Gitter von 2 bis 8 km, das sie nicht sieht. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
-  "plan.notice.currents.underestimated": "Strömung unterschätzt ({zones}): Die veröffentlichte Strömung erreicht dort bei Springtide {spring_range} kt, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
+  "plan.notice.currents.underestimated": "Strömung stärker als angesagt ({zones}): Sie erreicht dort bei Springtide {spring_range} kt, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown": "Strömung unbekannt ({zones}): Keine unserer Quellen beschreibt dort die tatsächliche Strömung, die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown_water": "Strömung unbekannt auf {count} Abschnitt(en): Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.overpowered":
