@@ -13,9 +13,9 @@ Pipeline at query time:
 2. KDTree-nearest lookup over the ~13 k scattered points → returns the
    point's 4 series (U/V at vives-eaux 95 and mortes-eaux 45) and its
    reference port key.
-3. Harmonic prediction at the reference port's M2/S2/N2/K1/O1/M4 constants
-   to find the PM (or BM) event nearest to the query time. Yields the
-   ``hour_offset`` ∈ [-6, +6] used to linear-interp the 13-sample series.
+3. Harmonic prediction from the reference port's constants to find the PM
+   (or BM) event nearest to the query time. Yields the ``hour_offset`` ∈
+   [-6, +6] used to linear-interp the 13-sample series.
 4. Linear interpolation in time over the 13-hour series, twice (coef 45
    and coef 95), and finally a linear interpolation in coefficient based
    on the semi-diurnal amplitude predicted at Brest at that instant.
