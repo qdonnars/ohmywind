@@ -202,7 +202,7 @@ The wrapper is about a hundred lines: it reads the environment, allows the
 Space's own hostnames through the MCP SDK's DNS-rebinding guard, and runs uvicorn
 with the proxy flags HF's TLS edge requires. Everything else lives upstream in
 three packages that know nothing about Hugging Face: `openwind-api` (the HTTP
-surface, landing page, CORS, rate limiting), `openwind-mcp-core` (the five
+surface, landing page, CORS, rate limiting), `openwind-mcp-core` (the six
 tools) and `openwind-data` (the domain). None of them imports Gradio or
 `huggingface_hub`.
 
