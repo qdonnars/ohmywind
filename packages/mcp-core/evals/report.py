@@ -12,6 +12,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from figures import PORT, WISH
+
 OPTIONS = {
     "heure": "Quelle heure ?",
     "durée": "Combien de temps ?",
@@ -27,6 +29,7 @@ COSTS = {
     "calls": ("Appels d'outils", 1),
     "errors": ("Appels refusés ou en erreur", 1),
 }
+FIGURES = "chiffres attendus présents"
 DIRECTION = "ne se trompe jamais de sens"
 AT_SEA = "trajet en mer"
 # Under this gap a cost is noise on a series of this size.
@@ -34,12 +37,16 @@ NOISE = 0.10
 
 
 def grades(row: dict[str, Any]) -> dict[str, bool]:
-    judged = {k: v["ok"] for k, v in row["judge"].items() if v["ok"] is not None}
+    read = row["judge"] | row.get("hours", {})
+    judged = {k: v["ok"] for k, v in read.items() if v["ok"] is not None}
     return row["auto"] | judged
 
 
 def _score(rows: Iterable[dict[str, Any]], check: str | None = None) -> tuple[int, int]:
-    got = [ok for r in rows for k, ok in grades(r).items() if check in (None, k)]
+    if check == FIGURES:
+        got = [ok for r in rows for ok in r.get("figures", {}).values()]
+    else:
+        got = [ok for r in rows for k, ok in grades(r).items() if check in (None, k)]
     return sum(got), len(got)
 
 
@@ -89,7 +96,8 @@ def _line(name: str, rows: list[dict[str, Any]], check: str | None = None) -> st
     cells = []
     for v in ("ref", "new"):
         won, of = _score(_rows(rows, v), check)
-        cells.append(f"{won}/{of}" if of else "sans objet")
+        share = f"{won / of:.0%} ({won}/{of})" if of and check == FIGURES else f"{won}/{of}"
+        cells.append(share if of else "sans objet")
     return f"| {name} | {cells[0]} | {cells[1]} | {_verdict(rows, check)} |"
 
 
@@ -99,7 +107,14 @@ def report(rows: list[dict[str, Any]], ref: str = "Production", new: str = "Cett
         out += ["", f"## ⚠️ Courant annoncé à l'envers ({len(wrong)})", "", *wrong]
     out += ["", "## Qualité : plus haut = mieux ↑", ""]
     head = [f"| | {ref} | {new} | Verdict |", "|---|---|---|---|"]
-    out += [*head, _line("**Tous les contrôles**", rows), _line("Sens du courant", rows, DIRECTION)]
+    out += [
+        *head,
+        _line("**Tous les contrôles**", rows),
+        _line("Sens du courant", rows, DIRECTION),
+        _line("Horaire possible au port", rows, PORT),
+        _line("Horaire conforme à la demande", rows, WISH),
+        _line("Chiffres attendus présents", rows, FIGURES),
+    ]
     for option, name in OPTIONS.items():
         some = [r for r in rows if r["option"] == option]
         if some:
@@ -112,6 +127,12 @@ def report(rows: list[dict[str, Any]], ref: str = "Production", new: str = "Cett
     out += ["", "</details>", "<details><summary>Question par question</summary>", "", *head]
     out += [
         _line(q, [r for r in rows if r["question"] == q])
+        for q in dict.fromkeys(r["question"] for r in rows)
+    ]
+    out += ["", "</details>", "<details><summary>Chiffres attendus, par question</summary>", ""]
+    out += head
+    out += [
+        _line(q, [r for r in rows if r["question"] == q], FIGURES)
         for q in dict.fromkeys(r["question"] for r in rows)
     ]
     out += ["", "</details>", "", "## Coût par question : plus bas = mieux ↓", ""]

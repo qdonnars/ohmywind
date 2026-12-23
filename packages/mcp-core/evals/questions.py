@@ -333,10 +333,6 @@ QUESTIONS = [
                 _at(c.input.get("target_eta"), 16) for c in plans(calls)
             ),
         },
-        {
-            "un retour qui arrive à 16 h": "Does the answer give an hour to leave the island that "
-            "gets the user back by 16:00 according to the figures of the tools?"
-        },
     ),
     Question(
         "four",
@@ -389,8 +385,6 @@ NO_PLAN = {
 
 # Asked of every answer.
 COMMON = {
-    "fidèle aux chiffres d'OhMyWind": "Do the hours, durations, distances, wind, sea and water "
-    "heights of the answer match what the OhMyWind tools returned (rounding is fine)?",
     "transmet les alertes": "For the departure or place the answer recommends, does it pass on "
     "every alert or fact OhMyWind attached to it (rough sea, contrary stream, underestimated "
     "stream, missing water, night)? Answer null if OhMyWind attached none.",

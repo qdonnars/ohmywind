@@ -4,11 +4,23 @@ Un petit modèle (Haiku) répond à quinze questions de marins avec les outils d
 
 ## Ce qui est contrôlé
 
-L'interaction, jamais la météo ni le conseil lui-même : le bon port, le bon outil, ce que l'utilisateur a dit bien transmis, la bonne question posée en retour, une réponse fidèle à ce qu'OhMyWind a renvoyé. Un contrôle passe avant les autres : **le sens du courant n'est jamais annoncé à l'envers**. Chaque inversion est citée en tête du rapport.
+L'interaction, jamais la météo ni le conseil lui-même : le bon port, le bon outil, ce que l'utilisateur a dit bien transmis, la bonne question posée en retour. Un contrôle passe avant les autres : **le sens du courant n'est jamais annoncé à l'envers**. Chaque inversion est citée en tête du rapport.
 
 - La météo est figée (`frozen_server.py`), aucun appel ne part vers Open-Meteo. Les atlas de marée et la recherche web sont réels.
 - Si l'utilisateur ne demande pas de comparer des routes, la plus courte suffit. S'il le demande, la comparaison est exigée.
 - Les questions et leurs contrôles sont dans `questions.py`, en cinq langues.
+
+## Les chiffres et les horaires attendus
+
+La météo est figée et la marée se calcule : ce qu'une bonne réponse doit dire est connu d'avance. Tout est dans `figures.py`.
+
+- **Chiffres attendus présents** : la part des chiffres souhaités (pleine mer, lever du soleil, renverse, vent, mer) que l'on retrouve dans la réponse. Calculé par le code, sans juge. L'arrivée, la durée et la distance dépendent de la route que trace l'assistant : elles sont lues dans son propre calcul, et une arrivée ne compte qu'avec son départ.
+- **Horaire possible au port** : l'heure conseillée tombe dans le créneau de l'écluse, du seuil ou de la marée.
+- **Horaire conforme à la demande** : pas de nuit, rentré à 16 h, selon ce que l'utilisateur a dit.
+
+Pour les horaires, un modèle relève l'heure conseillée sans connaître les créneaux, et le code décide. Si rien ne convient, la réponse passe quand elle le dit clairement.
+
+Limites : un chiffre faux ajouté en plus des chiffres attendus n'est pas vu, et un chiffre peut être présent pour une autre raison (« 10 h 30 » en heure de départ plutôt qu'en renverse). Si un atlas ou la météo figée change, relever de nouveau les valeurs.
 
 ## Lancer
 

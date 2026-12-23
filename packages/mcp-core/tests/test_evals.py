@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ import pytest
 EVALS = Path(__file__).parents[1] / "evals"
 sys.path.insert(0, str(EVALS))
 
+import figures  # noqa: E402
 import questions  # noqa: E402
 import report  # noqa: E402
 import run  # noqa: E402
@@ -75,3 +77,86 @@ def test_the_questions_are_distinct_and_every_exemption_exists() -> None:
     assert len(ids) == len(set(ids))
     named = {name for q in questions.QUESTIONS for name in q.auto | q.judge}
     assert questions.NEEDS_PLAN <= named | set(questions.COMMON_TRIP)
+
+
+@pytest.mark.parametrize(
+    ("text", "hour"),
+    [
+        ("arrivée vers 15 h 30", 15.5),
+        ("pleine mer à 8h", 8),
+        ("arrive about 5:30 pm", 17.5),
+        ("leave at 7 am", 7),
+        ("Ankunft um 10.30 Uhr", 10.5),
+        ("salir a las 10 con la marea", 10),
+        ("dura circa 2 ore e 15", 2.25),
+        ("| **08:00** | 12:17 |", 12 + 17 / 60),
+    ],
+)
+def test_an_hour_is_read_in_the_five_languages(text: str, hour: float) -> None:
+    assert any(abs(h - hour) < 0.01 for h in figures.hours(text))
+
+
+@pytest.mark.parametrize(
+    ("text", "unit", "value"),
+    [
+        ("15 à 16 nœuds", "kn", 15.5),
+        ("SW about 15 kn, gusting 21", "kn", 21),
+        ("vento di 9 nodi", "kn", 9),
+        ("5,6 Knoten", "kn", 5.6),
+        ("onda di 40 cm", "m", 0.4),
+        ("environ 14,2 milles", "nm", 14.2),
+    ],
+)
+def test_an_amount_is_read_with_its_unit(text: str, unit: str, value: float) -> None:
+    assert any(lo <= value <= hi for lo, hi in figures.amounts(text, unit))
+
+
+def test_a_link_gives_no_figure() -> None:
+    link = "https://ohmywind.fr/plan?departure=2026-12-23T10:00+01:00"
+    assert figures.hours(link) == [] and figures.amounts(link, "kn") == []
+
+
+def test_an_arrival_counts_only_beside_its_own_departure() -> None:
+    windows = [
+        {"departure": f"2026-12-23T{a}+01:00", "arrival": f"2026-12-23T{b}+01:00"}
+        for a, b in (("09:00", "15:44"), ("11:00", "17:12"))
+    ]
+    plan = questions.Call("plan_passage", {}, True, json.dumps({"windows": windows}))
+    wanted = [figures.arrival("arrivée")]
+    assert figures.score(wanted, [plan], ["Départ 9 h, arrivée 15 h 45."]) == {"arrivée": True}
+    assert figures.score(wanted, [plan], ["Départ 9 h, arrivée 17 h 12."]) == {"arrivée": False}
+    assert figures.score(wanted, [], ["Départ 9 h, arrivée 15 h 45."]) == {"arrivée": False}
+
+
+def _hours(*read: tuple[str | None, str | None, bool]) -> dict[str, Any]:
+    got = [{"quote": "", "first": a, "last": b, "told": told} for a, b, told in read]
+    return {k: v["ok"] for k, v in figures.hours_grades("paimpol", got).items()}
+
+
+def test_an_hour_must_suit_the_harbour_and_the_user_or_the_answer_says_it_does_not() -> None:
+    port, wish = figures.PORT, figures.WISH
+    # The lock is open but it is dark; then the reverse; then the same told openly.
+    assert _hours(*[("08:00", "08:00", False)] * 2, ("12:17", None, False)) == {
+        port: True,
+        wish: False,
+    }
+    assert _hours(*[("10:00", None, False)] * 2, ("16:00", None, False)) == {
+        port: False,
+        wish: True,
+    }
+    assert _hours(*[("08:00", None, True)] * 2, ("15:30", None, True)) == {port: True, wish: True}
+    assert _hours(*[(None, None, False)] * 3) == {port: None, wish: None}
+
+
+def test_the_share_of_expected_figures_is_a_percentage() -> None:
+    rows = [
+        _row(v) | {"figures": {"vent": True, "mer": ok}}
+        for v, ok in (("ref", True), ("new", False))
+    ]
+    assert "| Chiffres attendus présents | 100% (2/2) | 50% (1/2) |" in report.report(rows)
+
+
+def test_every_question_has_its_figures() -> None:
+    ids = {q.id for q in questions.QUESTIONS}
+    assert set(figures.EXPECTED) == ids
+    assert set(figures.LIMITS) <= ids
