@@ -54,14 +54,14 @@ Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m
 |---|---|---|---|---|---|---|---|
 | SHOM C2D | Sorties de modèles de 1988 à 2002, ajustées sur quelques mesures, rééchantillonnées. **Pas des mesures** | oui | non | non | non | moyenne sur la colonne d'eau | non |
 | MARC PREVIMER | Constantes harmoniques du modèle MARS 2D, rejeu 2008-2009 | oui | non | non | non | moyenne sur la colonne d'eau | oui |
-| BSH | Notre analyse harmonique de prévisions opérationnelles, sur quelques jours | oui | non | non | non | 0 à 5 m | non |
+| BSH | Notre analyse harmonique de prévisions opérationnelles, sur deux mois (du 19 ou 21 octobre au 22 décembre 2026) | oui | non | non | non | 0 à 5 m | non |
 | Copernicus NWS, IBI, MED | Notre analyse harmonique d'un an de prévisions horaires | oui | non | non | non | surface | non |
 | SMOC (global) | Modèle global, lu en direct par Open-Meteo | oui (FES2014) | oui | oui | oui (dérive de Stokes) | surface | niveau de la mer |
 
 À savoir :
 
 - **Le courant moyen des atlas n'est pas servi.** MARC publie un `Z0` de courant, nos analyses un `z0_u_ms` : le prédicteur les ignore (`harmonic.py`, `docs/harmonic_atlas_format.md`). Un atlas donne la marée seule.
-- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar et du nord de la Cornouaille. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
+- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar, du nord de la Cornouaille et de la Norvège de l'Ouest. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
 - **SHOM à 500 m ne veut pas dire SHOM fin.** Environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus. Le seuil borne la distance au point, pas la finesse du modèle.
 - **La case du modèle global est choisie par nous.** Open-Meteo déclare la grille de ses modèles marins Météo-France (courant, niveau, vagues) 1/24° trop au nord-est, et rend donc une case voisine de la bonne. Le serveur et le site demandent 1/24° plus au nord-est pour recevoir la plus proche, comme le banc de notes la lit (`MARINE_GRID_SHIFT_DEG` dans `openmeteo.py` et `marine.ts`). Aucune valeur n'est modifiée. Les coordonnées renvoyées disent si la grille a été corrigée : le décalage s'arrête alors seul, le serveur l'écrit dans son journal et `/healthz` passe `marine_grid_corrected` à 1. La constante peut être retirée ce jour-là.
 

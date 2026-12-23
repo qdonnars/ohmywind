@@ -227,6 +227,7 @@ export const config = {
   "config.methodo.tidal.box.bristol": "canal de Bristol et nord de la Cornouailles",
   "config.methodo.tidal.reason.measuredBox": "écarté ici ({box}) : comparé à un radar, le modèle global y est plus juste",
   "config.methodo.tidal.box.cornwall": "nord de la Cornouailles",
+  "config.methodo.tidal.box.norway": "Norvège de l'Ouest",
   "config.methodo.tidal.reason.noAtlas": "aucun atlas de marée ici : le modèle global répond, marée comprise",
   "config.methodo.tidal.status.weakTide": "modèle global : {kt} kt de marée au plus ({atlas}), le courant général compte plus",
   "config.methodo.tidal.popup.unknownTitle": "Ici, l'application n'affiche aucun courant",

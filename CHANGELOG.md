@@ -24,7 +24,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Votre assistant voit aussi, pour chaque départ, le plus fort courant rencontré et ses heures, comme au raz de Sein, un courant plus fort que le bateau, et une nuit entière passée en mer (#704).
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
-- La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 15 lieux, et les notes sont publiées (#709).
+- La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster (#715).
 
 ### Corrections
 
@@ -48,7 +48,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure (#689).
 - Le courant de marée est lu tout au long de la route, tous les demi-milles, et plus seulement au milieu de chaque étape. Un raz ou un goulet d'un mille compte enfin pour ce qu'il est : à la sortie du golfe du Morbihan, le calcul voit 6 nœuds là où il en voyait 2,4. Les durées et les avertissements de vent contre courant en tiennent compte, et le détail d'une étape donne le courant le plus fort rencontré. (#696)
 - Dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, le plan et la page du spot donnent de nouveau un courant, même trop faible, au lieu de « inconnu ». Le plan vous prévient et indique le courant publié. Là où notre source se trompe de sens, comme à Dursey Sound, le courant est retiré (#701).
-- Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, le courant publié passe à 4 nœuds (#709).
+- Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, l'avertissement indique désormais un courant publié de 4 nœuds (#709).
+- Au large de Bergen et de la Norvège de l'Ouest, les courants sont plus proches de la réalité : l'atlas de marée y annonçait le cinquième des pointes mesurées et se trompait souvent de sens (#715).
+- L'avertissement des passes est placé au bon endroit : au Cap Ferret, à Cordemais, à la barre d'Étel, dans l'Adour, à l'entrée de Lorient et à Chausey, le repère était à côté du chenal, parfois à terre. Au pays de Galles et dans le canal de Bristol, le courant publié était trop bas : 7 à 8 nœuds dans les Swellies au lieu de 4,8, 5 nœuds au nord de Lundy et devant Lavernock Point (#715).
 - Près d'une passe que notre source voit mal, l'avertissement donne le courant publié, sur la page du spot comme dans le plan, et dit que la valeur affichée est sans doute trop faible, plutôt que fausse (#711).
 - Au détroit de Gibraltar, la page d'un spot affiche le courant au lieu de « courant inconnu », comme le plan (#711).
 - Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).

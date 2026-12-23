@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -38,12 +39,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench_observations as bo
 
-OUT = bo.MAIN / "build" / "current_scores"
+# Several people score at once: each keeps its own folder of extractions.
+OUT = Path(
+    os.environ.get("OPENWIND_SCORES_DIR", bo.MAIN / "build" / "current_scores")
+)
 DOCS = bo.ROOT / "docs" / "tidal-world"
 
 
-def _erddap(name: str, months: tuple[str, ...], stride: int) -> dict:
+def _erddap(
+    name: str,
+    months: tuple[str, ...],
+    stride: int,
+    box: tuple[float, float, float, float] | None = None,
+) -> dict:
     return {
+        "box": box,
         "kind": "erddap",
         "dataset": f"EUHFR_NRTcurrent_HFR-{name}-Total",
         "months": months,
@@ -69,6 +79,12 @@ STAKE_KT = 0.8  # below this median daily peak, no choice changes a passage
 FOOTPRINT_KM = 1.25
 FINE_M = 1000
 
+# A rule written down and NOT applied: neither the server nor the verdicts read
+# it. A source that points the wrong way this often, where the current is worth
+# a warning, would show as unknown. ``unknown`` lists what it would change.
+UNKNOWN_WRONG_WAY_PCT = 100 / 3
+UNKNOWN_PEAK_KT = 0.8  # measured, median of the daily peaks
+
 STRONG_KT = 0.5  # "strong current": the strongest quarter, never under this
 MIN_SHARE = 0.3  # share of hours with good data for a radar cell to count
 MIN_COVER = 0.8  # share of a zone's cells a source must cover to be scored
@@ -81,6 +97,9 @@ MIN_HOURS_A_DAY = 18
 # Two seasons per site at least, in months the radar really covers (ERDDAP answers
 # an empty month with its nearest hour). Gibraltar has four months: a verdict drawn
 # from the first two is checked on the others.
+# The American archive is complete until 2025-06, with holes after.
+US_MONTHS = ("2025-01", "2025-06")
+
 SITES: dict[str, dict] = {
     "iroise": bo.SITES["iroise"],
     # One winter from the 2026-10 bench, one summer added.
@@ -98,7 +117,28 @@ SITES: dict[str, dict] = {
     "bonifacio": _erddap("ARPAS", ("2025-01", "2025-05"), 1),
     "malte": _erddap("CALYPSO", ("2026-01", "2026-07"), 1),
     "trieste": _erddap("NAdr", ("2026-01", "2026-07"), 1),
+    "skagerrak": _erddap("Skagerrak", ("2024-07", "2024-12"), 2),
+    "vestlandet": _erddap("Vestlandet", ("2026-01", "2026-07"), 4),
+    "salerne": _erddap("GoS", ("2025-07",), 3),
+    "sicile": _erddap("Granitola", ("2026-01", "2026-07"), 2),
+    "catalogne": _erddap("ICATMAR", ("2026-01", "2026-07"), 3),
+    "canaries": _erddap("PLOCAN", ("2026-01", "2026-07"), 1),
+    # Outside Europe: lat, lon of the south-west then north-east corner.
+    "antilles": _erddap("US-PuertoRicoVirginIslands", US_MONTHS, 1),
+    "hawai": _erddap("US-Hawaii", ("2025-01", "2025-06"), 1),
+    "san_francisco": _erddap("US-WestCoast", US_MONTHS, 1, (36.5, -124.0, 38.8, -121.8)),
+    # Every cell with data lies in the two straits, none off the open coast.
+    "juan_de_fuca": _erddap(
+        "US-WestCoast", US_MONTHS, 1, (46.0, -126.0, 49.0, -122.5)
+    ),
+    "californie_sud": _erddap("US-WestCoast", US_MONTHS, 1, (32.3, -121.0, 34.6, -117.0)),
+    "new_york": _erddap("US-EastGulfCoast", US_MONTHS, 1, (39.5, -74.5, 42.2, -69.0)),
 }
+# Asked for and left out: no cell of the archive has the third of the hours a
+# score needs (``MIN_SHARE``). The best one, over the two months: Hatteras 20 %
+# and 7 %, Florida 23 % and 30 %. Their boxes, for the day the archive fills:
+#   hatteras  US-EastGulfCoast  (34.0, -77.0, 37.3, -73.5)
+#   floride   US-EastGulfCoast  (24.0, -83.5, 28.0, -78.5)
 # Already downloaded for the 2026-10 bench, read where they are.
 IN_BENCH = frozenset({"iroise", "euskoos", "moorings"})
 bo.SITES.update(SITES)
@@ -613,7 +653,7 @@ def cmd_score(args: argparse.Namespace) -> None:
     from concurrent.futures import ProcessPoolExecutor
 
     sites = [s for s in args.site or SITES if (OUT / f"extract_{s}.npz").exists()]
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(3) as pool:
         tide = pool.map(by_tide, sites)
         rows = [r for part in pool.map(score_site, sites) for r in part]
         bins = [r for part in tide for r in part]
@@ -629,6 +669,75 @@ def cmd_score(args: argparse.Namespace) -> None:
         )
         for n, s in sorted(r["sources"].items(), key=lambda kv: kv[1]["error_kt"]):
             print(f"  {n:34}", "  ".join(f"{k} {v}" for k, v in s.items()))
+
+
+def would_be_unknown(peak_kt: float, wrong_way_pct: float | None) -> bool:
+    """The rule in waiting: strong current, wrong way more than a third of the time."""
+    return (
+        peak_kt > UNKNOWN_PEAK_KT
+        and wrong_way_pct is not None
+        and wrong_way_pct > UNKNOWN_WRONG_WAY_PCT
+    )
+
+
+def _served_cells(site: str) -> list[tuple[str, bool, bool]]:
+    """(source, above the peak limit, unknown whole and every month) per cell.
+
+    The cell is scored on its own, on its strongest quarter. One cell of a
+    radar is noisy: the count says where to look, the zone decides."""
+    z = np.load(OUT / f"extract_{site}.npz")
+    days, months = (z["hours"].astype(f"datetime64[{x}]") for x in "DM")
+    data = {k: z[k] for k in z.files}
+    out = []
+    for i, served in enumerate(z["served"]):
+        cell = np.array([i])
+        pair = (
+            ("smoc:utotal", "smoc:vtotal")
+            if served == GLOBAL
+            else (f"tide_u:{served}", f"tide_v:{served}")
+        )
+        if pair[0] not in data:
+            continue
+        a, b = (data[k][:, cell].astype(float) for k in pair)
+        u, v = (data[k][:, cell].astype(float) for k in ("obs_u", "obs_v"))
+        ok = np.isfinite(a) & np.isfinite(b) & np.isfinite(u) & np.isfinite(v)
+        speed = np.hypot(u, v)
+        if ok.sum() < MIN_PAIRS_MOORING:
+            continue
+        peaks = _peaks(speed, ok, days)
+        if not np.isfinite(peaks).any():
+            continue
+        peak = float(np.nanmedian(peaks))
+        strong = ok & (speed >= max(STRONG_KT, float(np.percentile(speed[ok], 75))))
+        wrong = a * u + b * v < 0
+        each = [strong] + [strong & (months == m)[:, None] for m in np.unique(months)]
+        shares = [100 * float(wrong[k].mean()) for k in each if k.sum() >= 15]
+        out.append(
+            (
+                str(served),
+                peak > UNKNOWN_PEAK_KT,
+                bool(shares) and all(would_be_unknown(peak, x) for x in shares),
+            )
+        )
+    return out
+
+
+def cmd_unknown(args: argparse.Namespace) -> None:
+    """What the rule in waiting would change. Prints, writes nothing."""
+    zones = json.loads((OUT / "scores.json").read_text())["zones"]
+    print("Whole zones:")
+    for r in zones:
+        way = r["sources"].get(r["served"], {}).get("wrong_way_pct")
+        if would_be_unknown(r["measured"]["peak_kt"], way):
+            print(f"  {r['site']} / {r['served']}: {way:.0f} % wrong way")
+    print("Cells, wrong over the whole record and in each month:")
+    for site in args.site or sorted({r["site"] for r in zones}):
+        cells = _served_cells(site)
+        for name in sorted({c[0] for c in cells}):
+            strong = [c for c in cells if c[0] == name and c[1]]
+            bad = sum(c[2] for c in strong)
+            if bad:
+                print(f"  {site} / {name}: {bad} of {len(strong)}")
 
 
 # --------------------------------------------------------------------------
@@ -650,6 +759,18 @@ SITE_NAMES = {
     "bonifacio": "Nord de la Sardaigne",
     "malte": "Canal de Malte",
     "trieste": "Golfe de Trieste",
+    "skagerrak": "Skagerrak",
+    "vestlandet": "Norvège de l'Ouest",
+    "salerne": "Golfe de Salerne",
+    "sicile": "Sud-ouest de la Sicile",
+    "catalogne": "Catalogne",
+    "canaries": "Canaries",
+    "antilles": "Porto Rico, côte sud-ouest",
+    "hawai": "Hawaï",
+    "san_francisco": "San Francisco",
+    "juan_de_fuca": "Détroits de Juan de Fuca et de Géorgie",
+    "californie_sud": "Californie du Sud",
+    "new_york": "Baie de New York",
 }
 DECISIONS = {
     "keep": "gardée",
@@ -769,6 +890,7 @@ def main() -> None:
     for name, run in (
         ("extract", cmd_extract),
         ("score", cmd_score),
+        ("unknown", cmd_unknown),
         ("publish", cmd_publish),
     ):
         q = sub.add_parser(name)

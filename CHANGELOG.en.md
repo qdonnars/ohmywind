@@ -24,7 +24,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Your assistant also sees, for each departure, the strongest stream met on the way and its hours, as in the Raz de Sein, a stream faster than the boat, and a whole night spent at sea (#704).
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
-- The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 15 places, and the scores are published (#709).
+- The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust (#715).
 
 ### Fixes
 
@@ -48,7 +48,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour (#689).
 - The tidal stream is read all along the route, every half mile, and no longer only at the middle of each leg. A race or a narrows a mile long now counts for what it is: leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. Durations and wind-against-current warnings take it into account, and the detail of a leg gives the strongest current met. (#696)
 - In passes abroad such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the plan and the spot page give a current again, even if too weak, instead of "unknown". The plan warns you and gives the published stream. Where our source runs the wrong way, as in Dursey Sound, the current is withheld (#701).
-- Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the published current is now 4 knots (#709).
+- Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the warning now states a published current of 4 knots (#709).
+- Off Bergen and western Norway, currents are closer to reality: the tidal atlas announced a fifth of the measured peaks there and often pointed the wrong way (#715).
+- Warnings for tidal passes sit in the right place: at Cap Ferret, Cordemais, the Étel bar, the Adour, the Lorient entrance and Chausey, the mark was beside the channel, sometimes ashore. In Wales and the Bristol Channel, the published current was too low: 7 to 8 knots in the Swellies instead of 4.8, 5 knots north of Lundy and off Lavernock Point (#715).
 - Near a pass our source sees poorly, the warning gives the published current, on the spot page and in the plan, and says the value shown is probably too weak rather than wrong (#711).
 - In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
