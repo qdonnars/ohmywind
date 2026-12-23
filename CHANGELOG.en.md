@@ -9,7 +9,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 ### New
 
 - The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap at sea, with its source and how far to trust the speed and the timing. The global model is in colour too, and each source shows on a small map where it answers (#720, #721).
-- Under a spot's currents, one line says where the value comes from and how far to trust it. What we have not assessed is not rated (#720).
+- Under a spot's currents, one line says where the value comes from and how far to trust it. The confidence is the lower of the two, speed or timing; the card of the point gives both. What we have not assessed is not rated (#720, #726).
 - Our current sources are chosen on measurements: each one is compared with radars and instruments at sea, in 27 places, and the scores are published. The page also says where each value comes from, directly available or computed (#709, #715).
 - Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. It is still missing in some harbours outside France, such as Dublin or Cuxhaven (#687).
 - In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
@@ -38,6 +38,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The app no longer says "currents probably wrong" where we have compared nothing, as off Norfolk. It trusts the source, and warns only where a comparison shows too weak a current (#722).
 - In the Strait of Gibraltar and in passes such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the app now gives a current instead of "unknown" (#701, #711).
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam stops them (#720).
+- The resolution of each source of currents is shown, in the list of sources, on the card of a point and under the currents of a spot: 250 m, 1.5 km and 8 km do not see the same passes (#726).
 - Waves, and the current when it comes from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away (#714).
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo or Les Sables-d'Olonne. In Vannes and Ars-en-Ré it now comes from the tidal atlas (#680, #688).
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle. Where it is not reliable, as in Rochefort, it is no longer shown (#680).

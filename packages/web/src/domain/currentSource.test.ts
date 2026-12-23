@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { describeCurrentSource, currentSourceId } from "./currentSource";
+import { describeCurrentSource, currentSourceId, sourceResolutionM } from "./currentSource";
 
 describe("describeCurrentSource", () => {
   it("reads the plain Open-Meteo path as SMOC, whatever shape the absence takes", () => {
@@ -63,5 +63,19 @@ describe("currentSourceId", () => {
     expect(currentSourceId("openmeteo_smoc")).toBe("smoc");
     expect(currentSourceId("unknown")).toBeNull();
     expect(currentSourceId("norkyst_lofoten_800m")).toBeNull();
+  });
+});
+
+describe("sourceResolutionM", () => {
+  it("reads the grid in the label, and knows the global model's", () => {
+    expect(sourceResolutionM("marc_finis_250m")).toBe(250);
+    expect(sourceResolutionM("cmems_nws_1500m")).toBe(1500);
+    expect(sourceResolutionM("openmeteo_smoc")).toBe(8000);
+    expect(sourceResolutionM(undefined)).toBe(8000);
+  });
+
+  it("gives none to the SHOM's points, nor to a label that does not say", () => {
+    expect(sourceResolutionM("shom_c2d_558_morbihan")).toBeNull();
+    expect(sourceResolutionM("unknown")).toBeNull();
   });
 });

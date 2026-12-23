@@ -67,6 +67,8 @@ async function open(address: string) {
   return view;
 }
 const sheet = () => document.querySelector(".cur-sheet") as HTMLElement;
+/** The grid of the source is the one figure of the card: no speed, no error. */
+const withoutResolution = () => (sheet().textContent ?? "").replace(/Résolution(point à moins de )?[\d,]+\u00a0k?m/, "");
 
 describe("the card of a point", () => {
   it("gives an assessed pass its trust, its source and its two ways out", async () => {
@@ -75,7 +77,7 @@ describe("the card of a point", () => {
     expect(within(sheet()).getByRole("heading", { name: "Raz de Sein" })).toBeTruthy();
     expect(sheet().textContent).not.toMatch(/nœud|annonc/);
     expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Horaires.*moyenne/);
-    expect(sheet().textContent).not.toMatch(/%|\d/);
+    expect(withoutResolution()).not.toMatch(/%|\d/);
     expect(within(sheet()).getByRole("button", { name: /Source\s*SHOM/ })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" }).getAttribute("href")).toBe("/?center=48.03450,-4.77220&zoom=11");
     expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ }).getAttribute("href")).toBe("/courants/retour?lat=48.0345&lon=-4.7722&nom=Raz%20de%20Sein");
@@ -86,14 +88,14 @@ describe("the card of a point", () => {
     await open("/methodologie/courants?lat=47.6401&lon=-3.2142");
     expect(within(sheet()).getByText("Inconnu")).toBeTruthy();
     expect(within(sheet()).getByText("Notre source ne voit presque pas ce courant.")).toBeTruthy();
-    expect(sheet().textContent).not.toMatch(/\d/);
+    expect(withoutResolution()).not.toMatch(/\d/);
   });
 
   it("does not contradict the hatching of the map with a server older than the file", async () => {
     explain = () => ({ answer: { kind: "atlas", source: "marc_sudbzh_250m", max_tide_kt: 0.2 } });
     await open("/methodologie/courants?lat=47.6401&lon=-3.2142");
     expect(within(sheet()).getByText("Inconnu")).toBeTruthy();
-    expect(sheet().textContent).not.toMatch(/\d/);
+    expect(withoutResolution()).not.toMatch(/\d/);
   });
 
   it("gives a point at sea the card of a pass, by its coordinates, and says what was not assessed without a gauge", async () => {
@@ -103,6 +105,7 @@ describe("the card of a point", () => {
     expect(sheet().textContent).toContain("À quel point s'y fier ?Vitessepas encore évaluéeHorairespas encore évalués");
     expect(sheet().querySelector(".ow-gauge")).toBeNull();
     expect(within(sheet()).getByRole("button", { name: /Source\s*Ifremer/ })).toBeTruthy();
+    expect(sheet().textContent).toContain("Résolution250\u00a0m");
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ })).toBeTruthy();
     expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);

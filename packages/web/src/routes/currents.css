@@ -251,9 +251,10 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-row > span:first-child { flex: 1; color: var(--ow-fg-1); }
 /* The three levels start on one line, whatever the length of their name. */
 .cur-row > .ow-gauge + b { min-width: 4.6em; text-align: right; }
+.cur-row > b { font-weight: 600; }
 .cur-row > em { font-style: normal; color: var(--ow-fg-1); }
 .cur-row.is-next { min-height: 42px; margin: 0 -13px !important; padding: 0 13px !important; border-top: 1px solid var(--ow-line-2); }
-.cur-source { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 14.5px; }
+.cur-source { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; font-size: 14.5px; text-align: left; }
 .cur-source > span { flex: 1; color: var(--ow-fg-1); }
 .cur-source > b, .cur-source > svg { font-weight: 600; color: var(--ow-accent); }
 .cur-go {
@@ -300,6 +301,8 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-source-row > svg { grid-column: 2; grid-row: 1 / 4; justify-self: end; }
 .cur-source-row b { font-size: 15px; font-weight: 600; }
 .cur-area, .cur-none { font-size: 13.5px; color: var(--ow-fg-1); }
+.cur-resolution { white-space: nowrap; }
+.cur-resolution::before { content: " · "; }
 .cur-split { display: flex; gap: 2px; height: 14px; margin-top: 5px; }
 .cur-split > span { flex: 1 0 6px; border-radius: 3px; }
 .cur-level-good { background: var(--ow-gauge-on); }

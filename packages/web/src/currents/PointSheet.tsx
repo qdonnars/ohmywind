@@ -9,7 +9,7 @@ import { CURRENT_SOURCE_NAME, type CurrentSourceId } from "../domain/currentSour
 import { t, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
 import { mapViewQuery } from "../utils/mapViewParams";
-import { answerSource, type SheetAnswer, type SheetPoint } from "./describe";
+import { answerSource, resolutionAt, type SheetAnswer, type SheetPoint } from "./describe";
 
 /** Zoom of the explorer opened on a point: the pass and its approaches. */
 const FORECAST_ZOOM = 11;
@@ -103,6 +103,7 @@ export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
   }
   const { point, name, under, answer } = sheet;
   const source = answerSource(answer);
+  const resolution = "source" in answer ? resolutionAt(answer.source) : null;
   const settled = answer.kind === "value" || answer.kind === "unknown";
   return (
     <section className="cur-sheet">
@@ -113,11 +114,19 @@ export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
       </div>
       {answer.kind === "value" && <Trust confidence={answer.confidence} />}
       {source && (
-        <button type="button" className="cur-box cur-source" onClick={() => onOpenSource(source)}>
-          <span>{t("currents.source.label")}</span>
-          <b>{CURRENT_SOURCE_NAME[source]}</b>
-          <ChevronIcon direction="down" size={13} />
-        </button>
+        <div className="cur-box">
+          <button type="button" className="cur-source" onClick={() => onOpenSource(source)}>
+            <span>{t("currents.source.label")}</span>
+            <b>{CURRENT_SOURCE_NAME[source]}</b>
+            <ChevronIcon direction="down" size={13} />
+          </button>
+          {resolution && (
+            <p className="cur-row is-next">
+              <span>{t("currents.resolution.label")}</span>
+              <b>{resolution}</b>
+            </p>
+          )}
+        </div>
       )}
       <a
         className="cur-go"

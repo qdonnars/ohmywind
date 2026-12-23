@@ -7,7 +7,7 @@ import { COUNT_LEVELS, type Pass, type ServedSource } from "../domain/currentPas
 import type { CurrentSourceId } from "../domain/currentSource";
 import { rich, t, tn, useLang, type Key } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
-import { sourceRowId } from "./describe";
+import { resolutionRange, sourceRowId } from "./describe";
 import { SourceMap } from "./SourceMap";
 
 const CONTACT = "contact@ohmywind.fr";
@@ -123,11 +123,15 @@ export function SourceList({ sources, passes, open, onToggle, used }: SourceList
       <ul>
         {sources.map((s) => {
           const isOpen = open === s.id;
+          const resolution = resolutionRange(s);
           return (
             <li key={s.id} id={sourceRowId(s.id)}>
               <button type="button" className="cur-source-row" aria-expanded={isOpen} onClick={() => onToggle(s.id)}>
                 <b>{t(`currents.sources.name.${s.id}`)}</b>
-                <span className="cur-area">{t(`currents.sources.area.${s.id}`)}</span>
+                <span className="cur-area">
+                  {t(`currents.sources.area.${s.id}`)}
+                  {resolution && <span className="cur-resolution">{resolution}</span>}
+                </span>
                 <Split source={s} />
                 <ChevronIcon direction={isOpen ? "down" : "right"} size={12} />
               </button>
@@ -139,6 +143,12 @@ export function SourceList({ sources, passes, open, onToggle, used }: SourceList
                     <dl>
                       <dt>{t("currents.sources.origin")}</dt>
                       <dd>{s.origin === "direct" || s.id === "smoc" ? t("currents.sources.direct") : t(COMPUTED[s.id])}</dd>
+                      {resolution && (
+                        <>
+                          <dt>{t("currents.resolution.label")}</dt>
+                          <dd>{s.id === "shom" ? t("currents.resolution.explainPoints") : t("currents.resolution.explain", { size: resolution })}</dd>
+                        </>
+                      )}
                       {s.counts && (
                         <>
                           <dt>{t("currents.confidence.label")}</dt>

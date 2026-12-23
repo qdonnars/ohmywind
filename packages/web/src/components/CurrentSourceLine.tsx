@@ -3,8 +3,9 @@
 
 import type { ReactNode } from "react";
 import type { MarineHourly } from "../types";
-import { CURRENT_SOURCE_NAME, currentSourceId } from "../domain/currentSource";
-import { confidenceInWords } from "../currents/describe";
+import { weakestLevel } from "../domain/currentConfidence";
+import { CURRENT_SOURCE_NAME, currentSourceId, SHOM_REACH_M } from "../domain/currentSource";
+import { resolutionAt } from "../currents/describe";
 import { currentsHref, openExplorerOnCurrents, type CurrentsPoint } from "../config/currentsLinks";
 import { t, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
@@ -22,9 +23,9 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * The line under the currents table: the source, how far its speed and its
- * hours can be trusted, and the way to the page about this very point. One
- * link, 44 px high, touched anywhere.
+ * The line under the currents table: the source and its resolution, how far it
+ * can be trusted (the weaker of its speed and its hours), and the way to the
+ * page about this very point. One link, 44 px high, touched anywhere.
  */
 export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; point: CurrentsPoint }) {
   useLang();
@@ -33,9 +34,18 @@ export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; poi
   // Where no source describes the water at all, that is what the line says.
   const id = unknown ? (unknown.source ? currentSourceId(unknown.source) : null) : currentSourceId(marine.current_source);
   const name = id ? CURRENT_SOURCE_NAME[id] : unknown && !unknown.source ? t("currents.source.none") : null;
-  const confidence = unknown ? undefined : marine.confidence;
-  const words = confidenceInWords(confidence);
-  const spoken = [name && `${t("currents.source.label")} ${name}`, words, t("currents.detail")].filter(Boolean).join(". ");
+  const level = unknown ? null : weakestLevel(marine.confidence);
+  const resolution = id ? resolutionAt(unknown ? unknown.source : marine.current_source) : null;
+  // Room for a figure only: the SHOM's points say « < 500 m ».
+  const shown = id === "shom" ? `< ${SHOM_REACH_M}\u00a0m` : resolution;
+  const spoken = [
+    name && `${t("currents.source.label")} ${name}`,
+    resolution && `${t("currents.resolution.label")} ${resolution}`,
+    level && `${t("currents.confidence.label")} ${t(`currents.level.${level}`)}`,
+    t("currents.detail"),
+  ]
+    .filter(Boolean)
+    .join(". ");
   return (
     <a
       href={currentsHref(point)}
@@ -46,24 +56,17 @@ export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; poi
     >
       {name && (
         <Block label={t("currents.source.label")}>
-          <b className="block text-[13px] font-semibold whitespace-nowrap">{name}</b>
+          <span className="block text-[13px] whitespace-nowrap">
+            <b className="font-semibold">{name}</b>
+            {shown && ` ${shown}`}
+          </span>
         </Block>
       )}
-      {confidence && (
+      {level && (
         <Block label={t("currents.confidence.label")}>
-          <span className="flex items-center gap-x-3 text-[13px] whitespace-nowrap">
-            {confidence.speed && (
-              <span className="inline-flex items-center gap-[5px]">
-                {t("currents.confidence.speed")}
-                <ConfidenceGauge level={confidence.speed.level} />
-              </span>
-            )}
-            {confidence.timing && (
-              <span className="inline-flex items-center gap-[5px]">
-                {t("currents.confidence.timing")}
-                <ConfidenceGauge level={confidence.timing.level} />
-              </span>
-            )}
+          <span className="flex items-center gap-[6px] text-[13px] whitespace-nowrap">
+            <ConfidenceGauge level={level} />
+            {t(`currents.level.${level}`)}
           </span>
         </Block>
       )}
