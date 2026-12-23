@@ -38,9 +38,12 @@ Deux points ont été ajoutés après une première lecture. Les deux rendent un
 |---|---|---|---|
 | Gibraltar, est du détroit | Copernicus IBI | modèle mondial | IBI y rend 19 % des pointes et se trompe de sens 44 % du temps, contre 70 % et 18 % |
 | Nord de la Cornouaille | Copernicus NWS, ATLNE | modèle mondial | 88 % des pointes, contre 74 % et 60 %, avec moins d'erreur |
+| Norvège de l'Ouest | Copernicus NWS | modèle mondial | NWS y rend 22 % des pointes et se trompe de sens 40 % du temps, contre 68 % et 16 % |
 | Au large, marée de vive-eau sous 1 kt | ATLNE, Copernicus IBI et MED dès 0,2 kt | modèle mondial | ces atlas ne portent que la marée : ils rendent le plus souvent moins de la moitié des pointes, et se trompent de sens environ deux fois plus souvent |
 
 Le découpage de Gibraltar va jusqu'à 6,50° O, au-delà de ce que voit le radar (5,85° O). C'est une extension raisonnée, pas une mesure : la même entrée d'eau atlantique s'y ajoute à la marée.
+
+En Norvège, le radar voit de 59,38 à 61,89° N et de 1,0 à 4,6° E. Le modèle mondial y gagne dans chacune des quatre bandes de longitude et dans chacun des deux mois (janvier et juillet 2026). Le découpage va jusqu'à la côte et jusqu'au bord nord de l'atlas (62,74° N), où passe le même courant côtier : c'est aussi une extension raisonnée. Au sud de 59,35° N, rien n'a été mesuré, et l'atlas reste servi.
 
 La hauteur d'eau n'est pas touchée : là où seul le courant de l'atlas est écarté, sa hauteur reste servie.
 
@@ -73,17 +76,27 @@ En gras, la source servie aujourd'hui. « À revoir » : une autre source gagne,
 | **Nord de la Cornouaille** (465) | 1,4 | **modèle mondial** | 88 % | 0 % | -20 min | 0,39 | gardée |
 |  |  | MARC ATLNE 2 km | 60 % | 1 % | +40 min | 0,54 |  |
 |  |  | Copernicus NWS 1,5 km | 74 % | 0 % | +20 min | 0,44 |  |
+| **Détroits de Juan de Fuca et de Géorgie** (70) | 1,4 | **modèle mondial** | 61 % | 46 % | -180 min | 0,93 | gardée |
+| **Skagerrak** (43) | 1,3 | **modèle mondial** | 68 % | 9 % | -40 min | 0,75 | gardée |
 | **Baie Allemande** (430) | 1,2 | **BSH DB 926 m** | 92 % | 0 % | +20 min | 0,39 | gardée |
 |  |  | modèle mondial | 98 % | 1 % | -40 min | 0,46 |  |
 |  |  | Copernicus NWS 1,5 km | 95 % | 0 % | +20 min | 0,41 |  |
 | **Canal de Malte** (1304) | 1,1 | **modèle mondial** | 60 % | 15 % | -20 min | 0,60 | gardée |
 | **Lisbonne** (394) | 1,0 | **modèle mondial** | 54 % | 22 % | -20 min | 0,67 | gardée |
 | **Algarve** (251) | 1,0 | **modèle mondial** | 57 % | 20 % | +20 min | 0,61 | gardée |
+| **Norvège de l'Ouest** (97) | 1,0 | **modèle mondial** | 68 % | 16 % | -20 min | 0,61 | gardée |
+|  |  | Copernicus NWS 1,5 km | 22 % | 40 % | -20 min | 0,68 |  |
+| **Catalogne** (285) | 1,0 | **modèle mondial** | 59 % | 24 % | +20 min | 0,65 | gardée |
 | **Galice** (2083) | 1,0 | **modèle mondial** | 62 % | 19 % | -40 min | 0,56 | gardée |
 |  |  | MARC ATLNE 2 km | 14 % | 42 % | +20 min | 0,60 |  |
 |  |  | Copernicus IBI 3 km | 25 % | 42 % | -40 min | 0,61 |  |
+| **Canaries** (3325) | 0,9 | **modèle mondial** | 76 % | 15 % | -20 min | 0,56 | gardée |
+|  |  | Copernicus IBI 3 km | 28 % | 30 % | -40 min | 0,59 |  |
+| **Porto Rico, côte sud-ouest** (78) | 0,9 | **modèle mondial** | 72 % | 46 % | +20 min | 0,79 | gardée |
 | **Mer Ligure** (198) | 0,9 | **modèle mondial** | 63 % | 13 % | -40 min | 0,54 | gardée |
 | **Canal d'Ibiza** (516) | 0,9 | **modèle mondial** | 78 % | 26 % | -40 min | 0,60 | gardée |
+| **Sud-ouest de la Sicile** (130) | 0,8 | **modèle mondial** | 64 % | 21 % | +20 min | 0,49 | gardée |
+|  |  | Copernicus MED 4,2 km | 27 % | 39 % | -40 min | 0,52 |  |
 | **Pays basque** (358) | 0,8 | **modèle mondial** | 68 % | 22 % | -20 min | 0,52 | gardée |
 |  |  | MARC MANGA 700 m | 6 % | 50 % | -80 min | 0,51 |  |
 |  |  | MARC ATLNE 2 km | 6 % | 49 % | -80 min | 0,51 |  |
@@ -91,45 +104,64 @@ En gras, la source servie aujourd'hui. « À revoir » : une autre source gagne,
 |  |  | modèle mondial | 75 % | 18 % | +20 min | 0,44 |  |
 |  |  | MARC MANGA 700 m | 14 % | 41 % | -20 min | 0,44 |  |
 |  |  | MARC ATLNE 2 km | 14 % | 40 % | -20 min | 0,44 |  |
+| **Hawaï** (220) | 0,7 | **modèle mondial** | 65 % | 42 % | -80 min | 0,78 | gardée, sans enjeu |
 | **Golfe de Gascogne (courantomètres)** (4) | 0,7 | **modèle mondial** | 94 % | 13 % | -40 min | 0,50 | gardée, sans enjeu |
 |  |  | MARC ATLNE 2 km | 7 % | 45 % | -60 min | 0,49 |  |
 | **Delta de l'Èbre** (289) | 0,7 | **modèle mondial** | 71 % | 15 % | -20 min | 0,44 | gardée, sans enjeu |
+| **Golfe de Salerne** (213) | 0,7 | **modèle mondial** | 69 % | 42 % | -40 min | 0,56 | gardée, sans enjeu |
 | **Golfe de Gascogne (courantomètres)** (1) | 0,7 | **MARC AQUI 250 m** | 81 % | 8 % | -20 min | 0,31 | gardée, sans enjeu |
 |  |  | modèle mondial | 112 % | 0 % | -40 min | 0,25 |  |
 |  |  | MARC MANGA 700 m | 76 % | 1 % | -20 min | 0,26 |  |
 |  |  | MARC ATLNE 2 km | 79 % | 1 % | -20 min | 0,26 |  |
 |  |  | Copernicus IBI 3 km | 79 % | 1 % | -20 min | 0,27 |  |
 | **Nord de la Sardaigne** (351) | 0,6 | **modèle mondial** | 63 % | 15 % | +40 min | 0,38 | gardée, sans enjeu |
+| **San Francisco** (622) | 0,6 | **modèle mondial** | 90 % | 13 % | -40 min | 0,44 | gardée, sans enjeu |
+| **Baie de New York** (231) | 0,6 | **modèle mondial** | 86 % | 4 % | -40 min | 0,29 | gardée, sans enjeu |
+| **Californie du Sud** (715) | 0,5 | **modèle mondial** | 89 % | 22 % | -40 min | 0,46 | gardée, sans enjeu |
 | **Golfe de Trieste** (187) | 0,4 | **modèle mondial** | 83 % | 16 % | -20 min | 0,26 | gardée, sans enjeu |
 
 <!-- /table:zones -->
+
+### Les lieux hors d'Europe
+
+Le modèle mondial y est la seule source : la règle ne peut donc que le garder, et « gardée » n'y veut pas dire « bon ». Deux lieux le montrent. Dans les détroits de Juan de Fuca et de Géorgie, il se trompe de sens 46 % du temps en courant fort et tourne trois heures trop tôt : la maille de 8 km ne voit pas ces détroits. Au sud-ouest de Porto Rico, 46 % aussi. Dans ces deux lieux, annoncer « aucun courant » ferait une erreur plus petite.
+
+Deux autres zones ont été demandées et ne sont pas notées, faute de mesures : le cap Hatteras et la Floride. L'archive y couvre au mieux 20 à 30 % des heures au meilleur point, et il en faut 30 % en moyenne sur les deux mois.
+
+Trois zones n'ont qu'un mois utilisable : Hawaï (janvier 2025), Salerne et le sud-ouest de la Sicile (juillet).
 
 ## Pourquoi 1 kt au large
 
 Chaque ligne compare un atlas (premier chiffre) au modèle mondial (second), selon la force de la marée de vive-eau dans l'atlas. Sous 1 kt, le modèle mondial rend mieux les pointes presque partout et se trompe moins de sens. Au-dessus, l'atlas reprend l'avantage en Iroise et en baie Allemande, pas en Cornouaille, d'où sa zone à part.
 
-Le seuil ne monte à 1 kt que pour ATLNE, Copernicus IBI et MED. MANGA, BSH et Copernicus NWS gardent 0,2 kt : sur le plateau, un courantomètre près d'Oléron (marée de 0,7 kt) donne atlas et modèle mondial à égalité, et une zone de 63 points ne suffit pas pour en décider ailleurs.
+Le seuil ne monte à 1 kt que pour ATLNE, Copernicus IBI et MED. MANGA, BSH et Copernicus NWS gardent 0,2 kt : sur le plateau, un courantomètre près d'Oléron (marée de 0,7 kt) donne atlas et modèle mondial à égalité, et une zone de 63 points ne suffit pas pour en décider ailleurs. La Norvège de l'Ouest est un second cas contre Copernicus NWS sous 0,5 kt de marée (77 points) : elle a sa zone à part, comme la Cornouaille. Un troisième lieu dans le même sens justifierait de relever le seuil partout.
 
 <!-- table:by_tide -->
 
 | Marée de vive-eau (kt) | Atlas | Lieu (points) | Pointes rendues | Mauvais sens | Erreur (kt) |
 | --- | --- | --- | --- | --- | --- |
 | 0,2 à 0,5 | Copernicus IBI 3 km | Algarve (134) | 26 % / 64 % | 34 % / 14 % | 0,57 / 0,52 |
+| 0,2 à 0,5 | Copernicus IBI 3 km | Canaries (2479) | 26 % / 74 % | 28 % / 11 % | 0,55 / 0,49 |
 | 0,2 à 0,5 | Copernicus IBI 3 km | Pays basque (324) | 27 % / 74 % | 42 % / 22 % | 0,48 / 0,48 |
 | 0,2 à 0,5 | Copernicus IBI 3 km | Galice (1710) | 24 % / 62 % | 43 % / 19 % | 0,61 / 0,55 |
 | 0,2 à 0,5 | Copernicus IBI 3 km | Lisbonne (142) | 15 % / 44 % | 42 % / 28 % | 0,76 / 0,75 |
 | 0,2 à 0,5 | Copernicus MED 4,2 km | Pays basque (336) | 31 % / 75 % | 44 % / 23 % | 0,48 / 0,48 |
 | 0,2 à 0,5 | Copernicus MED 4,2 km | Canal de Malte (43) | 19 % / 31 % | 44 % / 43 % | 0,81 / 0,83 |
+| 0,2 à 0,5 | Copernicus MED 4,2 km | Sud-ouest de la Sicile (98) | 25 % / 62 % | 40 % / 20 % | 0,51 / 0,49 |
 | 0,2 à 0,5 | Copernicus MED 4,2 km | Golfe de Trieste (77) | 46 % / 92 % | 11 % / 8 % | 0,24 / 0,24 |
+| 0,2 à 0,5 | Copernicus NWS 1,5 km | Norvège de l'Ouest (77) | 21 % / 67 % | 41 % / 17 % | 0,70 / 0,62 |
 | 0,2 à 0,5 | MARC AQUI 250 m | Pays basque (132) | 41 % / 71 % | 41 % / 17 % | 0,49 / 0,45 |
 | 0,2 à 0,5 | MARC ATLNE 2 km | Pays basque (56) | 26 % / 83 % | 35 % / 17 % | 0,46 / 0,43 |
 | 0,2 à 0,5 | MARC ATLNE 2 km | Galice (692) | 20 % / 69 % | 39 % / 14 % | 0,59 / 0,53 |
 | 0,2 à 0,5 | MARC MANGA 700 m | Pays basque (61) | 26 % / 85 % | 35 % / 18 % | 0,43 / 0,42 |
 | 0,2 à 0,5 | MARC MANGA 700 m | Nord de la Cornouaille (63) | 14 % / 90 % | 32 % / 0 % | 0,72 / 0,39 |
+| 0,5 à 0,8 | Copernicus IBI 3 km | Canaries (663) | 41 % / 81 % | 32 % / 22 % | 0,66 / 0,67 |
 | 0,5 à 0,8 | Copernicus IBI 3 km | Galice (169) | 40 % / 58 % | 35 % / 19 % | 0,65 / 0,57 |
 | 0,5 à 0,8 | Copernicus MED 4,2 km | Pays basque (22) | 61 % / 81 % | 44 % / 25 % | 0,50 / 0,49 |
+| 0,5 à 0,8 | Copernicus MED 4,2 km | Sud-ouest de la Sicile (19) | 59 % / 66 % | 36 % / 22 % | 0,55 / 0,51 |
 | 0,5 à 0,8 | MARC AQUI 250 m | Pays basque (103) | 64 % / 81 % | 38 % / 21 % | 0,49 / 0,43 |
 | 0,5 à 0,8 | MARC ATLNE 2 km | Galice (33) | 42 % / 71 % | 45 % / 17 % | 0,74 / 0,66 |
+| 0,8 à 1,0 | Copernicus IBI 3 km | Canaries (80) | 32 % / 48 % | 42 % / 35 % | 1,09 / 1,23 |
 | 0,8 à 1,0 | Copernicus IBI 3 km | Galice (19) | 51 % / 45 % | 22 % / 24 % | 0,69 / 0,65 |
 | 0,8 à 1,0 | MARC ATLNE 2 km | Galice (14) | 53 % / 60 % | 47 % / 13 % | 0,79 / 0,62 |
 | 0,8 à 1,0 | MARC FINIS 250 m | Mer d'Iroise (12) | 43 % / 83 % | 13 % / 22 % | 0,90 / 1,17 |
@@ -160,7 +192,7 @@ Le seuil ne monte à 1 kt que pour ATLNE, Copernicus IBI et MED. MANGA, BSH et C
 - **Les pointes les plus fortes de Gibraltar.** Le radar coupe à 4,86 kt et mesure la surface. Le modèle mondial rend 82 % des pointes de la zone, et bien moins au plus fort du détroit : la carte et l'avertissement donnent le courant publié, 4 kt et plus ([étude](https://www.mdpi.com/2077-1312/7/1/3)).
 - **L'Iroise en été.** L'archive du radar s'arrête début 2021 et celle du modèle mondial commence fin 2020 : une seule saison en commun, donc aucun changement.
 - **Les côtes sans mesure.** Ailleurs, la règle générale s'applique sans preuve locale.
-- **Un échantillon indépendant.** Le seuil de 1 kt et les deux zones ont été choisis sur ces mêmes mesures. Un nouveau radar serait le vrai contrôle.
+- **Un échantillon indépendant.** Le seuil de 1 kt et les trois zones ont été choisis sur ces mêmes mesures. Les Canaries et la Sicile, notées après coup, vont dans le sens du seuil jusqu'à 0,8 kt de marée ; de 0,8 à 1 kt, les Canaries ne tranchent pas.
 
 ## Une piste non retenue
 
@@ -179,4 +211,6 @@ run score      # notes et verdicts
 run publish    # evaluation.json et les tableaux de cette page
 ```
 
-Ajouter un lieu : une entrée dans `SITES`. Changer une source servie : modifier `serving_policy.py`, puis `extract`, `score` et `publish`.
+`OPENWIND_SCORES_DIR` change le dossier de travail, pour noter à plusieurs sans s'écraser.
+
+Ajouter un lieu : une entrée dans `SITES` et son nom dans `SITE_NAMES`. Changer une source servie : modifier `serving_policy.py`, puis `extract`, `score` et `publish`.

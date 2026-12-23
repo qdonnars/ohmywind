@@ -38,6 +38,10 @@ README.md``, "Périmètre servi"):
 - **The global model answers off the north coast of Cornwall**, where a radar
   measured every source over a summer and a winter month: it gives 88 % of the
   peaks, the Copernicus shelf model 74 %, ATLNE 60 %.
+- **It answers off western Norway too**, for the same reason as at Gibraltar:
+  the Norwegian coastal current is stronger than the tide. The Copernicus
+  tide gave 22 % of the peaks the radar measured and the wrong way 40 % of the
+  time in strong current, the global model 68 % and 16 %.
 
 Every one of these choices is scored against measurements by
 ``scripts/score_currents.py``, with a rule written before the results: see
@@ -182,10 +186,19 @@ CORNWALL_NORTH_EAST: Box = (50.42, -5.10, 50.85, -4.45)
 # model answers for the current. ATLNE keeps the height there, which is right.
 CORNWALL_RADAR: Box = (50.17, -6.20, 51.02, -5.08)
 
+# Western Norway, from the Utsira High to Stad. The radar measured the water
+# from 59.38 to 61.89 N and from 1.0 to 4.6 E; in every band of longitude and in
+# both months the global model did better. The box runs on to the shore and to
+# the northern edge of the atlas (62.74 N): the same coastal current flows
+# there, unmeasured. South of it (Jaeren) nothing was measured either, and the
+# atlas stays.
+NORWAY_WEST: Box = (59.35, 1.00, 63.00, 7.00)
+
 # Stable ids, translated by the clients.
 BOX_NAMES: dict[Box, str] = {
     GIBRALTAR: "gibraltar",
     CORNWALL_RADAR: "cornwall",
+    NORWAY_WEST: "norway",
     ATLANTIC_NORTH: "atlantic",
     ATLANTIC_SOUTH: "atlantic",
     BRISTOL_CHANNEL: "bristol",
@@ -198,9 +211,9 @@ EXCLUDED_BOXES: dict[str, tuple[Box, ...]] = {
     "CMEMS_MED": (GIBRALTAR, ATLANTIC_NORTH, ATLANTIC_SOUTH),
     "MANGA": (BRISTOL_CHANNEL, CORNWALL_NORTH_WEST, CORNWALL_NORTH_EAST),
     "ATLNE": (CORNWALL_RADAR,),
-    "CMEMS_NWS": (CORNWALL_RADAR,),
+    "CMEMS_NWS": (CORNWALL_RADAR, NORWAY_WEST),
 }
 
 # Boxes where only the current of the atlas is set aside: its tide height is
 # right, and stays. In the others the whole tide is wrong.
-CURRENT_ONLY_BOXES: frozenset[Box] = frozenset({GIBRALTAR, CORNWALL_RADAR})
+CURRENT_ONLY_BOXES: frozenset[Box] = frozenset({GIBRALTAR, CORNWALL_RADAR, NORWAY_WEST})

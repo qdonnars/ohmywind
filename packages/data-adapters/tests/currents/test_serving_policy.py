@@ -23,6 +23,7 @@ from openwind_data.currents.serving_policy import (
     CURRENT_ONLY_BOXES,
     EXCLUDED_BOXES,
     GIBRALTAR,
+    NORWAY_WEST,
     OCEAN_ATLASES,
     OCEAN_WEAK_TIDE_KT,
     WEAK_TIDE_KT,
@@ -101,3 +102,15 @@ def test_the_jet_east_of_gibraltar_is_the_global_model_s(tmp_path: Path) -> None
     assert GIBRALTAR[1] < lon < GIBRALTAR[3]
     _write_single_cell_atlas(tmp_path, "CMEMS_IBI", _meta("CMEMS_IBI", 0, 3000), lat, lon)
     assert MarcAtlasRegistry.from_directory(tmp_path).covers(lat, lon) is None
+
+
+def test_the_norwegian_coastal_current_is_the_global_model_s(tmp_path: Path) -> None:
+    """Off Bergen the Copernicus shelf tide leaves the current to the global
+    model, and keeps the height."""
+    lat, lon = 60.4, 4.3
+    assert NORWAY_WEST[1] < lon < NORWAY_WEST[3]
+    assert NORWAY_WEST in CURRENT_ONLY_BOXES
+    _write_single_cell_atlas(tmp_path, "CMEMS_NWS", _meta("CMEMS_NWS", 0, 1500), lat, lon)
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    assert registry.covers(lat, lon) is None
+    assert [(d.reason, d.box) for d in registry.declined_at(lat, lon)] == [("excluded", "norway")]

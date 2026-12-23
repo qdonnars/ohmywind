@@ -61,7 +61,7 @@ Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m
 À savoir :
 
 - **Le courant moyen des atlas n'est pas servi.** MARC publie un `Z0` de courant, nos analyses un `z0_u_ms` : le prédicteur les ignore (`harmonic.py`, `docs/harmonic_atlas_format.md`). Un atlas donne la marée seule.
-- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar et du nord de la Cornouaille. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
+- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar, du nord de la Cornouaille et de la Norvège de l'Ouest. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
 - **SHOM à 500 m ne veut pas dire SHOM fin.** Environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus. Le seuil borne la distance au point, pas la finesse du modèle.
 
 Le banc derrière l'ordre SHOM puis MARC : [`bench/currents_resolution_2026-09-12_1347.md`](bench/currents_resolution_2026-09-12_1347.md). Les autres sources étudiées : [`tidal-world/README.md`](tidal-world/README.md). Le format des atlas : [`harmonic_atlas_format.md`](harmonic_atlas_format.md).
