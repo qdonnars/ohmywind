@@ -32,6 +32,7 @@ Ce fichier donne les règles et dit où chercher. Il ne recopie pas ce que le co
 
 - `make check` lance lint, tests et build. La CI ajoute `npm run knip` (dans `packages/web`) et `uv run pyright` (dans `packages/data-adapters` et `packages/api`).
 - Un correctif commence par la reproduction du défaut : un test qui échoue ou une capture.
+- Une PR qui touche au MCP passe l'évaluation de `packages/mcp-core/evals` contre `dev`, et son tableau va dans la PR. La CI la refait contre la production sur les PR vers `main`.
 - **Tout changement visible se regarde à l'écran**, sur le build de production (`npm run build` puis `npm run preview`) : l'ordre des CSS y diffère du serveur de dev. Regarder un téléphone étroit et un ordinateur, en clair et en sombre.
 - Une surface ancrée en bas de l'écran se vérifie avec une marge système simulée de 48 px (barre Android à trois boutons).
 - Ce qui n'a pas pu être vérifié (vrai téléphone, iOS) se dit dans la PR.

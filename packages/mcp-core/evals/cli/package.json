@@ -1,0 +1,8 @@
+{
+  "name": "ohmywind-mcp-eval-cli",
+  "private": true,
+  "description": "The claude command the evaluation runs in CI, pinned by the lockfile.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.345"
+  }
+}
