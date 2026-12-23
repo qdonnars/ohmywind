@@ -253,7 +253,6 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 /* The three levels start on one line, whatever the length of their name. */
 .cur-row > .ow-gauge + b { min-width: 4.6em; }
 .cur-row > em { font-style: normal; color: var(--ow-fg-1); }
-.cur-row.is-under { min-height: 0; padding-bottom: 10px; }
 .cur-row.is-next { min-height: 42px; margin: 0 -13px !important; padding: 0 13px !important; border-top: 1px solid var(--ow-line-2); }
 .cur-source { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 14.5px; }
 .cur-source > span { flex: 1; color: var(--ow-fg-1); }

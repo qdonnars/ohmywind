@@ -18,7 +18,7 @@ const FILE = {
 describe("passes.json", () => {
   it("reads assessed, unknown and plain passes, and drops what it cannot read", () => {
     expect(readPasses(FILE)).toEqual([
-      { name: "A", lat: 48, lon: -5, source: "shom_c2d_x", peakKt: 5, confidence: { place: "A", speed: { level: "good", errorPct: 20 } } },
+      { name: "A", lat: 48, lon: -5, source: "shom_c2d_x", peakKt: 5, confidence: { place: "A", speed: { level: "good" } } },
       { name: "B", lat: 47.6, lon: -3.2, source: "marc_sudbzh_250m", unknown: "too_weak" },
       { name: "C", lat: 47, lon: -3 },
     ]);

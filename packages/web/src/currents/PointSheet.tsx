@@ -27,12 +27,6 @@ function Trust({ confidence }: { confidence: CurrentConfidence | undefined }) {
         <span>{t("currents.sheet.speed")}</span>
         {speed ? <Level level={speed.level} /> : <em>{t("currents.sheet.speedNotYet")}</em>}
       </p>
-      {speed?.errorPct != null && (
-        <p className="cur-row is-under">
-          <span>{t("currents.sheet.error")}</span>
-          <b>{t(speed.errorOver ? "currents.sheet.errorOver" : "currents.sheet.errorPct", { percent: speed.errorPct })}</b>
-        </p>
-      )}
       <p className="cur-row is-next">
         <span>{t("currents.sheet.timing")}</span>
         {timing ? <Level level={timing.level} /> : <em>{t("currents.sheet.timingNotYet")}</em>}

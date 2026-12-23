@@ -26,7 +26,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 - La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster (#715).
 - Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier, pour la vitesse et pour les horaires. Rien n'est dit de ce que nous n'avons pas évalué (#XXX).
-- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez, passe ou point en mer, avec la confiance dans la vitesse et dans les horaires, l'erreur possible et la source. Les sources sont dessous, et le texte de méthode reste accessible, replié (#XXX).
+- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez, passe ou point en mer, avec la confiance dans la vitesse et dans les horaires, et la source. Les sources sont dessous, et le texte de méthode reste accessible, replié (#XXX).
 
 ### Corrections
 

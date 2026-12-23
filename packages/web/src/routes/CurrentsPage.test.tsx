@@ -68,7 +68,8 @@ describe("the card of a point", () => {
     await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
     expect(within(sheet()).getByRole("heading", { name: "Raz de Sein" })).toBeTruthy();
     expect(sheet().textContent).not.toMatch(/nœud|annonc/);
-    expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Erreur possible.*20\s%.*Horaires.*moyenne/);
+    expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Horaires.*moyenne/);
+    expect(sheet().textContent).not.toMatch(/%|\d/);
     expect(within(sheet()).getByRole("button", { name: /Source\s*SHOM/ })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" }).getAttribute("href")).toBe("/?center=48.03450,-4.77220&zoom=11");
     expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ }).getAttribute("href")).toBe("/courants/retour?lat=48.0345&lon=-4.7722&nom=Raz%20de%20Sein");

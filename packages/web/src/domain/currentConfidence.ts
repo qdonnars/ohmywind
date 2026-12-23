@@ -7,8 +7,9 @@
  *
  * The server decides (``confidence`` in the answers of
  * ``/api/v1/marine/marc``, the same block in ``passes.json``). This module
- * reads the block and nothing more: no level is worked out in the browser,
- * and a block it cannot read counts as « not assessed », which shows nothing.
+ * reads the block and nothing more: no level is worked out in the browser, its
+ * ``error_pct`` is not shown, and a block it cannot read counts as « not
+ * assessed ».
  */
 
 const CONFIDENCE_LEVELS = ["good", "fair", "poor"] as const;
@@ -19,10 +20,6 @@ export interface CurrentConfidence {
   place?: string;
   speed?: {
     level: ConfidenceLevel;
-    /** How far off the announced speed may be, in tens of per cent. */
-    errorPct?: number;
-    /** The error goes beyond `errorPct`: « over 100 % ». */
-    errorOver?: true;
     /** Our value is below what was measured or published there. */
     under?: true;
   };
@@ -42,13 +39,8 @@ export function readConfidence(raw: unknown): CurrentConfidence | undefined {
   const out: CurrentConfidence = {};
   if (typeof place === "string" && place) out.place = place;
   if (speedLevel) {
-    const { error_pct: pct, error_over: over, under } = speed as { error_pct?: unknown; error_over?: unknown; under?: unknown };
     out.speed = { level: speedLevel };
-    if (typeof pct === "number" && Number.isFinite(pct)) {
-      out.speed.errorPct = pct;
-      if (over === true) out.speed.errorOver = true;
-    }
-    if (under === true) out.speed.under = true;
+    if ((speed as { under?: unknown }).under === true) out.speed.under = true;
   }
   if (timingLevel) out.timing = { level: timingLevel };
   return out;

@@ -140,13 +140,13 @@ describe("MarineTable, currents source", () => {
   const gauges = () => [...line().querySelectorAll(".ow-gauge")].map((g) => g.querySelectorAll(".is-on").length);
 
   it("names the source, and the trust in the speed and in the hours, each on its own gauge", () => {
-    renderSource({ current_source: "shom_c2d_558_morbihan", confidence: { speed: { level: "good", errorPct: 20 }, timing: { level: "fair" } } });
+    renderSource({ current_source: "shom_c2d_558_morbihan", confidence: { speed: { level: "good" }, timing: { level: "fair" } } });
     expect(line().getAttribute("aria-label")).toBe("Source SHOM. Confiance, vitesse bonne, horaires moyenne. Détail");
     expect(gauges()).toEqual([3, 2]);
   });
 
   it("shows only what was assessed", () => {
-    renderSource({ confidence: { speed: { level: "poor", errorPct: 100, errorOver: true } } });
+    renderSource({ confidence: { speed: { level: "poor" } } });
     expect(line().getAttribute("aria-label")).toBe("Source Mercator. Confiance, vitesse faible. Détail");
     expect(gauges()).toEqual([1]);
     cleanup();

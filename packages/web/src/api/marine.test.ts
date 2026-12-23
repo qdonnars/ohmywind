@@ -1028,7 +1028,7 @@ describe("what the server says of a current's trust", () => {
   it("is carried with an atlas, and with the revision of the atlases", async () => {
     stub({ ...covered, confidence: TRUST, atlas_version: "2026-12" });
     const m = (await fetchMarine(48.2, -5.2))!;
-    expect(m.confidence).toEqual({ place: "Raz de Sein", speed: { level: "good", errorPct: 20 }, timing: { level: "fair" } });
+    expect(m.confidence).toEqual({ place: "Raz de Sein", speed: { level: "good" }, timing: { level: "fair" } });
     expect(m.atlas_version).toBe("2026-12");
   });
 

@@ -8,10 +8,10 @@ describe("readConfidence", () => {
   it("reads the server's block as it is, and works nothing out", () => {
     expect(
       readConfidence({ place: "Raz de Sein", basis: "published", speed: { level: "good", error_pct: 20 }, timing: { level: "fair" } }),
-    ).toEqual({ place: "Raz de Sein", speed: { level: "good", errorPct: 20 }, timing: { level: "fair" } });
+    ).toEqual({ place: "Raz de Sein", speed: { level: "good" }, timing: { level: "fair" } });
     expect(readConfidence({ place: "Teignouse", speed: { level: "poor", error_pct: 100, error_over: true } })).toEqual({
       place: "Teignouse",
-      speed: { level: "poor", errorPct: 100, errorOver: true },
+      speed: { level: "poor" },
     });
   });
 
