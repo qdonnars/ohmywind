@@ -28,8 +28,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Corrections
 
-- Le sens du courant est dit du point de vue de votre bateau. Votre assistant reçoit « courant avec vous » ou « contre vous », et pour une passe les heures où il porte dans chaque direction : il lui arrivait de l'annoncer à l'envers (#NUM).
-- L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#NUM).
+- Le sens du courant est dit du point de vue de votre bateau. Votre assistant reçoit « courant avec vous » ou « contre vous », et pour une passe les heures où il porte dans chaque direction : il lui arrivait de l'annoncer à l'envers (#716).
+- L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#716).
 - Votre assistant ne peut plus calculer un trajet qui traverse une île ou une presqu'île, comme Groix, Porquerolles, Ouessant ou Quiberon. OhMyWind refuse la route et lui en propose le plus souvent une en mer, à vérifier sur la carte (#710).
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#680).
 - Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle (#680).
