@@ -25,8 +25,9 @@ maximum per cell, so it ships as a grid: one 8-bit PNG per atlas at its
 native pitch, rows resampled to Web Mercator so Leaflet can stretch it
 between two corners without distortion, pixel value ``1 + round(kt * 40)``
 (0 is no cell, 255 caps at 6.35 kt), and a manifest ``rasters.json`` with
-the bounds. The page colours the pixels itself and reads the value under
-a click.
+the bounds and the number of native rows (a column of the image is a column
+of cells), from which the page draws the outline of the cells. It colours the
+pixels itself.
 
 Rules, the same as the masks: the maximum is reconstructed hourly over one
 spring/neap cycle from all the constituents of the cell; the regridded MARC
@@ -269,7 +270,8 @@ def to_mercator_rows(
     Leaflet stretches an image overlay linearly between its projected
     corners, so a lat/lon-regular image is off by 1/cos(lat) across its
     height: 25 % between 40 and 53 degrees north. Rows are re-sampled by
-    nearest neighbour at a pitch equal to the native one at mid-latitude.
+    nearest neighbour at the pitch of the native row nearest the equator, the
+    flattest one in that projection: every row of cells is in the image.
     """
     dlat = float(rows[1] - rows[0])
     south = float(rows[0] - dlat / 2)
@@ -279,9 +281,9 @@ def to_mercator_rows(
         return float(np.log(np.tan(np.pi / 4 + np.deg2rad(lat_deg) / 2)))
 
     y0, y1 = merc(south), merc(north)
-    mid = np.deg2rad((south + north) / 2)
-    dy = np.deg2rad(dlat) / np.cos(mid)
-    n = max(1, int(round((y1 - y0) / dy)))
+    flattest = np.deg2rad(min(abs(south), abs(north)) if south * north > 0 else 0.0)
+    dy = np.deg2rad(dlat) / np.cos(flattest)
+    n = max(1, int(np.ceil((y1 - y0) / dy)))
     ys = y0 + (np.arange(n) + 0.5) * (y1 - y0) / n
     lats = np.rad2deg(2 * np.arctan(np.exp(ys)) - np.pi / 2)
     src = np.clip(np.rint((lats - rows[0]) / dlat).astype(int), 0, rows.size - 1)
@@ -429,6 +431,7 @@ def main(argv: list[str] | None = None) -> int:
                     [north, float(cols[-1] + dlon / 2)],
                 ],
                 "scale": SCALE,
+                "rows": int(rows.size),
                 "cells": int(np.isfinite(arr).sum()),
             }
         )

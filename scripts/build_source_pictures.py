@@ -205,6 +205,8 @@ def main() -> int:
                     [north, float(cols[-1]) + half],
                 ],
                 "scale": scale,
+                # Its cells are drawn from close; the SHOM has points, not cells.
+                **({} if name == "shom" else {"rows": len(rows)}),
             }
         )
         print(

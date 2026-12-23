@@ -96,6 +96,20 @@ export function CurrentsPage() {
     navigate(currentsHref(next), { replace: true, preserveState: true });
   }, []);
 
+  // Full screen is an entry of its own in the history: leaving it goes back to
+  // the address of before, whatever was chosen meanwhile.
+  useEffect(() => {
+    if (!point) return;
+    const href = currentsHref(point);
+    const keep = () => {
+      const { pathname, search } = window.location;
+      const there = new URL(href, window.location.href);
+      if (pathname === there.pathname && search !== there.search) navigate(href, { replace: true, preserveState: true });
+    };
+    window.addEventListener("popstate", keep);
+    return () => window.removeEventListener("popstate", keep);
+  }, [point]);
+
   const pass = useMemo(() => (point ? passAt(point.lat, point.lon, passes) : null), [point, passes]);
   const sheet = useMemo(() => {
     if (!point) return null;

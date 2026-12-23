@@ -167,6 +167,19 @@ describe("the page around it", () => {
     expect(within(sheet()).getByRole("heading", { name: "Barre d'Étel" })).toBeTruthy();
   });
 
+  it("keeps the point chosen in full screen in the address once out of it", async () => {
+    await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
+    // Full screen is one more entry of the history, left by going back.
+    window.history.pushState({ layer: 1 }, "");
+    fireEvent.click(screen.getByRole("button", { name: /Barre d'Étel/ }));
+    await act(async () => {
+      const left = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+      window.history.back();
+      await left;
+    });
+    expect(window.location.search).toBe("?lat=47.6401&lon=-3.2142");
+  });
+
   it("turns the chips into plain dots, and nothing else, when the trust is hidden", async () => {
     await open("/methodologie/courants?lat=48.3&lon=-5.2");
     expect(document.querySelectorAll(".cur-canvas .cur-chip")).toHaveLength(2);
