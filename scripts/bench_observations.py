@@ -230,7 +230,11 @@ def download_erddap(site: str, cfg: dict) -> None:
             continue
         start, end = month_range(month)
         t0, t1 = _iso(start - timedelta(minutes=30)), _iso(end + timedelta(minutes=30))
-        sub = f"[({t0}):1:({t1})][0][0:{s}:last][0:{s}:last]"
+        # A network that spans a coast (United States) is cut to its box.
+        la0, lo0, la1, lo1 = cfg.get("box") or (None,) * 4
+        rows = f"[({la0}):{s}:({la1})]" if cfg.get("box") else f"[0:{s}:last]"
+        cols = f"[({lo0}):{s}:({lo1})]" if cfg.get("box") else f"[0:{s}:last]"
+        sub = f"[({t0}):1:({t1})][0]{rows}{cols}"
         url = f"{ERDDAP}/{cfg['dataset']}.nc?EWCT{sub},NSCT{sub},QCflag{sub}"
         t = time.time()
         code, body = _get(url, timeout=1800)

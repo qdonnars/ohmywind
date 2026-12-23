@@ -42,8 +42,14 @@ OUT = bo.MAIN / "build" / "current_scores"
 DOCS = bo.ROOT / "docs" / "tidal-world"
 
 
-def _erddap(name: str, months: tuple[str, ...], stride: int) -> dict:
+def _erddap(
+    name: str,
+    months: tuple[str, ...],
+    stride: int,
+    box: tuple[float, float, float, float] | None = None,
+) -> dict:
     return {
+        "box": box,
         "kind": "erddap",
         "dataset": f"EUHFR_NRTcurrent_HFR-{name}-Total",
         "months": months,
@@ -81,6 +87,9 @@ MIN_HOURS_A_DAY = 18
 # Two seasons per site at least, in months the radar really covers (ERDDAP answers
 # an empty month with its nearest hour). Gibraltar has four months: a verdict drawn
 # from the first two is checked on the others.
+# The American archive is complete until 2025-06, with holes after.
+US_MONTHS = ("2025-01", "2025-06")
+
 SITES: dict[str, dict] = {
     "iroise": bo.SITES["iroise"],
     # One winter from the 2026-10 bench, one summer added.
@@ -98,6 +107,21 @@ SITES: dict[str, dict] = {
     "bonifacio": _erddap("ARPAS", ("2025-01", "2025-05"), 1),
     "malte": _erddap("CALYPSO", ("2026-01", "2026-07"), 1),
     "trieste": _erddap("NAdr", ("2026-01", "2026-07"), 1),
+    "skagerrak": _erddap("Skagerrak", ("2024-07", "2024-12"), 2),
+    "vestlandet": _erddap("Vestlandet", ("2026-01", "2026-07"), 4),
+    "salerne": _erddap("GoS", ("2025-07",), 3),
+    "sicile": _erddap("Granitola", ("2026-01", "2026-07"), 2),
+    "catalogne": _erddap("ICATMAR", ("2026-01", "2026-07"), 3),
+    "canaries": _erddap("PLOCAN", ("2026-01", "2026-07"), 1),
+    # Outside Europe: lat, lon of the south-west then north-east corner.
+    "antilles": _erddap("US-PuertoRicoVirginIslands", US_MONTHS, 1),
+    "hawai": _erddap("US-Hawaii", ("2025-01", "2025-06"), 1),
+    "san_francisco": _erddap("US-WestCoast", US_MONTHS, 1, (36.5, -124.0, 38.8, -121.8)),
+    "vancouver": _erddap("US-WestCoast", US_MONTHS, 1, (46.0, -126.0, 49.0, -122.5)),
+    "californie_sud": _erddap("US-WestCoast", US_MONTHS, 1, (32.3, -121.0, 34.6, -117.0)),
+    "new_york": _erddap("US-EastGulfCoast", US_MONTHS, 1, (39.5, -74.5, 42.2, -69.0)),
+    "hatteras": _erddap("US-EastGulfCoast", US_MONTHS, 1, (34.0, -77.0, 37.3, -73.5)),
+    "floride": _erddap("US-EastGulfCoast", US_MONTHS, 1, (24.0, -83.5, 28.0, -78.5)),
 }
 # Already downloaded for the 2026-10 bench, read where they are.
 IN_BENCH = frozenset({"iroise", "euskoos", "moorings"})
