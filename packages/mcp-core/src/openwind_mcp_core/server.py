@@ -1187,14 +1187,25 @@ def _told_from_the_boat(complexity: dict[str, Any]) -> dict[str, Any]:
 
 
 def _model_passage(report: Any, score: Any) -> dict[str, Any]:
-    """One passage as the model reads it: each leg says whose side the stream is on."""
+    """One passage as the model reads it: each leg says whose side the stream is on.
+
+    The middle of the leg and its strongest value each carry their own side:
+    over a leg of hours the stream can turn, foul in the middle and fair at
+    its peak, and one side for both would be wrong for one of them.
+    """
     out = passage_envelope(report, score)
     legs = []
     for leg in out["passage"]["segments"]:
-        speed, sets_to = leg["current_speed_kn"], leg["current_direction_to_deg"]
-        if speed is not None and sets_to is not None and speed >= CURRENT_RELEVANCE_THRESHOLD_KN:
-            leg = leg | {"current_side": stream_side(sets_to, leg["bearing_deg"])}
-        legs.append(leg)
+        sides = {}
+        for speed_key, to_key, side_key in (
+            ("current_speed_kn", "current_direction_to_deg", "current_side"),
+            ("current_max_kn", "current_max_direction_to_deg", "current_max_side"),
+        ):
+            speed, sets_to = leg[speed_key], leg[to_key]
+            if speed is None or sets_to is None or speed < CURRENT_RELEVANCE_THRESHOLD_KN:
+                continue
+            sides[side_key] = stream_side(sets_to, leg["bearing_deg"])
+        legs.append(leg | sides)
     return {
         "passage": out["passage"] | {"segments": legs},
         "complexity": _told_from_the_boat(out["complexity"]),
@@ -2307,7 +2318,8 @@ def build_server(
         - ``passage``: per-segment timing report (distance_nm, duration_h,
           model used, segments[] with TWS/TWA/boat_speed/Hs and the sea
           state decided per segment, ``sea_level`` and ``sea_flag``, the side
-          of the current seen from the boat, ``current_side``, warnings).
+          of the current seen from the boat, ``current_side`` in the middle
+          of the leg and ``current_max_side`` at its strongest, warnings).
         - ``complexity``: 1-5 difficulty score with wind/sea breakdown and a
           human-readable rationale.
         - ``openwind_url``: deep-link to ohmywind.fr/plan that renders the
