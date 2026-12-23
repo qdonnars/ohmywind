@@ -25,6 +25,7 @@ import pytest
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.routing.geometry import Point
 
+from openwind_mcp_core import server as server_module
 from openwind_mcp_core.access import AccessReading, AccessRule, parse_access, read_access
 from openwind_mcp_core.facts import (
     Departure,
@@ -36,7 +37,7 @@ from openwind_mcp_core.facts import (
     trip_facts,
 )
 from openwind_mcp_core.passage_facts import _chop, _nights_at_sea, _strongest_stream
-from openwind_mcp_core.server import _told_from_the_boat
+from openwind_mcp_core.server import _model_passage, _told_from_the_boat
 
 CASES = Path(__file__).parent / "facts_cases"
 NAMES = (
@@ -402,6 +403,23 @@ def test_the_difficulty_loses_the_sentence_written_from_the_wind() -> None:
     )
     assert told["rationale"] == "vent max 16 kn (soutenu), mer hachée"
     assert [w["code"] for w in told["warnings"]] == ["complexity.sea.3"]
+
+
+def test_a_stream_that_turns_along_the_leg_keeps_a_side_for_each_figure(monkeypatch) -> None:
+    """Camaret to Audierne at 10:00: 1.3 kn foul in the middle, 2.8 kn fair at the peak."""
+    leg = {
+        "bearing_deg": 200.0,
+        "current_speed_kn": 1.3,
+        "current_direction_to_deg": 20.0,
+        "current_max_kn": 2.8,
+        "current_max_direction_to_deg": 200.0,
+    }
+    calm = leg | {"current_speed_kn": 0.1, "current_max_kn": None}
+    envelope = {"passage": {"segments": [leg, calm]}, "complexity": {"rationale": ""}}
+    monkeypatch.setattr(server_module, "passage_envelope", lambda report, score: envelope)
+    turned, still = _model_passage(None, None)["passage"]["segments"]
+    assert (turned["current_side"], turned["current_max_side"]) == ("contre vous", "avec vous")
+    assert "current_side" not in still and "current_max_side" not in still
 
 
 def test_a_stream_read_too_low_says_so_beside_the_figure() -> None:

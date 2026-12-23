@@ -142,7 +142,7 @@ async def test_sweep_mode_filtered_by_target_eta(server) -> None:
 def _without_sides(passage: dict) -> dict:
     """The passage without what only the assistant gets: the side of the current."""
     legs = [dict(leg) for leg in passage["segments"]]
-    sides = {leg.pop("current_side", None) for leg in legs}
+    sides = {leg.pop(k, None) for leg in legs for k in ("current_side", "current_max_side")}
     assert sides <= {None, "avec vous", "contre vous", "en travers de votre route"}
     return passage | {"segments": legs}
 
