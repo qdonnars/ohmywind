@@ -61,6 +61,10 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 - A page introduces Libramer, the association that publishes OhMyWind: its mission, how it works, its legal details and how to take part. You reach it from "About" (#671).
 
+### Fixes
+
+- The association's page says "no account and no subscription", and the terms of use in German describe Libramer's status more accurately (#675).
+
 ### Behind the scenes
 
 - The QR code on our flyers will open the app directly on an iPhone where it is installed, from its next version (#657).
