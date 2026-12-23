@@ -13,6 +13,7 @@ import { explore } from "./fr/explore";
 import { panel } from "./fr/panel";
 import { plan } from "./fr/plan";
 import { press } from "./fr/press";
+import { report } from "./fr/report";
 import { settings } from "./fr/settings";
 import { it as itDict } from "./it";
 
@@ -27,6 +28,7 @@ const NAMESPACES: Array<[string, Record<string, string>]> = [
   ["plan", plan],
   ["panel", panel],
   ["press", press],
+  ["report", report],
   ["settings", settings],
 ];
 

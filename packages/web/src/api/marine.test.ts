@@ -967,7 +967,7 @@ describe("a spot beside a pass its source reads too low", () => {
     const m = (await fetchMarine(35.95, -5.6))!;
     expect(m.current_unknown).toBeUndefined();
     expect(m.current_speed_kn[0]).toBeGreaterThan(0);
-    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 4 });
+    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 5 });
   });
 
   it("warns at a pass the global model reads too low", async () => {
@@ -999,6 +999,91 @@ describe("a spot beside a pass its source reads too low", () => {
     const m = (await fetchMarine(lat, lon))!;
     expect(m[field]).toBeDefined();
     expect(m.underestimated).toBeUndefined();
+  });
+});
+
+describe("what the server says of a current's trust", () => {
+  const ATLAS = { name: "X", source: "marc", bbox: [40, -12, 62, 10] };
+  const TRUST = { place: "Raz de Sein", basis: "published", speed: { level: "good", error_pct: 20 }, timing: { level: "fair" } };
+  let asked: string[];
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    asked = [];
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stub(overlay: Partial<MarcOverlay> | "down", atlases: unknown[] = [ATLAS]) {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.includes("/coverage")) return json({ atlases });
+      if (url.includes("/marine/marc")) return overlay === "down" ? json({}, 503) : json(overlay);
+      return json({ hourly: { time: ["2026-07-01T00:00"], ocean_current_velocity: [3], ocean_current_direction: [10], sea_level_height_msl: [2.4] } });
+    }));
+  }
+  const covered = { covered: true, times: ["2026-06-30T22:00:00+00:00"], current_speed_kn: [3], current_direction_to_deg: [90], current_source: "shom_c2d_560_sein" };
+
+  it("is carried with an atlas, and with the revision of the atlases", async () => {
+    stub({ ...covered, confidence: TRUST, atlas_version: "2026-12" });
+    const m = (await fetchMarine(48.2, -5.2))!;
+    expect(m.confidence).toEqual({ place: "Raz de Sein", speed: { level: "good" }, timing: { level: "fair" } });
+    expect(m.atlas_version).toBe("2026-12");
+  });
+
+  it("is carried with the global model too, whose value stays", async () => {
+    stub({ covered: false, confidence: { speed: { level: "poor" } } });
+    const m = (await fetchMarine(46, -8))!;
+    expect(m.confidence).toEqual({ speed: { level: "poor" } });
+    expect(m.current_speed_kn[0]).toBeCloseTo(3 / 1.852);
+  });
+
+  it("is asked for outside every atlas as well, and its silence costs nothing", async () => {
+    stub({ covered: false, confidence: { speed: { level: "good" } } }, []);
+    expect((await fetchMarine(35.9, 14.5))!.confidence).toEqual({ speed: { level: "good" } });
+    clearMarineCache();
+    stub("down", []);
+    const m = (await fetchMarine(35.9, 14.5))!;
+    expect(m.confidence).toBeUndefined();
+    expect(m.current_speed_kn[0]).toBeCloseTo(3 / 1.852);
+    // Nothing was lost, so nothing is said.
+    expect(m.atlas_unreachable).toBeFalsy();
+  });
+
+  it("comes back from the cache with the series", async () => {
+    stub({ ...covered, confidence: TRUST });
+    await fetchMarine(48.2, -5.2);
+    const before = asked.length;
+    expect((await fetchMarine(48.2, -5.2))!.confidence?.place).toBe("Raz de Sein");
+    expect(asked.length).toBe(before);
+  });
+
+  it("keeps the supposed gap where the speed was not assessed, or was found under the reference", async () => {
+    // Mull of Kintyre: a coarse atlas beside a listed pass.
+    const kintyre = { ...covered, current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 };
+    const cases = [
+      [undefined, true],
+      [{ level: "good" }, false],
+      [{ level: "good", under: true }, false],
+      [{ level: "fair" }, false],
+      [{ level: "fair", under: true }, true],
+      [{ level: "poor" }, false],
+      [{ level: "poor", under: true }, true],
+    ] as const;
+    for (const [speed, warned] of cases) {
+      clearMarineCache();
+      stub({ ...kintyre, ...(speed ? { confidence: { speed } } : {}) });
+      expect((await fetchMarine(55.3, -5.8))!.tidal_gap != null).toBe(warned);
+    }
+  });
+
+  it("gives no value where the server says its source barely sees the current", async () => {
+    stub({ covered: false, unknown: { zone: "Cordemais", reason: "too_weak", fields: ["current"], source: "openmeteo_smoc", max_spring_kt: 6 } });
+    const m = (await fetchMarine(46, -8))!;
+    expect(m.current_speed_kn).toEqual([null]);
+    expect(m.tide_height_m).toEqual([2.4]);
+    expect(m.current_unknown).toMatchObject({ reason: "too_weak", zone: "Cordemais", max_spring_kt: 6 });
   });
 });
 

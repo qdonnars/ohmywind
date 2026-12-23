@@ -20,6 +20,8 @@ const MARINE: MarineHourly = {
   tide_height_m: TIMES.map(() => null),
 };
 
+const POINT = { lat: 48.03, lon: -4.77 };
+
 function rowOf(label: string): HTMLElement[] {
   const tr = screen.getByText(label).closest("tr")!;
   return Array.from(tr.querySelectorAll<HTMLElement>("td[role='cell']"));
@@ -29,6 +31,7 @@ function renderTable(metric: "waves" | "currents", selectedHour: string | null =
   render(
     <MarineTable
       metric={metric}
+      point={POINT}
       marine={MARINE}
       forecasts={[]}
       selectedHour={selectedHour}
@@ -129,25 +132,49 @@ describe("MarineTable, currents", () => {
 describe("MarineTable, currents source", () => {
   function renderSource(over: Partial<MarineHourly>) {
     render(
-      <MarineTable metric="currents" marine={{ ...MARINE, ...over }} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />,
+      <MarineTable metric="currents" point={POINT} marine={{ ...MARINE, ...over }} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />,
     );
   }
 
-  it("calls a SHOM point a computed value, never a measurement", () => {
-    renderSource({ current_source: "shom_c2d_558_morbihan", shom_nearest_km: 0.3 });
-    const note = screen.getByText(/atlas SHOM/);
-    expect(note.textContent).toContain("calculé (atlas SHOM), point à 300 m : ni vent ni courant général");
-    expect(note.textContent).not.toMatch(/relevé|mesuré/);
+  const line = () => screen.getByRole("link", { name: /Détail$/ });
+  const gauges = () => [...line().querySelectorAll(".ow-gauge")].map((g) => g.querySelectorAll(".is-on").length);
+
+  it("names the source, and the trust in the speed and in the hours, each on its own gauge", () => {
+    renderSource({ current_source: "shom_c2d_558_morbihan", confidence: { speed: { level: "good" }, timing: { level: "fair" } } });
+    expect(line().getAttribute("aria-label")).toBe("Source SHOM. Confiance, vitesse bonne, horaires moyenne. Détail");
+    expect(gauges()).toEqual([3, 2]);
   });
 
-  it("says the global model holds the tide, the wind and the waves", () => {
-    renderSource({});
-    expect(screen.getByText(/Modèle global/).textContent).toContain("marée, circulation, vent et vagues");
-  });
-
-  it("links to the page that credits the sources", () => {
+  it("shows only what was assessed", () => {
+    renderSource({ confidence: { speed: { level: "poor" } } });
+    expect(line().getAttribute("aria-label")).toBe("Source Mercator. Confiance, vitesse faible. Détail");
+    expect(gauges()).toEqual([1]);
+    cleanup();
     renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
-    expect(screen.getByRole("link", { name: "Sources" }).getAttribute("href")).toBe("/methodologie/courants");
+    expect(line().getAttribute("aria-label")).toBe("Source BSH. Détail");
+    expect(line().textContent).not.toMatch(/Confiance/);
+  });
+
+  it("opens the page about this very point", () => {
+    renderSource({ current_source: "marc_finis_250m" });
+    expect(line().getAttribute("href")).toBe("/methodologie/courants?lat=48.03&lon=-4.77");
+  });
+
+  it("lays one hatched band over a withheld current, and still names the source that was withheld", () => {
+    renderSource({
+      current_source: "unknown",
+      current_unknown: { reason: "too_weak", zone: "Barre d'Étel", fields: ["current"], source: "marc_sudbzh_250m", max_spring_kt: 6 },
+    });
+    expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["Inconnu"]);
+    expect(rowOf("Portant vers").every((c) => c.textContent === "")).toBe(true);
+    expect(line().getAttribute("aria-label")).toBe("Source Ifremer. Détail");
+    // The one figure the warning keeps: « unknown » must not read as « calm ».
+    expect(screen.getByRole("button", { name: "Courant inconnu ici · Barre d'Étel · jusqu'à 6 kt" })).toBeTruthy();
+  });
+
+  it("says that no source describes the water where none does", () => {
+    renderSource({ current_source: "unknown", current_unknown: { reason: "managed", zone: "Rance", fields: ["current", "tide"] } });
+    expect(line().getAttribute("aria-label")).toBe("Source Aucune. Détail");
   });
 });
 
@@ -155,20 +182,20 @@ describe("MarineTable, currents warning", () => {
   const withGap: MarineHourly = { ...MARINE, tidal_gap: { zone: "Raz de Sein", kind: "pass", max_spring_kt: 6 } };
 
   function renderCurrents(marine: MarineHourly) {
-    render(<MarineTable metric="currents" marine={marine} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />);
+    render(<MarineTable metric="currents" point={POINT} marine={marine} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />);
   }
 
   it("says the warning on one line, and the full sentence only once unfolded", () => {
     renderCurrents(withGap);
-    const line = screen.getByRole("button", { name: "Courants sans doute trop faibles ici · Raz de Sein · jusqu'à 6 kt publiés" });
+    const line = screen.getByRole("button", { name: "Courants sans doute trop faibles ici · Raz de Sein · jusqu'à 6 kt" });
     expect(line.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/le courant publié atteint 6 kt/)).toBeNull();
+    expect(screen.queryByText(/notre source n'a ici/)).toBeNull();
 
     fireEvent.click(line);
     expect(line.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/Raz de Sein : le courant publié atteint 6 kt/)).toBeTruthy();
+    expect(screen.getByText(/Raz de Sein : notre source n'a ici qu'un point tous les 8 km/)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
-    expect(link.getAttribute("href")).toBe("/methodologie/courants");
+    expect(link.getAttribute("href")).toBe("/methodologie/courants#methode");
   });
 
   it("names the place of an unknown current, and no place at the edge of the model", () => {
@@ -179,19 +206,19 @@ describe("MarineTable, currents warning", () => {
     expect(screen.getByRole("button", { name: "Courant inconnu ici" })).toBeTruthy();
   });
 
-  it("keeps the values of an underestimated pass, with the published figure on the line", () => {
+  it("keeps the values of an underestimated pass, with the figure on the line", () => {
     renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
     expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
-    const line = screen.getByRole("button", { name: "Courant sous-estimé ici · Barre d'Étel · jusqu'à 6 kt publiés" });
+    const line = screen.getByRole("button", { name: "Courant plus fort qu'annoncé ici · Barre d'Étel · jusqu'à 6 kt" });
     fireEvent.click(line);
-    expect(screen.getByText(/le courant publié atteint 6 kt en vive-eau, et notre source n'en voit ici qu'environ 2 %/)).toBeTruthy();
+    expect(screen.getByText(/Le courant réel est plus fort que les valeurs affichées/)).toBeTruthy();
     cleanup();
     renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
-    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt publiés/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt$/ })).toBeTruthy();
   });
 
-  it("keeps the small print of the source when there is nothing to warn about", () => {
+  it("has only the line of the source when there is nothing to warn about", () => {
     renderCurrents(MARINE);
-    expect(screen.queryByRole("button", { name: /probablement faux|inconnu|sous-estimé/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /probablement faux|inconnu|plus fort/ })).toBeNull();
   });
 });

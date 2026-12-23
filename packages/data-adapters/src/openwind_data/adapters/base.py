@@ -267,6 +267,12 @@ class SweepableAdapter(MarineDataAdapter, Protocol):
 class StreamPoint(Protocol):
     """The current at one place of the route: see ``StreamingAdapter``."""
 
+    @property
+    def lat(self) -> float: ...
+
+    @property
+    def lon(self) -> float: ...
+
     # ``None`` where no atlas answers: the current of the weather stands there.
     @property
     def source(self) -> str | None: ...

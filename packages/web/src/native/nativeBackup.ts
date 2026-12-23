@@ -83,6 +83,9 @@ export const BACKUP_POLICY: Readonly<Record<LocalStorageKeyName, boolean>> = {
   // Counted from the launch of this storage on purpose, see reviewPrompt.ts:
   // a purge can only make the rating request later, never earlier.
   reviewPrompt: false,
+  // Written by the reader and not sent yet. Sent twice, it is kept once: the
+  // server knows a report by its number.
+  reportQueue: true,
   // An answer given on the site to the invitation to install the app: the
   // app never shows that invitation.
   installInvite: false,

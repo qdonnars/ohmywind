@@ -19,6 +19,7 @@ export type RouteName =
   | "config"
   | "methodologie"
   | "methodologie-courants"
+  | "current-report"
   | "confidentialite"
   | "conditions"
   | "libramer"
@@ -40,6 +41,8 @@ const ROUTES = new Map<string, RouteName>([
   ["/config", "config"],
   ["/methodologie", "methodologie"],
   ["/methodologie/courants", "methodologie-courants"],
+  // Opened from the page of the currents, with the point: ?lat=&lon=&nom=.
+  ["/courants/retour", "current-report"],
   ["/confidentialite", "confidentialite"],
   ["/conditions", "conditions"],
   // English alias, the address a reviewer of the ChatGPT app directory types.

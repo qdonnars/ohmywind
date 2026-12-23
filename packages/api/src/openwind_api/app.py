@@ -40,9 +40,12 @@ from openwind_api.routes.marine import (
     api_marc_overlay,
 )
 from openwind_api.routes.passage import api_passage, api_passage_by_eta
+from openwind_api.routes.reports import PATH as REPORTS_PATH
+from openwind_api.routes.reports import api_current_report
 from openwind_api.security import (
     ALLOWED_ORIGINS,
     BodySizeLimitMiddleware,
+    DailyCap,
     RateLimitMiddleware,
     RequestDecompressionMiddleware,
     SecurityHeadersMiddleware,
@@ -89,6 +92,8 @@ class PathScopedGZipMiddleware:
 def _lifespan(services: Services, mcp_app: ASGIApp | None):
     """Warm the atlas coverage, run the mounted app's lifespan, close the pool.
 
+    The reports' retention runs beside it, once a day, where reports are kept.
+
     FastMCP's session manager is started and stopped by the inner app's
     lifespan, and a parent Starlette does NOT propagate a child's: without
     handing it through here the MCP endpoint answers 500 because the
@@ -102,7 +107,9 @@ def _lifespan(services: Services, mcp_app: ASGIApp | None):
 
     @contextlib.asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
-        warm = asyncio.create_task(services.warm_atlas_coverage())
+        tasks = [asyncio.create_task(services.warm_atlas_coverage())]
+        if services.reports is not None:
+            tasks.append(asyncio.create_task(services.reports.keep_retention()))
         try:
             if mcp_app is None:
                 yield
@@ -110,12 +117,13 @@ def _lifespan(services: Services, mcp_app: ASGIApp | None):
                 async with mcp_app.router.lifespan_context(app):  # type: ignore[attr-defined]
                     yield
         finally:
-            warm.cancel()
-            # The thread it may be sitting in cannot be interrupted, but
-            # awaiting the cancellation keeps shutdown free of "task was
-            # destroyed but it is pending".
-            with contextlib.suppress(asyncio.CancelledError):
-                await warm
+            for task in tasks:
+                task.cancel()
+                # The thread it may be sitting in cannot be interrupted, but
+                # awaiting the cancellation keeps shutdown free of "task was
+                # destroyed but it is pending".
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
             await services.aclose()
 
     return lifespan
@@ -172,6 +180,7 @@ def create_app(
         Route("/api/v1/marine/marc/coverage", api_marc_coverage, methods=["GET"]),
         Route("/api/v1/marine/marc/explain", api_marc_explain, methods=["GET"]),
         Route("/api/v1/marine/land", api_land, methods=["GET"]),
+        Route(REPORTS_PATH, api_current_report, methods=["POST"]),
         Route("/api/v1/land-tiles/index", api_land_tiles_index, methods=["GET"]),
         Route("/api/v1/land-tiles/{archive}/{tx:int}/{ty:int}", api_land_tile, methods=["GET"]),
     ]
@@ -225,4 +234,5 @@ def create_app(
     )
     app.state.services = services
     app.state.settings = settings
+    app.state.report_cap = DailyCap()
     return app

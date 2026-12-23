@@ -130,6 +130,16 @@ export function MetricPills({
     };
   }, [visibleKey]);
 
+  // The explorer can open on the currents, the last pill of a row that does
+  // not fit a phone: the chosen one is brought in view, by the row alone.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const pill = row?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-selected="true"]');
+    if (!row || !pill) return;
+    const over = pill.getBoundingClientRect().right - row.getBoundingClientRect().right;
+    if (over > 0) row.scrollLeft += over + 12;
+  }, [visibleKey, view]);
+
   if (onLand) {
     return (
       <div className="flex px-3 py-2.5">

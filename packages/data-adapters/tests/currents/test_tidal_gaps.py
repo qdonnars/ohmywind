@@ -20,6 +20,7 @@ from openwind_data.currents.narrow_pass import confidence_for_leg
 from openwind_data.currents.tidal_gaps import (
     _in_polygon,
     tidal_gap_at,
+    too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
 )
@@ -282,24 +283,27 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
     with its line in ``docs/tidal-world/zones-inconnues.md``.
     """
     read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
+    # The published figure is only quoted: which value goes does not read it.
+    for f in read:
+        f["properties"].pop("max_spring_kt", None)
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
     assert len(read) == 77
-    assert digest == "b94f71a1d548aaa9e010a8d48e09340ce7a60a344fd0aecf293520cf829d7215"
+    assert digest == "a0c5b9c0572e8f584ae9de73a4c29889b9f47d63d0ea67b50a01f33600340caa"
 
 
 @pytest.mark.parametrize(
     ("lat", "lon", "source", "fine"),
     [
-        # Listed for their measure alone: coarse source, value still served.
+        # Coarse sources: no 3 km blind spot, only the 1 km of the measure.
         (56.125, -5.6083, "cmems_nws_1500m", False),  # Dorus Mor
         (60.6993, -0.9871, "cmems_nws_1500m", False),  # Bluemull Sound
         (47.2748, -1.8889, "openmeteo_smoc", False),  # Loire, Cordemais
-        # Fine sources that miss the pass by far: still served, still high.
+        # Fine sources that miss the pass by far.
         (47.6401, -3.2142, "marc_sudbzh_250m", True),  # Barre d'Étel
         (43.5291, -1.5228, "marc_aqui_250m", True),  # Adour
     ],
 )
-def test_a_pass_that_only_warns_withdraws_nothing(lat, lon, source, fine) -> None:
+def test_a_pass_that_warns_is_no_blind_spot(lat, lon, source, fine) -> None:
     leg = (lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01)
     assert underestimated_pass_along(*leg, source) is not None
     assert unknown_pass_along(*leg, source, fine=fine) is None
@@ -312,10 +316,41 @@ def test_underestimated_pass_carries_the_published_current_and_the_ratio() -> No
     assert hit.max_spring_kt == 6.0
     assert hit.ratio < 0.1
     assert hit.distance_km < 0.5
-    # The Raz de Sein is well held by FINIS, and SMOC is never measured.
+    # The Raz de Sein is well held by FINIS, and nobody measured SMOC at Étel.
     assert underestimated_pass_along(48.02, -4.77, 48.05, -4.77, "marc_finis_250m") is None
     assert underestimated_pass_along(47.62, -3.22, 47.65, -3.209, "openmeteo_smoc") is None
     assert underestimated_pass_along(47.62, -3.22, 47.65, -3.209, None) is None
+
+
+@pytest.mark.parametrize(
+    ("ratio", "goes"), [(0.0, True), (0.24, True), (0.25, False), (0.59, False)]
+)
+def test_a_quarter_of_the_current_is_the_last_value_shown(monkeypatch, ratio, goes) -> None:
+    none = np.empty(0)
+    low = tidal_gaps._Measured("Pass", 50.0, 0.0, 6.0, {"a_x_250m": ratio})
+    gaps = tidal_gaps._Gaps((), (), none, none, measured=(low,))
+    monkeypatch.setattr(tidal_gaps, "_load", lambda: gaps)
+    here = (50.0, 0.013, 50.0, 0.013)  # 930 m off
+    assert bool(too_weak_passes_along(*here, "a_x_250m")) is goes
+    # Too weak or only low, the published figure is given either way.
+    assert underestimated_pass_along(*here, "a_x_250m") is not None
+    assert too_weak_passes_along(50.0, 0.0145, 50.0, 0.0145, "a_x_250m") == ()  # 1035 m
+    assert too_weak_passes_along(*here, "b_x_250m") == ()
+    # No source: a value already withheld, to be named.
+    assert bool(too_weak_passes_along(*here, None)) is goes
+
+
+def test_every_too_weak_pass_on_the_way_is_named_the_strongest_first(monkeypatch) -> None:
+    none = np.empty(0)
+    measured = (
+        tidal_gaps._Measured("Weak", 50.0, 0.0, 3.0, {"a_x_250m": 0.1}),
+        tidal_gaps._Measured("Low only", 50.0, 0.05, 9.0, {"a_x_250m": 0.4}),
+        tidal_gaps._Measured("Strong", 50.0, 0.1, 6.0, {"a_x_250m": 0.2}),
+    )
+    gaps = tidal_gaps._Gaps((), (), none, none, measured=measured)
+    monkeypatch.setattr(tidal_gaps, "_load", lambda: gaps)
+    found = too_weak_passes_along(50.0, -0.1, 50.0, 0.2, "a_x_250m")
+    assert [p.zone for p in found] == ["Strong", "Weak"]
 
 
 def test_every_measured_ratio_is_under_the_threshold() -> None:

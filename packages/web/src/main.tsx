@@ -11,6 +11,7 @@ import { registerServiceWorker } from "./sw";
 import { initI18n } from "./i18n";
 import { startNativeShell } from "./native";
 import { startLastViewTracking } from "./offline/lastView";
+import { startReportQueue } from "./report/queue";
 import { InstallInvite } from "./install/InstallInvite";
 import { markMobilePlatform } from "./install/platform";
 import { SettingsSheet } from "./settings/SettingsSheet";
@@ -62,6 +63,10 @@ initI18n()
 // worker as soon as it is found, but holds it back while a route is being
 // drawn so a deploy cannot reload the page under the reader.
 registerServiceWorker();
+
+// What was reported of a current without a network leaves now, or as soon as
+// one comes back.
+startReportQueue();
 
 // Inside the Android or iOS app only: a no-op in the browser, and the
 // Capacitor code is a separate chunk the PWA never loads.

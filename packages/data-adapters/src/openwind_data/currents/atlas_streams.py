@@ -30,12 +30,11 @@ from functools import lru_cache
 
 import numpy as np
 
+from openwind_data.currents.confidence import unknown_current_at
 from openwind_data.currents.harmonic import TideClock, Waves
 from openwind_data.currents.marc_atlas import MS_TO_KN, MarcAtlasRegistry
 from openwind_data.currents.marc_atlas import cache_stats as _registry_stats
-from openwind_data.currents.narrow_pass import source_confidence
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
-from openwind_data.currents.tidal_gaps import unknown_pass_along
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE, unknown_zone_at
 
 # East and north, in knots, at each hour of a day, both midnights included.
@@ -60,15 +59,13 @@ class StreamPoint:
     def known_from(self, source: str | None) -> bool:
         """Whether a current from ``source`` can be believed here.
 
-        False beside a known pass that ``source`` cannot see
-        (:func:`~openwind_data.currents.tidal_gaps.unknown_pass_along`).
+        False beside a known pass that ``source`` cannot see, or whose current
+        it hardly holds (:func:`~openwind_data.currents.confidence.unknown_current_at`).
         """
         if source == UNKNOWN_CURRENT_SOURCE:
             return False
         if source not in self._blind:
-            fine = source_confidence(source) == "high"
-            blind = unknown_pass_along(self.lat, self.lon, self.lat, self.lon, source, fine=fine)
-            self._blind[source] = blind is not None
+            self._blind[source] = unknown_current_at(self.lat, self.lon, source) is not None
         return not self._blind[source]
 
     def at(self, when: datetime) -> tuple[float, float]:

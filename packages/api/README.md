@@ -36,6 +36,7 @@ test asserts it by importing the package with the name `mcp` blocked.
 | `GET /api/v1/marine/marc` | tidal atlas overlay for one point |
 | `POST /api/v1/marine/marc/batch` | the same overlay for a whole corridor, in one call |
 | `GET /api/v1/marine/marc/coverage` | where it is worth asking at all |
+| `POST /api/v1/currents/reports` | what a sailor saw of a current, next to what the app announced; kept by the store the deployment brings, `503` without one |
 | `GET /api/v1/_client` | how the deployment sees the caller (rate-limit diagnosis) |
 | `GET /` | the landing page |
 | `GET /how-it-works` | who computes, who advises, who decides, and what to tell one's assistant |
@@ -50,6 +51,10 @@ test asserts it by importing the package with the name `mcp` blocked.
 - `services.py`: the tidal atlases and the marine adapter, built once, on
   `app.state.services`. A request with no `forecast_cache` is planned through
   that adapter, so a live REST plan reads the same currents as the MCP tools.
+- `reports.py`: sailors' reports on the currents: their schema, the
+  `ReportStore` interface, a directory for development
+  (`OPENWIND_REPORTS_DIR`), and the thread that keeps a slow store away from
+  everyone else.
 - `security.py`: rate limiting, body ceiling, security headers, client IP.
   The limiter counts per network, `/32` for IPv4 and `/64` for IPv6, because a
   phone picks its own address inside the prefix its carrier assigned.

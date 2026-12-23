@@ -11,69 +11,51 @@ import { currentsLevel, tidesLevel, waveInk, waveLevel, windLevelVar, windSoftVa
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { t, useLang, useT, type Key } from "../i18n";
 import { numFixed } from "../plan/format";
-import { describeCurrentSource, formatGridSize, shomDistanceM } from "../domain/currentSource";
+import { describeCurrentSource, formatGridSize } from "../domain/currentSource";
 import { PanelNote } from "./PanelNote";
-import { NOTE_LINK_CLASS } from "./noteLink";
 import { CurrentCaveat } from "./CurrentCaveat";
+import { CurrentSourceLine } from "./CurrentSourceLine";
+import type { CurrentsPoint } from "../config/currentsLinks";
 
 type MarineMetric = Exclude<MetricView, "wind">;
-
-/**
- * The line under the currents table: which source, and the one number that
- * qualifies it. Tidal streams only for SHOM and the atlases, so the wind and
- * the general current are the things to remember they leave out; SMOC has
- * everything folded into an 8 km cell, so the grid is the thing to remember.
- * A SHOM point is a model output too, never called a measurement.
- */
-function currentSourceNote(marine: MarineHourly): string {
-  const src = describeCurrentSource(
-    marine.current_source,
-    marine.marc_resolution_m,
-    marine.shom_nearest_km,
-  );
-  switch (src.kind) {
-    case "marc":
-      return t("explore.marineTable.currentSource.marc", { res: formatGridSize(src.resolutionM) });
-    case "shom": {
-      if (src.nearestKm == null) return t("explore.marineTable.currentSource.shomNoDistance");
-      const m = shomDistanceM(src.nearestKm);
-      return m < 50
-        ? t("explore.marineTable.currentSource.shomClose")
-        : t("explore.marineTable.currentSource.shom", { m: String(m) });
-    }
-    default:
-      return t("explore.marineTable.currentSource.smoc");
-  }
-}
 
 /** Why the currents of a spot are withheld, one sentence per reason. */
 const UNKNOWN_NOTE = {
   managed: "explore.marineTable.unknown.managed",
   unresolved: "explore.marineTable.unknown.unresolved",
+  too_weak: "explore.marineTable.unknown.too_weak",
   non_tidal: "explore.marineTable.unknown.non_tidal",
   model_edge: "explore.marineTable.unknown.model_edge",
 } as const;
 
-/** "8,5" but "9": the published figure as its source prints it. */
-function underestimatedParams(low: NonNullable<MarineHourly["underestimated"]>) {
-  const { zone, max_spring_kt: kt, ratio } = low;
-  return { zone, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1), percent: Math.round(ratio * 100) };
+/** "8,5" but "9": the figure as its source prints it. */
+const springKt = (kt: number) => numFixed(kt, Number.isInteger(kt) ? 0 : 1);
+
+/** What the warning of a withheld current says on its one line: the place,
+    and how strong it gets there when that is known. */
+function unknownHeadline({ reason, zone, max_spring_kt: kt }: NonNullable<MarineHourly["current_unknown"]>): string {
+  // The model-edge sentence names no place: it is the water itself the model
+  // does not describe.
+  if (reason === "model_edge" || !zone) return t("explore.marineTable.caveat.unknown");
+  return kt != null
+    ? t("explore.marineTable.caveat.unknownUpTo", { zone, kt: springKt(kt) })
+    : t("explore.marineTable.caveat.unknownAt", { zone });
 }
 
-/** Near a known pass, how strong the published current is; elsewhere, or
-    without a figure, that the zone runs over 1.5 kt. */
+/** Near a known pass, how strong its current gets; elsewhere, or without a
+    figure, that the zone runs over 1.5 kt. */
 function TidalGapCaveat({ gap, size }: { gap: NonNullable<MarineHourly["tidal_gap"]>; size: string }) {
   if (gap.kind === "pass" && gap.max_spring_kt != null) {
-    const kt = gap.max_spring_kt;
-    const params = { zone: gap.zone, size, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1) };
     return (
-      <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapPass", params)}>
-        {t("explore.marineTable.tidalGap.pass", params)}
+      <CurrentCaveat
+        headline={t("explore.marineTable.caveat.tidalGapPass", { zone: gap.zone, kt: springKt(gap.max_spring_kt) })}
+      >
+        {t("explore.marineTable.tidalGap.pass", { zone: gap.zone, size })}
       </CurrentCaveat>
     );
   }
   return (
-    <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapZone", { size })}>
+    <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapZone")}>
       {t("explore.marineTable.tidalGap.zone", { size })}
     </CurrentCaveat>
   );
@@ -82,7 +64,7 @@ function TidalGapCaveat({ gap, size }: { gap: NonNullable<MarineHourly["tidal_ga
 /** The grid the currents on screen were sampled on: "8 km" for the global
     model, the atlas cell otherwise. What the tidal-gap warning names. */
 function currentGridSize(marine: MarineHourly): string {
-  const src = describeCurrentSource(marine.current_source, marine.marc_resolution_m, marine.shom_nearest_km);
+  const src = describeCurrentSource(marine.current_source, marine.marc_resolution_m);
   return src.kind === "marc" ? formatGridSize(src.resolutionM) : "8 km";
 }
 
@@ -453,9 +435,48 @@ function RowLabel({ row }: { row: RowConfig }) {
   );
 }
 
+/**
+ * The two rows of a withheld current: one hatched band across the week with
+ * « Inconnu » on it, held in view while the hours scroll, and nothing where
+ * the arrows would be. Dashes hour by hour read as a hole in the data; this
+ * says that we know we do not know.
+ */
+function UnknownCurrentRow({ row, span }: { row: RowConfig; span: number }) {
+  const { t } = useT();
+  // The other row stays blank hour by hour: its cells are what keeps the
+  // hours of the header at their usual width over the single band.
+  if (row.kind !== "current") {
+    return (
+      <tr>
+        <RowLabel row={row} />
+        {Array.from({ length: span }, (_, i) => (
+          <td key={i} role="cell" className="p-0 min-w-[38px] lg:min-w-[52px]" style={rowTopBorder(row.kind)} />
+        ))}
+      </tr>
+    );
+  }
+  return (
+    <tr>
+      <RowLabel row={row} />
+      <td role="cell" colSpan={span} className="p-0 align-middle" style={rowTopBorder(row.kind)}>
+        <div className={`${ROW_HEIGHT[row.kind]} ow-hatch flex items-center rounded-[7px]`}>
+          <span
+            className="sticky left-[50%] rounded-[7px] px-3 py-[3px] text-[14.5px] font-bold leading-tight"
+            style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-0)" }}
+          >
+            {t("currents.unknown")}
+          </span>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 interface MarineTableProps {
   metric: MarineMetric;
   marine: MarineHourly;
+  /** The spot on screen: where the line under the currents leads. */
+  point: CurrentsPoint;
   // Wind forecasts power TimelineHeader's weather icons + day grouping; reuse
   // them so the header is consistent across views.
   forecasts: ModelForecast[];
@@ -466,6 +487,7 @@ interface MarineTableProps {
 export function MarineTable({
   metric,
   marine,
+  point,
   forecasts,
   selectedHour,
   onSelectHour,
@@ -530,7 +552,9 @@ export function MarineTable({
               />
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {rows.map((row) => metric === "currents" && marine.current_unknown ? (
+                <UnknownCurrentRow key={row.kind} row={row} span={masterTimeline.length} />
+              ) : (
                 <tr key={row.kind}>
                   <RowLabel row={row} />
                   {masterTimeline.map((t, i) => {
@@ -563,34 +587,24 @@ export function MarineTable({
         <PanelNote>{t("explore.marineTable.unreachable.current")}</PanelNote>
       )}
       {metric === "currents" && marine.current_unknown && (
-        <CurrentCaveat
-          headline={
-            // The model-edge sentence names no place: it is the water itself
-            // the model does not describe.
-            marine.current_unknown.reason !== "model_edge" && marine.current_unknown.zone
-              ? t("explore.marineTable.caveat.unknownAt", { zone: marine.current_unknown.zone })
-              : t("explore.marineTable.caveat.unknown")
-          }
-        >
+        <CurrentCaveat headline={unknownHeadline(marine.current_unknown)}>
           {t(UNKNOWN_NOTE[marine.current_unknown.reason], { zone: marine.current_unknown.zone })}
         </CurrentCaveat>
-      )}
-      {metric === "currents" && !marine.atlas_unreachable && !marine.current_unknown && !marine.tidal_gap && (
-        <PanelNote>
-          {currentSourceNote(marine)}{" "}
-          <a href="/methodologie/courants" className={NOTE_LINK_CLASS}>
-            {t("explore.marineTable.sources")}
-          </a>
-        </PanelNote>
       )}
       {metric === "currents" && !marine.current_unknown && marine.tidal_gap && (
         <TidalGapCaveat gap={marine.tidal_gap} size={currentGridSize(marine)} />
       )}
       {metric === "currents" && marine.underestimated && (
-        <CurrentCaveat headline={t("explore.marineTable.caveat.underestimated", underestimatedParams(marine.underestimated))}>
-          {t("explore.marineTable.underestimated", underestimatedParams(marine.underestimated))}
+        <CurrentCaveat
+          headline={t("explore.marineTable.caveat.underestimated", {
+            zone: marine.underestimated.zone,
+            kt: springKt(marine.underestimated.max_spring_kt),
+          })}
+        >
+          {t("explore.marineTable.underestimated", { zone: marine.underestimated.zone })}
         </CurrentCaveat>
       )}
+      {metric === "currents" && <CurrentSourceLine marine={marine} point={point} />}
     </div>
   );
 }

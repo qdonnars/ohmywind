@@ -2,37 +2,57 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 /**
- * Which source the currents on screen come from, and what to say about it.
+ * Which source the currents on screen come from.
  *
  * The cascade behind ``/api/v1/marine/marc`` is SHOM Atlas C2D when one of
- * its points lies within 500 m, MARC PREVIMER inside its grids, Open-Meteo
- * SMOC otherwise. Each answers a different question and ignores different
- * things: SHOM and the atlases (MARC, BSH, Copernicus, any label ending in
- * its pitch) are tidal streams only (no wind, no general circulation), SMOC
- * folds tide, circulation (wind-driven included) and Stokes drift together on
- * an 8 km grid. The caption under the currents table says which, with the one
- * number that qualifies the value: the distance to the SHOM point sampled,
- * or the size of the MARC cell.
+ * its points lies within 500 m, a tidal atlas (MARC, BSH, Copernicus, any
+ * label ending in its pitch) inside its grid, the global model otherwise. The
+ * line under the currents table and the page /methodologie/courants name it
+ * through ``currentSourceId``; ``describeCurrentSource`` gives the pitch the
+ * tidal-gap rules read.
  *
  * The web only ever sees ``current_source`` when the overlay merged
  * (``mergeMarcOverlay``); on the plain Open-Meteo path the field is absent,
- * and ``null`` once it went through the forecast cache. Anything unknown
- * lands on SMOC, the most cautious wording.
+ * and ``null`` once it went through the forecast cache.
  */
+
+/** The sources, as ``served_sources.json`` identifies them. */
+export const CURRENT_SOURCE_IDS = ["shom", "marc", "bsh", "cmems_nws", "cmems_ibi", "cmems_med", "smoc"] as const;
+export type CurrentSourceId = (typeof CURRENT_SOURCE_IDS)[number];
+
+/** The name under the table: a proper noun, the same in every language. The
+    three Copernicus models share it, the list of sources tells them apart. */
+export const CURRENT_SOURCE_NAME: Record<CurrentSourceId, string> = {
+  shom: "SHOM",
+  marc: "Ifremer",
+  bsh: "BSH",
+  cmems_nws: "Copernicus",
+  cmems_ibi: "Copernicus",
+  cmems_med: "Copernicus",
+  smoc: "Mercator",
+};
+
+/** The source behind a ``current_source`` label. No label is the global
+    model's; ``null`` for a label this build does not know, or for a current
+    that no source gives (``unknown``): better no name than the wrong one. */
+export function currentSourceId(label: string | null | undefined): CurrentSourceId | null {
+  if (!label || label === "openmeteo_smoc") return "smoc";
+  const id = CURRENT_SOURCE_IDS.find((s) => label === s || label.startsWith(`${s}_`));
+  return id ?? null;
+}
 
 export type CurrentSourceKind =
   | { kind: "smoc" }
   | { kind: "marc"; resolutionM: number }
-  | { kind: "shom"; nearestKm: number | null };
+  | { kind: "shom" };
 
 export function describeCurrentSource(
   source: string | null | undefined,
   marcResolutionM: number | null | undefined,
-  shomNearestKm: number | null | undefined,
 ): CurrentSourceKind {
   if (!source) return { kind: "smoc" };
   if (source.startsWith("shom_c2d_")) {
-    return { kind: "shom", nearestKm: shomNearestKm ?? null };
+    return { kind: "shom" };
   }
   // Every atlas in the standard format ends its label with its pitch:
   // ``marc_finis_250m``, ``bsh_ausalt_90m``, ``cmems_nws_1500m``,
@@ -48,20 +68,11 @@ export function describeCurrentSource(
 }
 
 /**
- * A grid size for the caption: "250 m", "700 m", "2 km". Whole kilometres
+ * A grid size for a warning: "250 m", "700 m", "2 km". Whole kilometres
  * only; no MARC atlas sits in between, and a decimal here would need the
  * locale's separator for one case that does not exist.
  */
 export function formatGridSize(resolutionM: number): string {
   if (resolutionM >= 1000 && resolutionM % 1000 === 0) return `${resolutionM / 1000} km`;
   return `${Math.round(resolutionM)} m`;
-}
-
-/**
- * The SHOM sampling distance in metres, rounded to 10 m: what "point à
- * 300 m" reads from. Anything under 50 m is the point itself for the
- * caption's purposes (the caller words that case separately).
- */
-export function shomDistanceM(nearestKm: number): number {
-  return Math.round((nearestKm * 1000) / 10) * 10;
 }

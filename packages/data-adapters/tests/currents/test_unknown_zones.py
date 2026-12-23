@@ -165,3 +165,21 @@ def test_the_seine_above_the_pont_de_normandie_is_a_zone_and_its_mouth_is_not() 
         assert zone.fields == {"current"}
     assert unknown_zone_at(49.43, 0.24) is None  # Honfleur
     assert unknown_zone_at(49.48, 0.05) is None  # Le Havre roads
+
+
+def test_the_vilaine_above_arzal_is_a_zone_and_its_estuary_is_not() -> None:
+    # The dam keeps the tide out since 1970; MARC SUDBZH and MANGA run it up
+    # to Redon as if it were not there. Below it the tide is real.
+    for lat, lon in (
+        (47.499, -2.378),  # port of Arzal, just above the dam
+        (47.4965, -2.382),  # port of Camoël
+        (47.518, -2.301),  # La Roche-Bernard
+        (47.578, -2.27),  # Foleux
+        (47.645, -2.088),  # Redon
+    ):
+        zone = unknown_zone_at(lat, lon)
+        assert zone is not None and zone.id == "vilaine_arzal", (lat, lon)
+        assert zone.reason == "managed" and zone.fields == {"current", "tide"}
+    assert unknown_zone_at(47.5008, -2.3845) is None  # 200 m below the dam
+    assert unknown_zone_at(47.503, -2.393) is None  # Vieille Roche
+    assert unknown_zone_at(47.497, -2.448) is None  # Tréhiguier

@@ -162,6 +162,11 @@ export function parisIsoToUtcMs(parisNaive: string): number {
   return naiveAsUtcMs(parisNaive) - parisOffsetMinAt(parisNaive) * 60000;
 }
 
+/** The Paris wall clock of an instant, "YYYY-MM-DDTHH:MM": the inverse. */
+export function utcMsToParisIso(utcMs: number): string {
+  return new Date(utcMs + parisOffsetMinForInstant(utcMs) * 60000).toISOString().slice(0, 16);
+}
+
 // Hoisted for the same reason as PARIS_PARTS_DTF: `nowParisHourPrefix` is
 // called once per table render, and the constructor dominated its cost.
 const PARIS_HOUR_PREFIX_DTF = new Intl.DateTimeFormat("en-US", {

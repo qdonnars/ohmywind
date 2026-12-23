@@ -47,7 +47,7 @@ Ce fichier donne les règles et dit où chercher. Il ne recopie pas ce que le co
 - Pas de zones d'accélération côtière.
 - L'état de la mer est décidé par le serveur (`routing/sea_state.py`). Le web traduit, il ne reclasse jamais une hauteur de vagues.
 - Les avertissements partent en code et valeurs (`routing/notices.py`), le web compose la phrase dans la langue du lecteur.
-- Courants : servir la valeur la plus proche du réel avec un avertissement, plutôt que rien. La seule erreur dangereuse est le mauvais sens. Les zones documentées comme inconnues le restent.
+- Courants : servir la valeur la plus proche du réel avec un avertissement, plutôt que rien. La seule erreur dangereuse est le mauvais sens. Sous le quart du courant publié d'une passe, la valeur ne dit plus rien du courant : elle devient « inconnu », et le courant publié la remplace. Les zones documentées comme inconnues le restent.
 - `mcp-core`, `api` et `data-adapters` n'importent ni `gradio`, ni `huggingface_hub`, ni aucun SDK d'hébergeur.
 
 ## Règles de l'interface

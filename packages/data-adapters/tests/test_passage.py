@@ -1960,8 +1960,37 @@ class TestTidalGapNotice:
         assert len(gap) == 1
         assert "Elbe" in gap[0].params["zones"] or "Cuxhaven" in gap[0].params["zones"]
         assert gap[0].params["count"] >= 1
-        assert "maille de 2 à 8 km" in gap[0].message
+        assert "un point tous les 2 à 8 km" in gap[0].message
         assert any("courants de marée probablement forts" in w for w in report.warnings)
+
+    @pytest.mark.parametrize(
+        ("lat", "lon", "source", "warned"),
+        [
+            (55.30, -5.80, "cmems_nws_1500m", False),  # Mull of Kintyre: nine tenths
+            (55.25, -5.80, "cmems_nws_1500m", True),  # three miles south: not compared
+            (52.98, 4.77, "cmems_nws_1500m", False),  # Marsdiep: 1.4 times the stream
+            (51.87, -5.33, "marc_atlne_2000m", True),  # Ramsey: 61 % of it
+            (51.393, -3.145, "marc_atlne_2000m", True),  # Lavernock: 74 % of it
+        ],
+    )
+    async def test_too_weak_is_not_said_where_the_comparison_says_otherwise(
+        self, lat, lon, source, warned
+    ) -> None:
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=3.0,
+            current_to_deg=10.0,
+            current_source=source,
+        )
+        report = await estimate_passage(
+            [Point(lat, lon - 0.005), Point(lat, lon + 0.005)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+        )
+        gap = [n for n in report.notices if n.code == "currents.tidal_gap"]
+        assert bool(gap) is warned
 
     async def test_marseille_to_porquerolles_is_quiet(self) -> None:
         adapter = StubAdapter(tws_kn=12.0, twd_deg=0.0, current_kn=0.3, current_to_deg=90.0)
@@ -2116,10 +2145,36 @@ class TestTidalGapNotice:
         # as unknown, not again as "probably too weak".
         assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
 
-    async def test_a_pass_served_too_weak_keeps_its_current_and_says_so(self) -> None:
-        # Kyle Rhea under Copernicus 1.5 km: 11 % of the published 8 kt, but
+    async def test_a_pass_served_low_keeps_its_current_and_says_so(self) -> None:
+        # Dorus Mor under Copernicus 1.5 km: 47 % of the published 8 kt, but
         # turning at the right time. The leg keeps it, and the passage quotes
         # the published figure once, not the vaguer "probably too weak" too.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=0.8,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
+        report = await estimate_passage(
+            [Point(56.12, -5.615), Point(56.13, -5.60)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=1.0,
+        )
+        assert {s.current_source for s in report.segments} == {"cmems_nws_1500m"}
+        assert all(s.current_speed_kn == 0.8 for s in report.segments)
+        # Corryvreckan, 8 km away, is another matter.
+        low, gap = [n for n in report.notices if n.code.startswith("currents.")]
+        assert low.code == "currents.underestimated"
+        assert gap.code == "currents.tidal_gap" and "Dorus Mor" not in gap.params["zones"]
+        assert low.params == {"zones": "Dorus Mor", "spring_range": "8", "count": 1}
+        assert "atteint 8 kt en vives-eaux" in low.message
+
+    async def test_under_a_quarter_of_the_current_the_leg_is_unknown(self) -> None:
+        # Kyle Rhea under the same atlas: 11 % of the published 8 kt. No value,
+        # an arrival computed without current, and the figure to count with.
         adapter = StubAdapter(
             tws_kn=12.0,
             twd_deg=270.0,
@@ -2132,14 +2187,32 @@ class TestTidalGapNotice:
             DEPARTURE,
             "cruiser_30ft",
             adapter=adapter,
-            segment_length_nm=1.0,
+            segment_length_nm=5.0,
         )
-        assert {s.current_source for s in report.segments} == {"cmems_nws_1500m"}
-        assert all(s.current_speed_kn == 0.8 for s in report.segments)
-        [low] = [n for n in report.notices if n.code.startswith("currents.")]
-        assert low.code == "currents.underestimated"
-        assert low.params == {"zones": "Kyle Rhea", "spring_range": "8", "count": 1}
-        assert "atteint 8 kt en vives-eaux" in low.message
+        assert {s.current_source for s in report.segments} == {"unknown"}
+        assert all(s.current_speed_kn is None and s.sog_kn is None for s in report.segments)
+        [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert unknown.code == "currents.unknown"
+        assert unknown.params == {"zones": "Kyle Rhea 8 kt", "count": 1}
+
+    async def test_a_current_withheld_upstream_still_names_its_pass(self) -> None:
+        # Cordemais on the global model: the cascade already took the value and
+        # its label away, no atlas is read along the leg.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            hs_m=0.3,
+            current_source="unknown",
+        )
+        report = await estimate_passage(
+            [Point(47.276, -1.90), Point(47.273, -1.87)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=5.0,
+        )
+        [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert unknown.params == {"zones": "Loire - Cordemais 3 kt", "count": 1}
 
     async def test_the_rance_basin_has_no_current(self) -> None:
         # Saint-Malo roads to Saint-Suliac, above the tidal power plant: the
@@ -2151,7 +2224,7 @@ class TestTidalGapNotice:
             twd_deg=270.0,
             current_kn=1.0,
             current_to_deg=0.0,
-            current_source="marc_manw_250m",
+            current_source="marc_finis_250m",
         )
         report = await estimate_passage(
             [Point(48.66, -2.05), Point(48.6181, -2.0233), Point(48.567, -1.975)],
@@ -2161,7 +2234,7 @@ class TestTidalGapNotice:
             segment_length_nm=1.0,
         )
         first, last = report.segments[0], report.segments[-1]
-        assert first.current_source == "marc_manw_250m" and first.current_speed_kn == 1.0
+        assert first.current_source == "marc_finis_250m" and first.current_speed_kn == 1.0
         assert last.current_source == "unknown" and last.current_speed_kn is None
         assert last.sog_kn is None
         assert last.duration_h == pytest.approx(last.distance_nm / last.boat_speed_kn)

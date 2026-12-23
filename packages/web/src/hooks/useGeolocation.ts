@@ -6,6 +6,7 @@ import {
   clearGeolocationDecline,
   rememberGeolocationDecline,
 } from "../config/geolocPreference";
+import { noteLocatedPoint } from "../config/locatedPoint";
 import { t } from "../i18n";
 
 export interface UserPosition {
@@ -128,6 +129,7 @@ export function useGeolocation() {
               accuracyM: pos.coords.accuracy,
               stamp: stampRef.current,
             };
+            noteLocatedPoint(next.lat, next.lon);
             setPosition(next);
             setStatus("ready");
             // The user granted it, possibly after changing their mind in the

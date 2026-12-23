@@ -129,6 +129,8 @@ def test_a_version_that_could_move_fails_the_build(
 def test_the_dockerfile_pins_a_dataset_commit() -> None:
     dockerfile = (_HF_DIR / "Dockerfile").read_text()
     assert re.search(r"^ENV HF_DATASET_REVISION=[0-9a-f]{40}$", dockerfile, re.MULTILINE)
+    # The API names these atlases in its answers, not another version.
+    assert "\nENV OPENWIND_ATLAS_VERSION=${HF_DATASET_REVISION}\n" in dockerfile
 
 
 def test_no_token_fails_the_build(fetch, tmp_path, monkeypatch, capsys) -> None:

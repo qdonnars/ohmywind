@@ -13,8 +13,10 @@ dependencies = [
     "openwind-api",
     "openwind-mcp-core",
     "uvicorn[standard]>=0.30",
-    # fetch_atlases.py pulls the tidal atlas dataset at image build time.
-    "huggingface_hub[hf_xet]>=0.24",
+    # fetch_atlases.py pulls the tidal atlas dataset at image build time, and
+    # bucket_reports.py keeps the sailors' reports in a storage bucket (1.5 is
+    # the first version with buckets).
+    "huggingface_hub[hf_xet]>=1.5",
 ]
 
 [project.optional-dependencies]
@@ -38,6 +40,8 @@ openwind-mcp-core = { path = "../mcp-core", editable = true }
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# The Space runs app.py as a script, which puts its own directory on the path.
+pythonpath = ["."]
 
 # Ruff configuration deliberately stays in .ruff.toml: it predates this file
 # and ruff would ignore a [tool.ruff] table here while .ruff.toml exists.

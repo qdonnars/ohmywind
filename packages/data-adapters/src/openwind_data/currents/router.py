@@ -30,7 +30,9 @@ inside a MARC emprise — SHOM C2D doesn't ship height series.
 Ahead of all three, a **documented unknown zone** (``unknown_zones``: the
 Rance above its tidal power plant) withholds what it lists: currents and,
 when the zone says so, tide heights come back ``None`` with the source
-``"unknown"``, whatever an atlas or SMOC holds there.
+``"unknown"``, whatever an atlas or SMOC holds there. Behind all three, a
+current that holds less than a quarter of what a pass within 1 km is known to
+run is withheld too (``tidal_gaps.too_weak_passes_along``); the height stays.
 
 Provenance is exposed on each ``SeaPoint`` via ``current_source``:
 ``"shom_c2d_<atlas_id>_<zone>"`` inside SHOM, the atlas's own
@@ -63,9 +65,9 @@ from openwind_data.currents.sweep_memo import (
     SweepMarcReader,
     SweepShomReader,
 )
+from openwind_data.currents.tidal_gaps import too_weak_passes_along
 from openwind_data.currents.unknown_zones import (
     UNKNOWN_CURRENT_SOURCE,
-    UnknownZone,
     unknown_zone_at,
 )
 
@@ -159,7 +161,23 @@ class CompositeMarineAdapter:
         """``apply_atlases``, on the readers it is handed: the registries or their memo."""
         zone = unknown_zone_at(lat, lon)
         if zone is not None:
-            return _withhold(bundle, zone)
+            return _withhold(bundle, zone.fields)
+        served = self._served(bundle, lat, lon, marc, shom)
+        source = next((p.current_source for p in served.sea.points if p.current_source), None)
+        if source and too_weak_passes_along(lat, lon, lat, lon, source):
+            # A tenth of a knot at the Étel bar is no current to plan on.
+            return replace(_withhold(served, frozenset({"current"})), open_sea=bundle.sea)
+        return served
+
+    def _served(
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader | None,
+    ) -> ForecastBundle:
+        """The first source of the cascade that answers, before anything is withheld."""
         # Try SHOM first (highest priority). When it covers, override the
         # currents; waves stay on Open-Meteo, the tide height is MARC's.
         if shom is not None and shom.covers(lat, lon):
@@ -337,14 +355,14 @@ def _with_atlas_height(
     return replace(bundle, sea=SeaSeries(points=points))
 
 
-def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:
-    """The bundle with what ``zone`` lists blanked: currents, tide heights or both.
+def _withhold(bundle: ForecastBundle, fields: frozenset[str]) -> ForecastBundle:
+    """The bundle with ``fields`` blanked: currents, tide heights or both.
 
     Waves pass through: a zone documents a stream nobody describes, not a
     sea state. Wind is never touched.
     """
-    no_current = "current" in zone.fields
-    no_tide = "tide" in zone.fields
+    no_current = "current" in fields
+    no_tide = "tide" in fields
     new_points = tuple(
         SeaPoint(
             time=p.time,

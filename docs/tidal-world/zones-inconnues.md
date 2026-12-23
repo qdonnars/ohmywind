@@ -4,23 +4,25 @@ Rédigé le 2026-10-11, à la suite de la revue du chantier des courants de mar�
 
 ## La règle
 
-Un chiffre faux avec une étiquette de confiance est pire qu'une absence de chiffre. Le moteur, l'API et le web **retirent** donc le courant (et, si la zone le dit, la hauteur d'eau) dans deux cas :
+Un chiffre faux avec une étiquette de confiance est pire qu'une absence de chiffre. Le moteur, l'API et le web **retirent** donc le courant (et, si la zone le dit, la hauteur d'eau) dans trois cas :
 
 1. **Une zone documentée** de `packages/data-adapters/src/openwind_data/currents/unknown_zones.geojson`, où aucune source servie ne décrit le courant réel.
 2. **À moins de 3 km d'une passe connue que la source ne voit pas** (`tidal_gaps.geojson`) : une grille fine que le constructeur de la carte a mesurée aveugle (`unresolved_by`), ou toute source grossière (plus de 1 km, SMOC) devant une passe de la liste, puisque la liste ne contient que les passes qu'aucune source fine ne sert. Exception : les sources que la passe nomme dans `served_by`, parce que leur courant y tourne à moins d'une heure de l'heure publiée ou, faute d'heure publiée, que rien n'indique un mauvais sens. Leur valeur est gardée, avec un avertissement : la seule erreur dangereuse est le mauvais sens.
+3. **À moins de 1 km d'une passe où la source donne moins du quart du courant publié** (`too_weak`, seuil `LEVELS.unknown_ratio` dans `currents/levels.py`), depuis le 2026-12-23. À la barre d'Étel, l'atlas lit 0,1 nœud pour 6 publiés : afficher ce chiffre, même avec un avertissement, ne renseigne personne. Le courant publié prend sa place. La hauteur d'eau reste.
 
 Effet, partout le même :
 
-- **Moteur** : `current_source: "unknown"`, vitesse et direction `None`, confiance `None`. Le tronçon va à la vitesse du bateau, et la notice `currents.unknown` nomme les endroits une fois par passage.
+- **Moteur** : `current_source: "unknown"`, vitesse et direction `None`, confiance `None`. Le tronçon va à la vitesse du bateau, et la notice `currents.unknown` nomme les endroits une fois par passage, avec le courant publié pour une passe du cas 3. Pour ce cas, seule l'eau à moins de 1 km de la passe perd son courant : le reste du tronçon garde le sien.
 - **Cascade** (`CompositeMarineAdapter`, donc `get_marine_forecast` et le chemin REST en direct) : dans une zone documentée, les séries listées reviennent `None`.
-- **API d'overlay** : `{"covered": false, "unknown": {"zone", "reason", "fields"}}`, pour que le client ne retombe pas sur sa base SMOC.
+- **API d'overlay** : `unknown: {"zone", "reason", "fields"}`, avec `source` et `max_spring_kt` pour une passe, pour que le client ne retombe pas sur sa base SMOC. `covered` est faux dans une zone documentée ; à une passe, les hauteurs de l'atlas restent servies. Les raisons sont `managed`, `unresolved`, `non_tidal`, `model_edge` et `too_weak`.
+- **MCP** : `get_tidal_stream` et `get_marine_forecast` disent le courant inconnu et donnent le courant publié et les heures de pleine et basse mer. Au cas 2, ils gardent la valeur avec un avertissement.
 - **Web** : l'Explorer masque les valeurs et explique pourquoi sous le tableau des courants, et la fiche de tronçon affiche « inconnu ». Le web embarque une copie identique du fichier de zones, et un test serveur garde les deux égales.
 
 Une zone ne corrige aucune valeur : elle la retire et cite pourquoi. C'est la différence avec les boîtes de passes dessinées à la main que `narrow_pass` a abandonnées en 2026-09, qui dégradaient une confiance par intuition.
 
-Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, sous 60 % du courant publié). À moins de 1 km d'une telle passe, l'API, la fiche du spot et le calcul de passage (notice `currents.underestimated`) gardent la valeur, avertissent et donnent le courant publié. Voir « Passes sous-estimées, décision par passe ».
+Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, entre le quart et 60 % du courant publié). À moins de 1 km d'une telle passe, l'API, la fiche du spot et le calcul de passage (notice `currents.underestimated`) gardent la valeur, avertissent et donnent le courant publié. Voir « Passes sous-estimées, décision par passe ».
 
-Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ».
+Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ». Il se tait là où la source a été comparée au courant réel et se révèle bonne, ou annonce au moins autant que lui, comme au Marsdiep (`doubtful_gap_at`). Il reste là où elle annonce moins, comme à Ramsey Sound.
 
 ## Format d'une zone
 
@@ -40,7 +42,23 @@ Chaque entité du GeoJSON porte :
 | Zone | Raison | Retiré | Justification |
 |---|---|---|---|
 | Rance, en amont de l'usine marémotrice | `managed` | courant, hauteur | Contour tracé d'après les cellules mortes de MANW, dilatées de 300 à 500 m, puis le fleuve jusqu'à l'écluse du Châtelier. Le bassin est exploité par les vannes et turbines d'EDF. MARC MANW 250 m y lit une eau morte (M2 nulle de 48,539 à 48,615 N), MARC MANGA 700 m une marée libre. Vérifié sur l'API dev le 2026-10-11 : `covered: true`, hauteur et courant à 0 vers La Richardais, marée de ±2 m à 0,1 kt plus en amont. |
+| Vilaine, en amont du barrage d'Arzal | `managed` | courant, hauteur | Mis en eau en 1970 « en empêchant la marée de remonter La Vilaine » ([Eaux & Vilaine](https://www.eaux-et-vilaine.bzh/nos-actions/barrages/arzal/), qui gère l'ouvrage, lu le 2026-12-23 ; le SAGE Vilaine le dit aussi). Les atlas ignorent le barrage. Mesuré le 2026-12-23 : SUDBZH 250 m donne 4 à 5 m de marnage de vives-eaux dans la retenue, MANGA 700 m 3,6 m à La Roche-Bernard et 5,5 m à Redon, avec 0,2 à 0,8 kt de courant. Contour : la retenue et le fleuve jusqu'à Redon (IGN, BD TOPO), élargis de 300 m et coupés à l'axe du barrage. À l'aval, rien ne change. |
 | Seine maritime, du pont de Normandie à Rouen | `unresolved` | courant | MARC MANE ne résout pas le chenal : pour 7,6 m de marnage, 0,04 kt de courant de vives-eaux à l'aval de Tancarville, 1,42 kt à Tancarville, 0,2 kt vers Villequier, puis une eau morte de Caudebec à Rouen. Une marée de 7 m ne se propage pas sans courant dans un fleuve chenalisé. Corridor tracé le long du fleuve, méandres compris. |
+
+### Autres barrages d'estuaire, à documenter
+
+Le dépôt ne connaissait que la Rance. En cherchant autour d'Arzal, d'autres eaux fermées sont apparues, où un atlas servi donne une marée libre (vives-eaux, sondé le 2026-12-23). Aucune source n'a encore été lue pour elles : elles ne sont donc pas des zones, et la valeur reste servie.
+
+| Lieu | Ce que nous servons |
+|---|---|
+| Baie de Cardiff, derrière son barrage | ATLNE : 10,7 m de marnage, 1,2 kt |
+| Grevelingen (Pays-Bas) | MANGA : 3,6 m, 0,5 kt |
+| Veerse Meer (Pays-Bas) | MANGA : 3,5 m, 0,4 kt |
+| Haringvliet, en amont des vannes (Pays-Bas) | MANGA : 2,8 m, pas de courant |
+| Lauwersmeer (Pays-Bas) | BSH baie allemande : 2,0 kt |
+| Vilaine en amont de Redon | MANGA : 5,5 m, 0,8 kt ; hors de la zone, l'eau n'y est plus maritime |
+
+L'Escaut oriental (Oosterschelde) n'est pas du nombre : son barrage est ouvert en temps normal, la marée y passe.
 
 ## Eau morte d'un atlas côtier (règle générique)
 
@@ -76,13 +94,19 @@ Appliquée depuis le 2026-12-22, quand le calcul s'est mis à lire le courant to
 | Idem | Messine (Copernicus MED), Gibraltar (modèle global, meilleur que les atlas, écartés du détroit) | À Messine, les sources publiées se contredisent. À Gibraltar, le courant publié passe de 2 à 4 kt le 2026-12-23, d'après le radar du détroit ([`evaluation.md`](evaluation.md)). |
 | Idem, renverse **pas comparée** à une heure publiée (aucune trouvée le 2026-12-22) | Sumburgh, Marsdiep, Shoots, Lavernock Point (canal de Bristol), Westerschelde | Deux modèles d'accord entre eux aux Shoots (ATLNE s'oppose à NWS 0,8 h par jour), à Lavernock (2,0 h au nouveau point) et à Vlissingen (MANGA, jamais). À Lavernock, les deux portent bien vers l'est au flot et l'ouest au jusant, comme le texte. Une seule source à Sumburgh et Marsdiep : aucun contrôle, à faire avec les instructions nautiques. |
 | Idem, heure publiée tout près | Lundy (point déplacé le 2026-12-23, il était sur l'île) | L'Amirauté (1891) fait tourner le courant à la pleine et à la basse mer entre Hartland Point et Lundy. NWS tourne 30 min après la pleine mer, ATLNE 50 min après, et les deux portent à l'ENE au flot, comme publié. |
-| Avertir seulement (`engine: warn`) | Étel, pont Lorois, Adour, Lorient, Saint-Malo, Ferlas, Chausey, Auray, Arcachon, Gironde, Montoir, Cordemais, Sound of Islay, Grey Dogs, Westray, Stronsay, Mull of Galloway | Déjà servies. Sens à mi-marée plausible à Auray, Arcachon et Montoir. À la barre de la Gironde, le flot commence 1,5 h trop tôt dans AQUI. |
+| Avertir, ou « inconnu » sous le quart (`engine: warn`) | Étel, pont Lorois, Adour, Lorient, Saint-Malo, Ferlas, Chausey, Auray, Arcachon, Gironde, Montoir, Cordemais, Sound of Islay, Grey Dogs, Westray, Stronsay, Mull of Galloway | Déjà servies. Sens à mi-marée plausible à Auray, Arcachon et Montoir. À la barre de la Gironde, le flot commence 1,5 h trop tôt dans AQUI. |
 | Retirer | Jack Sound, Corryvreckan, Dursey, Cuan | Sens opposé 4,8 h par jour à Jack Sound ; renverse 1,5 h trop tard à Corryvreckan, 2,8 h trop tard à Dursey, 4 h trop tôt à Cuan (ATLNE). |
 | Retirer, à revoir | Merry Men of Mey, Holyhead, Rathlin, Torr Head | Renverse décalée de 1 à 2,2 h : plusieurs heures de mauvais sens par jour. |
 | Restent inconnues | Menai (7 à 8 nœuds publiés, et non 4,8 : corrigé le 2026-12-23), Falls of Lora, Euripe | Aucun atlas servi n'a de cellule assez près : rien à mesurer. |
 | Avertir, à trancher | Bluemull, Eynhallow, Dorus Mor, Sanda | Heures publiées contradictoires à Bluemull ; pas de comparaison pour les trois autres. |
 
 `test_the_passes_the_engine_withholds_change_on_purpose_only` fige cette liste : changer une décision, c'est changer le gazetteer, régénérer (`--write-gaps`), mettre à jour ce tableau et ce test.
+
+### Sous le quart du courant publié
+
+Depuis le 2026-12-23, quatorze passes ne donnent plus de courant à leur point, à la place d'une valeur : barre d'Étel, pont Lorois, Adour, Lorient (chenal de la Citadelle), Saint-Malo (entrée du port), Montoir, Cordemais, Kyle Rhea, The Shoots, Strangford, Eynhallow, Bluemull, Sound of Islay, Grey Dogs. Cette règle s'applique après `served_by` et `engine: warn` : elles décident du rayon de 3 km, celle-ci de l'eau à moins de 1 km. La liste se relit dans `packages/web/public/methodologie/tidal/passes.json`.
+
+**La référence** est la borne haute du courant publié (`max_spring_high_kt`) quand la source donne une plage : la sous-estimation est le côté dangereux. La borne basse n'est gardée que pour une vraie plage (`max_spring_low_kt`). La liste des passes aveugles (`unresolved_by`) reste jugée sur `max_spring_kt`.
 
 **Ferlas, vérifié le 2026-12-22.** MANGA y porte à l'ouest à mi-montante, MANW à l'est. MANGA n'y répond jamais : sur une grille de 100 m, de 6 km en latitude sur 12 km en longitude autour de la passe, la cascade choisit MANW ou les points SHOM de Bréhat, ou déclare l'eau morte. Rien à exclure.
 

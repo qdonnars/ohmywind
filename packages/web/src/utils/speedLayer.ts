@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+/**
+ * The speeds, drawn inside the vector basemap: over its sea, under its
+ * coastline and its names, and cut by its own land.
+ *
+ * The images end in steps of 250 m to 3 km, some of them on land. The basemap
+ * has no land polygon to lay over them, only water ones, so the water itself
+ * is made the stencil, in the alpha channel of the picture being drawn:
+ *
+ * 1. a first layer, under the water, sets alpha to 0 everywhere;
+ * 2. the water puts it back to 1 where it is, islets and rias included;
+ * 3. the speeds are blended by that alpha, so none reaches the land, and
+ *    alpha is set back to 1 for the layers that follow.
+ *
+ * Every pixel keeps the value of its cell up to the limit between two
+ * sources: no blend, no smoothing when zoomed in. Zoomed out, where several
+ * cells share a point of the screen, it is their mean.
+ */
+
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from "maplibre-gl";
+import type { ThemeMode } from "../design/useTheme";
+import { mercatorX, mercatorY } from "../domain/tidalRaster";
+import { rampBytes, type SpeedRaster } from "./speedRasters";
+
+const VERTEX = `#version 300 es
+uniform vec4 u_corners[4];
+out vec2 v_uv;
+void main() {
+  v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  gl_Position = u_corners[gl_VertexID];
+}`;
+
+// Red is the value, green says there is one: their ratio is the mean of the
+// cells that have one, whatever the zoom.
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D u_values;
+uniform sampler2D u_ramp;
+in vec2 v_uv;
+out vec4 color;
+void main() {
+  vec2 cell = texture(u_values, v_uv).rg;
+  if (cell.g < 0.02) discard;
+  vec4 speed = texelFetch(u_ramp, ivec2(int(cell.r / cell.g * 255.0 + 0.5), 0), 0);
+  if (speed.a == 0.0) discard;
+  color = vec4(speed.rgb, 1.0);
+}`;
+
+function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+}
+
+function texture(gl: WebGL2RenderingContext, min: number): WebGLTexture {
+  const made = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, made);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return made;
+}
+
+interface Drawn {
+  values: WebGLTexture;
+  ramp: WebGLTexture;
+  /** Its four corners in Mercator: north-west, north-east, south-west, south-east. */
+  corners: [number, number][];
+}
+
+function upload(gl: WebGL2RenderingContext, raster: SpeedRaster, theme: ThemeMode): Drawn {
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const { width, height, values: cells } = raster;
+  const pairs = new Uint8Array(cells.length * 2);
+  for (let i = 0; i < cells.length; i++) {
+    if (!cells[i]) continue;
+    pairs[i * 2] = cells[i];
+    pairs[i * 2 + 1] = 255;
+  }
+  const values = texture(gl, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, width, height, 0, gl.RG, gl.UNSIGNED_BYTE, pairs);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  const ramp = texture(gl, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rampBytes(raster.entry, theme));
+  const [[south, west], [north, east]] = raster.bounds;
+  const [x0, x1, y0, y1] = [mercatorX(west), mercatorX(east), mercatorY(north), mercatorY(south)];
+  return { values, ramp, corners: [[x0, y0], [x1, y0], [x0, y1], [x1, y1]] };
+}
+
+/** Corners on the screen, worked out in double precision: in the shader, a
+    whole atlas seen from close would shake. */
+function onScreen(m: ArrayLike<number>, corners: Drawn["corners"]): Float32Array {
+  return new Float32Array(corners.flatMap(([x, y]) => [0, 1, 2, 3].map((k) => m[k] * x + m[4 + k] * y + m[12 + k])));
+}
+
+/** Adds the speeds to a style, right over its ``water`` layer, which must be
+    a hair short of opaque: MapLibre paints an opaque one ahead of the others,
+    and the order above would not hold. Hands back the id of the layer. */
+export function addSpeedLayer(map: MaplibreMap, water: string, theme: ThemeMode, rasters: () => readonly SpeedRaster[]): string {
+  // MapLibre carries a layer of ours over to the style of the other theme,
+  // with the colours it had.
+  for (const id of ["current-speeds-land", "current-speeds"]) if (map.getLayer(id)) map.removeLayer(id);
+  const order = map.getLayersOrder();
+  const above = order[order.indexOf(water) + 1];
+
+  const setAlpha = (gl: WebGLRenderingContext | WebGL2RenderingContext, alpha: number) => {
+    gl.colorMask(false, false, false, true);
+    gl.clearColor(0, 0, 0, alpha);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, true, true, true);
+  };
+  const land: CustomLayerInterface = { id: "current-speeds-land", type: "custom", render: (gl) => setAlpha(gl, 0) };
+
+  let program: WebGLProgram | null = null;
+  let drawn: Drawn[] | null = null;
+  const speeds: CustomLayerInterface = {
+    id: "current-speeds",
+    type: "custom",
+    onAdd: (_map, gl) => {
+      program = compile(gl as WebGL2RenderingContext);
+      drawn = null;
+    },
+    onRemove: (_map, gl) => {
+      for (const d of drawn ?? []) [d.values, d.ramp].forEach((t) => gl.deleteTexture(t));
+      gl.deleteProgram(program);
+      drawn = null;
+    },
+    render: (context, { defaultProjectionData }: CustomRenderMethodInput) => {
+      const gl = context as WebGL2RenderingContext;
+      if (program && !drawn && rasters().length) drawn = rasters().map((r) => upload(gl, r, theme));
+      if (program && drawn) {
+        gl.useProgram(program);
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.DST_ALPHA, gl.ONE_MINUS_DST_ALPHA);
+        gl.colorMask(true, true, true, false);
+        gl.uniform1i(gl.getUniformLocation(program, "u_values"), 0);
+        gl.uniform1i(gl.getUniformLocation(program, "u_ramp"), 1);
+        const corners = gl.getUniformLocation(program, "u_corners");
+        for (const d of drawn) {
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, d.ramp);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, d.values);
+          gl.uniform4fv(corners, onScreen(defaultProjectionData.mainMatrix, d.corners));
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+      setAlpha(gl, 1);
+    },
+  };
+  map.addLayer(land, water);
+  map.addLayer(speeds, above);
+  return speeds.id;
+}

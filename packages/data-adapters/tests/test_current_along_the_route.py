@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from openwind_data.adapters.base import ForecastBundle, SeaSeries
+from openwind_data.currents.confidence import unknown_current_at
 from openwind_data.routing.complexity import score_complexity
 from openwind_data.routing.geometry import Point
 from openwind_data.routing.passage import (
@@ -35,6 +36,8 @@ DEPARTURE = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 # that the durations expected are exact.
 NORTH, SOUTH = Point(48.10, -5.40), Point(48.10 - 9.98 / 60, -5.40)
 ATLAS = "marc_finis_250m"
+CAP_FERRET = Point(44.6166, -1.2375)
+SAINT_MALO = Point(48.642, -2.037)
 BEAM = (12.0, 90.0)
 LEG_NM = 9.98
 SHARE = LEG_NM / 21
@@ -52,7 +55,9 @@ class Place:
     blind: bool = False
 
     def known_from(self, source: str | None) -> bool:
-        return source != "unknown" and not self.blind
+        if source == "unknown" or self.blind:
+            return False
+        return unknown_current_at(self.lat, self.lon, source) is None
 
     def at(self, when: datetime) -> tuple[float, float]:
         return self.stream(self.lat, self.lon, when)
@@ -249,16 +254,56 @@ async def test_a_race_already_in_the_weather_is_not_spread_past_its_atlas() -> N
 
 
 async def test_each_part_of_a_leg_is_held_against_the_atlas_read_there() -> None:
-    # Up the Etel river: SUDBZH reads 2 % of the bar's current, another atlas
-    # answers at the middle of the leg, where the report takes its source.
+    # Into the Arcachon basin: AQUI reads half of the current at the Cap Ferret,
+    # another atlas answers at the middle of the leg, where the report takes its
+    # source.
     def drawn(lat: float) -> str:
-        return "marc_sudbzh_250m" if lat > 47.62 else ATLAS
+        return "marc_aqui_250m" if lat > 44.60 else ATLAS
 
-    route = [Point(47.50, -3.2105), Point(47.64, -3.2105)]
+    route = [Point(44.50, CAP_FERRET.lon), CAP_FERRET]
     adapter = DrawnAdapter(lambda lat, lon, when: (0.1, 0.0), source_at=drawn)
     report = await estimate_passage(
         route, DEPARTURE, "cruiser_30ft", adapter=adapter, segment_length_nm=20.0
     )
     assert [s.current_source for s in report.segments] == [ATLAS]
     [low] = [n for n in report.notices if n.code == "currents.underestimated"]
-    assert low.params["zones"] == "Barre d'Étel"
+    assert low.params["zones"] == "Entrée du bassin d'Arcachon (Cap Ferret)"
+
+
+async def test_a_harbour_mouth_too_weak_to_read_does_not_hide_the_stream_outside() -> None:
+    # Ten miles out of Saint-Malo under MANW: a quarter of the current within a
+    # kilometre of the entrance, three knots of fair stream after it.
+    route = [SAINT_MALO, Point(SAINT_MALO.lat + 9.98 / 60, SAINT_MALO.lon)]
+    adapter = DrawnAdapter(
+        lambda lat, lon, when: (3.0, 0.0), source_at=lambda lat: "marc_manw_250m"
+    )
+    report = await estimate_passage(
+        route, DEPARTURE, "cruiser_30ft", adapter=adapter, segment_length_nm=20.0
+    )
+    (leg,) = report.segments
+    assert leg.current_source == "marc_manw_250m" and leg.current_speed_kn == 3.0
+    # The first shares are sailed without current, and only those.
+    v = leg.boat_speed_kn
+    lost = sum((i + 0.5) * SHARE * 1.85 <= 1.0 for i in range(21))
+    assert lost >= 1
+    assert leg.duration_h == pytest.approx(
+        lost * SHARE / v + (21 - lost) * SHARE / (v + 3.0), rel=0.002
+    )
+    [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
+    assert unknown.code == "currents.unknown"
+    assert unknown.params == {"zones": "Saint-Malo (entrée du port) 2.5 kt", "count": 1}
+
+
+async def test_a_leg_whose_middle_is_in_the_pass_has_no_current() -> None:
+    route = [
+        Point(SAINT_MALO.lat - 0.02, SAINT_MALO.lon),
+        Point(SAINT_MALO.lat + 0.02, SAINT_MALO.lon),
+    ]
+    adapter = DrawnAdapter(
+        lambda lat, lon, when: (3.0, 0.0), source_at=lambda lat: "marc_manw_250m"
+    )
+    report = await estimate_passage(
+        route, DEPARTURE, "cruiser_30ft", adapter=adapter, segment_length_nm=20.0
+    )
+    (leg,) = report.segments
+    assert (leg.current_source, leg.current_speed_kn) == ("unknown", None)

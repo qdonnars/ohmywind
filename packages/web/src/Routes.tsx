@@ -33,8 +33,10 @@ import { useRouter } from "./router";
 // de payloads lazy de la boundary.
 const loadMethodologie = () =>
   import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologiePage }));
-const loadMethodologieCourants = () =>
-  import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologieCourantsPage }));
+// La page des courants n'apporte que sa carte : son texte de methode, avec
+// react-markdown et KaTeX, attend qu'on le deplie.
+const loadCurrents = () =>
+  import("./routes/CurrentsPage").then((m) => ({ default: m.CurrentsPage }));
 const loadConfidentialite = () =>
   import("./routes/ConfidentialitePage").then((m) => ({ default: m.ConfidentialitePage }));
 const loadConditions = () => import("./routes/ConditionsPage").then((m) => ({ default: m.ConditionsPage }));
@@ -49,6 +51,9 @@ const loadAbout = () => import("./routes/AboutPage").then((m) => ({ default: m.A
 // seuls les journalistes ouvriront : meme traitement, a la demande.
 const loadPressRelease = () =>
   import("./routes/PressReleasePage").then((m) => ({ default: m.PressReleasePage }));
+// « Votre retour » : une page de formulaire, ouverte depuis les courants.
+const loadCurrentReport = () =>
+  import("./routes/CurrentReportPage").then((m) => ({ default: m.CurrentReportPage }));
 // La page de transfert ne s'ouvre que depuis l'application native, une fois
 // par installation : rien a faire payer au chunk d'entree.
 const loadTransfer = () => import("./routes/TransferPage").then((m) => ({ default: m.TransferPage }));
@@ -129,7 +134,9 @@ export function Routes() {
     case "methodologie":
       return <LazyPageBoundary key={key} load={loadMethodologie} fallback={<AppPageFallback />} />;
     case "methodologie-courants":
-      return <LazyPageBoundary key={key} load={loadMethodologieCourants} fallback={<AppPageFallback />} />;
+      return <LazyPageBoundary key={key} load={loadCurrents} fallback={<AppPageFallback />} />;
+    case "current-report":
+      return <LazyPageBoundary key={key} load={loadCurrentReport} fallback={<AppPageFallback />} />;
     case "confidentialite":
       return <LazyPageBoundary key={key} load={loadConfidentialite} fallback={<AppPageFallback />} />;
     case "conditions":

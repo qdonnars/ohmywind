@@ -24,7 +24,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "Mehr über den Verein Libramer",
   "explore.infoPanel.privacy.title": "Ihre Daten",
   "explore.infoPanel.privacy.body":
-    "Kein Tracking, kein Konto, keine Akte über Sie. Ihre Spots und Einstellungen bleiben auf Ihrem Gerät; Wetteranfragen und Routenberechnungen gehen an die in der Datenschutzerklärung aufgeführten Dienste.",
+    "Kein Tracking, kein Konto. Ihre Spots und Einstellungen bleiben auf Ihrem Gerät; eine Rückmeldung zu den Strömungen geht nur ab, wenn Sie sie senden; Wetteranfragen und Routenberechnungen gehen an die in der Datenschutzerklärung aufgeführten Dienste.",
   "explore.infoPanel.privacy.link": "Datenschutzerklärung lesen",
   "explore.infoPanel.privacy.termsLink": "Nutzungsbedingungen lesen",
   "explore.infoPanel.sources.title": "Datenquellen und Methodik",
@@ -88,32 +88,25 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Tide {value} {unit}, ablaufend",
   "explore.marineTable.aria.current": "Strom {value} kn",
 
-  // Hinweis unter der Stromtabelle: die Quelle und die eine Zahl, die sie einordnet
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich zu schwach · {zone} · bis {kt} kn veröffentlicht",
-  "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch · Gitter von {size}",
+  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich zu schwach · {zone} · bis zu {kt} kn",
+  "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch",
   "explore.marineTable.caveat.unknownAt": "Strömung hier unbekannt · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Strömung hier unbekannt · {zone} · bis zu {kt} kn",
   "explore.marineTable.unreachable.current": "Unsere Gezeitenatlanten antworten nicht. Strömung des globalen Modells, in Küstennähe oft zu schwach: Versuchen Sie es in einer Minute erneut.",
   "explore.marineTable.unreachable.tide": "Unsere Gezeitenatlanten antworten nicht. Höhe des globalen Modells, bezogen auf den mittleren Meeresspiegel: Versuchen Sie es in einer Minute erneut.",
   "explore.marineTable.caveat.unknown": "Strömung hier unbekannt",
   "explore.marineTable.caveat.method": "Wie die Strömungen berechnet werden",
-  "explore.marineTable.caveat.underestimated": "Strömung hier unterschätzt · {zone} · bis zu {kt} kn veröffentlicht",
-  "explore.marineTable.tidalGap.pass": "{zone}: Die veröffentlichte Strömung erreicht {kt} kn. Unsere Quelle hat hier nur einen Punkt alle {size} und zeigt wahrscheinlich weniger. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
-  "explore.marineTable.tidalGap.zone": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. Der Gezeitenstrom übersteigt hier 1,5 kn, und die Berechnung verfügt nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
-  "explore.marineTable.underestimated": "{zone}: Die veröffentlichte Strömung erreicht bei Springtide {kt} kn, unsere Quelle erfasst davon hier nur etwa {percent}\u00a0%. Die tatsächliche Strömung ist also stärker als die angezeigten Werte. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
+  "explore.marineTable.caveat.underestimated": "Strömung hier stärker als angesagt · {zone} · bis zu {kt} kn",
+  "explore.marineTable.tidalGap.pass": "{zone}: Unsere Quelle hat hier nur einen Punkt alle {size} und zeigt die Strömung wahrscheinlich zu schwach. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
+  "explore.marineTable.tidalGap.zone": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. Der Gezeitenstrom übersteigt hier 1,5 kn, und unsere Quelle hat nur einen Punkt alle {size}, zu wenig, um ihn zu sehen. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
+  "explore.marineTable.underestimated": "{zone}: Unsere Quelle sieht diese Strömung zu schwach. Die tatsächliche Strömung ist stärker als die angezeigten Werte, vor allem bei Springtide. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
   "explore.marineTable.unknown.managed": "Strömung hier unbekannt ({zone}): Ein Bauwerk regelt hier Strömung und Wasserstand, nicht die Gezeiten, und keine unserer Quellen beschreibt es. Statt einer falschen Zahl zeigen wir nichts an. Wenden Sie sich an den Betreiber des Bauwerks und ziehen Sie das Seehandbuch zu Rate.",
-  "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, die das Gitter unserer Quellen nicht erfasst. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
+  "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, für die unsere Quellen nicht fein genug sind. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
+  "explore.marineTable.unknown.too_weak": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, die unsere Quelle kaum sieht. Statt einer viel zu niedrigen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.non_tidal": "Strömung hier unbekannt ({zone}): Die Strömung hängt hier von etwas anderem als den Gezeiten ab (Abfluss, Wind), das keine unserer Quellen beschreibt. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.model_edge": "Strömung hier unbekannt: Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), und keine unserer anderen Quellen erfasst es. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
-  "explore.marineTable.sources": "Quellen",
-  "explore.marineTable.currentSource.smoc":
-    "Globales Modell, 8-km-Gitter: Tide, Zirkulation, Wind und Wellen zusammen, zu grob für die Passagen.",
-  "explore.marineTable.currentSource.marc": "Nur Gezeitenstrom, Gitter {res}: ohne Wind und allgemeine Strömung.",
-  "explore.marineTable.currentSource.shom": "Nur Gezeitenstrom, berechnet (SHOM-Atlas), Punkt in {m} m: ohne Wind und allgemeine Strömung.",
-  "explore.marineTable.currentSource.shomClose": "Nur Gezeitenstrom, genau hier berechnet (SHOM-Atlas): ohne Wind und allgemeine Strömung.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Nur Gezeitenstrom, am nächsten Punkt berechnet (SHOM-Atlas): ohne Wind und allgemeine Strömung.",
 
   // Tide curve
   "explore.tideChart.curve": "Tidenkurve",

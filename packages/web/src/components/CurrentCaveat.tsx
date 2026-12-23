@@ -17,6 +17,7 @@
 import { useState, type ReactNode } from "react";
 import { AlertIcon } from "./AlertChip";
 import { ChevronIcon } from "../plan/compare/icons";
+import { CURRENTS_METHOD_HREF } from "../config/currentsLinks";
 import { useT } from "../i18n";
 
 export function CurrentCaveat({ headline, children }: { headline: string; children: ReactNode }) {
@@ -49,7 +50,7 @@ export function CurrentCaveat({ headline, children }: { headline: string; childr
         <div className="px-5 pb-2 text-[11px] leading-snug" style={{ color: "var(--ow-fg-1)" }}>
           <p className="m-0">{children}</p>
           <a
-            href="/methodologie/courants"
+            href={CURRENTS_METHOD_HREF}
             className="inline-block mt-1 font-semibold underline underline-offset-2"
             style={{ color: "var(--ow-warn-ink)" }}
           >

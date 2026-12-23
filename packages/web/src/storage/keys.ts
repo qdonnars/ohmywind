@@ -111,6 +111,9 @@ export const LOCAL_STORAGE_KEYS = {
       store app (either button, or back): it stays away for a while after.
       Site on a phone only, see `install/invite.ts`. */
   installInvite: "ow_install_invite_v1",
+  /** What the reader reported of a current with no network, waiting to be
+      sent. Capped in number and in age, see `report/queue.ts`. */
+  reportQueue: "ow_report_queue_v1",
 } as const;
 
 /** Name of a `localStorage` entry, as the code refers to it. */
@@ -120,6 +123,12 @@ export type LocalStorageKeyName = keyof typeof LOCAL_STORAGE_KEYS;
 export const SESSION_STORAGE_KEYS = {
   /** Where `/a-propos` returns to: the page the menu opened it from. */
   aboutReturnPath: "ow_about_return_to",
+  /** Where `/methodologie/courants` returns to: the page of the app that led
+      there. See `config/currentsLinks.ts`. */
+  currentsReturnPath: "ow_currents_return_to",
+  /** `"currents"` when the explorer is to open on its currents rather than
+      on the wind. Read once, then dropped. See `config/currentsLinks.ts`. */
+  exploreView: "ow_explore_view",
   /** Waypoints drawn but not yet computed, so a service worker update or a
       reload does not throw away work in progress. */
   planDraft: "ow_plan_draft_v1",

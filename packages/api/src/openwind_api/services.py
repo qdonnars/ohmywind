@@ -45,6 +45,7 @@ from openwind_data.routing.auto_route.dispatch import RepairPool
 from openwind_data.routing.auto_route.land_tiles import LandTiles, largest_archive
 from openwind_data.routing.auto_route.repair import resolve_grids_dir
 
+from openwind_api.reports import FileReportStore, ReportDesk, ReportStore
 from openwind_api.settings import Settings
 
 _logger = logging.getLogger(__name__)
@@ -122,9 +123,18 @@ class Services:
     # The land tiles handed to the web app, which retraces its routes itself:
     # served whether this server repairs or not.
     shoreline: Shoreline = field(default_factory=lambda: Shoreline(None))
+    # The revision of the atlases above, None when there are none or when the
+    # deployment does not say.
+    atlas_version: str | None = None
+    # Where sailors' reports on the currents go, None when nowhere.
+    reports: ReportDesk | None = None
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> Services:
+    def from_settings(cls, settings: Settings, *, reports: ReportStore | None = None) -> Services:
+        """Build them all. ``reports`` is the deployment's own store of current
+        reports; without one they go to ``settings.reports_dir``, if any."""
+        if reports is None and settings.reports_dir is not None:
+            reports = FileReportStore(settings.reports_dir)
         marc = MarcAtlasRegistry.from_directory(settings.marc_atlas_dir)
         shom = ShomC2dRegistry.from_directory(settings.shom_c2d_dir)
         land = load_land_mask(
@@ -150,13 +160,20 @@ class Services:
                 RepairPool(settings.route_grids_dir) if settings.route_repair != "off" else None
             ),
             shoreline=Shoreline(settings.route_grids_dir),
+            atlas_version=(settings.atlas_version or None) if marc.atlases else None,
+            reports=None if reports is None else ReportDesk(reports),
         )
 
     async def aclose(self) -> None:
-        """Release the shared connection pool and the repair worker. Called by the app's lifespan."""
+        """Release the connection pool, the repair worker and the reports' thread.
+
+        Called by the app's lifespan.
+        """
         await self.http.aclose()
         if self.repair is not None:
             self.repair.close()
+        if self.reports is not None:
+            self.reports.close()
 
     async def warm_atlas_coverage(self) -> None:
         """Compute the MARC coverage rectangles once, in a worker thread.

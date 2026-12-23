@@ -9,12 +9,14 @@ Les règles se lisent dans l'ordre, la première qui s'applique décide.
 | # | Condition au point demandé | Réponse | Où dans le code |
 |---|---|---|---|
 | 0 | Le point est à terre | Rien. Appliqué par l'API web seulement, avant la cascade | `land_mask.py`, `api/routes/marine.py` |
-| 1 | Zone documentée comme inconnue (Rance, Seine maritime) | Courant retiré, et la hauteur si la zone le demande | `unknown_zones.py`, `unknown_zones.geojson` |
+| 1 | Zone documentée comme inconnue (Rance, Vilaine en amont d'Arzal, Seine maritime) | Courant retiré, et la hauteur si la zone le demande | `unknown_zones.py`, `unknown_zones.geojson` |
 | 2 | Un point SHOM C2D est assez proche | SHOM | `ShomC2dRegistry._MAX_NEAREST_KM` |
 | 3 | Un ou plusieurs atlas harmoniques contiennent le point | Le rang le plus élevé, puis la maille la plus fine, parmi ceux que la règle 4 n'écarte pas | `MarcAtlasRegistry.covers` |
 | 4 | L'atlas est retiré, découpé ou confiné ici, n'a pas de cellule assez proche, ou est un atlas de large à marée trop faible | Atlas suivant | `serving_policy.py` (`WITHHELD_ATLASES`, `EXCLUDED_BOXES`, `WEAK_TIDE_KT`, `OCEAN_WEAK_TIDE_KT`), `validity_bbox` des métadonnées |
 | 5 | L'atlas retenu est côtier et n'a que de l'eau morte autour du point | Courant retiré, pas de repli | `DEAD_CURRENT_M2_MS`, `DEAD_HEIGHT_M2_M`, `MarcAtlasRegistry.cell_at` |
 | 6 | Aucun atlas ne répond | Modèle global SMOC, par Open-Meteo | `CompositeMarineAdapter` dans `router.py` |
+
+Vient ensuite un contrôle, le même pour l'API, le calcul de passage et le serveur MCP : à moins de 1 km d'une passe où la source qui répond donne moins du quart du courant publié, le courant est retiré et le courant publié prend sa place (`too_weak_passes_along` dans `tidal_gaps.py`, seuil `LEVELS.unknown_ratio` dans `levels.py`). La hauteur reste.
 
 Sans aucun atlas MARC chargé, il n'y a pas de cascade : tout vient d'Open-Meteo (`compose_marine_adapter`).
 
@@ -23,7 +25,18 @@ Le calcul de passage ajoute deux règles, par tronçon (`routing/passage/engine.
 - à moins de `DEFAULT_UNRESOLVED_RADIUS_KM` d'une passe que la source ne voit pas, le courant du tronçon est retiré et un avis nomme la passe (`unknown_pass_along` dans `tidal_gaps.py`) ;
 - sans source fine près d'une zone de fort courant, la valeur est gardée et un avis la dit probablement trop faible (`tidal_gap_at`).
 
-La confiance (`narrow_pass.py`) est transmise par le serveur avec chaque tronçon. Le site ne l'affiche pas.
+La confiance par maille (`narrow_pass.py`) est transmise par le serveur avec chaque tronçon. Le site ne l'affiche pas.
+
+### Confiance sur la force et sur les horaires
+
+Deux questions séparées, chacune en trois niveaux (`good`, `fair`, `poor`) : le courant sera-t-il aussi fort qu'annoncé, et ses heures sont-elles bonnes ? `confidence_at` (`confidence.py`) répond près d'une passe au courant publié (`basis: published`), ou dans une zone mesurée par un radar ou un courantomètre (`basis: measured`). La passe l'emporte sur la zone. Ailleurs, rien n'est dit.
+
+- **Erreur sur la vitesse** : relative à la valeur affichée, pas à la référence. `under` dit que la source annonce moins que la référence, le côté qui cache du courant. Seuils dans `LEVELS`, nulle part ailleurs.
+- **Mauvais sens** plus d'un tiers du temps dans une zone mesurée : faible au mieux.
+- **Horaires** : seulement là où le décalage mesuré est net, critère dans [`evaluation.md`](tidal-world/evaluation.md).
+- **Données** : `current_confidence.json`, écrit par `scripts/build_tidal_world_map.py --write-gaps` à partir du gazetteer et de `evaluation.json`, jamais à la main. Les retours des navigateurs n'y entrent pas.
+
+`/api/v1/marine/marc` (et `/batch`, `/explain`) envoie `confidence`, `unknown` et `atlas_version`, la révision du jeu d'atlas du serveur.
 
 ### Rangs
 

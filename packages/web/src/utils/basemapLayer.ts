@@ -71,6 +71,9 @@ export interface Basemap {
   /** Swap light/dark in place. Replaces the old ``setUrl`` on the raster
       layer. */
   setTheme(theme: BasemapTheme): void;
+  /** False where the raster fallback stands in: there is then no style to
+      draw into, and ``onStyle`` is never called. */
+  vector: boolean;
 }
 
 /** MapLibre needs WebGL2, so a context that isn't WebGL2 is no context at
@@ -118,11 +121,10 @@ function hideMaritimeBoundaries(glMap: MaplibreMap): void {
   }
 }
 
-export function addBasemap(
-  map: L.Map,
-  theme: BasemapTheme,
-  options: { seaColor?: string } = {},
-): Basemap {
+/** ``onStyle`` runs each time a style is in place, the first and the one of
+    every theme change: a map that restyles or draws between the basemap's own
+    layers does it there, a new style having dropped what was added. */
+export function addBasemap(map: L.Map, theme: BasemapTheme, onStyle?: (glMap: MaplibreMap, theme: BasemapTheme) => void): Basemap {
   let current = theme;
 
   if (!hasWebGL2()) {
@@ -131,7 +133,7 @@ export function addBasemap(
     // draws a coastline on anything with a canvas, and both themes get the
     // same one, hence the no-op setTheme.
     L.tileLayer(FALLBACK_URL, { maxZoom: BASEMAP_MAX_ZOOM }).addTo(map);
-    return { setTheme: () => {} };
+    return { setTheme: () => {}, vector: false };
   }
 
   let glMap: MaplibreMap | null = null;
@@ -159,19 +161,16 @@ export function addBasemap(
     glMap.on("style.load", () => {
       if (!glMap) return;
       hideMaritimeBoundaries(glMap);
-      // A map that gives the sea a meaning (the tidal map: "general currents"
-      // wherever no tidal atlas answers) paints it in that colour.
-      if (options.seaColor) {
-        if (glMap.getLayer("water")) glMap.setPaintProperty("water", "fill-color", options.seaColor);
-        return;
+      if (current === "dark") {
+        if (glMap.getLayer("water")) glMap.setPaintProperty("water", "fill-color", DARK_SEA);
+        if (glMap.getLayer("waterway")) glMap.setPaintProperty("waterway", "line-color", DARK_SEA);
       }
-      if (current !== "dark") return;
-      if (glMap.getLayer("water")) glMap.setPaintProperty("water", "fill-color", DARK_SEA);
-      if (glMap.getLayer("waterway")) glMap.setPaintProperty("waterway", "line-color", DARK_SEA);
+      onStyle?.(glMap, current);
     });
   });
 
   return {
+    vector: true,
     setTheme: (next) => {
       // Also read by the deferred build above, so a theme switched before the
       // map had a view still lands on the right style.

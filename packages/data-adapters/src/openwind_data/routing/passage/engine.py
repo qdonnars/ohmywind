@@ -27,10 +27,11 @@ from openwind_data.adapters.base import (
     StreamReader,
     WindPoint,
 )
+from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
-    tidal_gap_at,
+    too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
 )
@@ -135,6 +136,10 @@ class _ReportedCurrent:
     strongest: _Reading | None = None
 
 
+# lat1, lon1, lat2, lon2.
+_Leg = tuple[float, float, float, float]
+
+
 class _SegmentWalker:
     """One segment of the walk: sails it from its known end, then reports it.
 
@@ -172,12 +177,16 @@ class _SegmentWalker:
         """Return ``(known, source, confidence)`` for a current from ``source`` here."""
         if source not in self._currents:
             start, end = self.seg.start, self.seg.end
+            leg = (start.lat, start.lon, end.lat, end.lon)
             # Withheld by the cascade (dead water in a coastal atlas, a zone),
             # or here. Withheld, not zeroed by mistake: the leg runs at boat
             # speed, the report says "unknown", and the notice names the place.
+            # A pass its source hardly holds takes the leg when one value stands
+            # for the whole of it, else only the water around it (`_current_near`).
             if (
                 source == UNKNOWN_CURRENT_SOURCE
-                or _unknown_current_zone(start, end, source) is not None
+                or _blind_places(*leg, source)
+                or (not self._places and _weak_places(*leg, source))
             ):
                 self._currents[source] = (False, UNKNOWN_CURRENT_SOURCE, None)
             else:
@@ -318,16 +327,15 @@ class _SegmentWalker:
         middle_h = crossing.duration.total_seconds() / 7200.0
         middle = min(crossing.readings, key=lambda r: abs(r.hours - middle_h))
         assert middle.place is not None
-        open_sea = _closest_sea_point((self.bundle.open_sea or self.bundle.sea).points, halfway)
-        open_source = open_sea.current_source if open_sea is not None else None
+        open_source = self._open_source(halfway)
         # A documented zone or a pass its source cannot see, anywhere on the
         # segment: its current is not known, whatever the water around it says.
+        # A pass its source reads far too weak only speaks for the mile around it:
+        # leaving Saint-Malo must not hide the four knots met off Jersey.
         known, source, confidence = self._current_standing(middle.place.source or open_source)
-        blind = any(
-            p.source != UNKNOWN_CURRENT_SOURCE and not p.known_from(p.source or open_source)
-            for p in self._places
-        )
-        if blind or not known:
+        blind = any(self._blind_at(p, p.source or open_source) for p in self._places)
+        here = middle.place.known_from(middle.place.source or open_source)
+        if blind or not known or not here:
             return _ReportedCurrent(None, None, UNKNOWN_CURRENT_SOURCE, None)
         if middle.speed_kn is None:
             return _ReportedCurrent(None, None, source, confidence)
@@ -341,25 +349,67 @@ class _SegmentWalker:
             strongest=max(met, key=lambda r: r.speed_kn or 0.0) if followed else None,
         )
 
-    def underestimated(self, reported: SegmentReport) -> tuple[UnderestimatedPass, ...]:
-        """The passes this segment crosses with a current known to be too weak.
+    @staticmethod
+    def _blind_at(place: StreamPoint, source: str | None) -> bool:
+        """Whether ``source`` cannot see the current at ``place``, weakness apart."""
+        if place.source == UNKNOWN_CURRENT_SOURCE or place.known_from(source):
+            return False
+        here = (place.lat, place.lon, place.lat, place.lon)
+        return not _weak_places(*here, source) or bool(_blind_places(*here, source))
 
-        Each part of the segment is held against the source read on it: one
-        segment may leave a fine atlas for a coarse one.
+    def _open_source(self, halfway: datetime) -> str | None:
+        """What the current is where no atlas answers: the global model, or nothing."""
+        sea = _closest_sea_point((self.bundle.open_sea or self.bundle.sea).points, halfway)
+        return sea.current_source if sea is not None else None
+
+    def _parts(self, halfway: datetime) -> list[tuple[_Leg, str | None]]:
+        """The segment cut where its current is read, each part with its source.
+
+        One segment may leave a fine atlas for a coarse one: a pass is held
+        against the source read on it, not against the one of the middle.
         """
-        if reported.current_source in (None, UNKNOWN_CURRENT_SOURCE):
-            return ()
         a, b = self.seg.start, self.seg.end
-        sources = [p.source or reported.current_source for p in self._places] or [
-            reported.current_source
-        ]
+        if self._places:
+            other = self._open_source(halfway)
+            sources = [p.source or other for p in self._places]
+        else:
+            sea = _closest_sea_point(self.bundle.sea.points, halfway)
+            sources = [sea.current_source if sea is not None else None]
         n = len(sources)
 
         def cut(i: int) -> tuple[float, float]:
             return a.lat + (b.lat - a.lat) * i / n, a.lon + (b.lon - a.lon) * i / n
 
-        found = [_low_pass(*cut(i), *cut(i + 1), s) for i, s in enumerate(sources)]
+        return [((*cut(i), *cut(i + 1)), s) for i, s in enumerate(sources)]
+
+    def underestimated(self, reported: SegmentReport) -> tuple[UnderestimatedPass, ...]:
+        """The passes this segment crosses with a current known to be too low."""
+        if reported.current_source in (None, UNKNOWN_CURRENT_SOURCE):
+            return ()
+        halfway = reported.start_time + (reported.end_time - reported.start_time) / 2
+        found = [_low_pass(*part, s) for part, s in self._parts(halfway) if s]
         return tuple(p for p in found if p is not None)
+
+    def unknown_places(self, reported: SegmentReport) -> dict[str, str]:
+        """Where no current is counted on this segment: each place, as the notice says it.
+
+        Empty when all of it is known, and in dead water, which has no name.
+        """
+        halfway = reported.start_time + (reported.end_time - reported.start_time) / 2
+        named: dict[str, str] = {}
+        if self._places:
+            other = self._open_source(halfway)
+            for p in self._places:
+                named |= _weak_places(p.lat, p.lon, p.lat, p.lon, p.source or other)
+        if reported.current_source != UNKNOWN_CURRENT_SOURCE:
+            return named
+        for part, source in self._parts(halfway):
+            blind = _blind_places(*part, source)
+            named |= {k: v for k, v in blind.items() if k not in named}
+            if not self._places:
+                named |= _weak_places(*part, source)
+        a, b = self.seg.start, self.seg.end
+        return named or _lost_places(a.lat, a.lon, b.lat, b.lon, by_strength=not self._places)
 
     def report(self, crossing: _Crossing, start_time: datetime) -> SegmentReport:
         """The segment as reported, once its crossing is settled.
@@ -511,8 +561,31 @@ def _low_pass(
     return underestimated_pass_along(lat1, lon1, lat2, lon2, source)
 
 
-def _unknown_current_zone(start: Point, end: Point, source: str | None) -> str | None:
-    """The place that makes this leg's current unknown, or ``None``.
+def _with_figure(p: UnderestimatedPass) -> str:
+    """The value is gone: the published figure is what is left to count with."""
+    return f"{p.zone} {p.max_spring_kt:g} kt"
+
+
+# The two below answer by name, with what the notice says of each place. Both
+# are remembered like `_low_pass`: read them, never write in them.
+
+
+@lru_cache(maxsize=8192)
+def _weak_places(
+    lat1: float, lon1: float, lat2: float, lon2: float, source: str | None
+) -> dict[str, str]:
+    """The passes within 1 km whose current ``source`` holds at less than a quarter."""
+    if not source or source == UNKNOWN_CURRENT_SOURCE:
+        return {}
+    weak = too_weak_passes_along(lat1, lon1, lat2, lon2, source)
+    return {p.zone: _with_figure(p) for p in weak}
+
+
+@lru_cache(maxsize=8192)
+def _blind_places(
+    lat1: float, lon1: float, lat2: float, lon2: float, source: str | None
+) -> dict[str, str]:
+    """The place that makes the current of ``source`` unknown over this whole leg.
 
     Two cases, one answer. A documented zone the leg touches
     (``unknown_zones.geojson``: the Rance above its tidal power plant), or
@@ -522,16 +595,31 @@ def _unknown_current_zone(start: Point, end: Point, source: str | None) -> str |
     value on file is not the current a boat meets, and an ETA built on it
     is wrong with a confidence tag on top. Better to say so and leave it out.
     """
-    lat1, lon1, lat2, lon2 = start.lat, start.lon, end.lat, end.lon
     zone = unknown_zone_along(lat1, lon1, lat2, lon2)
     if zone is not None and "current" in zone.fields:
-        return zone.name
+        return {zone.name: zone.name}
     if source == UNKNOWN_CURRENT_SOURCE:
-        source = None
+        return {}
     blind = unknown_pass_along(
         lat1, lon1, lat2, lon2, source, fine=source_confidence(source) == "high"
     )
-    return blind.zone if blind is not None else None
+    return {} if blind is None else {blind.zone: blind.zone}
+
+
+def _lost_places(
+    lat1: float, lon1: float, lat2: float, lon2: float, *, by_strength: bool
+) -> dict[str, str]:
+    """The place behind a current withheld upstream, its source label gone with it.
+
+    ``by_strength``: a pass some source reads far too weak may be the reason.
+    Where the atlases were read along the leg it is not, it would have been
+    found on their labels: what is left there is dead water.
+    """
+    weak = too_weak_passes_along(lat1, lon1, lat2, lon2, None) if by_strength else ()
+    if weak:
+        return {p.zone: _with_figure(p) for p in weak}
+    blind = unknown_pass_along(lat1, lon1, lat2, lon2, None, fine=False)
+    return {} if blind is None else {blind.zone: blind.zone}
 
 
 # How many zone names the notice quotes before "…": the sentence is read
@@ -546,39 +634,40 @@ def _named(zones: list[str]) -> str:
 
 
 def _tidal_gap_warnings(
-    segments: list[SegmentReport], low: Iterable[UnderestimatedPass] = ()
+    segments: list[SegmentReport],
+    withheld: list[dict[str, str]],
+    low: Iterable[UnderestimatedPass] = (),
 ) -> list[Notice]:
     """The notices for legs whose current is unknown, or from a source blind to a strong tide.
 
-    A leg whose current was withheld (``current_source == "unknown"``, see
-    :func:`_unknown_current_zone`) raises ``currents.unknown``: the ETA runs
+    A leg whose current was withheld (``current_source == "unknown"``) raises ``currents.unknown``: the ETA runs
     without current there, and the sailor must hear where. Any other leg
     "without a fine source" (``current_confidence`` not ``"high"``: the
     global 8 km model, a 2 km atlas, no current at all) falls to
     ``currents.tidal_gap`` where it sits in a zone the exploration flagged
     (a known race within 15 km, or more than 1.5 kt reconstructed with no
-    fine atlas): the value is kept, but it is probably too weak.
+    fine atlas): the value is kept, but it is probably too weak. Not where the
+    source was compared with the real current there and is good, or not under it.
 
-    ``low`` are the passes crossed with a current measured well under the
+    ``withheld`` goes with ``segments``: the places that took each leg's current
+    away (``_SegmentWalker.unknown_places``). ``low`` are the passes crossed with a current measured well under the
     published one: ``currents.underestimated`` quotes the published figure.
     A place is named once per passage, by the most precise of the three.
     """
     # Unknown first, over the whole route: the approach legs of a pass come
     # before the leg that crosses it, and a place already named "unknown"
     # must not be named again as "probably too weak".
-    unknown: list[str] = []
-    for seg in segments:
-        if seg.current_source == UNKNOWN_CURRENT_SOURCE:
-            name = _unknown_current_zone(seg.start, seg.end, None)
-            if name is not None and name not in unknown:
-                unknown.append(name)
+    unknown: dict[str, str] = {}
+    for places in withheld:
+        for name, said in places.items():
+            # With its figure if any leg has one.
+            if unknown.get(name, name) == name:
+                unknown[name] = said
     # Legs the cascade withheld with no named zone or pass behind them: dead
     # water in a coastal atlas (a river beyond the model, a basin).
     dead_water = sum(
-        1
-        for seg in segments
-        if seg.current_source == UNKNOWN_CURRENT_SOURCE
-        and _unknown_current_zone(seg.start, seg.end, None) is None
+        seg.current_source == UNKNOWN_CURRENT_SOURCE and not places
+        for seg, places in zip(segments, withheld, strict=True)
     )
     springs = {p.zone: p.max_spring_kt for p in low if p.zone not in unknown}
     zones: dict[str, str] = {}
@@ -587,7 +676,7 @@ def _tidal_gap_warnings(
             continue
         lat = (seg.start.lat + seg.end.lat) / 2
         lon = (seg.start.lon + seg.end.lon) / 2
-        gap = tidal_gap_at(lat, lon)
+        gap = doubtful_gap_at(lat, lon, seg.current_source)
         if gap is not None and gap.zone not in (*zones, *unknown, *springs):
             # The published current goes with the name: the values served are
             # too weak there, and the sailor needs the figure to count with.
@@ -596,7 +685,9 @@ def _tidal_gap_warnings(
             )
     out: list[Notice] = []
     if unknown:
-        out.append(notice("currents.unknown", zones=_named(unknown), count=len(unknown)))
+        out.append(
+            notice("currents.unknown", zones=_named(list(unknown.values())), count=len(unknown))
+        )
     if dead_water:
         out.append(notice("currents.unknown_water", count=dead_water))
     if springs:
@@ -753,6 +844,7 @@ async def _estimate_with_model(
     max_gap = timedelta(0)
     overpowered: list[tuple[SegmentReport, float]] = []
     low: list[tuple[UnderestimatedPass, ...]] = []
+    withheld: list[dict[str, str]] = []
     reader = sampling.adapter.streams() if isinstance(sampling.adapter, StreamingAdapter) else None
     route_nm = sum(s.distance_nm for s in sampling.segments)
     for i in order:
@@ -772,6 +864,7 @@ async def _estimate_with_model(
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
         low.append(walker.underestimated(seg_report))
+        withheld.append(walker.unknown_places(seg_report))
         if crossing.overpowered_kn is not None:
             overpowered.append((seg_report, crossing.overpowered_kn))
         max_gap = max(max_gap, _reading_gap(crossing, start_time))
@@ -793,8 +886,10 @@ async def _estimate_with_model(
     )
     warnings.extend(_overpowered_warnings(overpowered))
     # Named in the order they are met.
-    met = reversed(low) if backward else low
-    warnings.extend(_tidal_gap_warnings(reports, [p for passes in met for p in passes]))
+    if backward:
+        low.reverse()
+        withheld.reverse()
+    warnings.extend(_tidal_gap_warnings(reports, withheld, [p for passes in low for p in passes]))
 
     departure = anchor if backward else anchor_utc
     arrival = anchor_utc if backward else anchor

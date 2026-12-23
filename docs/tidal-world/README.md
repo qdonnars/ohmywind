@@ -40,7 +40,7 @@ Cette section prime sur les recommandations plus bas quand elles divergent.
 - Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`), ou 1 kt pour ATLNE, Copernicus IBI et MED (`OCEAN_WEAK_TIDE_KT`, depuis le 2026-12-23). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
 - Les atlas restent dans le jeu de données : les remettre se fait en retirant une ligne.
 
-**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice) et à moins de 3 km d'une passe que la source ne voit pas.
+**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice, la Vilaine en amont du barrage d'Arzal), à moins de 3 km d'une passe que la source ne voit pas, et à moins de 1 km d'une passe où elle donne moins du quart du courant publié.
 
 **Feuille de route :**
 1. Fait : zones inconnues et passes aveugles (PR #450), périmètre servi (cette section).
@@ -264,15 +264,33 @@ code, seulement du dataset.
 
 ## 6. Carte interactive
 
-Deux rendus de la même donnée, générés par `scripts/build_tidal_world_map.py` :
-la sous-page « Courants de marée » de la méthodologie du site (`/methodologie/courants`, `packages/web`, composant `TidalSourcesMap`, avec un mode plein écran et, dans le registre, une colonne « accès et mise à jour » lue dans les champs `acquisition` et `update_plan` de `sources.geojson`,
-couches statiques écrites sous `public/methodologie/tidal/` par l'option
-`--web-dir`) et la page autonome `docs/tidal-world/map/index.html` (Leaflet,
-`data.js`, toutes les couches de travail).
+Deux rendus, générés par `scripts/build_tidal_world_map.py` : la page « Les
+courants » du site (`/methodologie/courants`, `packages/web`,
+`src/routes/CurrentsPage.tsx` et `src/currents/`), qui lit des fichiers écrits
+sous `public/methodologie/tidal/` par l'option `--web-dir`, et la page autonome
+`docs/tidal-world/map/index.html` (Leaflet, `data.js`, toutes les couches de
+travail).
 
-**Lecture par défaut : quatre couleurs** (demande du 2026-09-20). La carte du
-site ne montre que les zones où le courant tidal maximal dépasse 1,5 kt
-(masques calculés, ci-dessous) et les passes connues, colorées selon quatre
+**La page du site** répond à une question d'un marin : à quel point se fier au
+courant annoncé ici. La fiche ne donne pas de valeur : elle est dans les
+prévisions du spot, à un toucher de là. La couleur (dégradé violet, 0 à 5 kt)
+dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance ;
+« Inconnu » est hachuré. Elle lit trois choses :
+
+- `raster/rasters.json` et ses images : le courant maximal des atlas servis,
+  recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel ;
+- `passes.json` et `served_sources.json` : les passes avec leur
+  confiance et leur pointe (qui ne sert qu'à choisir la pastille gardée quand
+  plusieurs se chevauchent), les sources classées par surface servie. Sans ces fichiers, la
+  page se passe des pastilles et des décomptes ;
+- `/api/v1/marine/marc/explain` pour le point touché : la source, la
+  confiance ou la raison d'un courant inconnu, telles que le serveur les donne.
+
+Les autres couches écrites par `--web-dir` (`gazetteer`, `status`, `objective`,
+`strong_general`, `negligible`, `coverage_built`, `sources`) servaient la carte
+à quatre couleurs, retirée du site : le web ne les lit plus.
+
+**La carte de travail : quatre couleurs** (demande du 2026-09-20), selon les
 statuts calculés par `zone_status()` et `pass_status()` :
 
 - **vert, couvert** : une source de marée à 5 km ou plus fin sert la zone
@@ -294,13 +312,6 @@ sans résolution déclarée (DMI DKSS) peut colorer une zone en orange, pas une
 passe. Les atlas construits mais pas encore publiés dans le dataset (BSH,
 Copernicus) comptent comme couverts : leur publication fait partie de la
 liste de merge, sinon la carte promet plus que le serveur.
-
-Le registre des sources est replié sous la carte : une ligne par source
-(nom, producteur, licence lue et datée, statut), une case pour dessiner son
-emprise, et une dernière ligne qui ouvre un courriel à contact@ohmywind.fr
-pour en proposer une. Un clic sur la mer interroge `/api/v1/marine/marc` et
-affiche la source que le serveur choisirait, sa précision, le statut de la
-zone et la passe connue la plus proche.
 
 Entrées du script :
 
@@ -356,6 +367,8 @@ avertissement avant que BSH n'y réponde.
 
 La même couleur, « couvert, marée non significative », couvre ensuite tout ce qu'un modèle **servi** calcule sans marée, **sans rien télécharger** : les atlas ne gardent que les cellules à 0,2 kt ou plus, donc le domaine mouillé du modèle moins ses cellules gardées est exactement là où il a trouvé moins que ça. `scripts/build_tidal_domain.py` lit ce domaine dans le masque terre-mer d'un seul fichier brut par modèle (`map/domain_<modèle>.geojson` : Copernicus MED, IBI, NWS, Arctique Islande, les huit boîtes NorKyst), et `negligible_tide()` en retire les étendues de cellules des masques servis puis la terre. Résultat du 2026-09-23 : 421 degrés carrés, la Méditerranée ouverte, le Kattegat, les fjords norvégiens calmes, le large islandais, plus la Baltique mesurée. Fichier web `negligible.geojson`, 83 ko compressés.
 
+**Retiré le 2026-12-23.** La nouvelle page « Les courants » ne dessine plus cette couche : `--web-dir` n'écrit plus que `passes.json` et `served_sources.json`, et `negligible_tide()` est sortie du script avec les six autres copies (gazetteer, registre, statuts, zone objectif, emprises construites, boîte de Gibraltar). `negligible_bal.geojson` et les `domain_*.geojson` restent dans `map/`, comme trace de la mesure.
+
 Chaque passe du cliché porte aussi `unresolved_by` : les libellés des atlas
 à 1 km ou plus fin (construits ou servis, tous ceux dont l'emprise contient
 la passe ; les plus grossiers sont déjà `medium` par leur maille) dont le
@@ -370,7 +383,7 @@ rétrograde une source fine à `medium` sur toute étape dont un point passe à
 moins de 3 km d'une passe qui la liste (le milieu d'une étape de 10 nm est à
 9 km du chenal qu'elle traverse, la distance se mesure au point le plus
 proche de l'étape), et le moteur lève `currents.pass_unresolved` (et non
-`currents.tidal_gap`, dont la phrase parle d'une maille de 2 à 8 km) pour
+`currents.tidal_gap`, dont la phrase parle d'un point tous les 2 à 8 km) pour
 les étapes concernées. Le rayon de 3 km, le même que la zone aveugle du
 runtime, absorbe un point de gazetteer posé à côté de l'axe du chenal : à
 1,5 km de l'ancien point du chenal du Four (déplacé dans le chenal le
@@ -381,8 +394,7 @@ par l'atlas servi n'est jamais listée pour lui (Raz de Sein, Fromveur, Elbe
 n'est plus comptée comme couverte : Saltstraumen repasse en rouge sous
 NorKyst, Lundy et les Shoots en violet sous MANGA.
 
-**Passes sous-estimées (2026-12-22, lues par l'API et le web, pas encore par
-le calcul de passage).** Le
+**Passes sous-estimées (2026-12-22).** Le
 critère ci-dessus absout un chenal lent dès qu'un courant fort passe à moins
 de 3 km. Le script en mesure donc un second, `underestimated_passes()` : le
 maximum que la source **répond** à moins de 500 m de la passe reste sous 60 %
@@ -410,6 +422,18 @@ tests), et la carte publique. Celle-ci peint en brun une passe que la cascade
 sert au point même avec moins de 60 % du courant publié
 (`mark_underestimated()`), sauf là où l'application n'affiche aucune valeur.
 Décision par passe : `docs/tidal-world/zones-inconnues.md`.
+
+**Confiance et couche des passes (2026-12-23).** La référence d'une passe est la
+borne haute du courant publié (`max_spring_high_kt`), pas `max_spring_kt`, que
+`unresolved_by` garde seul. `--write-gaps` écrit aussi
+`openwind_data/currents/current_confidence.json` (passes et zones mesurées, lu
+par le serveur), et `--web-dir` deux fichiers que la page affiche :
+`passes.json`, la réponse du serveur à chaque passe (source, courant maximal
+annoncé, confiance ou « inconnu »), et `served_sources.json`, l'étendue et les
+passes de chaque source servie. Les deux sont identiques d'une génération à
+l'autre tant que les atlas ne changent pas, et un test compare `passes.json` à
+`/marine/marc/explain`. Ordre : `score_currents.py`, puis ce script avec les
+deux options.
 
 **Masques « là où les courants comptent »** : reconstruction horaire sur
 15 jours de chaque cellule d'un atlas, maximum, rastérisation, fermeture

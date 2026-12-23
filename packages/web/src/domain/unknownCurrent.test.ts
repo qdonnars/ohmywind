@@ -38,6 +38,11 @@ describe("unknown currents", () => {
     expect(unknownZoneAt(43.29, 5.37)).toBeNull();
   });
 
+  it("knows the Vilaine has no tide above the Arzal dam, and has one below", () => {
+    expect(unknownZoneAt(47.518, -2.301)?.zone).toMatch(/Arzal/); // La Roche-Bernard
+    expect(unknownZoneAt(47.503, -2.393)).toBeNull(); // Vieille Roche
+  });
+
   it("blanks what the zone lists and marks the series, rather than falling back", () => {
     const out = withhold(series(), { zone: "Rance", reason: "managed", fields: ["current", "tide"] });
     expect(out.current_speed_kn).toEqual([null, null]);
@@ -93,5 +98,15 @@ describe("the server's own unknown", () => {
     expect(out.current_unknown?.reason).toBe("model_edge");
     // A reason this build does not know stays an unknown, not a value.
     expect(fromOverlay({ reason: "later" }).reason).toBe("model_edge");
+  });
+
+  it("reads a current its source barely sees, and keeps the height of water", () => {
+    const u = fromOverlay({ zone: "Barre d'Étel", reason: "too_weak", fields: ["current"], source: "marc_sudbzh_250m", max_spring_kt: 6 });
+    expect(u).toMatchObject({ zone: "Barre d'Étel", reason: "too_weak", source: "marc_sudbzh_250m", max_spring_kt: 6 });
+    const out = withhold({ ...series(), confidence: { speed: { level: "poor" } } }, u);
+    expect(out.current_speed_kn).toEqual([null, null]);
+    expect(out.tide_height_m).toEqual([2.0, 1.5]);
+    // No value, so nothing to trust.
+    expect(out.confidence).toBeUndefined();
   });
 });

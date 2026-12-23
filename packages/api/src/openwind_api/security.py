@@ -316,7 +316,13 @@ class _SlidingWindowCounter:
 # both for our own CPU and to stay a good citizen on a keyless public API.
 # GET /archetypes is a constant and /mcp is left alone so a legitimate MCP
 # session doing many tool calls is never throttled.
-DEFAULT_LIMITED_PATHS = ("/api/v1/passage", "/api/v1/passage-by-eta")
+# The current reports join it for the opposite reason: a write, sent by hand a
+# few times a day at most. ``DailyCap`` below bounds the day.
+DEFAULT_LIMITED_PATHS = (
+    "/api/v1/passage",
+    "/api/v1/passage-by-eta",
+    "/api/v1/currents/reports",
+)
 
 # The tidal-atlas overlay gets its own, wider bucket rather than the blanket
 # exemption it used to have. It reads local atlases so it never touches an
@@ -448,6 +454,33 @@ class RateLimitMiddleware:
             },
         )
         await response(scope, receive, send)
+
+
+# Reports of what a sailor saw, per network and per 24 hours. A crew filing a
+# whole cruise at once when the wifi comes back stays under it, and so does a
+# marina sharing one address.
+REPORTS_PER_DAY = int(os.environ.get("OPENWIND_REPORTS_PER_DAY", "40"))
+DAY_S = 24 * 3600.0
+
+
+class DailyCap:
+    """How many times one network may do something in a day, in memory only.
+
+    A day is a long time to hold an address, so none is held: the key is a
+    digest under a secret drawn at start, which means nothing to anyone,
+    ourselves included, once the process is gone.
+    """
+
+    def __init__(self, max_per_day: int = REPORTS_PER_DAY) -> None:
+        self._secret = os.urandom(16)
+        self._counter = _SlidingWindowCounter(
+            max_requests=max_per_day, window_s=DAY_S, max_tracked_ips=RATE_LIMIT_MAX_IPS
+        )
+
+    def check(self, scope: Scope) -> int | None:
+        """Count one and return None, or return the seconds to wait."""
+        key = hashlib.blake2b(rate_limit_key(scope).encode(), key=self._secret, digest_size=16)
+        return self._counter.check(key.hexdigest())
 
 
 # ------------------------------------------------------------- body ceiling

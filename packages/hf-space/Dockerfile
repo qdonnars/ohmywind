@@ -18,7 +18,7 @@ COPY vendor/mcp-core /app/mcp-core
 COPY vendor/web/package.json /app/web/package.json
 
 RUN pip install /app/data-adapters /app/api /app/mcp-core "uvicorn[standard]>=0.30" \
-    "huggingface_hub[hf_xet]>=0.24"
+    "huggingface_hub[hf_xet]>=1.5"
 
 # Pull the tidal atlas dataset at build time (MARC PREVIMER + SHOM Atlas C2D).
 # The dataset is private so we need an HF token with read access.
@@ -53,6 +53,9 @@ ENV HF_DATASET_ID=Qdonnars/openwind-tidal-atlas
 # its own, and a promotion carries the atlases along with the code. It also
 # makes Docker fetch again: without a changed line, the layer below is cached.
 ENV HF_DATASET_REVISION=d4083d02591b9571ab9bfb3a44c756d883598d58
+# The same version, for the answers of the API: the server knows nothing of
+# where its atlases come from.
+ENV OPENWIND_ATLAS_VERSION=${HF_DATASET_REVISION}
 ENV ATLAS_DATA_DIR=/app/data/atlas
 ENV MARC_ATLAS_DIR=/app/data/atlas
 ENV SHOM_C2D_DIR=/app/data/atlas
@@ -61,9 +64,9 @@ RUN --mount=type=secret,id=HF_TOKEN,required=false \
     sh -c 'if [ -f /run/secrets/HF_TOKEN ]; then export HF_TOKEN="$(cat /run/secrets/HF_TOKEN)"; fi; \
            python /tmp/fetch_atlases.py'
 
-# The entry point, and nothing else: everything it used to carry lives in the
-# two packages installed above. security.py moved into openwind_api.
-COPY app.py /app/
+# The entry point, and the one thing that is about this host: where sailors'
+# reports are kept. Everything else lives in the two packages installed above.
+COPY app.py bucket_reports.py /app/
 
 # Landing assets (the demo video's poster, the Inter font). Served from this origin by the
 # /static route, so that a visit loads nothing from YouTube until play.

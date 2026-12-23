@@ -58,6 +58,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from openwind_data.adapters.base import (
     CURRENT_RELEVANCE_THRESHOLD_KN,
+    GLOBAL_CURRENT_SOURCE,
     TIDE_RANGE_RELEVANCE_THRESHOLD_M,
     ForecastBundle,
     MarineDataAdapter,
@@ -70,6 +71,7 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
+from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
@@ -77,7 +79,9 @@ from openwind_data.currents.router import CompositeMarineAdapter, compose_marine
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
     DEFAULT_UNRESOLVED_RADIUS_KM,
-    tidal_gap_at,
+    UnderestimatedPass,
+    known_passes_near,
+    too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
 )
@@ -604,14 +608,17 @@ uses unless overridden by tool parameters.
 
 - Unknown current (``current_source: "unknown"``, speed and direction
   ``None``): we say we do not know rather than quote a number nobody
-  should trust. Two cases. A documented zone where no source describes the
+  should trust. Three cases. A documented zone where no source describes the
   real stream (the Rance above its tidal power plant, whose basin follows
-  EDF's operating orders, not the tide); and a leg passing within 3 km of a
+  EDF's operating orders, not the tide); a leg passing within 3 km of a
   known pass its source cannot see (a fine atlas measured blind there, or
-  any coarse source at a pass no fine source serves). The leg's ETA is
-  computed without current, and a ``currents.unknown`` notice names the
-  places once per passage: the sailor must use local tables or sailing
-  directions there. A third case has no name: dead water in a
+  any coarse source at a pass no fine source serves); and the mile around a
+  pass whose current the source holds at less than a quarter (the Étel bar:
+  0.1 kt where 6 run). No current is counted there, and a
+  ``currents.unknown`` notice names the places once per passage, with the
+  published spring stream when it was compared ("Barre d'Étel 6 kt"): quote
+  it, and send the sailor to local tables or sailing directions. The tide
+  height there is still good. A fourth case has no name: dead water in a
   coastal atlas (a river beyond the tidal model, such as the Seine above
   Tancarville, a basin, a lock), where the atlas holds a zero current; it
   is withheld the same way and raises ``currents.unknown_water`` with the
@@ -622,7 +629,8 @@ uses unless overridden by tool parameters.
   not from a fine source crosses a zone where tidal streams are probably
   strong (a known race within 15 km, or more than 1.5 kt reconstructed
   with no fine atlas): the value is kept but probably too weak, and the
-  notice names the places.
+  notice names the places. It is not raised where the source was compared
+  with the real current and is close to it, or stronger.
 
 - Minimum boat speed / SOG: 0.5 kn floor to avoid blow-up in extreme
   stalls or strongly opposing currents.
@@ -1348,17 +1356,31 @@ def _stream_periods(
     return out
 
 
-def _material_current_and_tide(points: Any) -> dict[str, Any]:
+def _too_weak_text(p: UnderestimatedPass) -> str:
+    """Why no current is given at a pass, and the one figure there is to give."""
+    return (
+        f"{p.zone}: unknown current. The source here holds less than a quarter of the real "
+        f"stream, so its value is withheld; the published spring stream reaches "
+        f"{p.max_spring_kt:g} kt. Send the sailor to local tables or sailing directions"
+    )
+
+
+def _material_current_and_tide(lat: float, lon: float, points: Any) -> dict[str, Any]:
     """The current and the tide at a point, only where they matter.
 
     Same rule as everywhere else in OhMyWind: a current under 0.3 kt or a
     tidal range under 0.5 m is noise, which covers most of the
     Mediterranean. The values are those the composite adapter already put on
     the sea series (an atlas where one covers the point, Open-Meteo Marine
-    otherwise): no extra request.
+    otherwise): no extra request. A current withheld at a known pass is said,
+    not left out: its absence would read as slack water.
     """
     out: dict[str, Any] = {}
     currents = [p for p in points if p.current_speed_kn is not None]
+    if not currents and any(p.current_source == UNKNOWN_CURRENT_SOURCE for p in points):
+        weak = too_weak_passes_along(lat, lon, lat, lon, None)
+        if weak:
+            out["current_unknown"] = _too_weak_text(weak[0])
     if currents and max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN:
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
@@ -1578,6 +1600,29 @@ def _stronger_nearby(
     )
 
 
+def _unknown_nearby(adapter: CompositeMarineAdapter, lat: float, lon: float) -> str | None:
+    """A note when a pass close by has a stream we cannot give.
+
+    Beside :func:`_stronger_nearby`, which compares served values and so stays
+    silent there: a mile off the Étel bar the answer is a weak stream, and
+    nothing would say that 6 kt may run on the bar.
+    """
+    for name, at_lat, at_lon in known_passes_near(lat, lon, _NEARBY_NM * 1.852):
+        answering = adapter.streams().point(at_lat, at_lon).source or GLOBAL_CURRENT_SOURCE
+        weak = too_weak_passes_along(at_lat, at_lon, at_lat, at_lon, answering)
+        here = next((p for p in weak if p.zone == name), None)
+        if here is None:
+            continue
+        north = at_lat - lat
+        east = (at_lon - lon) * math.cos(math.radians(lat))
+        way = _compass(math.degrees(math.atan2(east, north)))
+        return (
+            f"{math.hypot(north, east) * 60:.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}: "
+            f"{_too_weak_text(here)}"
+        )
+    return None
+
+
 def _tidal_stream_view(
     adapter: MarineDataAdapter,
     lat: float,
@@ -1602,6 +1647,19 @@ def _tidal_stream_view(
         }
     points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
     source = next((p.current_source for p in points if p.current_source), None)
+    # What would have answered, the global model included: at Cordemais it holds a
+    # fifth of the stream, and sending the caller to it would be no better.
+    answering = adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
+    if answering != UNKNOWN_CURRENT_SOURCE and (
+        weak := too_weak_passes_along(lat, lon, lat, lon, answering)
+    ):
+        heights = [p.tide_height_m for p in points]
+        return {
+            "covered": False,
+            "reason": _too_weak_text(weak[0]),
+            **(_tide_turns(times, heights) if any(h is not None for h in heights) else {}),
+            "openwind_url": link,
+        }
     if source == UNKNOWN_CURRENT_SOURCE:
         return {
             "covered": False,
@@ -1616,8 +1674,10 @@ def _tidal_stream_view(
         set_aside = has_height or any(
             d.reason in ("weak_tide", "excluded") for d in adapter.marc.declined_at(lat, lon)
         )
+        unknown_near = _unknown_nearby(adapter, lat, lon)
         return {
             "covered": False,
+            **({"unknown_nearby": unknown_near} if unknown_near else {}),
             "reason": (
                 "the global model reads the current better than the tidal atlases here: call "
                 "get_marine_forecast for its strength and direction"
@@ -1664,6 +1724,7 @@ def _tidal_stream_view(
             row.append(r2(heights[i]))
         rows.append(row)
     stronger = _stronger_nearby(adapter, lat, lon, times[0])
+    unknown_near = _unknown_nearby(adapter, lat, lon)
     out: dict[str, Any] = {
         "lat": lat,
         "lon": lon,
@@ -1672,6 +1733,7 @@ def _tidal_stream_view(
         "confidence": confidence_for_point(lat, lon, source),
         "heading_deg": heading_deg,
         **({"stronger_nearby": stronger} if stronger else {}),
+        **({"unknown_nearby": unknown_near} if unknown_near else {}),
         "periods": _stream_periods(times, speeds, dirs),
         **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
         "points": _table(columns, rows),
@@ -1699,7 +1761,7 @@ def _tidal_stream_view(
     gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
     if gap is None and not fine:
         # A pass whose value is served although coarse: still not resolved.
-        near = tidal_gap_at(lat, lon, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
+        near = doubtful_gap_at(lat, lon, source, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
         gap = near if near is not None and near.kind == "pass" else None
     low = underestimated_pass_along(lat, lon, lat, lon, source)
     if low is not None:
@@ -2045,7 +2107,7 @@ def build_server(
                     ],
                 ),
             }
-            | _material_current_and_tide(bundle.sea.points)
+            | _material_current_and_tide(lat, lon, bundle.sea.points)
             | {
                 "openwind_url": build_explore_url(lat, lon),
             }
@@ -2095,7 +2157,8 @@ def build_server(
 
         Returns ``covered``, ``source``, ``confidence``, ``stronger_nearby``
         (only when the stream runs much harder within 2 nm: where, and how
-        hard), ``periods`` (which way
+        hard), ``unknown_nearby`` (only when a pass within 2 nm has a stream
+        no source here gives: tell the user), ``periods`` (which way
         the stream flows, from when to when, the heading it carries and the
         heading it slows: take the direction from here, never work it out from
         a slack or from the degrees), ``which_way`` (what to ask when no
@@ -2110,7 +2173,9 @@ def build_server(
 
         Outside every atlas (most of the Mediterranean, the open sea)
         ``covered`` is false; ``get_marine_forecast`` returns the global
-        model's current there, where it matters.
+        model's current there, where it matters. ``covered`` is false too at a
+        pass whose stream the atlas hardly holds: ``reason`` gives the published
+        figure, and the high and low waters still come.
 
         Astronomical tide only: no surge, no wind-driven current. The windows
         are facts about the stream, not a recommendation: weigh them against

@@ -129,7 +129,7 @@ export function findUnresolvedPass(lat: number, lon: number, source: string, gap
  * or from a fine atlas beside a pass it is blind to.
  */
 export async function tidalGapForSource(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<TidalGap | null> {
-  const kind = describeCurrentSource(source, resolutionM, null);
+  const kind = describeCurrentSource(source, resolutionM);
   if (kind.kind === "shom") return null;
   if (kind.kind === "marc" && kind.resolutionM <= 1000) {
     return source ? findUnresolvedPass(lat, lon, source, await load()) : null;
@@ -147,7 +147,7 @@ export async function tidalGapForSource(lat: number, lon: number, source: string
  * runs the wrong way, so the value stays, with its warning.
  */
 export async function blindPassAt(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<TidalGap | null> {
-  const kind = describeCurrentSource(source, resolutionM, null);
+  const kind = describeCurrentSource(source, resolutionM);
   if (kind.kind === "shom") return null;
   const all = await load();
   const gaps = {

@@ -18,9 +18,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from openwind_data.currents.confidence import confidence_at, doubtful_gap_at, unknown_current_at
 from openwind_data.currents.narrow_pass import source_confidence
 from openwind_data.currents.tidal_gaps import (
-    tidal_gap_at,
     underestimated_pass_along,
     unknown_pass_along,
 )
@@ -189,7 +189,67 @@ def _underestimated(lat: float, lon: float, source: str) -> dict[str, Any] | Non
     return {"zone": low.zone, "max_spring_kt": low.max_spring_kt, "ratio": low.ratio}
 
 
+def _trust(lat: float, lon: float, source: str) -> dict[str, Any]:
+    """What goes with a current of ``source`` at a point: ``unknown`` or
+    ``confidence``, and ``underestimated``. Each only when there is something to say.
+
+    ``unknown``: a pass takes the value away, either because the source cannot
+    see it (``unresolved``) or because it holds under a quarter of its current
+    (``too_weak``). ``underestimated`` goes with the second too: the published
+    figure is what is left to say there.
+    """
+    out: dict[str, Any] = {}
+    unknown = unknown_current_at(lat, lon, source)
+    if unknown is not None:
+        out["unknown"] = unknown.as_json()
+    low = _underestimated(lat, lon, source)
+    if low is not None:
+        out["underestimated"] = low
+    confidence = confidence_at(lat, lon, source)
+    if confidence is not None:
+        out["confidence"] = confidence
+    return out
+
+
+# The current the client falls back to wherever no atlas gives one.
+GLOBAL_SOURCE = "openmeteo_smoc"
+# What a withheld current takes with it. The height and its datum stay.
+_CURRENT_KEYS = (
+    "current_speed_kn",
+    "current_direction_to_deg",
+    "current_source",
+    "shom_nearest_km",
+)
+
+
 def overlay_for_point(
+    services: Services,
+    lat: float,
+    lon: float,
+    window: _Window,
+    coefficient: _TideCoefficient,
+) -> tuple[dict[str, Any], int]:
+    """:func:`_atlas_overlay`, with what is known of the current it leads to.
+
+    An answer without a current still leads to one: the client keeps its own,
+    the global model's, and what was measured of that model here goes with it.
+    """
+    payload, max_age = _atlas_overlay(services, lat, lon, window, coefficient)
+    payload["atlas_version"] = services.atlas_version
+    gone = payload.get("unknown", {}).get("fields", [])
+    if payload.get("land") or "current" in gone:
+        return payload, max_age
+    source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
+    trust = _trust(lat, lon, source)
+    if "unknown" in trust:
+        for key in _CURRENT_KEYS:
+            payload.pop(key, None)
+        # A height already withheld (every cell around dries out) stays so.
+        trust["unknown"]["fields"] = sorted({*gone, "current"})
+    return {**payload, **trust}, max_age
+
+
+def _atlas_overlay(
     services: Services,
     lat: float,
     lon: float,
@@ -325,10 +385,6 @@ def overlay_for_point(
         atlas_meta = services.marc.atlas_named(cell.atlas_name)
         if atlas_meta is not None:
             payload["current_source"] = atlas_meta.source_label
-    if "current_speed_kn" in payload:
-        low = _underestimated(lat, lon, payload["current_source"])
-        if low is not None:
-            payload["underestimated"] = low
     return payload, 86400
 
 
@@ -392,11 +448,27 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
          "atlas_resolution_m": 250, "z0_hydro_m": -3.85, "times": [...],
          "current_speed_kn": [...], "current_direction_to_deg": [...],
          "tide_height_m": [...]}`` when covered.
-      A covered answer may carry ``"underestimated": {"zone": "Barre
-      d'Étel", "max_spring_kt": 6.0, "ratio": 0.02}``: a known pass within
-      1 km whose published spring current the source reads far too low
-      (``ratio`` of it, measured, under 0.6). The values stand; the client
-      warns and gives the published figure.
+
+    Beside the current, covered or not (uncovered, the current is the global
+    model's, ``openmeteo_smoc``):
+
+      ``"underestimated": {"zone": "Barre d'Étel", "max_spring_kt": 6.0,
+      "ratio": 0.02}``: a known pass within 1 km whose published spring
+      current the source reads far too low (``ratio`` of it, measured, under
+      0.6). The client warns and gives the published figure.
+      ``"unknown": {"zone": "Barre d'Étel", "reason": "too_weak", "fields":
+      ["current"], "source": "marc_sudbzh_250m", "max_spring_kt": 6.0}``: the
+      same, under a quarter: the current is withheld, the height is not.
+      ``"reason": "unresolved"`` within 3 km of a pass the source cannot see.
+      The client drops its own current as well.
+      ``"confidence": {"place": "Raz de Sein", "basis": "published" |
+      "measured", "speed": {"level": "good" | "fair" | "poor", "error_pct":
+      20, "error_over"?: true, "under"?: true}, "timing": {"level": ...}}``:
+      how the source compares here with a published current or with a radar;
+      ``under`` when it announces less than it. ``speed`` and
+      ``timing`` are each optional; no block where nothing was compared, nor
+      where the current is unknown.
+      ``"atlas_version"``: the revision of the atlases, or ``null``.
 
     Cache: 1 day (predictions are deterministic harmonics, time-series only
     differs per requested ``[start, end, step]``).
@@ -439,7 +511,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     here, never a story rebuilt in the browser. Every field comes from the
     functions the cascade and the engine run (``unknown_zone_at``,
     ``ShomC2dRegistry.covers``, ``MarcAtlasRegistry.explain``,
-    ``unknown_pass_along``, ``tidal_gap_at``), in the order they run.
+    ``unknown_pass_along``, ``doubtful_gap_at``), in the order they run.
 
     ``answer.kind`` is ``land``, ``unknown`` (a documented zone, or
     ``model_edge``: dead water of a coastal atlas), ``shom``, ``atlas`` or
@@ -447,14 +519,22 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     every atlas whose emprise holds the point, in cascade order, with its
     decision (``unknown_zone`` for the one a documented zone overrides). ``plan`` says what a passage leg here gets on top: a pass
     within 3 km its source cannot see (the leg reads "unknown"), a strong
-    tidal zone within 15 km its source is too coarse for (a warning).
-    ``underestimated``, when present, is the field the overlay carries: a
-    pass within 1 km whose published current the source reads far too low.
-    No passage computation reads it yet.
+    tidal zone within 15 km its source is too coarse for (a warning), unless
+    that source was judged good, or not under the real current, at this very
+    place.
+    ``underestimated``, ``unknown``, ``confidence`` and ``atlas_version`` are
+    the fields the overlay carries (:func:`_trust`). ``answer`` still names the
+    source where a pass takes its value away: this is what would have answered.
     """
     base: dict[str, Any] = {"lat": lat, "lon": lon}
     if services.land.is_land(lat, lon):
-        return {**base, "answer": {"kind": "land"}, "atlases": [], "plan": {}}, 86400
+        return {
+            **base,
+            "answer": {"kind": "land"},
+            "atlases": [],
+            "plan": {},
+            "atlas_version": services.atlas_version,
+        }, 86400
     marc_loaded = bool(services.marc.atlases)
     verdicts = services.marc.explain(lat, lon) if marc_loaded else []
     atlases = []
@@ -513,7 +593,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
             "max_tide_kt": used.get("max_tide_kt"),
         }
     else:
-        source = "openmeteo_smoc"
+        source = GLOBAL_SOURCE
         answer = {"kind": "global", "source": source, "confidence": "medium"}
     plan: dict[str, Any] = {}
     if answer["kind"] in ("shom", "atlas", "global"):
@@ -526,7 +606,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
                 "max_spring_kt": blind.max_spring_kt,
             }
         elif not fine:
-            gap = tidal_gap_at(lat, lon)
+            gap = doubtful_gap_at(lat, lon, source)
             if gap is not None:
                 plan["tidal_gap"] = {
                     "zone": gap.zone,
@@ -534,14 +614,19 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
                     "km": round(gap.distance_km, 1),
                 }
     max_age = 86400 if marc_loaded else 300
-    low = _underestimated(lat, lon, source) if source is not None else None
+    trust: dict[str, Any]
+    if source is not None:
+        trust = _trust(lat, lon, source)
+    else:
+        trust = {"unknown": {k: v for k, v in answer.items() if k != "kind"}}
     return {
         **base,
         "answer": answer,
         "atlases": atlases,
         "shom": shom,
         "plan": plan,
-        **({"underestimated": low} if low is not None else {}),
+        "atlas_version": services.atlas_version,
+        **trust,
     }, max_age
 
 
