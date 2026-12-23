@@ -1186,6 +1186,16 @@ def _told_from_the_boat(complexity: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+# The engine writes "vent faible : vitesse mini 2.8 kn". Under the word wind,
+# assistants read the boat's speed as a wind of 2.8 kn.
+_SLOWEST = re.compile(r"vitesse mini (\S+) kn")
+
+
+def _boat_speed_named(warnings: Sequence[str]) -> list[str]:
+    """The warnings, with the boat's slowest speed said to be the boat's."""
+    return [_SLOWEST.sub(r"le bateau avance à \1 kn au plus lent", w) for w in warnings]
+
+
 def _model_passage(report: Any, score: Any) -> dict[str, Any]:
     """One passage as the model reads it: each leg says whose side the stream is on.
 
@@ -1207,7 +1217,8 @@ def _model_passage(report: Any, score: Any) -> dict[str, Any]:
             sides[side_key] = stream_side(sets_to, leg["bearing_deg"])
         legs.append(leg | sides)
     return {
-        "passage": out["passage"] | {"segments": legs},
+        "passage": out["passage"]
+        | {"segments": legs, "warnings": _boat_speed_named(out["passage"].get("warnings", []))},
         "complexity": _told_from_the_boat(out["complexity"]),
     }
 
@@ -1241,7 +1252,7 @@ def _model_windows(
                     hard.append(n["message"])
                 else:
                     soft.append(n["message"])
-            w["warnings"] = hard + soft
+            w["warnings"] = _boat_speed_named(hard + soft)
         w["complexity"] = _told_from_the_boat(w["complexity"])
         departure = datetime.fromisoformat(w["departure"])
         if tz is not None:
@@ -1513,6 +1524,60 @@ def _tide_turns(times: list[datetime], heights: list[float | None]) -> dict[str,
     }
 
 
+# How far around the point a stronger stream is looked for, and every how much.
+_NEARBY_NM = 2.0
+_NEARBY_STEP_NM = 0.5
+
+
+def _stronger_nearby(
+    adapter: CompositeMarineAdapter, lat: float, lon: float, start: datetime
+) -> str | None:
+    """A note when the stream runs much harder close to the point asked for.
+
+    An assistant places a pass from memory, often a mile beside it: at
+    Port-Navalo it read 1.2 kn and gave it for the entrance, where 5 run. The
+    values served stay those of the point; this only says what they are not.
+    Compared over one tidal day, whatever the window asked for: at slack
+    water every point is weak.
+    """
+    day = [start + timedelta(hours=h) for h in range(25)]
+
+    def peak(at_lat: float, at_lon: float) -> float:
+        sea = adapter.apply_atlases(_bare_bundle(at_lat, at_lon, day), at_lat, at_lon).sea
+        return max((p.current_speed_kn or 0.0 for p in sea.points), default=0.0)
+
+    rings = int(_NEARBY_NM / _NEARBY_STEP_NM)
+    # Closest first: of two places as strong, the nearest is named.
+    around = sorted(
+        (
+            (north * _NEARBY_STEP_NM, east * _NEARBY_STEP_NM)
+            for north in range(-rings, rings + 1)
+            for east in range(-rings, rings + 1)
+            if 0 < math.hypot(north, east) <= rings
+        ),
+        key=lambda place: math.hypot(*place),
+    )
+    here = peak(lat, lon)
+    best, there = here, None
+    for north, east in around:
+        at_lat = lat + north / 60
+        at_lon = lon + east / 60 / math.cos(math.radians(lat))
+        found = peak(at_lat, at_lon)
+        if found > best:
+            best, there = found, (north, east, at_lat, at_lon)
+    # Under a knot more, or half as much again, it is the same stream.
+    if there is None or best < here + 1.0 or best < 1.5 * here:
+        return None
+    north, east, at_lat, at_lon = there
+    way = _compass(math.degrees(math.atan2(east, north)))
+    return (
+        f"these values are those of this point only, {here:.1f} kn at most that day. "
+        f"{math.hypot(north, east):.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}, the "
+        f"stream reaches {best:.1f} kn. The stream changes a lot over this distance: check on the "
+        "chart which of the two is on the route"
+    )
+
+
 def _tidal_stream_view(
     adapter: MarineDataAdapter,
     lat: float,
@@ -1598,6 +1663,7 @@ def _tidal_stream_view(
         if "height_m" in columns:
             row.append(r2(heights[i]))
         rows.append(row)
+    stronger = _stronger_nearby(adapter, lat, lon, times[0])
     out: dict[str, Any] = {
         "lat": lat,
         "lon": lon,
@@ -1605,6 +1671,7 @@ def _tidal_stream_view(
         "source": source,
         "confidence": confidence_for_point(lat, lon, source),
         "heading_deg": heading_deg,
+        **({"stronger_nearby": stronger} if stronger else {}),
         "periods": _stream_periods(times, speeds, dirs),
         **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
         "points": _table(columns, rows),
@@ -2026,7 +2093,9 @@ def build_server(
                 which way the user goes.
             step_minutes: 5 to 180, default 30.
 
-        Returns ``covered``, ``source``, ``confidence``, ``periods`` (which way
+        Returns ``covered``, ``source``, ``confidence``, ``stronger_nearby``
+        (only when the stream runs much harder within 2 nm: where, and how
+        hard), ``periods`` (which way
         the stream flows, from when to when, the heading it carries and the
         heading it slows: take the direction from here, never work it out from
         a slack or from the degrees), ``which_way`` (what to ask when no

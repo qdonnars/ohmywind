@@ -29,6 +29,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 ### Corrections
 
 - Le sens du courant est dit du point de vue de votre bateau. Votre assistant reçoit « courant avec vous » ou « contre vous », et pour une passe les heures où il porte dans chaque direction : il lui arrivait de l'annoncer à l'envers (#716).
+- Quand votre assistant lit le courant à côté d'un passage, OhMyWind lui signale l'endroit tout proche où il est nettement plus fort. À l'entrée du golfe du Morbihan, il annonçait 1 à 2 nœuds là où il en passe 4 à 5 (#719).
+- Votre assistant ne prend plus la vitesse du bateau par vent faible pour celle du vent (#719).
 - L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#716).
 - Votre assistant ne peut plus calculer un trajet qui traverse une île ou une presqu'île, comme Groix, Porquerolles, Ouessant ou Quiberon. OhMyWind refuse la route et lui en propose le plus souvent une en mer, à vérifier sur la carte (#710).
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo, aux Sables-d'Olonne ou à Ars-en-Ré (#680).
