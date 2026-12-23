@@ -146,7 +146,8 @@ class TestDeclined:
     ) -> None:
         """ATLNE off Brittany holds a 0.08 kt tide: the 2 km atlas passes, the
         global model answers with the general current, and the overlay names
-        the atlas and its tide so the map can say so."""
+        the atlas and its tide so the map can say so. The tide height is still
+        the atlas's: only the current passed."""
         import polars as pl
         from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 
@@ -175,7 +176,8 @@ class TestDeclined:
         monkeypatch.setattr(SERVICES, "marc", MarcAtlasRegistry.from_directory(tmp_path))
         resp = await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.0", lon="-12.0")))
         body = _payload(resp)
-        assert body["covered"] is False
+        assert "current_speed_kn" not in body and "current_source" not in body
+        assert max(abs(h) for h in body["tide_height_m"]) > 0.8
         [declined] = body["declined"]
         assert declined["atlas"] == "ATLNE" and declined["label"] == "marc_atlne_2000m"
         assert declined["reason"] == "weak_tide" and declined["max_tide_kt"] < 0.2
@@ -320,8 +322,10 @@ class TestExplain:
 ETEL_BAR = (47.6395, -3.2105)
 
 
-def _write_one_cell_atlas(root, name: str, rank: int, resolution_m: int, lat: float, lon: float):
-    """An atlas whose one cell, at (lat, lon), holds 0.4 kt of M2."""
+def _write_one_cell_atlas(
+    root, name: str, rank: int, resolution_m: int, lat: float, lon: float, u_ms: float = 0.2
+):
+    """An atlas whose one cell, at (lat, lon), holds 0.4 kt of M2 by default."""
     import math
 
     import polars as pl
@@ -342,7 +346,7 @@ def _write_one_cell_atlas(root, name: str, rank: int, resolution_m: int, lat: fl
         json.dumps({"features": [{"geometry": {"type": "Polygon", "coordinates": [ring]}}]})
     )
     row = {"lat": lat, "lon": lon, "M2_h_amp": 1.5, "M2_h_g": 100.0}
-    row |= {"M2_u_amp": 0.2, "M2_u_g": 100.0, "M2_v_amp": 0.05, "M2_v_g": 190.0}
+    row |= {"M2_u_amp": u_ms, "M2_u_g": 100.0, "M2_v_amp": 0.05, "M2_v_g": 190.0}
     pl.DataFrame({k: [v] for k, v in row.items()}).write_parquet(tile / "data.parquet")
     return _MarcAtlasRegistry.from_directory(root)
 
@@ -379,7 +383,7 @@ class TestUnderestimated:
         # but it sets the wrong way for hours every day, so it reads "unknown".
         lat, lon = 51.735, -5.259
         monkeypatch.setattr(
-            SERVICES, "marc", _write_one_cell_atlas(tmp_path, "ATLNE", 1, 2000, lat, lon)
+            SERVICES, "marc", _write_one_cell_atlas(tmp_path, "ATLNE", 1, 2000, lat, lon, 0.6)
         )
         overlay, explain = await self._both(lat, lon)
         assert overlay["current_source"] == "marc_atlne_2000m"

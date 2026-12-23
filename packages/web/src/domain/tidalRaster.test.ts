@@ -42,13 +42,15 @@ describe("pixels and grids", () => {
 });
 
 describe("the weak-tide rule, as the server applies it", () => {
-  const atlne: RasterEntry = { atlas: "ATLNE", label: "ATLNE 2 km", resolution_m: 2000, rank: 1, file: "raster/atlne.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
-  const nws: RasterEntry = { atlas: "CMEMS_NWS", label: "NWS 1,5 km", resolution_m: 1500, rank: 0, file: "raster/nws.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
-  const finis: RasterEntry = { ...atlne, atlas: "FINIS", label: "FINIS 250 m", resolution_m: 250, rank: 2 };
+  const atlne: RasterEntry = { atlas: "ATLNE", label: "ATLNE 2 km", resolution_m: 2000, rank: 1, weak_tide_kt: 1, file: "raster/atlne.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
+  const nws: RasterEntry = { atlas: "CMEMS_NWS", label: "NWS 1,5 km", resolution_m: 1500, rank: 0, weak_tide_kt: 0.2, file: "raster/nws.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
+  const finis: RasterEntry = { ...atlne, atlas: "FINIS", label: "FINIS 250 m", resolution_m: 250, rank: 2, weak_tide_kt: undefined };
 
-  it("passes an open-sea atlas under 0.2 kt to the next source, keeps a coastal one", () => {
+  it("passes an open-sea atlas under its threshold to the next source, keeps a coastal one", () => {
     expect(isWeakCoarse(atlne, 0.08)).toBe(true);
-    expect(isWeakCoarse(atlne, 0.2)).toBe(false);
+    expect(isWeakCoarse(atlne, 0.9)).toBe(true);
+    expect(isWeakCoarse(atlne, 1)).toBe(false);
+    expect(isWeakCoarse(nws, 0.2)).toBe(false);
     expect(isWeakCoarse(finis, 0.05)).toBe(false);
     // MANGA, 700 m but a shelf atlas: in the deep Bay of Biscay its 0.06 kt passes too.
     expect(isWeakCoarse({ ...atlne, atlas: "MANGA", resolution_m: 700 }, 0.06)).toBe(true);

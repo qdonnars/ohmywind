@@ -135,9 +135,13 @@ interface Layers {
   objective: FeatureCollection;
   sources: SourceFC;
   /** Water a tidal model covers and finds without a tide worth planning
-      around (under 0.2 kt, the Baltic under 0.5 kt): drawn in its own colour
+      around (the Baltic under 0.5 kt): drawn in its own colour
       so it does not read as missing data. */
   negligible: FeatureCollection;
+  /** Water where the global model answers because the general current is the
+      strong one, checked against a radar: the Strait of Gibraltar. Hatched,
+      or the plain sea colour reads as "nothing much here". */
+  strongGeneral: FeatureCollection;
 }
 
 const STATUS_COLOR: Record<ZoneStatus, string> = {
@@ -156,8 +160,29 @@ const OBJECTIVE_COLOR = "#1f2937";
 /** Covered water where the tide is not significant. */
 const NEGLIGIBLE_COLOR = "#3b82c4";
 // The sea of the basemap: Copernicus's general currents, wherever no tidal
-// atlas answers (no atlas there, or a tide under 0.2 kt).
+// atlas answers (no atlas there, or a tide too weak to outweigh it).
 const GENERAL_SEA_COLOR = "#a9c6e3";
+// The hatching of a strong general current, over that same sea.
+const GENERAL_HATCH_COLOR = "#1f5f9e";
+const HATCH_ID = "methodo-map-hatch";
+
+/** The stripes as an SVG pattern inside Leaflet's own drawing, which the
+    polygons' ``fillColor`` points to. */
+function addHatch(map: L.Map): void {
+  const svg = map.getPanes().overlayPane.querySelector("svg");
+  if (!svg || svg.querySelector(`#${HATCH_ID}`)) return;
+  const ns = "http://www.w3.org/2000/svg";
+  const pattern = document.createElementNS(ns, "pattern");
+  const attrs = { id: HATCH_ID, width: "7", height: "7", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" };
+  for (const [k, v] of Object.entries(attrs)) pattern.setAttribute(k, v);
+  const stripe = document.createElementNS(ns, "rect");
+  for (const [k, v] of Object.entries({ width: "2.5", height: "7", fill: GENERAL_HATCH_COLOR })) stripe.setAttribute(k, v);
+  pattern.append(stripe);
+  const defs = document.createElementNS(ns, "defs");
+  defs.append(pattern);
+  svg.prepend(defs);
+}
+
 // Documented zones where the current is withheld (domain/unknownCurrent):
 // greyed over the rasters, since the app shows no value there.
 const UNKNOWN_ZONE_COLOR = "#6b7280";
@@ -203,21 +228,23 @@ async function loadJson<T>(name: string): Promise<T> {
     covered bands (0.5 to 5 kt), the calm water, the uncovered strong zones.
     The masks themselves stay on the docs page; the page loads 3 MB less. */
 async function loadLayers(): Promise<Layers> {
-  const [passes, status, objective, sources, negligible] = await Promise.all([
+  const empty = () => ({ type: "FeatureCollection", features: [] }) as FeatureCollection;
+  const [passes, status, objective, sources, negligible, strongGeneral] = await Promise.all([
     loadJson<PassFC>("gazetteer.geojson"),
     loadJson<StatusFC>("status.geojson"),
     loadJson<FeatureCollection>("objective.geojson"),
     loadJson<SourceFC>("sources.geojson"),
     // Optional: an older deploy without the file keeps working.
-    loadJson<FeatureCollection>("negligible.geojson").catch(() => ({ type: "FeatureCollection", features: [] }) as FeatureCollection),
+    loadJson<FeatureCollection>("negligible.geojson").catch(empty),
+    loadJson<FeatureCollection>("strong_general.geojson").catch(empty),
   ]);
-  return { passes, status, objective, sources, negligible };
+  return { passes, status, objective, sources, negligible, strongGeneral };
 }
 
 /** The maximum-current rasters, decoded: each PNG is drawn through a canvas
     into an image overlay (calm colour under 0.5 kt, the ramp above, nothing
     where the atlas has no cell, nor where the server does not use it: an
-    open-sea atlas under 0.2 kt, dead water of a coastal one) and kept for
+    open-sea atlas under its threshold, dead water of a coastal one) and kept for
     the value under a click. Where nothing is drawn the sea shows through,
     in the general-currents colour. Best effort: a missing manifest or a
     browser without canvas leaves the map without them. */
@@ -471,6 +498,8 @@ export function TidalSourcesMap() {
           ? t("config.methodo.tidal.reason.outsideValidity")
         : d.reason === "excluded" && d.box === "bristol"
           ? t("config.methodo.tidal.reason.modelEdgeBox", { box: t("config.methodo.tidal.box.bristol") })
+        : d.reason === "excluded" && d.box === "cornwall"
+          ? t("config.methodo.tidal.reason.measuredBox", { box: t("config.methodo.tidal.box.cornwall") })
         : d.reason === "excluded"
           ? t("config.methodo.tidal.reason.excludedBox", {
               box: d.box === "gibraltar" ? t("config.methodo.tidal.box.gibraltar") : (d.box ?? "?"),
@@ -568,6 +597,7 @@ export function TidalSourcesMap() {
       if (decisions.has("weak_tide")) return "config.methodo.tidal.here.passedWeak";
       if (decisions.has("dead_water")) return "config.methodo.tidal.here.passedDead";
       if (decisions.has("excluded:gibraltar")) return "config.methodo.tidal.here.passedInflow";
+      if (decisions.has("excluded:cornwall")) return "config.methodo.tidal.here.passedMeasured";
       return "config.methodo.tidal.here.passed";
     };
     const items = sourcesAt(lat, lon, features, live, usedId, { heldBy: held, usedResolutionM }).map(({ source: p, role }) => {
@@ -636,12 +666,13 @@ export function TidalSourcesMap() {
     const used = e.atlases.find((x) => x.decision === "used") ?? null;
     // The atlases that hold the point, used or passed over for a finer
     // grid, a weak tide, dead water, or cut out of a strait where the tide
-    // alone erases the inflow (Gibraltar): the integrated sources worth a
+    // alone erases the inflow (Gibraltar) or a radar judged it less right
+    // (Cornwall): the integrated sources worth a
     // line. An atlas outside the sea it was built for is not.
     const heldBy = new Map<string, string>();
     for (const x of e.atlases) {
       if (["used", "lower_priority", "weak_tide", "dead_water"].includes(x.decision)) heldBy.set(x.atlas, x.decision);
-      else if (x.decision === "excluded" && x.box === "gibraltar") heldBy.set(x.atlas, "excluded:gibraltar");
+      else if (x.decision === "excluded" && (x.box === "gibraltar" || x.box === "cornwall")) heldBy.set(x.atlas, `excluded:${x.box}`);
     }
     if (e.shom?.covers) heldBy.set("shom", "used");
     let title = t("config.methodo.tidal.popup.title");
@@ -766,6 +797,12 @@ export function TidalSourcesMap() {
             },
           },
         ).addTo(map);
+        if (d.strongGeneral.features.length) {
+          L.geoJSON(d.strongGeneral, {
+            style: { color: GENERAL_HATCH_COLOR, weight: 1, fillColor: `url(#${HATCH_ID})`, fillOpacity: 1, interactive: false },
+          }).addTo(map);
+          addHatch(map);
+        }
         L.geoJSON(unknownZones as unknown as FeatureCollection, {
           style: { color: "#374151", weight: 1.2, dashArray: "4 3", fillColor: UNKNOWN_ZONE_COLOR, fillOpacity: 0.6, interactive: false },
         }).addTo(map);
@@ -937,6 +974,13 @@ export function TidalSourcesMap() {
         <div className="methodo-map-item">
           <span className="methodo-map-swatch" style={{ background: GENERAL_SEA_COLOR }} />
           <span>{t("config.methodo.tidal.legend.negligible")}</span>
+        </div>
+        <div className="methodo-map-item">
+          <span
+            className="methodo-map-swatch"
+            style={{ background: `repeating-linear-gradient(135deg, ${GENERAL_HATCH_COLOR} 0 2px, ${GENERAL_SEA_COLOR} 2px 5px)` }}
+          />
+          <span>{t("config.methodo.tidal.legend.strongGeneral")}</span>
         </div>
         <div className="methodo-map-item">
           {/* The grey at the map's 0.6 over the map's sea, as it reads on the

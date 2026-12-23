@@ -43,7 +43,7 @@ has no current cell, the current is the upstream's and keeps its label.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from openwind_data.adapters.base import (
@@ -166,7 +166,10 @@ class CompositeMarineAdapter:
             return self._apply_shom(bundle, lat, lon, marc, shom)
         atlas = marc.covers(lat, lon)
         if atlas is None:
-            return bundle  # outside SHOM and MARC, keep Open-Meteo
+            # The current stays Open-Meteo's: no atlas here, or a tide too weak
+            # to speak for it. The height of an atlas that only passes on the
+            # current stands (``height_cell_at``).
+            return _with_atlas_height(bundle, lat, lon, marc)
 
         # Inside MARC: predict the full series in one shot (vectorised).
         times = [p.time for p in bundle.sea.points]
@@ -317,6 +320,21 @@ class _SweepMarineAdapter(CompositeMarineAdapter):
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
+
+
+def _with_atlas_height(
+    bundle: ForecastBundle, lat: float, lon: float, marc: MarcReader
+) -> ForecastBundle:
+    """The bundle with the tide height of the atlas that holds one, if any."""
+    times = [p.time for p in bundle.sea.points]
+    heights = marc.predict_height_series(lat, lon, times) if times else None
+    if heights is None:
+        return bundle
+    points = tuple(
+        replace(p, tide_height_m=float(h))
+        for p, h in zip(bundle.sea.points, heights[0], strict=True)
+    )
+    return replace(bundle, sea=SeaSeries(points=points))
 
 
 def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:

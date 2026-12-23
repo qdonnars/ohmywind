@@ -11,8 +11,10 @@ says almost nothing (docs/tidal-world/evaluation.md).
 
 ``download``  radar totals (EMODnet Physics ERDDAP) and the global model;
 ``extract``   per site, the measurement and every source at each radar cell;
-``score``     the scores, the verdicts of the written rule, the committed
-              ``docs/tidal-world/evaluation.json`` and its tables.
+``score``     the scores and the verdicts of the written rule;
+``publish``   the committed ``docs/tidal-world/evaluation.json`` and the
+              tables of ``evaluation.md``, from the last scores. A test keeps
+              them in line with ``serving_policy.py``.
 
 Usage, from ``packages/data-adapters``::
 
@@ -37,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_observations as bo
 
 OUT = bo.MAIN / "build" / "current_scores"
+DOCS = bo.ROOT / "docs" / "tidal-world"
 
 
 def _erddap(name: str, months: tuple[str, ...], stride: int) -> dict:
@@ -60,24 +63,34 @@ PEAK_MARGIN = 20  # points further from 100 % of the measured daily peak: out
 ERROR_MARGIN = 0.03  # a source within 3 % of the winner's error is as good
 STAKE_KT = 0.8  # below this median daily peak, no choice changes a passage
 
+# Two corrections made after a first look at the scores, both against changing:
+# a fine atlas is averaged over the radar's cell before it is compared, and a
+# change needs a winter and a summer, not two months of the same season.
+FOOTPRINT_KM = 1.25
+FINE_M = 1000
+
 STRONG_KT = 0.5  # "strong current": the strongest quarter, never under this
 MIN_SHARE = 0.3  # share of hours with good data for a radar cell to count
 MIN_COVER = 0.8  # share of a zone's cells a source must cover to be scored
 MIN_CELLS = 10
 MIN_PAIRS = 2000
+MIN_PAIRS_MOORING = 300  # one instrument, one point
+TIDE_BINS = (0.2, 0.5, 0.8, 1.0, 2.0, np.inf)  # kt of spring tide, for ``by_tide``
 MIN_HOURS_A_DAY = 18
 
-# Two seasons per site at least. Gibraltar has four months: a verdict drawn
+# Two seasons per site at least, in months the radar really covers (ERDDAP answers
+# an empty month with its nearest hour). Gibraltar has four months: a verdict drawn
 # from the first two is checked on the others.
 SITES: dict[str, dict] = {
     "iroise": bo.SITES["iroise"],
-    "cosyna": bo.SITES["cosyna"],
+    # One winter from the 2026-10 bench, one summer added.
+    "cosyna": {**bo.SITES["cosyna"], "months": ("2020-12", "2021-01", "2021-07")},
     "euskoos": bo.SITES["euskoos"],
     "moorings": bo.SITES["moorings"],
     "gibraltar": _erddap("Gibraltar", ("2026-01", "2026-04", "2026-07", "2026-10"), 2),
-    "whub": _erddap("WHub", ("2024-01", "2024-07"), 2),
-    "galicia": _erddap("Galicia", ("2026-01", "2026-07"), 1),
-    "lisboa": _erddap("Lisboa", ("2026-01", "2026-07"), 3),
+    "whub": _erddap("WHub", ("2023-07", "2023-12"), 2),
+    "galicia": _erddap("Galicia", ("2025-01", "2025-06"), 1),
+    "lisboa": _erddap("Lisboa", ("2026-01", "2026-09"), 3),
     "algarve": _erddap("South", ("2026-01", "2026-07"), 4),
     "ebro": _erddap("DeltaEbro", ("2026-01", "2026-07"), 2),
     "ibiza": _erddap("Ibiza", ("2026-01", "2026-07"), 1),
@@ -87,7 +100,7 @@ SITES: dict[str, dict] = {
     "trieste": _erddap("NAdr", ("2026-01", "2026-07"), 1),
 }
 # Already downloaded for the 2026-10 bench, read where they are.
-IN_BENCH = frozenset({"iroise", "cosyna", "euskoos", "moorings"})
+IN_BENCH = frozenset({"iroise", "euskoos", "moorings"})
 bo.SITES.update(SITES)
 
 
@@ -111,45 +124,99 @@ def cmd_download(args: argparse.Namespace) -> None:
 # extract: the measurement and every source, cell by cell
 
 
-def _atlas_tides(marc, lat: np.ndarray, lon: np.ndarray, times: list[datetime]) -> dict:
+def _footprint(lat: float, lon: float) -> list[tuple[float, float]]:
+    """Nine points over the water one radar cell averages.
+
+    A radar gives the mean current of a cell a few kilometres wide. A 250 m
+    model read at its centre alone is charged for the eddies it is right to
+    show, and loses to a coarse one for the wrong reason.
+    """
+    dlat = FOOTPRINT_KM / 111.2
+    dlon = dlat / np.cos(np.radians(lat))
+    return [(lat + a * dlat, lon + b * dlon) for a in (0, -1, 1) for b in (0, -1, 1)]
+
+
+def _mean_waves(
+    waves: list[dict[str, tuple[float, float]]],
+) -> dict[str, tuple[float, float]]:
+    """The mean of several tides, constituent by constituent."""
+    out = {}
+    for name in waves[0]:
+        z = [
+            w[name][0] * np.exp(1j * np.radians(w[name][1])) for w in waves if name in w
+        ]
+        mean = np.mean(z)
+        out[name] = (float(abs(mean)), float(np.degrees(np.angle(mean))) % 360)
+    return out
+
+
+def _atlas_waves(marc, atlas, la: float, lo: float):
+    if marc._best_cell(atlas, la, lo) is None:
+        return None
+    cu, cv, dead = marc._current_cells(atlas, la, lo)
+    if dead or cu is None or cv is None:
+        return None
+    from openwind_data.currents.marc_atlas import _extract_constants
+
+    u, v = _extract_constants(*cu, "u"), _extract_constants(*cv, "v")
+    return (u, v) if u and v else None
+
+
+def _atlas_tides(
+    marc, lat: np.ndarray, lon: np.ndarray, times: list[datetime], wide: bool
+) -> dict:
     """The tide of every atlas that has a cell near each point, served or not.
 
     The serving policy is what is being judged: the excluded boxes and the
     weak-tide rule are ignored here. The withheld atlases (Norway, Iceland)
-    are out of the served area and stay out.
+    are out of the served area and stay out. ``wide``: the measurement is a
+    radar, the fine atlases are averaged over its cell. The third array is the
+    spring tidal current of the cell, the figure the weak-tide rule reads.
     """
     from openwind_data.currents.harmonic import predict
-    from openwind_data.currents.marc_atlas import _extract_constants
+    from openwind_data.currents.marc_atlas import _max_tide_kt
 
-    out: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    out: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     for i, (la, lo) in enumerate(zip(lat.tolist(), lon.tolist(), strict=True)):
         for atlas in marc._candidates(la, lo, keep_excluded=True):
-            if marc._best_cell(atlas, la, lo) is None:
+            here = _atlas_waves(marc, atlas, la, lo)
+            if here is None:
                 continue
-            cu, cv, dead = marc._current_cells(atlas, la, lo)
-            if dead or cu is None or cv is None:
-                continue
-            u, v = _extract_constants(*cu, "u"), _extract_constants(*cv, "v")
-            if not u or not v:
-                continue
+            around = [here]
+            if wide and atlas.resolution_m < FINE_M:
+                near = (
+                    _atlas_waves(marc, atlas, a, b) for a, b in _footprint(la, lo)[1:]
+                )
+                around += [w for w in near if w is not None]
+            u, v = (_mean_waves([w[k] for w in around]) for k in (0, 1))
             if atlas.source_label not in out:
                 nan = np.full((len(times), len(lat)), np.nan, np.float32)
-                out[atlas.source_label] = (nan, nan.copy())
-            out[atlas.source_label][0][:, i] = predict(times, u) * bo.MS_TO_KN
-            out[atlas.source_label][1][:, i] = predict(times, v) * bo.MS_TO_KN
+                out[atlas.source_label] = (nan, nan.copy(), np.full(len(lat), np.nan))
+            a, b, spring = out[atlas.source_label]
+            a[:, i] = predict(times, u) * bo.MS_TO_KN
+            b[:, i] = predict(times, v) * bo.MS_TO_KN
+            spring[i] = _max_tide_kt(*(tuple(sorted(w.items())) for w in here))
     return out
 
 
-def _shom_tide(shom, lat: np.ndarray, lon: np.ndarray, times: list[datetime]):
+def _shom_tide(
+    shom, lat: np.ndarray, lon: np.ndarray, times: list[datetime], wide: bool
+):
     u = np.full((len(times), len(lat)), np.nan, np.float32)
     v = u.copy()
     for i, (la, lo) in enumerate(zip(lat.tolist(), lon.tolist(), strict=True)):
         if not shom.covers(la, lo):
             continue
-        found = shom.predict_current_series(la, lo, times)
-        if found is not None:
-            r = np.deg2rad(np.asarray(found[1], float))
-            u[:, i], v[:, i] = found[0] * np.sin(r), found[0] * np.cos(r)
+        parts = []
+        for a, b in _footprint(la, lo) if wide else [(la, lo)]:
+            found = (
+                shom.predict_current_series(a, b, times) if shom.covers(a, b) else None
+            )
+            if found is not None:
+                r = np.deg2rad(np.asarray(found[1], float))
+                parts.append((found[0] * np.sin(r), found[0] * np.cos(r)))
+        if parts:
+            u[:, i], v[:, i] = np.mean(parts, axis=0)
     return u, v
 
 
@@ -223,12 +290,13 @@ def extract(site: str) -> None:
     if not marc.atlases or shom.lats.size == 0:
         raise SystemExit(f"no atlas in {bo.ATLAS_DIR}")
     data = {f"smoc:{k}": a for k, a in smoc.items()}
-    for name, (u, v) in {
-        "shom": _shom_tide(shom, lat, lon, times),
-        **_atlas_tides(marc, lat, lon, times),
-    }.items():
-        if np.isfinite(u).any():
-            data[f"tide_u:{name}"], data[f"tide_v:{name}"] = u, v
+    wide = cfg["kind"] != "insitu"
+    u, v = _shom_tide(shom, lat, lon, times, wide)
+    if np.isfinite(u).any():
+        data["tide_u:shom"], data["tide_v:shom"] = u, v
+    for name, (u, v, spring) in _atlas_tides(marc, lat, lon, times, wide).items():
+        data[f"tide_u:{name}"], data[f"tide_v:{name}"] = u, v
+        data[f"spring:{name}"] = spring
     np.savez_compressed(
         OUT / f"extract_{site}.npz",
         hours=hours,
@@ -340,7 +408,7 @@ def score(z, cells: np.ndarray, rows: np.ndarray) -> dict:
     ok = np.isfinite(u) & np.isfinite(v)
     for a, b in cands.values():
         ok &= np.isfinite(a) & np.isfinite(b)
-    if ok.sum() < MIN_PAIRS:
+    if ok.sum() < (MIN_PAIRS if len(cells) >= MIN_CELLS else MIN_PAIRS_MOORING):
         return {}
     speed = np.hypot(u, v)
     days = hours.astype("datetime64[D]")
@@ -413,7 +481,11 @@ def pick(scored: dict, allowed=servable) -> str:
     return min(left, key=lambda n: left[n]["error_kt"])
 
 
-def verdict(served: str, whole: dict, months: list[dict]) -> dict:
+def _season(month: str) -> str:
+    return "summer" if 4 <= int(month[5:7]) <= 9 else "winter"
+
+
+def verdict(served: str, whole: dict, months: dict[str, dict]) -> dict:
     """Keep the served source, or change it: only for a winner every month agrees on."""
     if whole["measured"]["peak_kt"] < STAKE_KT:
         return {"best": served, "decision": "no_stake"}
@@ -423,7 +495,11 @@ def verdict(served: str, whole: dict, months: list[dict]) -> dict:
     s = whole["sources"]
     if served in s and served in _tied(whole, best):
         return {"best": best, "decision": "keep"}
-    if any(served in m["sources"] and served in _tied(m, pick(m)) for m in months):
+    if len({_season(m) for m in months}) < 2:
+        return {"best": best, "decision": "undecided"}
+    if any(
+        served in m["sources"] and served in _tied(m, pick(m)) for m in months.values()
+    ):
         return {"best": best, "decision": "undecided"}
     return {"best": best, "decision": "change"}
 
@@ -480,10 +556,57 @@ def score_site(site: str) -> list[dict]:
                     for m, s in each.items()
                 },
                 **whole,
-                **verdict(served, whole, list(each.values())),
+                **verdict(served, whole, each),
             }
         )
     return rows
+
+
+def by_tide(site: str) -> list[dict]:
+    """Each open-sea atlas against the global model, by strength of its tide.
+
+    What sets the threshold under which an atlas leaves the point to the
+    global model. Gibraltar is apart: the inflow is stronger than any tide.
+    """
+    if site == "gibraltar" or SITES[site]["kind"] == "insitu":
+        return []
+    z = np.load(OUT / f"extract_{site}.npz")
+    rows = []
+    for key in sorted(k for k in z.files if k.startswith("spring:")):
+        name, spring = key[7:], z[key]
+        for low, high in zip(TIDE_BINS, TIDE_BINS[1:], strict=False):
+            cells = np.flatnonzero((spring >= low) & (spring < high))
+            if len(cells) < MIN_CELLS:
+                continue
+            s = score(z, cells, np.arange(len(z["hours"])))
+            if s and name in s["sources"]:
+                rows.append(
+                    {
+                        "site": site,
+                        "atlas": name,
+                        "tide_from_kt": low,
+                        "tide_to_kt": None if np.isinf(high) else high,
+                        "cells": s["cells"],
+                        "peak_kt": s["measured"]["peak_kt"],
+                        "scores": {n: s["sources"][n] for n in (name, GLOBAL)},
+                    }
+                )
+    return rows
+
+
+def policy() -> dict:
+    """The serving policy the scores were computed on."""
+    from openwind_data.currents import serving_policy as sp
+
+    return {
+        "weak_tide_kt": sp.WEAK_TIDE_KT,
+        "ocean_weak_tide_kt": sp.OCEAN_WEAK_TIDE_KT,
+        "ocean_atlases": sorted(sp.OCEAN_ATLASES),
+        "excluded_boxes": {
+            name: [list(box) for box in boxes]
+            for name, boxes in sorted(sp.EXCLUDED_BOXES.items())
+        },
+    }
 
 
 def cmd_score(args: argparse.Namespace) -> None:
@@ -491,8 +614,12 @@ def cmd_score(args: argparse.Namespace) -> None:
 
     sites = [s for s in args.site or SITES if (OUT / f"extract_{s}.npz").exists()]
     with ProcessPoolExecutor(6) as pool:
+        tide = pool.map(by_tide, sites)
         rows = [r for part in pool.map(score_site, sites) for r in part]
-    (OUT / "scores.json").write_text(json.dumps(rows, indent=1) + "\n")
+        bins = [r for part in tide for r in part]
+    if not args.site:
+        found = {"policy": policy(), "zones": rows, "by_tide": bins}
+        (OUT / "scores.json").write_text(json.dumps(found, indent=1) + "\n")
     for r in rows:
         m = r["measured"]
         print(
@@ -504,6 +631,134 @@ def cmd_score(args: argparse.Namespace) -> None:
             print(f"  {n:34}", "  ".join(f"{k} {v}" for k, v in s.items()))
 
 
+# --------------------------------------------------------------------------
+# publish: what is committed. Scores only, never a value of an atlas.
+
+SITE_NAMES = {
+    "iroise": "Mer d'Iroise",
+    "cosyna": "Baie Allemande",
+    "euskoos": "Pays basque",
+    "moorings": "Golfe de Gascogne (courantomètres)",
+    "gibraltar": "Détroit de Gibraltar",
+    "whub": "Nord de la Cornouaille",
+    "galicia": "Galice",
+    "lisboa": "Lisbonne",
+    "algarve": "Algarve",
+    "ebro": "Delta de l'Èbre",
+    "ibiza": "Canal d'Ibiza",
+    "ligurie": "Mer Ligure",
+    "bonifacio": "Nord de la Sardaigne",
+    "malte": "Canal de Malte",
+    "trieste": "Golfe de Trieste",
+}
+DECISIONS = {
+    "keep": "gardée",
+    "undecided": "gardée, à revoir",
+    "no_stake": "gardée, sans enjeu",
+    "change": "à changer",
+}
+
+
+def source_name(label: str) -> str:
+    if label == GLOBAL:
+        return "modèle mondial"
+    if label == "shom":
+        return "SHOM"
+    owner, *zone, grid = label.split("_")
+    size = int(grid.rstrip("m"))
+    grid = f"{size} m" if size < 1000 else f"{size / 1000:g} km".replace(".", ",")
+    owner = {"marc": "MARC", "bsh": "BSH", "cmems": "Copernicus"}[owner]
+    return f"{owner} {' '.join(zone).upper()} {grid}"
+
+
+def _cells(s: dict) -> list[str]:
+    way = "" if s["wrong_way_pct"] is None else f"{s['wrong_way_pct']:.0f} %"
+    error = f"{s['error_kt']:.2f}".replace(".", ",")
+    return [f"{s['peak_pct']:.0f} %", way, f"{s['late_min']:+d} min", error]
+
+
+def _table(head: list[str], rows: list[list[str]]) -> str:
+    lines = [head, ["---"] * len(head), *rows]
+    return "\n".join("| " + " | ".join(x) + " |" for x in lines)
+
+
+def tables(found: dict) -> dict[str, str]:
+    kt = lambda x: f"{x:.1f}".replace(".", ",")  # noqa: E731
+    zones, out = [], {}
+    for r in sorted(found["zones"], key=lambda r: -r["measured"]["peak_kt"]):
+        ranked = sorted(
+            (n for n in r["sources"] if servable(n)),
+            key=lambda n: (n != r["served"], n != r["best"]),
+        )
+        for i, n in enumerate(ranked):
+            place = (
+                [
+                    f"**{SITE_NAMES[r['site']]}** ({r['cells']})",
+                    kt(r["measured"]["peak_kt"]),
+                ]
+                if i == 0
+                else ["", ""]
+            )
+            name = f"**{source_name(n)}**" if n == r["served"] else source_name(n)
+            end = DECISIONS[r["decision"]] if i == 0 else ""
+            zones.append([*place, name, *_cells(r["sources"][n]), end])
+    head = [
+        "Lieu (points)",
+        "Pointe mesurée (kt)",
+        "Source",
+        "Pointes rendues",
+        "Mauvais sens",
+    ]
+    head += ["Heure", "Erreur (kt)", "Source servie"]
+    out["zones"] = _table(head, zones)
+    rows = []
+    for r in sorted(
+        found["by_tide"], key=lambda r: (r["tide_from_kt"], r["atlas"], r["site"])
+    ):
+        high = r["tide_to_kt"]
+        a, g = r["scores"][r["atlas"]], r["scores"][GLOBAL]
+        rows.append(
+            [
+                f"plus de {kt(r['tide_from_kt'])}"
+                if high is None
+                else f"{kt(r['tide_from_kt'])} à {kt(high)}",
+                source_name(r["atlas"]),
+                f"{SITE_NAMES[r['site']]} ({r['cells']})",
+                f"{a['peak_pct']:.0f} % / {g['peak_pct']:.0f} %",
+                f"{a['wrong_way_pct']:.0f} % / {g['wrong_way_pct']:.0f} %",
+                f"{a['error_kt']:.2f} / {g['error_kt']:.2f}".replace(".", ","),
+            ]
+        )
+    head = [
+        "Marée de vive-eau (kt)",
+        "Atlas",
+        "Lieu (points)",
+        "Pointes rendues",
+        "Mauvais sens",
+    ]
+    out["by_tide"] = _table([*head, "Erreur (kt)"], rows)
+    return out
+
+
+def cmd_publish(args: argparse.Namespace) -> None:
+    found = json.loads((OUT / "scores.json").read_text())
+    if found["policy"] != policy():
+        raise SystemExit(
+            "the scores are older than the serving policy: extract and score again"
+        )
+    (DOCS / "evaluation.json").write_text(
+        json.dumps(found, ensure_ascii=False, separators=(",", ":")) + "\n"
+    )
+    page = DOCS / "evaluation.md"
+    text = page.read_text()
+    for name, table in tables(found).items():
+        start, end = f"<!-- table:{name} -->", f"<!-- /table:{name} -->"
+        before, rest = text.split(start)
+        text = f"{before}{start}\n\n{table}\n\n{end}{rest.split(end)[1]}"
+    page.write_text(text)
+    print(f"{len(found['zones'])} zones published in {page}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(required=True)
@@ -511,9 +766,14 @@ def main() -> None:
     d.add_argument("--site", nargs="*")
     d.add_argument("--radar-only", action="store_true")
     d.set_defaults(run=cmd_download)
-    for name, run in (("extract", cmd_extract), ("score", cmd_score)):
+    for name, run in (
+        ("extract", cmd_extract),
+        ("score", cmd_score),
+        ("publish", cmd_publish),
+    ):
         q = sub.add_parser(name)
-        q.add_argument("--site", nargs="*")
+        if name != "publish":
+            q.add_argument("--site", nargs="*")
         q.set_defaults(run=run)
     args = p.parse_args()
     args.run(args)

@@ -21,6 +21,9 @@ export interface RasterEntry {
   bounds: [[number, number], [number, number]];
   scale: number;
   cells: number;
+  /** Spring current under which the server leaves the point to the global
+      model (``serving_policy.weak_tide_kt``); open-sea atlases only. */
+  weak_tide_kt?: number;
 }
 
 export interface RasterManifest {
@@ -115,13 +118,12 @@ export class RasterGrid {
 /**
  * The server's weak-tide rule (``serving_policy.WEAK_TIDE_KT``): an open-sea
  * atlas (rank 0 basin or 1 shelf: ATLNE, MANGA, BSH 926 m, Copernicus)
- * answers only where its spring current reaches 0.2 kt; below, the global
- * model answers with the general current. Coastal and pass atlases (rank 2
- * and 3) keep every cell. The rasters hold the same maximum over 15 days
- * hourly, so the map applies the same cut.
+ * answers only where its spring current reaches the threshold the manifest
+ * carries for it; below, the global model answers with the general current.
+ * Coastal and pass atlases (rank 2 and 3) keep every cell and carry none. The
+ * rasters hold the same maximum over 15 days hourly, so the map applies the
+ * same cut.
  */
-const WEAK_TIDE_KT = 0.2;
-const OPEN_SEA_MAX_RANK = 1;
 
 /**
  * Dead water of a coastal atlas (rank 2 and up, ``serving_policy``: an M2
@@ -138,7 +140,7 @@ export function isDeadCoastal(entry: RasterEntry, kt: number): boolean {
 
 /** Whether a value of this raster is one the server passes on to the global model. */
 export function isWeakCoarse(entry: RasterEntry, kt: number): boolean {
-  return (entry.rank ?? 0) <= OPEN_SEA_MAX_RANK && kt < WEAK_TIDE_KT;
+  return entry.weak_tide_kt != null && kt < entry.weak_tide_kt;
 }
 
 const byCascade = (grids: RasterGrid[]) =>

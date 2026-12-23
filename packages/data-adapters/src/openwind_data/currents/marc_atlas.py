@@ -42,6 +42,7 @@ from openwind_data.currents.port_levels import chart_datum_shift_m, nearest_port
 from openwind_data.currents.serving_policy import (
     BOX_NAMES,
     COASTAL_MIN_RANK,
+    CURRENT_ONLY_BOXES,
     DEAD_CURRENT_M2_MS,
     DEAD_HEIGHT_M2_M,
     EXCLUDED_BOXES,
@@ -56,8 +57,8 @@ from openwind_data.currents.serving_policy import (
     HEIGHT_RADIUS_M,
     OPEN_SEA_MAX_RANK,
     WATER_EVIDENCE_MAX_RESOLUTION_M,
-    WEAK_TIDE_KT,
     WITHHELD_ATLASES,
+    weak_tide_kt,
 )
 
 # Tile pitch of the historical MARC layout. An atlas may declare its own in
@@ -319,7 +320,7 @@ class Declined:
     """An atlas that holds the point but does not answer there, and why.
 
     ``reason`` is ``weak_tide`` (an open-sea atlas whose spring current stays
-    under ``WEAK_TIDE_KT``: the general current answers), ``excluded`` (a box
+    under ``weak_tide_kt``: the general current answers), ``excluded`` (a box
     the serving policy cuts out, named in ``box``), or ``no_cell`` (no cell
     within the distance threshold).
     """
@@ -328,6 +329,8 @@ class Declined:
     reason: str
     max_tide_kt: float | None = None
     box: str | None = None
+    # The current alone is set aside: the tide height of the atlas stands.
+    keeps_height: bool = False
 
 
 def _tile_origin_of(
@@ -756,7 +759,7 @@ class MarcAtlasRegistry:
         threshold. This catches false bbox matches (e.g. ATLNE bbox spuriously
         covering the Mediterranean) and confines a model to the waters its
         producer validated it in. Last, an open-sea atlas (rank 0 or 1) must
-        reach ``WEAK_TIDE_KT`` of spring current at its cell: below, the
+        reach ``weak_tide_kt`` of spring current at its cell: below, the
         general current of the global model matters more (``serving_policy``).
 
         Reads the containing tile only, on purpose: see `_best_cell` for why
@@ -841,13 +844,18 @@ class MarcAtlasRegistry:
         """Why ``atlas`` does not answer at (lat, lon), or ``None`` when it does."""
         box = next((b for b in atlas.excluded_bboxes if _bbox_contains(b, lat, lon)), None)
         if box is not None:
-            return Declined(atlas, "excluded", box=BOX_NAMES.get(box))
+            return Declined(
+                atlas,
+                "excluded",
+                box=BOX_NAMES.get(box),
+                keeps_height=box in CURRENT_ONLY_BOXES,
+            )
         # Use the unfiltered metric-nearest as the coverage signal; the
         # variable-specific lookup happens at predict time.
         if self._best_cell(atlas, lat, lon, required_col=None) is None:
             if atlas.min_speed_kt is not None:
                 # The builder dropped the weak cells: same rule, applied earlier.
-                return Declined(atlas, "weak_tide")
+                return Declined(atlas, "weak_tide", keeps_height=True)
             return Declined(atlas, "no_cell")
         if atlas.rank <= OPEN_SEA_MAX_RANK:
             found = self._best_cell(atlas, lat, lon, required_col="M2_u_amp")
@@ -858,8 +866,8 @@ class MarcAtlasRegistry:
                 # An atlas without current constants (heights only) has no
                 # tidal current to weigh against the general one.
                 kt = _max_tide_kt(u, v) if u and v else None
-                if kt is not None and kt < WEAK_TIDE_KT:
-                    return Declined(atlas, "weak_tide", max_tide_kt=kt)
+                if kt is not None and kt < weak_tide_kt(atlas.name):
+                    return Declined(atlas, "weak_tide", max_tide_kt=kt, keeps_height=True)
         return None
 
     def cell_at(self, lat: float, lon: float) -> CellPrediction | None:
@@ -1024,11 +1032,12 @@ class MarcAtlasRegistry:
         holds the height. Where the cascade hands the current to the global
         model because the tidal stream is weak (Saint-Gilles-Croix-de-Vie,
         Saint-Jean-de-Luz), the tide still rises by metres: the height stays
-        the atlas's. ``constants`` is empty where every cell around is cut.
+        the atlas's. Same where a box sets aside the current alone
+        (``CURRENT_ONLY_BOXES``). ``constants`` is empty where every cell around is cut.
         """
-        for atlas in self._candidates(lat, lon):
+        for atlas in self._candidates(lat, lon, keep_excluded=True):
             declined = self._decline(atlas, lat, lon)
-            if declined is not None and declined.reason != "weak_tide":
+            if declined is not None and not declined.keeps_height:
                 continue
             cell = self._height_cell(atlas, lat, lon)
             if cell is not None:
@@ -1110,11 +1119,8 @@ class MarcAtlasRegistry:
         Returns ``(h_m, atlas_name)`` or ``None`` outside any MARC coverage
         or when the cell has no height constants.
         """
-        cell = self.cell_at(lat, lon)
-        if cell is None or not cell.h_constants:
-            return None
-        h = float(schureman_predict([t], cell.h_constants)[0])
-        return h, cell.atlas_name
+        found = self.predict_height_series(lat, lon, [t])
+        return None if found is None else (float(found[0][0]), found[1])
 
     def predict_current(
         self, lat: float, lon: float, t: datetime
@@ -1140,9 +1146,18 @@ class MarcAtlasRegistry:
     def predict_height_series(
         self, lat: float, lon: float, times: list[datetime]
     ) -> tuple[np.ndarray, str] | None:
-        """Vectorised tide height for many times (single cell)."""
+        """Vectorised tide height for many times (single cell).
+
+        Answers too where the current is the global model's and the tide still
+        an atlas's (``height_cell_at``): Falmouth or Saint-Jean-de-Luz.
+        """
         cell = self.cell_at(lat, lon)
-        if cell is None or not cell.h_constants:
+        if cell is None:
+            height = self.height_cell_at(lat, lon)
+            if height is None or not height.constants:
+                return None
+            return schureman_predict(times, height.constants), height.atlas.name
+        if not cell.h_constants:
             return None
         return schureman_predict(times, cell.h_constants), cell.atlas_name
 

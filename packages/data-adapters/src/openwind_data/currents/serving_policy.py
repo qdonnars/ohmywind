@@ -19,21 +19,30 @@ README.md``, "Périmètre servi"):
   atlas was 0.02 kt better than the global model; out of scope all the same.
   Outside every atlas the cascade answers Open-Meteo SMOC, and the passes
   there (Saltstraumen, Moskstraumen) fall to the unknown-current rule.
-- **An open-sea atlas does not answer where the tide is weak** (``WEAK_TIDE_KT``
-  below): the general current, which only the global model holds, matters
-  more there.
+- **An open-sea atlas does not answer where the tide is weak**
+  (``weak_tide_kt`` below): the general current, which only the global model
+  holds, matters more there.
 - **The Mediterranean atlas stays in the Mediterranean**: its model's
   domain reaches the Bay of Biscay, where the bench against observations
   measured it at 1.7 to 3.1 times the observed M2.
 - **Gibraltar is cut out of the Copernicus IBI and MED atlases.** The atlas
-  holds the tide alone and erases the Atlantic inflow: 1.1 to 1.9 kt of
-  error in the strait against 0.5 to 0.75 for the global model, which keeps
-  the circulation.
+  holds the tide alone and erases the Atlantic inflow: against the strait's
+  radar over four months it points the wrong way 32 % of the time in strong
+  current and gives 46 % of the peaks; the global model, which keeps the
+  circulation, 5 % and 85 %.
 - **MANGA is cut out of the Bristol Channel and the north coast of Cornwall
   and Devon.** The Channel model closes there: along that edge it holds 3 to
   25 % of the stream of its neighbours and a third to 85 % of their range
   (0.3 kt against 4.4 kt off Minehead, checked on 2026-12-22 against the
   Copernicus shelf model and MARC's own ATLNE, which agree with each other).
+- **The global model answers off the north coast of Cornwall**, where a radar
+  measured every source over a summer and a winter month: it gives 88 % of the
+  peaks, the Copernicus shelf model 74 %, ATLNE 60 %.
+
+Every one of these choices is scored against measurements by
+``scripts/score_currents.py``, with a rule written before the results: see
+``docs/tidal-world/evaluation.md``. ``tests/currents/test_serving_policy.py``
+fails when the policy and the published scores no longer agree.
 """
 
 from __future__ import annotations
@@ -53,6 +62,23 @@ Box = tuple[float, float, float, float]  # (lat_min, lon_min, lat_max, lon_max)
 # not see the geometry, and a weak tide in a sheltered bay is information.
 WEAK_TIDE_KT = 0.2
 OPEN_SEA_MAX_RANK = 1
+
+# Three atlases face the ocean or the Mediterranean, where the general current
+# is as strong as the tide until the tide is fairly strong itself. Scored by
+# strength of the tide against six radars (Basque coast, Galicia, Lisbon,
+# Algarve, Malta, Trieste): under 1 kt the atlas points the wrong way two to
+# four times as often in strong current as the global model, and gives half of
+# its peaks. From 1 kt up the atlases win off Brittany. The shelf atlases (MANGA,
+# Copernicus NWS, BSH 926 m) keep the low threshold: at the one current meter
+# of the shelf (Oléron, 0.7 kt of tide) both are as good.
+OCEAN_WEAK_TIDE_KT = 1.0
+OCEAN_ATLASES: frozenset[str] = frozenset({"ATLNE", "CMEMS_IBI", "CMEMS_MED"})
+
+
+def weak_tide_kt(atlas: str) -> float:
+    """The spring tidal current under which open-sea atlas ``atlas`` does not answer."""
+    return OCEAN_WEAK_TIDE_KT if atlas in OCEAN_ATLASES else WEAK_TIDE_KT
+
 
 # Dead water in a coastal atlas (rank 2 and up, MARC 250 m, BSH 90 m): an M2
 # current under 1 cm/s (0.02 kt) or an M2 height under 5 cm, on a coast where
@@ -127,9 +153,13 @@ WITHHELD_ATLASES: frozenset[str] = frozenset(
 # inland: neither may overrule the shoreline.
 WATER_EVIDENCE_MAX_RESOLUTION_M = 250
 
-# The strait from Cape Trafalgar and Cape Spartel to Gibraltar and Ceuta,
-# where the inflow the tidal atlases cannot hold is strongest.
-GIBRALTAR: Box = (35.70, -6.10, 36.25, -5.20)
+# The strait from Cape Trafalgar and Cape Spartel to the Alboran Sea, where the
+# inflow the tidal atlases cannot hold is strongest. East of Gibraltar the jet
+# goes on: between 5.2 and 5.0 W the Copernicus tide gave 19 % of the measured
+# peaks and the wrong way 44 % of the time, the global model 70 % and 18 %. The
+# radar sees no further west than 5.85 W; the box runs to 6.50 W all the same,
+# where the same inflow adds up to a knot the tide alone does not have.
+GIBRALTAR: Box = (35.70, -6.50, 36.25, -5.00)
 
 # The Atlantic part of the Mediterranean model's domain (it reaches the Bay
 # of Biscay and the Iberian and Moroccan coasts as a boundary buffer). The
@@ -148,9 +178,14 @@ BRISTOL_CHANNEL: Box = (50.85, -7.5, 52.5, -2.0)
 CORNWALL_NORTH_WEST: Box = (50.17, -7.5, 50.85, -5.10)
 CORNWALL_NORTH_EAST: Box = (50.42, -5.10, 50.85, -4.45)
 
+# The water the WHub radar measured, from St Ives to Hartland Point: the global
+# model answers for the current. ATLNE keeps the height there, which is right.
+CORNWALL_RADAR: Box = (50.17, -6.20, 51.02, -5.08)
+
 # Stable ids, translated by the clients.
 BOX_NAMES: dict[Box, str] = {
     GIBRALTAR: "gibraltar",
+    CORNWALL_RADAR: "cornwall",
     ATLANTIC_NORTH: "atlantic",
     ATLANTIC_SOUTH: "atlantic",
     BRISTOL_CHANNEL: "bristol",
@@ -162,4 +197,10 @@ EXCLUDED_BOXES: dict[str, tuple[Box, ...]] = {
     "CMEMS_IBI": (GIBRALTAR,),
     "CMEMS_MED": (GIBRALTAR, ATLANTIC_NORTH, ATLANTIC_SOUTH),
     "MANGA": (BRISTOL_CHANNEL, CORNWALL_NORTH_WEST, CORNWALL_NORTH_EAST),
+    "ATLNE": (CORNWALL_RADAR,),
+    "CMEMS_NWS": (CORNWALL_RADAR,),
 }
+
+# Boxes where only the current of the atlas is set aside: its tide height is
+# right, and stays. In the others the whole tide is wrong.
+CURRENT_ONLY_BOXES: frozenset[Box] = frozenset({GIBRALTAR, CORNWALL_RADAR})

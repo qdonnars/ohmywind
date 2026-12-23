@@ -126,12 +126,14 @@ def atlas_grid(
     return meta, rows, cols, arr
 
 
-def _apply_serving_policy(meta: dict, rows: np.ndarray, cols: np.ndarray, arr: np.ndarray) -> np.ndarray:
+def _apply_serving_policy(
+    meta: dict, rows: np.ndarray, cols: np.ndarray, arr: np.ndarray
+) -> np.ndarray:
     """Blank the cells the runtime does not use, so they do not own their pixel.
 
     The mosaic gives each pixel to the first atlas of the cascade that has a
     cell there. A cell the server passes on (an open-sea atlas under
-    ``WEAK_TIDE_KT``, dead water of a coastal atlas, a box the policy cuts
+    ``weak_tide_kt``, dead water of a coastal atlas, a box the policy cuts
     out) must not hold it: the next atlas speaks there, or nothing, and the
     map shows what a passage uses (2026-10-11 acceptance run: ATLNE's 0.08 kt
     cells hid the Copernicus slope the server serves in the deep Bay of
@@ -142,17 +144,19 @@ def _apply_serving_policy(meta: dict, rows: np.ndarray, cols: np.ndarray, arr: n
         DEAD_CURRENT_M2_MS,
         EXCLUDED_BOXES,
         OPEN_SEA_MAX_RANK,
-        WEAK_TIDE_KT,
+        weak_tide_kt,
     )
 
     rank = int(meta.get("rank", 0))
     out = arr.copy()
     if rank <= OPEN_SEA_MAX_RANK:
-        out[~(out >= WEAK_TIDE_KT)] = np.nan
+        out[~(out >= weak_tide_kt(meta["atlas"]))] = np.nan
     elif rank >= COASTAL_MIN_RANK:
         # Dead water: an M2 current under 1 cm/s, about 0.02 kt at most.
         out[~(out >= DEAD_CURRENT_M2_MS * MS_TO_KN)] = np.nan
-    for lat_min, lon_min, lat_max, lon_max in EXCLUDED_BOXES.get(meta.get("atlas", ""), ()):
+    for lat_min, lon_min, lat_max, lon_max in EXCLUDED_BOXES.get(
+        meta.get("atlas", ""), ()
+    ):
         lat_in = (rows >= lat_min) & (rows <= lat_max)
         lon_in = (cols >= lon_min) & (cols <= lon_max)
         out[lat_in[:, None] & lon_in[None, :]] = np.nan
@@ -397,6 +401,8 @@ def main(argv: list[str] | None = None) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for old in args.out_dir.glob("*.png"):
         old.unlink()
+    from openwind_data.currents.serving_policy import OPEN_SEA_MAX_RANK, weak_tide_kt
+
     manifest = []
     for meta, rows, cols, arr in grids:
         img, south, north = to_mercator_rows(rows, arr)
@@ -411,6 +417,11 @@ def main(argv: list[str] | None = None) -> int:
                 "label": meta.get("label") or meta["atlas"],
                 "resolution_m": int(meta["resolution_m"]),
                 "rank": int(meta.get("rank", 0)),
+                **(
+                    {"weak_tide_kt": weak_tide_kt(meta["atlas"])}
+                    if int(meta.get("rank", 0)) <= OPEN_SEA_MAX_RANK
+                    else {}
+                ),
                 "file": f"raster/{name}.png",
                 "bounds": [
                     [south, float(cols[0] - dlon / 2)],
