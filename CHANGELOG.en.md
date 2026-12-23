@@ -24,7 +24,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Your assistant also sees, for each departure, the strongest stream met on the way and its hours, as in the Raz de Sein, a stream faster than the boat, and a whole night spent at sea (#704).
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
-- The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709).
+- The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust.
 
 ### Fixes
 

@@ -9,6 +9,26 @@ Le français fait référence. L'allemand, l'italien et l'espagnol lisent le tex
 
 Cette page garde ce que seul le code a besoin de savoir. Le choix d'une source de courant est décrit dans [`courants.md`](courants.md).
 
+## Choix d'une source de courant
+
+Le cadre est le même partout et se lit sur la page Courants de marée : droit,
+nature de l'eau, preuve, notes, origine de la valeur, ajustements permis. Une
+source nouvelle, ou une mesure nouvelle, repasse par ces questions dans l'ordre.
+Ce que chacune touche dans le dépôt :
+
+| Règle | Où elle s'écrit |
+|---|---|
+| Droit : licence lue chez le producteur, datée | [`sources.geojson`](tidal-world/map/sources.geojson) et `licence.read_at` dans les métadonnées de l'atlas |
+| Nature de l'eau | rang et maille de l'atlas, `WEAK_TIDE_KT` et `OCEAN_WEAK_TIDE_KT` (`currents/serving_policy.py`) |
+| Preuve par la mesure, et notes | `scripts/score_currents.py`, [`evaluation.md`](tidal-world/evaluation.md) |
+| Preuve par le courant publié | [`gazetteer.geojson`](tidal-world/map/gazetteer.geojson), [`zones-inconnues.md`](tidal-world/zones-inconnues.md) |
+| Durée, dates et composantes d'une analyse | `analysis` dans les métadonnées de l'atlas (`inferred_u` et `inferred_v` : les composantes déduites) |
+
+Une vitesse ou une direction n'est jamais corrigée pour rejoindre un courant
+publié. La liste des ajustements permis, sur la page, est fermée : en ajouter
+un, c'est modifier la page. Un atlas demande au moins 30 jours de série ; aucun
+script ne le vérifie.
+
 ## Courant et heure de passage
 
 Le moteur lit le vent, la mer et le courant de chaque sous-segment aux heures où

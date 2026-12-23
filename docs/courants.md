@@ -54,7 +54,7 @@ Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m
 |---|---|---|---|---|---|---|---|
 | SHOM C2D | Sorties de modèles de 1988 à 2002, ajustées sur quelques mesures, rééchantillonnées. **Pas des mesures** | oui | non | non | non | moyenne sur la colonne d'eau | non |
 | MARC PREVIMER | Constantes harmoniques du modèle MARS 2D, rejeu 2008-2009 | oui | non | non | non | moyenne sur la colonne d'eau | oui |
-| BSH | Notre analyse harmonique de prévisions opérationnelles, sur quelques jours | oui | non | non | non | 0 à 5 m | non |
+| BSH | Notre analyse harmonique de prévisions opérationnelles, sur deux mois (du 19 ou 21 octobre au 22 décembre 2026) | oui | non | non | non | 0 à 5 m | non |
 | Copernicus NWS, IBI, MED | Notre analyse harmonique d'un an de prévisions horaires | oui | non | non | non | surface | non |
 | SMOC (global) | Modèle global, lu en direct par Open-Meteo | oui (FES2014) | oui | oui | oui (dérive de Stokes) | surface | niveau de la mer |
 

@@ -24,7 +24,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Votre assistant voit aussi, pour chaque départ, le plus fort courant rencontré et ses heures, comme au raz de Sein, un courant plus fort que le bateau, et une nuit entière passée en mer (#704).
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
-- La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709).
+- La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster.
 
 ### Corrections
 

@@ -6,8 +6,34 @@ This page complements the OhMyWind [methodology](/methodologie). It describes wh
 
 ## Contents
 
+- [How we choose a source](#how-we-choose-a-source)
 - [Sources, priority and coverage](#sources-priority-and-coverage)
+- [Where the displayed value comes from](#where-the-displayed-value-comes-from)
 - [How the current is derived at an atlas point](#how-the-current-is-derived-at-an-atlas-point)
+
+## How we choose a source
+
+There are often several computations of the current for the same place, and they disagree. We decide between them with the same questions everywhere, asked in this order.
+
+1. **Are we allowed to use it?** We read the licence at the producer's and note the date. If it does not let us publish values derived from the source, we may use it to check, never to answer you.
+2. **Can it see this water?** In a narrow pass, it takes a grid point every 500 m or better. Along a coast, a few kilometres will do. Offshore, when the tide is weak, the general current and the wind matter more than it does: the global model answers.
+3. **What can be checked?** A source is worth the evidence we have on the spot (see below).
+4. **Is it right on what matters at sea?** First the direction when the current is strong, then the strength of the peaks, then their hour, and only then the mean error. A mean error alone misleads: a source that announces next to nothing looks good and misses every peak.
+
+**The evidence, from strongest to weakest.**
+
+| Evidence | What it is |
+|---|---|
+| A measurement | A coastal radar or a current meter has measured the current there |
+| A published stream and turning time | From a hydrographic office or sailing directions |
+| A published stream, with no time | From a guide, a harbour or a study: the strength can be checked, not the hour |
+| None | All we have is the detail of the source and the reputation of its producer |
+
+**Where there are measurements**, 27 places today, we score every source we could serve. The rule that decides between them is written beforehand, and a change needs winter and summer measurements that agree. The scores, place by place, and the limits of the exercise are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/evaluation.md) (in French).
+
+**In narrow passes**, a radar sees nothing: we compare with the published stream. We expect the stream to turn within an hour of the published time, and a peak of at least 60% of the published one. Otherwise, the app warns you or withholds the value, as explained [further down](#sources-priority-and-coverage).
+
+**Almost everywhere else, there is no local evidence.** The same rule applies, but nobody has checked the result at that spot.
 
 ## Sources, priority and coverage
 
@@ -19,7 +45,7 @@ For the critical passes, OhMyWind does not settle for SMOC at 8 km. Tidal curren
 
 **2. MARC PREVIMER (Modélisation et Analyse pour la Recherche Côtière, Ifremer + SHOM).** Continuous harmonic atlases on a regular grid, from the MARS 2D model on recent bathymetry. Resolutions: 250 m over Finistère, south Brittany, the Channel and Aquitaine, 700 m over the Channel and Bay of Biscay shelf, 2 km over the North-East Atlantic (the ATLNE atlas). 17 to 38 harmonic constituents per cell, Schureman/Cartwright predictor. Validation against the REFMAR tide gauge at Brest (2008, 8,000 hourly observations): RMSE 14 cm, r² 0.99 on height.
 
-**3. BSH (Bundesamt für Seeschifffahrt und Hydrographie, the German hydrographic office).** The German Bight at 926 m and the Elbe at 90 m, from its mouth to Brunsbüttel. These are surface current forecasts (0 to 5 m), from which we extract the tide by harmonic analysis. The series analysed is short: a few days of September 2026. Credit: "Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0", [licence text](https://creativecommons.org/licenses/by/4.0/), data modified.
+**3. BSH (Bundesamt für Seeschifffahrt und Hydrographie, the German hydrographic office).** The German Bight at 926 m and the Elbe at 90 m, from its mouth to Brunsbüttel. These are surface current forecasts (0 to 5 m), from which we extract the tide by harmonic analysis. The series analysed runs from 21 October to 22 December 2026 (from 19 October for the Elbe), two months. Credit: "Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0", [licence text](https://creativecommons.org/licenses/by/4.0/), data modified.
 
 **4. Copernicus Marine, three regional models.** The North-West European Shelf at 1.5 km (NWS), Iberia, Biscay and Ireland at 3 km (IBI), the Mediterranean at 4.2 km (MED). We analyse one year of hourly surface currents and keep only the tide. Credit: "Generated using E.U. Copernicus Marine Service Information", [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), data modified.
 
@@ -42,8 +68,6 @@ Why 500 m for SHOM rather than "wherever it has a point": a bench over 750 shelf
 
 **What the cascade does not serve.** Our atlases hold the tide alone: where they answer, they replace the total current of the global fallback, circulation included. The swap wins where the tide dominates and loses where it does not. Hence one rule and a few exceptions. The rule: an open-sea atlas (basin or shelf: ATLNE, MANGA, BSH at 926 m, Copernicus) answers only where its spring tidal current is strong enough: 1 kt for the ocean models (ATLNE, Copernicus Iberia and Mediterranean), 0.2 kt for the shelf ones (MANGA, BSH, Copernicus North Sea); below, the general current is what matters, and the global model answers, with no tidal detail but with circulation and wind. Coastal and pass atlases keep every cell: near the coast, the 8 km grid does not see the geometry. The Strait of Gibraltar is cut out of the Copernicus atlases: the tide alone erases the inflow of Atlantic water there. Against the strait's radar, the atlas gives only 39% of the current peaks and points the wrong way 34% of the time when the current is strong, against 82% and 8% for the global model. Even that one falls short in the strongest part of the strait, where the published current reaches 4 kt and more: the app reminds you of it. The north of Cornwall also answers from the global model, which gives 88% of the peaks there against 74% for the best atlas. So does western Norway, from Haugesund to Stad: the tide alone gave only 22% of the peaks there and pointed the wrong way 40% of the time, against 68% and 16% for the global model. Norway further north, and Iceland, answer from the global model: atlases exist, but they are outside our scope, the French coast and its neighbours, and the Norwegian one erased the coastal current without beating the global model.
 
-**How we choose.** Wherever a coastal radar or a current meter has measured the current, we score every source we could serve, on what matters at sea: the direction when the current is strong, the strength of the peaks, their hour, and only then the mean error. A mean error alone misleads: a source that announces next to nothing looks good and misses every peak. The rule that decides between sources is written beforehand, and a change needs winter and summer measurements that agree. The scores, place by place, and the limits of the exercise are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/evaluation.md) (in French). Narrow passes are not in it, a radar does not see them: they are judged on the published current.
-
 **Precision.** The grid size of an atlas says what it can see: at 500 m or better, a pass; up to 1 km, an estuary; at 2 km, only "there is tide here"; at 8 km, the open sea. Under the currents table, a caption gives the detail: distance to the SHOM point sampled, grid size, or the 8 km cell of the fallback.
 
 **What is covered, what is missing.** The map below shows the tidal current computed from the finest atlas available at each place (MARC at 250 and 700 m, BSH at 90 and 926 m, Copernicus at 1.5 and 4 km, ATLNE at 2 km, FES2014 at 7 km), completed by the known passes and races, in four colours: a green gradient where a tidal source at 5 km or finer covers, light at 0.5 kt to dark at 5 kt and above (the Alderney Race, the goulet de Brest, the Elbe), very pale where the same source answers but the tide stays under 0.5 kt (offshore Groix); for the areas over 1.5 kt that nothing covers, orange when an open-licence source is identified, purple when data exists but is closed or unclear, red when no source is known. A pass counts as covered at 1 km or finer, because a 3 km grid does not see a strait 3 km wide: a purple or orange dot can therefore sit in the middle of a green area, the area is covered, the pass itself is not (Gibraltar, Corryvreckan, Pentland Firth). A brown dot marks a pass where the app does give a value, but too low a one: its source sees less than 60% of the published spring stream there (the Étel bar, the entrance to Saint-Malo). The spot's page then keeps the value, warns you and gives the published stream. A click on the sea asks the server and shows the source it would pick at that point. The source registry, folded under the map, gives each source's producer and its licence read and dated, can draw its extent, and ends with an address to propose one: not all of them are open data, and that is what paces the extension of the coverage.
@@ -51,6 +75,20 @@ Why 500 m for SHOM rather than "wherever it has a point": a bench over 750 shelf
 <div data-widget="tidal-map"></div>
 
 **Where we know that we do not know.** A wrong figure presented as reliable is worse than no figure. Two cases therefore withhold the current instead of showing it. First, a list of documented zones where none of our sources describes the real stream: the first is the Rance above its tidal power plant, whose level and streams follow EDF's operating orders, not the tide (one atlas reads dead water there, another a free tide, and neither is true). Each zone carries its reason and its source, and corrects no value: it withholds it. Second, within 3 km of a known pass the source cannot see: a fine grid the map measured missing the published current, or any coarse grid where no fine source serves. There is one exception: when the source turns within an hour of the published time or, where no time is published, when nothing suggests it runs the wrong way, its value is kept even if too weak, and the app warns you and gives the published stream (Pentland Firth, Ramsey Sound, Messina). A value too weak but the right way round is better than none; one the wrong way round is dangerous. A third case has no name: dead water in a coastal atlas, a river beyond the tidal model (the Seine above Tancarville), a basin, a lock, where the atlas holds a zero current. In all these cases the leg is computed without current, the card reads "unknown", and a notice names the place. A zone to add (lock, dam, river-dominated estuary, narrow channel) can be proposed as an issue on the repository, with the source that justifies it.
+
+## Where the displayed value comes from
+
+A value is either **directly available** or **computed from** something else. Directly available: it is the figure the source publishes for that hour and that grid cell, only the unit changes. Computed: the source gives no value for that hour, and OhMyWind works it out.
+
+| Source | Origin of the hourly value |
+|---|---|
+| Global model (Copernicus, read through Open-Meteo) | Directly available |
+| SHOM | Computed from SHOM's tables: between the spring and neap series, following the tidal coefficient of the day, and extended beyond them |
+| MARC | Computed from the tidal constants published by Ifremer |
+| BSH | Computed from two months of BSH forecasts |
+| Copernicus NWS, IBI and MED | Computed from one year of hourly currents of the Copernicus models (eleven months for IBI, where December 2025 is missing) |
+
+Along a route, the current is then interpolated between two hours, whatever the source.
 
 ## How the current is derived at an atlas point
 
@@ -77,5 +115,23 @@ $$
 
 Oceanographic convention: $\theta_{\text{current}}$ gives the direction the current sets towards, in degrees true (0° = North, 90° = East). It is this value that is then projected onto the heading of the segment in the SOG calculation (step 6).
 
-Constituents: 17 to 38 for MARC PREVIMER, 13 to 18 for the atlases we analyse ourselves (BSH, NorKyst, Copernicus, depending on the length of the series). For MARC, the set is a subset of the standard set of 60 constituents (dominated by M2, S2, N2, K2, K1, O1, P1: the semi-diurnal tide accounts for most of the signal on the French Atlantic coast). At Brest, more than 90 % of the variance of the horizontal current is carried by the tidal component, which justifies the native accuracy obtained (RMSE 14 cm on height, comparable ratios on the current).
+Constituents: 17 to 38 for MARC PREVIMER, 17 for BSH and 18 for Copernicus, which we analyse ourselves. For MARC, the set is a subset of the standard set of 60 constituents (dominated by M2, S2, N2, K2, K1, O1, P1: the semi-diurnal tide accounts for most of the signal on the French Atlantic coast). At Brest, more than 90 % of the variance of the horizontal current is carried by the tidal component, which justifies the native accuracy obtained (RMSE 14 cm on height, comparable ratios on the current).
 
+### When we compute the tide ourselves
+
+BSH and Copernicus publish currents hour by hour, without the tidal constants. We compute them, always in the same way.
+
+1. **Start from the original series.** No value is touched.
+2. **Separate the components of the tide** by least squares. The longer the series, the more of them can be told apart: we keep only those its length can separate. It takes at least 30 days, and we aim for a year.
+3. **Predict** the current at the requested time, with the formula above.
+4. **Check.** For BSH, we set aside eight days, four at springs and four at neaps, then compared the computation with its forecasts for those days: the stream mostly turned within half an hour of the forecast time, and the peak was 3 to 25% too low depending on the area. The Copernicus atlases are compared with the radars, where there are any.
+5. **Publish** the length, the dates and the number of components: they are on this page.
+
+### What we allow ourselves to adjust
+
+We never change a speed or a direction to bring it closer to a published stream. When a source is too weak, the gap is shown, not hidden. The list of allowed adjustments is closed.
+
+- **The unit** (everywhere). From metres per second or kilometres per hour to knots.
+- **The zero of water heights** (France, MARC atlases). The atlas does not give chart datum: we set it on the levels published by SHOM. Heights only, never the current.
+- **A tidal component too close to another for the length of the series** (BSH). Four components out of seventeen (K2, P1, 2N2, MK4) are deduced from a neighbour, with the ratio read in another atlas (MARC).
+- **The date of a file** (BSH, Elbe). Some of the Elbe files are dated one day too early, as the comparison with neighbouring files shows. We correct the date, not the values.
