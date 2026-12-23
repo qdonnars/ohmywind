@@ -123,13 +123,16 @@ function paint({ entry, width, height, values }: SpeedRaster, theme: ThemeMode):
 
 const PANE = "current-speeds";
 
+/** Which image goes over which, whatever the order they come in. */
+const depth = (id: CurrentSourceId) => (id === "smoc" ? 1 : id === "shom" ? 3 : 2);
+
 /** The atlases as plain images over the map, where the basemap has no style to
     draw them into (no WebGL2). Hands back what repaints them for a theme. */
 export function addSpeedImages(map: L.Map, rasters: readonly SpeedRaster[], theme: ThemeMode): (next: ThemeMode) => void {
   if (!map.getPane(PANE)) map.createPane(PANE).style.zIndex = "350";
   const layers = rasters.map((raster) => ({
     raster,
-    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE, zIndex: raster.sourceId === "smoc" ? 1 : 2 }).addTo(map),
+    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE, zIndex: depth(raster.sourceId) }).addTo(map),
   }));
   return (next) => {
     for (const { raster, layer } of layers) layer.setUrl(paint(raster, next));
