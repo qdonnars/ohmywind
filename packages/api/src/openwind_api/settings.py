@@ -32,6 +32,8 @@ ROUTE_GRIDS_DIR_ENV = "OPENWIND_ROUTE_GRIDS_DIR"
 ATLAS_VERSION_ENV = "OPENWIND_ATLAS_VERSION"
 # Enough of a commit hash to find it again, short enough for a sailor's report.
 ATLAS_VERSION_CHARS = 12
+# Where the current reports go when they go to a directory (development).
+REPORTS_DIR_ENV = "OPENWIND_REPORTS_DIR"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +73,9 @@ class Settings:
             dataset, cut to twelve characters. Sent with every current so a
             sailor's report names the atlases it speaks of; empty when the
             deployment does not say.
+        reports_dir: ``OPENWIND_REPORTS_DIR``, the directory sailors' reports
+            on the currents are written to. ``None`` keeps none, and the route
+            answers 503, unless the deployment brings a store of its own.
     """
 
     marc_atlas_dir: str = ""
@@ -81,6 +86,7 @@ class Settings:
     route_repair: str = DEFAULT_REPAIR_MODE
     route_grids_dir: str = ""
     atlas_version: str = ""
+    reports_dir: Path | None = None
 
     def upstream_budget(self) -> UpstreamBudget:
         """The budget these settings describe, as a fresh counter."""
@@ -93,6 +99,7 @@ class Settings:
     def from_env(cls, environ: dict[str, str] | None = None) -> Settings:
         env = os.environ if environ is None else environ
         raw_static = env.get("OPENWIND_STATIC_DIR", "")
+        raw_reports = env.get(REPORTS_DIR_ENV, "")
         budget = UpstreamBudget.from_env(env)
         return cls(
             marc_atlas_dir=env.get(MARC_ATLAS_DIR_ENV, ""),
@@ -103,4 +110,5 @@ class Settings:
             route_repair=parse_repair_mode(env.get(ROUTE_REPAIR_ENV)),
             route_grids_dir=env.get(ROUTE_GRIDS_DIR_ENV, ""),
             atlas_version=env.get(ATLAS_VERSION_ENV, "").strip()[:ATLAS_VERSION_CHARS],
+            reports_dir=Path(raw_reports) if raw_reports else None,
         )

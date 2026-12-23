@@ -7,6 +7,9 @@ export interface Spot {
   longitude: number;
   country?: string;
   admin1?: string;
+  /** The point is the reader's own position, taken from the geolocation: what
+      leaves the device about it is rounded (config/locatedPoint.ts). */
+  located?: true;
 }
 
 export interface HourlyData {
@@ -63,6 +66,8 @@ export interface MarineHourly {
   // Not populated when SHOM is the source — SHOM C2D resolution varies per
   // cartouche and isn't surfaced at this level.
   marc_resolution_m?: number;
+  // Revision of the atlas set the currents were read in, when the server says it.
+  atlas_version?: string;
   // The tidal gap the spot sits in, when its currents come from the global
   // model or a coarse atlas: the small print under the currents table then
   // warns that the values are probably wrong. Absent everywhere else.

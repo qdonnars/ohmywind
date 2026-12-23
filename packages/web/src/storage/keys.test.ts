@@ -45,6 +45,7 @@ describe("storage key registry", () => {
       nativeBackup: "ow_native_backup_v1",
       shellImport: "ow_shell_import_v1",
       installInvite: "ow_install_invite_v1",
+      reportQueue: "ow_report_queue_v1",
     });
     expect(SESSION_STORAGE_KEYS).toEqual({
       aboutReturnPath: "ow_about_return_to",

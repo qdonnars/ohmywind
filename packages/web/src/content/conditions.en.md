@@ -3,7 +3,7 @@
 *This page is a translation. The French version ([/conditions](/conditions)) is the
 reference in the event of any discrepancy.*
 
-*Last updated: 22 December 2026*
+*Last updated: 23 December 2026*
 
 ## Publisher
 
@@ -50,8 +50,8 @@ or using it abusively is not allowed.
 
 ## Personal data
 
-OhMyWind asks for no account and keeps no file on you; its technical logs are
-described in the [privacy policy](/confidentialite).
+OhMyWind asks for no account; its technical logs and the reports on the currents that you
+choose to send are described in the [privacy policy](/confidentialite).
 
 ## Intellectual property
 

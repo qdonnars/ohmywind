@@ -37,6 +37,8 @@ from openwind_api.security import warn_if_edge_secret_missing
 from openwind_mcp_core import build_server
 from openwind_mcp_core.skill import skill_zip_bytes
 
+from bucket_reports import report_store_from_env
+
 PORT = 7860
 
 # The SDK's streamable-http transport ships DNS-rebinding protection that
@@ -159,7 +161,7 @@ def build_app() -> Any:
     the ``mcp_app`` argument; nothing else in this function would change.
     """
     settings = settings_from_env()
-    services = Services.from_settings(settings)
+    services = Services.from_settings(settings, reports=report_store_from_env())
     report_atlases(services)
     return create_app(
         settings,

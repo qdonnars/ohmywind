@@ -81,6 +81,8 @@ def health_view(services: Services) -> dict[str, Any]:
             "shom_c2d": {"atlases": shom_atlases, "points": shom_points},
         },
         "land_mask": services.land.loaded,
+        # Whether a sailor's report on a current has somewhere to go.
+        "current_reports": services.reports is not None,
         "memory": process_memory(),
         "atlas_caches": cache_stats(),
     }

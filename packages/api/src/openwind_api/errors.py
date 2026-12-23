@@ -56,6 +56,11 @@ code                         status  meaning
                                      before its free quota would refuse the
                                      shared IP; ``retry_after`` and ``window``
                                      always present
+``invalid_report``           422     a current report breaks its schema
+``report_number_taken``      409     another report already has that number:
+                                     draw a new one
+``reports_unavailable``      503     this deployment keeps no reports
+``report_not_stored``        503     the store did not take it, send it again
 ===========================  ======  ===========================================
 
 A caller that does not recognise a code must fall back on the status: the list

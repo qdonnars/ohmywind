@@ -25,6 +25,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
 - The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust (#715).
+- Did you see the current out on the water? The "Your report" page lets you tell us, in two taps, whether it was as announced, weaker, stronger or running the other way. Without a network, the report waits on your device and leaves later. We keep it for twelve months, without your name, and its number lets you have it erased (#XXX).
 
 ### Fixes
 

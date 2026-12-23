@@ -12,6 +12,7 @@ describe("matchRoute", () => {
     expect(matchRoute("/config")).toBe("config");
     expect(matchRoute("/methodologie")).toBe("methodologie");
     expect(matchRoute("/methodologie/courants")).toBe("methodologie-courants");
+    expect(matchRoute("/courants/retour")).toBe("current-report");
     expect(matchRoute("/confidentialite")).toBe("confidentialite");
     expect(matchRoute("/conditions")).toBe("conditions");
     expect(matchRoute("/terms")).toBe("conditions");
