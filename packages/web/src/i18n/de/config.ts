@@ -221,6 +221,7 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.box.bristol": "Bristolkanal und Nordküste von Cornwall",
   "config.methodo.tidal.reason.measuredBox": "hier zurückgestellt ({box}): Im Vergleich mit einem Radar ist das globale Modell genauer",
   "config.methodo.tidal.box.cornwall": "Nordküste von Cornwall",
+  "config.methodo.tidal.box.norway": "Westnorwegen",
   "config.methodo.tidal.reason.noAtlas": "hier kein Gezeitenatlas: Das globale Modell antwortet, Gezeiten inbegriffen",
   "config.methodo.tidal.status.weakTide": "globales Modell: höchstens {kt} kn Gezeitenstrom ({atlas}), die allgemeine Strömung zählt mehr",
   "config.methodo.tidal.popup.unknownTitle": "Hier zeigt die App keine Strömung an",

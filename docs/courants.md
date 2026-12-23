@@ -46,7 +46,7 @@ La hauteur ne suit pas toujours la source du courant : SHOM, BSH et Copernicus n
 
 ### Coefficient de marée
 
-Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m (`ShomC2dRegistry._coefficients`). Contre 68 valeurs publiées, l'écart moyen est de 2,3 points.
+Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m (`ShomC2dRegistry._coefficients`). Contre le coefficient tiré des constantes du marégraphe de Brest, l'écart moyen est de 1 point (2,3 quand le port ne gardait que six composantes).
 
 ## Ce que contient chaque source
 
@@ -63,6 +63,7 @@ Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m
 - **Le courant moyen des atlas n'est pas servi.** MARC publie un `Z0` de courant, nos analyses un `z0_u_ms` : le prédicteur les ignore (`harmonic.py`, `docs/harmonic_atlas_format.md`). Un atlas donne la marée seule.
 - **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar, du nord de la Cornouaille et de la Norvège de l'Ouest. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
 - **SHOM à 500 m ne veut pas dire SHOM fin.** Environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus. Le seuil borne la distance au point, pas la finesse du modèle.
+- **La case du modèle global est choisie par nous.** Open-Meteo déclare la grille de ses modèles marins Météo-France (courant, niveau, vagues) 1/24° trop au nord-est, et rend donc une case voisine de la bonne. Le serveur et le site demandent 1/24° plus au nord-est pour recevoir la plus proche, comme le banc de notes la lit (`MARINE_GRID_SHIFT_DEG` dans `openmeteo.py` et `marine.ts`). Aucune valeur n'est modifiée. Les coordonnées renvoyées disent si la grille a été corrigée : le décalage s'arrête alors seul, le serveur l'écrit dans son journal et `/healthz` passe `marine_grid_corrected` à 1. La constante peut être retirée ce jour-là.
 
 Le banc derrière l'ordre SHOM puis MARC : [`bench/currents_resolution_2026-09-12_1347.md`](bench/currents_resolution_2026-09-12_1347.md). Les autres sources étudiées : [`tidal-world/README.md`](tidal-world/README.md). Le format des atlas : [`harmonic_atlas_format.md`](harmonic_atlas_format.md).
 

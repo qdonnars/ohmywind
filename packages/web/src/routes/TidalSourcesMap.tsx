@@ -498,8 +498,8 @@ export function TidalSourcesMap() {
           ? t("config.methodo.tidal.reason.outsideValidity")
         : d.reason === "excluded" && d.box === "bristol"
           ? t("config.methodo.tidal.reason.modelEdgeBox", { box: t("config.methodo.tidal.box.bristol") })
-        : d.reason === "excluded" && d.box === "cornwall"
-          ? t("config.methodo.tidal.reason.measuredBox", { box: t("config.methodo.tidal.box.cornwall") })
+        : d.reason === "excluded" && (d.box === "cornwall" || d.box === "norway")
+          ? t("config.methodo.tidal.reason.measuredBox", { box: t(`config.methodo.tidal.box.${d.box}`) })
         : d.reason === "excluded"
           ? t("config.methodo.tidal.reason.excludedBox", {
               box: d.box === "gibraltar" ? t("config.methodo.tidal.box.gibraltar") : (d.box ?? "?"),
@@ -597,7 +597,7 @@ export function TidalSourcesMap() {
       if (decisions.has("weak_tide")) return "config.methodo.tidal.here.passedWeak";
       if (decisions.has("dead_water")) return "config.methodo.tidal.here.passedDead";
       if (decisions.has("excluded:gibraltar")) return "config.methodo.tidal.here.passedInflow";
-      if (decisions.has("excluded:cornwall")) return "config.methodo.tidal.here.passedMeasured";
+      if (decisions.has("excluded:cornwall") || decisions.has("excluded:norway")) return "config.methodo.tidal.here.passedMeasured";
       return "config.methodo.tidal.here.passed";
     };
     const items = sourcesAt(lat, lon, features, live, usedId, { heldBy: held, usedResolutionM }).map(({ source: p, role }) => {
@@ -667,12 +667,12 @@ export function TidalSourcesMap() {
     // The atlases that hold the point, used or passed over for a finer
     // grid, a weak tide, dead water, or cut out of a strait where the tide
     // alone erases the inflow (Gibraltar) or a radar judged it less right
-    // (Cornwall): the integrated sources worth a
+    // (Cornwall, western Norway): the integrated sources worth a
     // line. An atlas outside the sea it was built for is not.
     const heldBy = new Map<string, string>();
     for (const x of e.atlases) {
       if (["used", "lower_priority", "weak_tide", "dead_water"].includes(x.decision)) heldBy.set(x.atlas, x.decision);
-      else if (x.decision === "excluded" && (x.box === "gibraltar" || x.box === "cornwall")) heldBy.set(x.atlas, `excluded:${x.box}`);
+      else if (x.decision === "excluded" && (x.box === "gibraltar" || x.box === "cornwall" || x.box === "norway")) heldBy.set(x.atlas, `excluded:${x.box}`);
     }
     if (e.shom?.covers) heldBy.set("shom", "used");
     let title = t("config.methodo.tidal.popup.title");

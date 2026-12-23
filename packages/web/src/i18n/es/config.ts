@@ -218,6 +218,7 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.box.bristol": "canal de Bristol y norte de Cornualles",
   "config.methodo.tidal.reason.measuredBox": "descartado aquí ({box}): comparado con un radar, el modelo global es más preciso",
   "config.methodo.tidal.box.cornwall": "norte de Cornualles",
+  "config.methodo.tidal.box.norway": "oeste de Noruega",
   "config.methodo.tidal.reason.noAtlas": "ningún atlas de marea aquí: responde el modelo global, marea incluida",
   "config.methodo.tidal.status.weakTide": "modelo global: como mucho {kt} kn de marea ({atlas}), importa más la corriente general",
   "config.methodo.tidal.popup.unknownTitle": "Aquí la aplicación no muestra ninguna corriente",

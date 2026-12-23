@@ -216,6 +216,7 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.methodo.tidal.box.bristol": "Bristol Channel and north Cornwall",
   "config.methodo.tidal.reason.measuredBox": "set aside here ({box}): checked against a radar, the global model is more accurate",
   "config.methodo.tidal.box.cornwall": "north Cornwall",
+  "config.methodo.tidal.box.norway": "western Norway",
   "config.methodo.tidal.reason.noAtlas": "no tidal atlas here: the global model answers, tide included",
   "config.methodo.tidal.status.weakTide": "global model: {kt} kt of tide at most ({atlas}), the general current matters more",
   "config.methodo.tidal.popup.unknownTitle": "Here the app shows no current",

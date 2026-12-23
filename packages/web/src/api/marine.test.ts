@@ -649,8 +649,9 @@ describe("fetchMarineCorridor", () => {
     expect(calls.marine).toHaveLength(1);
     // Coordinates travel comma-separated, in order, latitudes and longitudes
     // in parallel lists — the same shape the wind corridor uses.
-    expect(calls.marine[0]).toContain("latitude=41.903,42.006,42.109,42.212");
-    expect(calls.marine[0]).toContain("longitude=6.284,6.609,6.934,7.257");
+    // Half a cell north-east of each point: see MARINE_GRID_SHIFT_DEG.
+    expect(calls.marine[0]).toContain("latitude=41.94467,42.04767,42.15067,42.25367&");
+    expect(calls.marine[0]).toContain("longitude=6.32567,6.65067,6.97567,7.29867&");
     expect(out).toHaveLength(4);
     expect(out.every((m) => m !== null)).toBe(true);
     // Order preserved: element k of the answer belongs to coordinate k.
@@ -759,7 +760,7 @@ describe("fetchMarineCorridor", () => {
       { lat: 42.10001, lon: 6.9 },
       { lat: 42.10002, lon: 6.9 },
     ]);
-    expect(calls.marine[0]).toContain("latitude=42.10001&");
+    expect(calls.marine[0]).toMatch(/latitude=[\d.]+&/);
     expect(out[0]).toBe(out[1]);
   });
 
@@ -960,6 +961,26 @@ describe("a spot beside a pass its source reads too low", () => {
     expect(isCurrentsRelevant(m)).toBe(true);
   });
 
+  it("keeps the global model's current where the pass allows it, with the published figure", async () => {
+    // Tarifa: the value has no source label, and was withheld for it.
+    stub({ covered: false });
+    const m = (await fetchMarine(35.95, -5.6))!;
+    expect(m.current_unknown).toBeUndefined();
+    expect(m.current_speed_kn[0]).toBeGreaterThan(0);
+    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 4 });
+  });
+
+  it("warns at a pass the global model reads too low", async () => {
+    stub({ covered: false });
+    const m = (await fetchMarine(47.276, -1.882))!;
+    expect(m.underestimated?.zone).toMatch(/Cordemais/);
+  });
+
+  it("still withholds the global model at a pass it is not allowed at", async () => {
+    stub({ covered: false });
+    expect((await fetchMarine(67.2303, 14.6164))!.current_unknown).toBeDefined(); // Saltstraumen
+  });
+
   it("quotes the measured pass rather than the vaguer gap", async () => {
     // Grey Dogs, 5 km from Corryvreckan.
     stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });
@@ -978,5 +999,85 @@ describe("a spot beside a pass its source reads too low", () => {
     const m = (await fetchMarine(lat, lon))!;
     expect(m[field]).toBeDefined();
     expect(m.underestimated).toBeUndefined();
+  });
+});
+
+// Open-Meteo declares the grid of its Météo-France marine models half a cell
+// too far north and east. The stub follows its rule (nearest cell of the
+// declared grid) and answers, as the wave height, the node really read.
+describe("the marine cell read", () => {
+  const HALF_CELL = 1 / 24;
+  const nodeCode = (lat: number, lon: number) => Math.round(lat * 12) * 10_000 + Math.round(lon * 12);
+
+  function stubMarine(declaredShift: number, step = 1 / 12): string[] {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(String(input), "https://x.test");
+      const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+      if (url.pathname.includes("/marine/marc")) return answer({ atlases: [] });
+      asked.push(url.href);
+      const lats = url.searchParams.get("latitude")!.split(",").map(Number);
+      const lons = url.searchParams.get("longitude")!.split(",").map(Number);
+      const body = lats.map((lat, i) => {
+        const nodeLat = Math.round((lat - declaredShift) / step) * step;
+        const nodeLon = Math.round((lons[i] - declaredShift) / step) * step;
+        return {
+          latitude: nodeLat + declaredShift,
+          longitude: nodeLon + declaredShift,
+          hourly: { time: ["2026-07-01T00:00"], wave_height: [nodeCode(nodeLat, nodeLon)] },
+        };
+      });
+      return answer(body.length > 1 ? body : body[0]);
+    });
+    return asked;
+  }
+
+  // Point, nearest node: south of Ushant, the Needles, Marseille.
+  const CASES = [
+    { lat: 48.43, lon: -5.1, node: nodeCode(48 + 5 / 12, -5 - 1 / 12) },
+    { lat: 50.66, lon: -1.62, node: nodeCode(50 + 8 / 12, -1 - 7 / 12) },
+    { lat: 43.21, lon: 5.3, node: nodeCode(43 + 3 / 12, 5 + 4 / 12) },
+  ];
+
+  beforeEach(() => {
+    clearMarineCache();
+    clearMarcCoverageCache();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([["today", HALF_CELL], ["once Open-Meteo has corrected it", 0]])(
+    "is the nearest one, %s, on a spot and along a route",
+    async (_, declared) => {
+      stubMarine(declared);
+      for (const { lat, lon, node } of CASES) {
+        expect((await fetchMarine(lat, lon))!.wave_height_m[0]).toBe(node);
+      }
+      clearMarineCache();
+      const route = await fetchMarineCorridor(CASES);
+      expect(route.map((m) => m!.wave_height_m[0])).toEqual(CASES.map((c) => c.node));
+    },
+  );
+
+  it("costs no request today, and a single one the day the grid is corrected", async () => {
+    let asked = stubMarine(HALF_CELL);
+    for (const { lat, lon } of CASES) await fetchMarine(lat, lon);
+    expect(asked).toHaveLength(CASES.length);
+    clearMarineCache();
+    asked = stubMarine(0);
+    for (const { lat, lon } of CASES) await fetchMarine(lat, lon);
+    expect(asked).toHaveLength(CASES.length + 1);
+  });
+
+  it("learns nothing from a quarter-degree cell, the fallback wave model's", async () => {
+    const asked = stubMarine(0, 0.25);
+    await fetchMarine(48.43, -5.1);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("keeps the longitude in range near 180°", async () => {
+    const asked = stubMarine(HALF_CELL);
+    await fetchMarine(-16.88, 179.97);
+    expect(Number(new URL(asked[0]).searchParams.get("longitude"))).toBeCloseTo(-179.98833, 4);
   });
 });

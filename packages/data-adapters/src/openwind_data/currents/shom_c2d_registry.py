@@ -13,9 +13,9 @@ Pipeline at query time:
 2. KDTree-nearest lookup over the ~13 k scattered points → returns the
    point's 4 series (U/V at vives-eaux 95 and mortes-eaux 45) and its
    reference port key.
-3. Harmonic prediction at the reference port's M2/S2/N2/K1/O1/M4 constants
-   to find the PM (or BM) event nearest to the query time. Yields the
-   ``hour_offset`` ∈ [-6, +6] used to linear-interp the 13-sample series.
+3. Harmonic prediction from the reference port's constants to find the PM
+   (or BM) event nearest to the query time. Yields the ``hour_offset`` ∈
+   [-6, +6] used to linear-interp the 13-sample series.
 4. Linear interpolation in time over the 13-hour series, twice (coef 45
    and coef 95), and finally a linear interpolation in coefficient based
    on the semi-diurnal amplitude predicted at Brest at that instant.
@@ -519,9 +519,8 @@ class ShomC2dRegistry:
     def tide_coefficient(self, target_t: datetime) -> int:
         """National tidal coefficient (Brest-anchored) at ``target_t``.
 
-        An integer in [20, 120], within 2 to 3 points of the published yearly
-        table on average (the port constants hold three semi-diurnal
-        constituents out of eleven). The coefficient is defined at Brest, so
+        An integer in [20, 120], within a point on average of the same
+        computation on the constants of the Brest tide gauge. The coefficient is defined at Brest, so
         the same value applies nationwide whatever the query point.
 
         Used by the web client to render the "Coef 87 — vives-eaux" pill

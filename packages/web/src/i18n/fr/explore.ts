@@ -92,7 +92,7 @@ export const explore = {
   // Légende sous le tableau des courants : la source et le chiffre qui la qualifie
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Courants probablement faux ici · {zone} · maille de {size}",
+  "explore.marineTable.caveat.tidalGapPass": "Courants sans doute trop faibles ici · {zone} · jusqu'à {kt} kt publiés",
   "explore.marineTable.caveat.tidalGapZone": "Courants probablement faux ici · maille de {size}",
   "explore.marineTable.caveat.unknownAt": "Courant inconnu ici · {zone}",
   "explore.marineTable.unreachable.current": "Nos atlas de marée ne répondent pas. Courant du modèle global, souvent trop faible près des côtes : réessayez dans une minute.",
@@ -100,7 +100,7 @@ export const explore = {
   "explore.marineTable.caveat.unknown": "Courant inconnu ici",
   "explore.marineTable.caveat.method": "Comment les courants sont calculés",
   "explore.marineTable.caveat.underestimated": "Courant sous-estimé ici · {zone} · jusqu'à {kt} kt publiés",
-  "explore.marineTable.tidalGap.pass": "Attention : les courants annoncés ici sont probablement faux. {zone} est une zone de fort courant de marée et le calcul ne dispose ici que d'une maille de {size}, qui ne la voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
+  "explore.marineTable.tidalGap.pass": "{zone} : le courant publié atteint {kt} kt. Notre source n'a ici qu'un point tous les {size} et donne sans doute moins. Consultez les instructions nautiques ou les tables de courant locales.",
   "explore.marineTable.tidalGap.zone": "Attention : les courants annoncés ici sont probablement faux. Le courant de marée y dépasse 1,5 kt et le calcul ne dispose ici que d'une maille de {size}, qui ne le voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
   "explore.marineTable.underestimated": "{zone} : le courant publié atteint {kt} kt en vive-eau, et notre source n'en voit ici qu'environ {percent}\u00a0%. Le courant réel est donc plus fort que les valeurs affichées. Consultez les instructions nautiques ou les tables de courant locales.",
   "explore.marineTable.unknown.managed": "Courant inconnu ici ({zone}) : un ouvrage y règle les courants et le niveau, pas la marée, et aucune de nos sources ne le décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez l'exploitant de l'ouvrage et les instructions nautiques.",

@@ -32,6 +32,7 @@ import numpy as np
 
 from openwind_data.currents.harmonic import TideClock, Waves
 from openwind_data.currents.marc_atlas import MS_TO_KN, MarcAtlasRegistry
+from openwind_data.currents.marc_atlas import cache_stats as _registry_stats
 from openwind_data.currents.narrow_pass import source_confidence
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import unknown_pass_along
@@ -165,3 +166,12 @@ def _waves_at(
     if not cell.u or not cell.v:
         return None, None  # a height, no current: the global model's stands
     return cell.atlas.source_label, (Waves.of(cell.u), Waves.of(cell.v))
+
+
+def cache_stats() -> dict[str, dict[str, int]]:
+    """Every process-wide memo of the harmonic atlases, for a health check."""
+    streams = _waves_at.cache_info()
+    return {
+        **_registry_stats(),
+        "streams": {"entries": streams.currsize, "max_entries": streams.maxsize or 0},
+    }

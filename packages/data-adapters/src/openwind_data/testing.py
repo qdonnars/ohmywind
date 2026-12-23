@@ -30,6 +30,7 @@ from openwind_data.adapters.base import (
     WindPoint,
     WindSeries,
 )
+from openwind_data.adapters.openmeteo import MARINE_GRID_SHIFT_DEG
 
 # Arbitrary but fixed origin of the phase. Anchored in the past so every
 # realistic test date lands on a positive hour count, which keeps the modulo
@@ -215,11 +216,17 @@ def openmeteo_marine_response(lat: float, lon: float, axis: list[datetime]) -> d
     Wind-wave and swell split are left null: Open-Meteo does return them, and
     nothing downstream reads them, so the nulls keep the fixture honest about
     which fields the engine actually depends on.
+
+    Like the real API, it names a cell half a cell north-east of the place the
+    values are for: the adapter asks there on purpose
+    (``MARINE_GRID_SHIFT_DEG``), and the values are those of the point itself.
     """
+    named_lat, named_lon = (math.floor(x * 12) / 12 + MARINE_GRID_SHIFT_DEG for x in (lat, lon))
+    lat, lon = lat - MARINE_GRID_SHIFT_DEG, lon - MARINE_GRID_SHIFT_DEG
     values = [sea_at(lat, lon, t) for t in axis]
     return {
-        "latitude": lat,
-        "longitude": lon,
+        "latitude": named_lat,
+        "longitude": named_lon,
         "hourly": {
             "time": [t.strftime("%Y-%m-%dT%H:%M") for t in axis],
             "wave_height": [v[0] for v in values],

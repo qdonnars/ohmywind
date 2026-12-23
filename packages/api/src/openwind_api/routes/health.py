@@ -8,8 +8,8 @@ wrong: built without the tidal atlases, it plans the Raz de Sein on an 8 km
 global current and says nothing louder than one INFO line at warm-up. From
 outside, the two look identical until a sailor reads a number. This route
 says which datasets are loaded, how much of the Open-Meteo budget is spent,
-how full the forecast cache is and, when there is a CPU gate, how busy its
-slots are, so a
+how full the forecast cache is, what the process and its atlas caches weigh
+and, when there is a CPU gate, how busy its slots are, so a
 post-deploy check, an uptime probe or a person with ``curl`` can tell.
 
 Cheap on purpose: counters and lengths already in memory, no atlas walk, no
@@ -26,12 +26,36 @@ atlases (a fork, a local run) is not reported as down.
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
+from openwind_data.currents.atlas_streams import cache_stats
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from openwind_api.services import Services
+
+_PROC_STATUS = Path("/proc/self/status")
+
+
+def process_memory() -> dict[str, float | None]:
+    """Resident memory of this process now and at its highest, in megabytes.
+
+    Read from the kernel's own page, a few tens of microseconds. ``None``
+    where there is none (macOS). The route repair worker is another process
+    and is not counted.
+    """
+    try:
+        lines = _PROC_STATUS.read_text().splitlines()
+    except OSError:
+        lines = []
+    fields = dict(line.split(":", 1) for line in lines if ":" in line)
+
+    def megabytes(name: str) -> float | None:
+        value = fields.get(name)
+        return None if value is None else round(int(value.split()[0]) * 1024 / 1e6, 1)
+
+    return {"rss_mb": megabytes("VmRSS"), "peak_rss_mb": megabytes("VmHWM")}
 
 
 def health_view(services: Services) -> dict[str, Any]:
@@ -57,6 +81,8 @@ def health_view(services: Services) -> dict[str, Any]:
             "shom_c2d": {"atlases": shom_atlases, "points": shom_points},
         },
         "land_mask": services.land.loaded,
+        "memory": process_memory(),
+        "atlas_caches": cache_stats(),
     }
     if services.weather is not None:
         body["forecast_cache"] = services.weather.stats()

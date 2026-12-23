@@ -92,7 +92,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   // Caption under the currents table: the source and the one number that qualifies it
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Currents probably wrong here · {zone} · {size} grid",
+  "explore.marineTable.caveat.tidalGapPass": "Currents probably too weak here · {zone} · up to {kt} kt published",
   "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here · {size} grid",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
   "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
@@ -100,7 +100,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
   "explore.marineTable.caveat.underestimated": "Current underestimated here · {zone} · up to {kt} kt published",
-  "explore.marineTable.tidalGap.pass": "Warning: the currents shown here are probably wrong. {zone} is a strong tidal-stream area and the calculation only has a {size} grid here, which cannot see it. We are working to extend our coverage, but not all the data is open.",
+  "explore.marineTable.tidalGap.pass": "{zone}: the published current reaches {kt} kt. Our source only has one point every {size} here and probably gives less. Check the sailing directions or local current tables.",
   "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and the calculation only has a {size} grid, which cannot see it. We are working to extend our coverage, but not all the data is open.",
   "explore.marineTable.underestimated": "{zone}: the published stream reaches {kt} kt at springs, and our source only sees about {percent}% of it here. The real stream is therefore stronger than the values shown. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
