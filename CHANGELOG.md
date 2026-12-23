@@ -24,6 +24,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Corrections
 
+- Ouvrir l'application pendant une mise à jour du site pouvait laisser une page blanche, qui le restait à chaque visite. Elle se répare maintenant toute seule en quelques secondes (#724).
 - Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).
 - Les durées de trajet changent. Le vent, la mer et le courant sont ceux de l'heure où vous passez, et le courant est suivi heure par heure : s'il s'inverse en route, la durée en tient compte (#691, #695).
 - Le courant est lu tout au long de la route, tous les demi-milles, et plus seulement au milieu de chaque étape. À la sortie du golfe du Morbihan, le calcul voit 6 nœuds là où il en voyait 2,4. Le détail d'une étape donne le courant le plus fort rencontré (#696).

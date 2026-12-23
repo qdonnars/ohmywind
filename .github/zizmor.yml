@@ -10,10 +10,9 @@ rules:
   dangerous-triggers:
     ignore:
       # Les deux workflows à commentaires filtrent l'auteur, et leur agent n'a
-      # aucun droit d'écriture. dco-check n'exécute rien de la PR.
+      # aucun droit d'écriture.
       - claude-fix.yml
       - claude-triage.yml
-      - dco-check.yml
   self-repository:
     disable: true
   adhoc-packages:
