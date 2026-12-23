@@ -34,7 +34,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In the Elbe estuary and the German Bight, the time the stream turns is more accurate: the currents come from two months of German forecasts instead of five days (#694).
 - In a pass where our source gives too weak a current, as at Cap Ferret or Chausey, the value stays on screen with a warning and the strongest current stated by nautical publications. Twenty-three more passes are followed (#690, #701, #711, #715, #720).
 - Where our source sees less than a quarter of the published current, or points the wrong way, the app no longer shows a figure: a hatched band says "Unknown", with the published current. This is the case at the Étel bar, in the Adour, and at the entrances to Saint-Malo and Lorient. The height of water stays (#701, #720).
-- The app no longer says "currents probably wrong" where we have compared nothing, as off Norfolk. It trusts the source, and warns only where a comparison shows too weak a current (#XXX).
+- The app no longer says "currents probably wrong" where we have compared nothing, as off Norfolk. It trusts the source, and warns only where a comparison shows too weak a current (#722).
 - In the Strait of Gibraltar and in passes such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the app now gives a current instead of "unknown" (#701, #711).
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam stops them (#720).
 - Waves, and the current when it comes from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away (#714).
