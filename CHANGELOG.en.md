@@ -29,6 +29,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 ### Fixes
 
 - The direction of the stream is told from your boat. Your assistant now gets "with you" or "against you", and for a pass the hours at which it runs each way: it sometimes announced it the wrong way round (#716).
+- When your assistant reads the stream beside a pass, OhMyWind points out the place close by where it runs much harder. At the entrance of the Gulf of Morbihan it announced 1 to 2 knots where 4 to 5 run (#719).
+- Your assistant no longer mistakes the boat's speed in light wind for the wind's (#719).
 - The "Wind against current" alert now says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716).
 - Your assistant can no longer compute a trip that runs across an island or a peninsula, such as Groix, Porquerolles, Ushant or Quiberon. OhMyWind refuses the route and most often offers one at sea, to check on the map (#710).
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).

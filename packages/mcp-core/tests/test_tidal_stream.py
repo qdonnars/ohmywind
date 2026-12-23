@@ -21,9 +21,10 @@ import pytest
 from mcp.types import CallToolResult
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import CompositeMarineAdapter
+from openwind_data.routing.notices import notice
 
 from openwind_mcp_core import build_server
-from openwind_mcp_core.server import _COMPASS, _stream_periods
+from openwind_mcp_core.server import _COMPASS, _boat_speed_named, _stream_periods
 
 
 class StubAdapter:
@@ -49,9 +50,14 @@ def _write_atlas(
     resolution_m: int,
     square: list,
     cell: tuple[float, float],
+    pass_cell: tuple[float, float] | None = None,
     **meta: object,
 ) -> Path:
-    """One atlas of a single cell with an M2 tide and stream, as in the router tests."""
+    """One atlas of a single cell with an M2 tide and stream, as in the router tests.
+
+    ``pass_cell``: a second cell of the same tile, where the stream runs four
+    times as hard.
+    """
     d = root / name
     d.mkdir()
     (d / "metadata.json").write_text(
@@ -86,18 +92,22 @@ def _write_atlas(
     # Half-degree tiles, named by their south-west corner.
     tile = d / f"tile_lat={math.floor(lat * 2) / 2:.1f}" / f"tile_lon={math.floor(lon * 2) / 2:.1f}"
     tile.mkdir(parents=True)
+    cells = [(lat, lon, 1.0)] + ([(*pass_cell, 4.0)] if pass_cell else [])
     pl.DataFrame(
-        {
-            "lat": [lat],
-            "lon": [lon],
-            "z0_hydro_m": [-3.85],
-            "M2_h_amp": [2.05],
-            "M2_h_g": [108.0],
-            "M2_u_amp": [0.5],
-            "M2_u_g": [80.0],
-            "M2_v_amp": [0.3],
-            "M2_v_g": [120.0],
-        }
+        [
+            {
+                "lat": at_lat,
+                "lon": at_lon,
+                "z0_hydro_m": -3.85,
+                "M2_h_amp": 2.05,
+                "M2_h_g": 108.0,
+                "M2_u_amp": 0.5 * times,
+                "M2_u_g": 80.0,
+                "M2_v_amp": 0.3 * times,
+                "M2_v_g": 120.0,
+            }
+            for at_lat, at_lon, times in cells
+        ]
     ).write_parquet(tile / "data.parquet")
     return root
 
@@ -333,3 +343,48 @@ async def test_a_fine_atlas_away_from_any_pass_does_not_warn(atlas_dir: Path) ->
     server, _ = _server_with_atlas(atlas_dir)
     out = await _stream(server, **IN_ATLAS)
     assert "warning" not in out
+
+
+async def test_a_point_beside_the_pass_says_where_the_stream_is_stronger(tmp_path: Path) -> None:
+    square = [[-5.5, 47.5], [-4.5, 47.5], [-4.5, 49.0], [-5.5, 49.0], [-5.5, 47.5]]
+    alone, both = tmp_path / "alone", tmp_path / "both"
+    alone.mkdir()
+    both.mkdir()
+    beside = (48.35, -4.80)
+    heart = (48.375, -4.80)  # 1.5 nm north
+    _write_atlas(alone, "FINIS", 250, square, beside)
+    _write_atlas(both, "FINIS", 250, square, beside, pass_cell=heart)
+    at = {"lat": beside[0], "lon": beside[1]}
+    plain = await _stream(_server_with_atlas(alone)[0], **at)
+    noted = await _stream(_server_with_atlas(both)[0], **at)
+    assert "stronger_nearby" not in plain
+    note = noted.pop("stronger_nearby")
+    assert "to the north" in note
+    # A note, nothing else: the values served are those of the point.
+    assert noted == plain
+    # From the heart of the pass, nothing to add.
+    at_heart = await _stream(_server_with_atlas(both)[0], lat=heart[0], lon=heart[1])
+    assert "stronger_nearby" not in at_heart
+
+
+async def test_the_note_holds_when_the_window_asked_for_is_slack_water(tmp_path: Path) -> None:
+    square = [[-5.5, 47.5], [-4.5, 47.5], [-4.5, 49.0], [-5.5, 49.0], [-5.5, 47.5]]
+    root = _write_atlas(tmp_path, "FINIS", 250, square, (48.35, -4.8), pass_cell=(48.375, -4.8))
+    server, _ = _server_with_atlas(root)
+    slack = datetime.fromisoformat((await _stream(server, lat=48.35, lon=-4.8))["slack"][0]["time"])
+    short = await _stream(
+        server,
+        lat=48.35,
+        lon=-4.8,
+        start=slack.isoformat(),
+        end=(slack + timedelta(minutes=30)).isoformat(),
+    )
+    assert "stronger_nearby" in short
+
+
+def test_the_slowest_speed_is_said_to_be_the_boats() -> None:
+    line = notice("passage.light_wind", min_speed_kn="2.8").message
+    assert _boat_speed_named([line, "autre"]) == [
+        "vent faible : le bateau avance à 2.8 kn au plus lent, passage très lent",
+        "autre",
+    ]

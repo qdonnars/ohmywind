@@ -32,7 +32,7 @@ from openwind_data.testing import DeterministicMarineAdapter
 
 from openwind_mcp_core import build_server
 from openwind_mcp_core import render as render_module
-from openwind_mcp_core.server import _drop_notices, _in_zone, _told_from_the_boat
+from openwind_mcp_core.server import _boat_speed_named, _drop_notices, _in_zone, _told_from_the_boat
 
 GOLDEN_DIR = pathlib.Path(__file__).parent / "goldens"
 REGENERATE = os.environ.get("OPENWIND_REGENERATE_GOLDENS") == "1"
@@ -172,7 +172,10 @@ async def test_the_two_shells_describe_the_same_passage(server) -> None:
     # The MCP shell writes its instants to the minute, in the caller's offset,
     # and leaves the coded copies of the warnings to REST; the passage behind
     # them is the same. It drops the sentence written from the wind.
-    assert _without_sides(payload["passage"]) == _drop_notices(_in_zone(rest["passage"], UTC))
+    # The same passage, but for one wording: the slowest speed is said to be the boat's.
+    same = _drop_notices(_in_zone(rest["passage"], UTC))
+    same["warnings"] = _boat_speed_named(same["warnings"])
+    assert _without_sides(payload["passage"]) == same
     assert payload["complexity"] == _told_from_the_boat(rest["complexity"])
 
 
@@ -205,4 +208,7 @@ async def test_single_mode_repaired(monkeypatch) -> None:
         ).read_bytes()
     )
     assert payload["waypoints"] == rest["repaired_route"]["waypoints"]
-    assert _without_sides(payload["passage"]) == _drop_notices(_in_zone(rest["passage"], UTC))
+    # The same passage, but for one wording: the slowest speed is said to be the boat's.
+    same = _drop_notices(_in_zone(rest["passage"], UTC))
+    same["warnings"] = _boat_speed_named(same["warnings"])
+    assert _without_sides(payload["passage"]) == same
