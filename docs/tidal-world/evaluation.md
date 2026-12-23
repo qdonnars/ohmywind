@@ -43,7 +43,7 @@ Deux points ont été ajoutés après une première lecture. Les deux rendent un
 
 Le découpage de Gibraltar va jusqu'à 6,50° O, au-delà de ce que voit le radar (5,85° O). C'est une extension raisonnée, pas une mesure : la même entrée d'eau atlantique s'y ajoute à la marée.
 
-En Norvège, le radar voit de 59,38 à 61,89° N et de 1,0 à 4,6° E. Le modèle mondial y gagne dans chacune des quatre bandes de longitude et dans chacun des deux mois (janvier et juillet 2026). Le découpage va jusqu'à la côte et jusqu'au bord nord de l'atlas (62,74° N), où passe le même courant côtier : c'est aussi une extension raisonnée. Au sud de 59,35° N, rien n'a été mesuré, et l'atlas reste servi.
+En Norvège, le radar voit de 59,38 à 61,89° N et de 1,0 à 4,6° E. Le modèle mondial y gagne dans chacune des quatre bandes de longitude et dans chacun des deux mois (janvier et juillet 2026). Vérifié ensuite sur deux mois qui n'avaient pas servi à décider, avril et octobre 2025 (81 points) : 61 % des pointes et 15 % de mauvais sens pour le modèle mondial, 21 % et 42 % pour Copernicus NWS. Le découpage va jusqu'à la côte et jusqu'au bord nord de l'atlas (62,74° N), où passe le même courant côtier : c'est aussi une extension raisonnée. Au sud de 59,35° N, rien n'a été mesuré, et l'atlas reste servi.
 
 La hauteur d'eau n'est pas touchée : là où seul le courant de l'atlas est écarté, sa hauteur reste servie.
 
