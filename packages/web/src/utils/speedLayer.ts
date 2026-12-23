@@ -22,7 +22,7 @@
 
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from "maplibre-gl";
 import type { ThemeMode } from "../design/useTheme";
-import { mercatorX, mercatorY } from "../domain/tidalRaster";
+import { decodePixel, isUnknown, mercatorX, mercatorY } from "../domain/tidalRaster";
 import { rampBytes, type SpeedRaster } from "./speedRasters";
 
 const VERTEX = `#version 300 es
@@ -34,7 +34,9 @@ void main() {
 }`;
 
 // Red is the value, green says there is one: their ratio is the mean of the
-// cells that have one, whatever the zoom.
+// cells that have one, whatever the zoom. Blue says that the server answers
+// there without knowing the current: no part in the mean, and the bare sea
+// over the sources below where no cell beside has a value.
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D u_values;
@@ -64,9 +66,10 @@ void main() {
       line = (1.0 - smoothstep(0.35, 0.95, min(edge.x, edge.y))) * (1.0 - smoothstep(FULL, SHOWN, widest));
     }
   }
-  vec2 cell = line > 0.0 || at != v_uv ? textureLod(u_values, at, 0.0).rg : texture(u_values, v_uv).rg;
-  if (cell.g < 0.02) discard;
-  vec4 speed = texelFetch(u_ramp, ivec2(int(cell.r / cell.g * 255.0 + 0.5), 0), 0);
+  vec3 cell = line > 0.0 || at != v_uv ? textureLod(u_values, at, 0.0).rgb : texture(u_values, v_uv).rgb;
+  if (max(cell.g, cell.b) < 0.02) discard;
+  int value = cell.g < 0.02 ? UNKNOWN : int(cell.r / cell.g * 255.0 + 0.5);
+  vec4 speed = texelFetch(u_ramp, ivec2(value, 0), 0);
   if (speed.a == 0.0) discard;
   color = vec4(mix(speed.rgb, u_ink, line * 0.28), 1.0);
 }`;
@@ -74,7 +77,9 @@ void main() {
 /** The outline of the cells comes in when one is this many pixels of the
     screen across, and is whole at twice that. */
 const CELL_SHOWN_PX = 7;
-const FRAGMENT_SOURCE = FRAGMENT.replaceAll("SHOWN", (1 / CELL_SHOWN_PX).toFixed(4)).replaceAll("FULL", (0.5 / CELL_SHOWN_PX).toFixed(4));
+/** What a coastal atlas holds where the current is unknown: see ``isUnknown``. */
+const UNKNOWN = 1;
+const FRAGMENT_SOURCE = FRAGMENT.replaceAll("UNKNOWN", String(UNKNOWN)).replaceAll("SHOWN", (1 / CELL_SHOWN_PX).toFixed(4)).replaceAll("FULL", (0.5 / CELL_SHOWN_PX).toFixed(4));
 /** The outline darkens on the light theme, lightens on the dark one. */
 const OUTLINE: Record<ThemeMode, [number, number, number]> = { light: [0.12, 0.09, 0.3], dark: [0.85, 0.83, 1] };
 
@@ -116,14 +121,19 @@ function upload(gl: WebGL2RenderingContext, raster: SpeedRaster, theme: ThemeMod
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const { width, height, values: cells } = raster;
-  const pairs = new Uint8Array(cells.length * 2);
+  const unknown = isUnknown(raster.entry, decodePixel(UNKNOWN, raster.entry.scale) ?? 0);
+  const texels = new Uint8Array(cells.length * 3);
   for (let i = 0; i < cells.length; i++) {
     if (!cells[i]) continue;
-    pairs[i * 2] = cells[i];
-    pairs[i * 2 + 1] = 255;
+    if (unknown && cells[i] === UNKNOWN) {
+      texels[i * 3 + 2] = 255;
+      continue;
+    }
+    texels[i * 3] = cells[i];
+    texels[i * 3 + 1] = 255;
   }
   const values = texture(gl, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, width, height, 0, gl.RG, gl.UNSIGNED_BYTE, pairs);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, texels);
   gl.generateMipmap(gl.TEXTURE_2D);
   const ramp = texture(gl, gl.NEAREST);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rampBytes(raster.entry, theme));
