@@ -9,7 +9,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 ### Nouveautés
 
 - La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez en mer, avec sa source et la confiance dans la vitesse et dans les horaires. Le modèle mondial y est en couleur lui aussi, et chaque source montre sur une petite carte où elle répond (#720, #721).
-- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier. La confiance est la plus faible des deux, vitesse ou horaires ; la fiche du point donne le détail. Ce que nous n'avons pas évalué n'est pas noté (#720, #XXX).
+- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier. La confiance est la plus faible des deux, vitesse ou horaires ; la fiche du point donne le détail. Ce que nous n'avons pas évalué n'est pas noté (#720, #726).
 - Nos sources de courant sont choisies sur des mesures : chacune est comparée à des radars et des appareils en mer, en 27 lieux, et les notes sont publiées. La page dit aussi d'où vient chaque valeur, directement disponible ou calculée (#709, #715).
 - Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Elle manque encore dans certains ports étrangers, comme Dublin ou Cuxhaven (#687).
 - Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul (#687).
@@ -38,7 +38,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - L'application ne dit plus « courant probablement faux » là où nous n'avons rien comparé, comme au large du Norfolk. Elle fait confiance à la source, et n'avertit que là où la comparaison montre un courant trop faible (#722).
 - Au détroit de Gibraltar et dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, l'application donne maintenant un courant au lieu de « inconnu » (#701, #711).
 - En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête (#720).
-- La résolution de chaque source de courant est affichée, dans la liste des sources, sur la fiche d'un point et sous les courants d'un spot : 250 m, 1,5 km ou 8 km ne voient pas les mêmes passes (#XXX).
+- La résolution de chaque source de courant est affichée, dans la liste des sources, sur la fiche d'un point et sous les courants d'un spot : 250 m, 1,5 km ou 8 km ne voient pas les mêmes passes (#726).
 - Les vagues, et le courant quand il vient du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres (#714).
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo ou aux Sables-d'Olonne. À Vannes et à Ars-en-Ré, elle vient enfin de l'atlas de marée (#680, #688).
 - Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle. Là où elle n'est pas fiable, comme à Rochefort, elle n'est plus affichée (#680).
