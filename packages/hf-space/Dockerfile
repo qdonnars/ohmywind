@@ -52,7 +52,7 @@ ENV HF_DATASET_ID=Qdonnars/openwind-tidal-atlas
 # never a branch name. The dev Space tries a new version while production keeps
 # its own, and a promotion carries the atlases along with the code. It also
 # makes Docker fetch again: without a changed line, the layer below is cached.
-ENV HF_DATASET_REVISION=1a65d32b9a53df9cd7a9ade8f6ace8301ba37c39
+ENV HF_DATASET_REVISION=d4083d02591b9571ab9bfb3a44c756d883598d58
 ENV ATLAS_DATA_DIR=/app/data/atlas
 ENV MARC_ATLAS_DIR=/app/data/atlas
 ENV SHOM_C2D_DIR=/app/data/atlas
