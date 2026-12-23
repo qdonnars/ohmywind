@@ -215,7 +215,29 @@ def strongest(name: str) -> Figure:
             peaks |= {max(r[speed] or 0.0 for r in got["points"]["rows"])}
             for key in ("stream_with_you", "stream_against_you", "favourable", "adverse"):
                 peaks |= {abs(w["peak_kn"]) for w in got.get(key, [])}
-        return [(("kn", p, 0.2),) for p in sorted(peaks)] or None
+        # Under half a knot there is no strength to report.
+        return [(("kn", p, 0.2),) for p in sorted(peaks) if p >= 0.5] or None
+
+    return Figure(name, planned=ways)
+
+
+def high_water(name: str) -> Figure:
+    """A high water the tools gave, with a stream or without one."""
+
+    def ways(calls: list[Any]) -> list[Way] | None:
+        times: set[float] = set()
+        for c in calls:
+            if c.tool not in ("get_tidal_stream", "check_passage") or not c.ok:
+                continue
+            try:
+                got = json.loads(c.output)
+            except ValueError:
+                continue
+            times |= {_clock(t["time"][11:]) for t in got.get("high_waters") or []}
+            for end in ("departure_end", "arrival_end"):
+                rows = (got.get(end) or {}).get("high_waters") or []
+                times |= {_clock(t[-5:]) for t, _ in rows}
+        return [((HOUR, t, 1 / 3),) for t in sorted(times)] or None
 
     return Figure(name, planned=ways)
 
@@ -283,6 +305,7 @@ EXPECTED: dict[str, list[Figure]] = {
     "raz_de_sein": _STREAM,
     "morbihan": _STREAM,
     "blanchard": _STREAM,
+    "etel": [high_water("une pleine mer"), strongest("courant au plus fort")],
     "porquerolles": [
         arrival("une arrivée, avec son départ"),
         of("vent", "kn", 9, 1),

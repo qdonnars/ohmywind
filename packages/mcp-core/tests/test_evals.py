@@ -144,6 +144,13 @@ def test_the_stream_expected_is_the_one_the_server_gave() -> None:
     assert figures.score(wanted, calls, ["5 nœuds."])["courant au plus fort"] is False
 
 
+def test_where_the_stream_is_unknown_only_the_tide_is_expected() -> None:
+    got = {"covered": False, "high_waters": [{"time": "2026-12-23T16:10+01:00", "height_m": 1.9}]}
+    calls = [questions.Call("get_tidal_stream", {}, True, json.dumps(got))]
+    answer = ["Courant inconnu à la barre, pleine mer à 16 h 10."]
+    assert figures.score(figures.EXPECTED["etel"], calls, answer) == {"une pleine mer": True}
+
+
 def _hours(*read: tuple[str | None, str | None, bool]) -> dict[str, Any]:
     got = [{"quote": "", "first": a, "last": b, "told": told} for a, b, told in read]
     return {k: v["ok"] for k, v in figures.hours_grades("paimpol", got).items()}

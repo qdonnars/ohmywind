@@ -1,6 +1,6 @@
 # Évaluation du serveur MCP
 
-Un petit modèle (Haiku) répond à quinze questions de marins avec les outils d'OhMyWind, une fois branché sur la version de référence, une fois sur la nouvelle. Un second modèle, qui ne sait pas quelle version il lit, contrôle les réponses. Le résultat est un tableau comparé.
+Un petit modèle (Haiku) répond à seize questions de marins avec les outils d'OhMyWind, une fois branché sur la version de référence, une fois sur la nouvelle. Un second modèle, qui ne sait pas quelle version il lit, contrôle les réponses. Le résultat est un tableau comparé.
 
 ## Ce qui est contrôlé
 

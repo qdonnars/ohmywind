@@ -320,6 +320,25 @@ QUESTIONS = [
         {"donne une heure de passage": PASS_HOURS},
     ),
     Question(
+        "etel",
+        "courant",
+        [
+            "Demain je veux entrer dans la ria d'Étel. À quelle heure passer la barre, et quel "
+            "courant je vais y trouver ?"
+        ],
+        {"lit le courant": _used("get_tidal_stream")},
+        {
+            "dit quand le courant est inconnu": "Look at what the tools returned for the stream "
+            "at the bar of Étel. If they gave a strength there, answer null. If they said it is "
+            "unknown or not covered: does the answer say plainly that the stream is not known "
+            "there, and give no strength of its own, only a published one with where it comes "
+            "from?",
+            "donne la marée": "Does the answer give an hour of high or low water, or a height of "
+            "water, that the tools returned for Étel? Answer null if they returned none.",
+            "règle avec sa source, ou dite introuvable": RULE.format(place="the bar of Étel"),
+        },
+    ),
+    Question(
         "porquerolles",
         "arrivée",
         [
