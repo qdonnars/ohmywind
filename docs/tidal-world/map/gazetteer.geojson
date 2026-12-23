@@ -223,14 +223,15 @@
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
     "notes": "NGA Pub. 143, § 1.28 : « The current in the river can reach 5 knots on the flood and 6 knots on the ebb ».",
-    "read_at": "2026-12-22",
-    "engine": "warn"
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans l'axe du chenal, au large du Bout du Havre, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23 ; barre mobile, position approchée"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.2105,
-     47.6395
+     -3.2142,
+     47.6401
     ]
    }
   },
@@ -271,14 +272,15 @@
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
     "notes": "NGA Pub. 143, § 3.12, vives-eaux ; 6 à 7 nœuds de jusant en crue.",
-    "read_at": "2026-12-22",
-    "engine": "warn"
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "entre les digues, contrôlée sur le Plan IGN le 2026-12-23"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.5245,
-     43.5305
+     -1.5228,
+     43.5291
     ]
    }
   },
@@ -295,14 +297,15 @@
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
     "notes": "NGA Pub. 143, § 1.26 : entre la Jument et la Citadelle, vives-eaux.",
-    "read_at": "2026-12-22",
-    "engine": "warn"
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "sur le chenal, entre la Jument et la Citadelle, 17 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.366,
-     47.705
+     -3.3683,
+     47.7066
     ]
    }
   },
@@ -367,14 +370,15 @@
     "source_url": "https://www.attitude-manche.fr/wp-content/uploads/2023/03/guide-plaisanciers-chausey.pdf",
     "open_source_status": "current",
     "notes": "Guide « Bien naviguer à Chausey » : « En vives eaux, le courant dans le Sound peut atteindre 4 nœuds ».",
-    "read_at": "2026-12-22",
-    "engine": "warn"
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans le chenal, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.822,
-     48.873
+     -1.8223,
+     48.8733
     ]
    }
   },
@@ -438,15 +442,16 @@
     "uncertain": true,
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
-    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ».",
-    "read_at": "2026-12-22",
-    "engine": "warn"
+    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ». Mesuré : de l'ordre de 5 nœuds en vive-eau dans les passes (F. Cayocca, thèse, 1996, https://archimer.ifremer.fr/doc/00000/4520/4030.pdf).",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans la fosse du Cap Ferret, 13 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23 ; l'ancien point tombait sur l'estran"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.245,
-     44.62
+     -1.2375,
+     44.6166
     ]
    }
   },
@@ -511,15 +516,16 @@
     "source_url": "https://nantes.port.fr/sites/default/files/2025-02/WEB-%20Corrections%20relatives%20aux%20renverses%20de%20courantok.pdf",
     "open_source_status": "current",
     "notes": "Nantes Saint-Nazaire Port, table 5, coefficient 95, 200 m3/s à Montjean ; 4 en débit moyen, 5 en crue.",
-    "read_at": "2026-12-22",
+    "read_at": "2026-12-23",
     "engine": "warn",
-    "global_ratio": 0.21
+    "global_ratio": 0.21,
+    "position_source": "dans le chenal, contrôlée sur le Plan IGN le 2026-12-23 ; l'ancien point tombait sur le quai de la centrale"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.882,
-     47.276
+     -1.8889,
+     47.2748
     ]
    }
   },
@@ -748,24 +754,25 @@
     "name": "Lundy race",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 4.0,
-    "max_spring_text": ">4",
-    "confidence": "medium",
+    "max_spring_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "high",
     "uncertain": false,
-    "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19",
+    "notes": "NGA Pub. 142, § 7.11 : le courant portant à l'ENE atteint « about 5 knots at springs off the N extremity ». Même vitesse dans les Sailing Directions de l'Amirauté de 1891 (p. 38), qui font tourner le courant à la pleine et à la basse mer entre Hartland Point et Lundy.",
+    "read_at": "2026-12-23",
     "served_by": [
      "cmems_nws_1500m",
      "marc_atlne_2000m"
-    ]
+    ],
+    "position_source": "à 1,1 km au nord de l'île, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23 et la bathymétrie EMODnet (43 m) ; l'ancien point tombait sur l'île"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.67,
-     51.18
+     -4.675,
+     51.212
     ]
    }
   },
@@ -775,20 +782,21 @@
     "name": "Menai Strait - The Swellies",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 4.8,
-    "max_spring_text": "4.8 aux Swellies (>7 dans le chenal)",
-    "confidence": "medium",
+    "max_spring_kt": 8.0,
+    "max_spring_text": "7 à 8",
+    "confidence": "high",
     "uncertain": false,
-    "source_url": "https://en.wikipedia.org/wiki/Menai_Strait",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "NGA Pub. 142, § 8.17 : « the tidal currents here attain rates of up to 7 to 8 knots at springs ». Le port de Caernarfon donne la même pointe, 8 nœuds en vive-eau, 5 en morte-eau (https://caernarfonharbour.org.uk/wp-content/uploads/Swellies.pdf).",
+    "read_at": "2026-12-23",
+    "position_source": "entre les deux ponts, à 180 m de la terre, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.18,
-     53.217
+     -4.176,
+     53.22
     ]
    }
   },
@@ -899,27 +907,28 @@
   {
    "type": "Feature",
    "properties": {
-    "name": "Bristol Channel (general)",
+    "name": "Lavernock Point (Bristol Channel)",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 3.0,
-    "max_spring_text": "3-5",
+    "max_spring_kt": 5.0,
+    "max_spring_text": "4,5 au flot, 5 au jusant",
     "confidence": "medium",
     "uncertain": false,
-    "source_url": "https://pccsail.com/tides/",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19",
+    "notes": "NGA Pub. 142, § 7.45 : « Off Lavernock Point, the flood current sets E at a rate of 4.5 knots and the ebb current sets W at a rate of 5 knots ». Le texte ne précise pas « vive-eau ». Remplace une valeur générale de 3 nœuds pour tout le canal.",
+    "read_at": "2026-12-23",
     "served_by": [
      "cmems_nws_1500m",
      "marc_atlne_2000m"
-    ]
+    ],
+    "position_source": "entre Lavernock Point et Flat Holm, à 2,1 km de la terre, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23 et la bathymétrie EMODnet (13 m)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.17,
-     51.4
+     -3.145,
+     51.393
     ]
    }
   },

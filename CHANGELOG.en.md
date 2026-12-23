@@ -50,6 +50,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - In passes abroad such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the plan and the spot page give a current again, even if too weak, instead of "unknown". The plan warns you and gives the published stream. Where our source runs the wrong way, as in Dursey Sound, the current is withheld (#701).
 - Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the warning now states a published current of 4 knots (#709).
 - Off Bergen and western Norway, currents are closer to reality: the tidal atlas announced a fifth of the measured peaks there and often pointed the wrong way.
+- Warnings for tidal passes sit in the right place: at Cap Ferret, Cordemais, the Étel bar, the Adour, the Lorient entrance and Chausey, the mark was beside the channel, sometimes ashore. In Wales and the Bristol Channel, the published current was too low: 7 to 8 knots in the Swellies instead of 4.8, 5 knots north of Lundy and off Lavernock Point.
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

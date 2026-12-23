@@ -50,6 +50,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, le plan et la page du spot donnent de nouveau un courant, même trop faible, au lieu de « inconnu ». Le plan vous prévient et indique le courant publié. Là où notre source se trompe de sens, comme à Dursey Sound, le courant est retiré (#701).
 - Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, l'avertissement indique désormais un courant publié de 4 nœuds (#709).
 - Au large de Bergen et de la Norvège de l'Ouest, les courants sont plus proches de la réalité : l'atlas de marée y annonçait le cinquième des pointes mesurées et se trompait souvent de sens.
+- L'avertissement des passes est placé au bon endroit : au Cap Ferret, à Cordemais, à la barre d'Étel, dans l'Adour, à l'entrée de Lorient et à Chausey, le repère était à côté du chenal, parfois à terre. Au pays de Galles et dans le canal de Bristol, le courant publié était trop bas : 7 à 8 nœuds dans les Swellies au lieu de 4,8, 5 nœuds au nord de Lundy et devant Lavernock Point.
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

@@ -284,7 +284,7 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
     read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
     assert len(read) == 77
-    assert digest == "abafe6ea2d4d6d7448fd31fc9664d878ddb169e4eae99a39078991e16e31c326"
+    assert digest == "b94f71a1d548aaa9e010a8d48e09340ce7a60a344fd0aecf293520cf829d7215"
 
 
 @pytest.mark.parametrize(
@@ -293,10 +293,10 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
         # Listed for their measure alone: coarse source, value still served.
         (56.125, -5.6083, "cmems_nws_1500m", False),  # Dorus Mor
         (60.6993, -0.9871, "cmems_nws_1500m", False),  # Bluemull Sound
-        (47.276, -1.882, "openmeteo_smoc", False),  # Loire, Cordemais
+        (47.2748, -1.8889, "openmeteo_smoc", False),  # Loire, Cordemais
         # Fine sources that miss the pass by far: still served, still high.
-        (47.6395, -3.2105, "marc_sudbzh_250m", True),  # Barre d'Étel
-        (43.5305, -1.5245, "marc_aqui_250m", True),  # Adour
+        (47.6401, -3.2142, "marc_sudbzh_250m", True),  # Barre d'Étel
+        (43.5291, -1.5228, "marc_aqui_250m", True),  # Adour
     ],
 )
 def test_a_pass_that_only_warns_withdraws_nothing(lat, lon, source, fine) -> None:
@@ -414,7 +414,7 @@ def test_the_web_bundles_the_same_snapshot() -> None:
     [
         (58.70, -3.20, "cmems_nws_1500m"),  # Pentland Skerries
         (52.785, -4.79, "marc_atlne_2000m"),  # Bardsey
-        (51.40, -3.17, "marc_atlne_2000m"),  # Bristol Channel off Cardiff
+        (51.393, -3.145, "marc_atlne_2000m"),  # Lavernock Point, off Cardiff
         (38.2458, 15.6325, "cmems_med_4200m"),  # Messina
         (35.95, -5.60, "openmeteo_smoc"),  # Gibraltar
     ],
