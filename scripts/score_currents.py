@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -38,7 +39,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench_observations as bo
 
-OUT = bo.MAIN / "build" / "current_scores"
+# Several people score at once: each keeps its own folder of extractions.
+OUT = Path(
+    os.environ.get("OPENWIND_SCORES_DIR", bo.MAIN / "build" / "current_scores")
+)
 DOCS = bo.ROOT / "docs" / "tidal-world"
 
 
@@ -117,12 +121,18 @@ SITES: dict[str, dict] = {
     "antilles": _erddap("US-PuertoRicoVirginIslands", US_MONTHS, 1),
     "hawai": _erddap("US-Hawaii", ("2025-01", "2025-06"), 1),
     "san_francisco": _erddap("US-WestCoast", US_MONTHS, 1, (36.5, -124.0, 38.8, -121.8)),
-    "vancouver": _erddap("US-WestCoast", US_MONTHS, 1, (46.0, -126.0, 49.0, -122.5)),
+    # Every cell with data lies in the two straits, none off the open coast.
+    "juan_de_fuca": _erddap(
+        "US-WestCoast", US_MONTHS, 1, (46.0, -126.0, 49.0, -122.5)
+    ),
     "californie_sud": _erddap("US-WestCoast", US_MONTHS, 1, (32.3, -121.0, 34.6, -117.0)),
     "new_york": _erddap("US-EastGulfCoast", US_MONTHS, 1, (39.5, -74.5, 42.2, -69.0)),
-    "hatteras": _erddap("US-EastGulfCoast", US_MONTHS, 1, (34.0, -77.0, 37.3, -73.5)),
-    "floride": _erddap("US-EastGulfCoast", US_MONTHS, 1, (24.0, -83.5, 28.0, -78.5)),
 }
+# Asked for and left out: no cell of the archive has the third of the hours a
+# score needs (``MIN_SHARE``). The best one, over the two months: Hatteras 20 %
+# and 7 %, Florida 23 % and 30 %. Their boxes, for the day the archive fills:
+#   hatteras  US-EastGulfCoast  (34.0, -77.0, 37.3, -73.5)
+#   floride   US-EastGulfCoast  (24.0, -83.5, 28.0, -78.5)
 # Already downloaded for the 2026-10 bench, read where they are.
 IN_BENCH = frozenset({"iroise", "euskoos", "moorings"})
 bo.SITES.update(SITES)
@@ -637,7 +647,7 @@ def cmd_score(args: argparse.Namespace) -> None:
     from concurrent.futures import ProcessPoolExecutor
 
     sites = [s for s in args.site or SITES if (OUT / f"extract_{s}.npz").exists()]
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(3) as pool:
         tide = pool.map(by_tide, sites)
         rows = [r for part in pool.map(score_site, sites) for r in part]
         bins = [r for part in tide for r in part]
@@ -674,6 +684,18 @@ SITE_NAMES = {
     "bonifacio": "Nord de la Sardaigne",
     "malte": "Canal de Malte",
     "trieste": "Golfe de Trieste",
+    "skagerrak": "Skagerrak",
+    "vestlandet": "Norvège de l'Ouest",
+    "salerne": "Golfe de Salerne",
+    "sicile": "Sud-ouest de la Sicile",
+    "catalogne": "Catalogne",
+    "canaries": "Canaries",
+    "antilles": "Porto Rico, côte sud-ouest",
+    "hawai": "Hawaï",
+    "san_francisco": "San Francisco",
+    "juan_de_fuca": "Détroits de Juan de Fuca et de Géorgie",
+    "californie_sud": "Californie du Sud",
+    "new_york": "Baie de New York",
 }
 DECISIONS = {
     "keep": "gardée",
