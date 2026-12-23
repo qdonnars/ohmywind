@@ -28,7 +28,7 @@ convention "to" (0° = current setting toward the north).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -37,6 +37,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from openwind_data.currents.byte_lru import ByteLru
 from openwind_data.currents.harmonic import predict as schureman_predict
 from openwind_data.currents.port_levels import chart_datum_shift_m, nearest_port
 from openwind_data.currents.serving_policy import (
@@ -170,7 +171,7 @@ class HeightPrediction:
 class _HeightCell:
     """The cell a height is read in. ``dead`` when every cell around is cut."""
 
-    found: tuple[pl.DataFrame, int]
+    found: tuple[_Tile, int]
     z0_hydro_m: float | None
     constants: dict[str, tuple[float, float]]
     dead: bool = False
@@ -236,12 +237,84 @@ def _bbox_contains(bbox: tuple[float, float, float, float], lat: float, lon: flo
     return bbox[0] <= lat <= bbox[2] and bbox[1] <= lon <= bbox[3]
 
 
-@lru_cache(maxsize=128)
-def _read_tile(parquet_path: str) -> pl.DataFrame | None:
-    """LRU-cached tile reader. Returns None if the tile file is missing."""
-    if not Path(parquet_path).exists():
-        return None
-    return pl.read_parquet(parquet_path)
+# What the search for a cell reads. A MARC tile carries over two hundred
+# columns, the constants of forty constituents: they matter for the one cell
+# found, and are read apart (``_Tile.constants``).
+_SEARCH_COLUMNS = frozenset(
+    {
+        "lat",
+        "lon",
+        "z0_hydro_m",
+        "M2_h_amp",
+        "M2_h_g",
+        "M4_h_amp",
+        "M4_h_g",
+        "M2_u_amp",
+        "M2_v_amp",
+    }
+)
+_CURRENT_SUFFIXES = ("_u_amp", "_u_g", "_v_amp", "_v_g")
+_HEIGHT_SUFFIXES = ("_h_amp", "_h_g")
+
+
+def _weight(df: pl.DataFrame | None) -> int:
+    return 0 if df is None else int(df.estimated_size())
+
+
+# The tiles in memory, in bytes and not in tiles: one of a 2 km atlas weighs
+# 0.5 MB, one of a 250 m atlas 57 MB, of which 2 to search, 40 for the
+# currents and 16 for the heights. Two budgets, or the constants of one point
+# would push out the search columns of the thirty around it. The cells read
+# are remembered further up (``_cell_at_cached``, ``atlas_streams``), so a
+# block pushed out costs its read again (35 ms) to a new point only.
+_SEARCHED: ByteLru[str, pl.DataFrame | None] = ByteLru(64 * 2**20, size=_weight)
+_CONSTANTS: ByteLru[tuple[str, str], pl.DataFrame] = ByteLru(192 * 2**20, size=_weight)
+
+
+def _read_columns(parquet_path: str, wanted: Callable[[str], bool]) -> pl.DataFrame:
+    """The columns of a tile whose name is ``wanted``, in the order of the file."""
+    names = [c for c in pl.read_parquet_schema(parquet_path) if wanted(c)]
+    return pl.read_parquet(parquet_path, columns=names) if names else pl.DataFrame()
+
+
+@dataclass(frozen=True, slots=True)
+class _Tile:
+    """One tile: the columns a cell is searched in, and its constants on demand."""
+
+    path: str
+    cells: pl.DataFrame
+
+    @property
+    def height(self) -> int:
+        return self.cells.height
+
+    @property
+    def columns(self) -> list[str]:
+        return self.cells.columns
+
+    def __getitem__(self, column: str) -> pl.Series:
+        return self.cells[column]
+
+    def constants(self, suffix: str) -> pl.DataFrame:
+        """Amplitudes and phases of ``"h"``, or of ``"u"`` and ``"v"`` together."""
+        kind, suffixes = (
+            ("heights", _HEIGHT_SUFFIXES) if suffix == "h" else ("currents", _CURRENT_SUFFIXES)
+        )
+        return _CONSTANTS.get(
+            (self.path, kind), lambda: _read_columns(self.path, lambda c: c.endswith(suffixes))
+        )
+
+
+def _read_tile(parquet_path: str) -> _Tile | None:
+    """The tile at ``parquet_path``, or ``None`` if there is no such file."""
+
+    def load() -> pl.DataFrame | None:
+        if not Path(parquet_path).exists():
+            return None
+        return _read_columns(parquet_path, _SEARCH_COLUMNS.__contains__)
+
+    cells = _SEARCHED.get(parquet_path, load)
+    return None if cells is None else _Tile(parquet_path, cells)
 
 
 # The window the weak-tide rule measures a cell's spring current over: 15
@@ -253,7 +326,6 @@ def _read_tile(parquet_path: str) -> pl.DataFrame | None:
 _WEAK_TIDE_WINDOW = [datetime(2026, 3, 1, tzinfo=UTC) + timedelta(hours=h) for h in range(15 * 24)]
 
 
-@lru_cache(maxsize=65536)
 def _max_tide_kt(
     u: tuple[tuple[str, tuple[float, float]], ...],
     v: tuple[tuple[str, tuple[float, float]], ...],
@@ -264,14 +336,29 @@ def _max_tide_kt(
     return float(np.max(np.hypot(u_ms, v_ms)) * MS_TO_KN)
 
 
-def _m2_amp(found: tuple[pl.DataFrame, int], col: str) -> float:
+@lru_cache(maxsize=16384)
+def _cell_tide_kt(parquet_path: str, idx: int) -> float | None:
+    """:func:`_max_tide_kt` of one cell of a tile; ``None`` without current constants.
+
+    Remembered by the place of the cell, not by its constants: a key of the
+    two currents weighed up to 16 kB for a value of eight bytes.
+    """
+    tile = _read_tile(parquet_path)
+    if tile is None:
+        return None
+    u = tuple(sorted(_extract_constants(tile, idx, "u").items()))
+    v = tuple(sorted(_extract_constants(tile, idx, "v").items()))
+    return _max_tide_kt(u, v) if u and v else None
+
+
+def _m2_amp(found: tuple[_Tile, int], col: str) -> float:
     df, idx = found
     if col not in df.columns:
         return float("nan")
     return float(df[col].to_numpy()[idx])
 
 
-def _alive(found: tuple[pl.DataFrame, int] | None) -> bool:
+def _alive(found: tuple[_Tile, int] | None) -> bool:
     """Whether a current cell carries a living M2 current (u and v read on its row)."""
     if found is None:
         return False
@@ -279,7 +366,7 @@ def _alive(found: tuple[pl.DataFrame, int] | None) -> bool:
     return bool(np.isfinite(u) and np.isfinite(v) and np.hypot(u, v) >= DEAD_CURRENT_M2_MS)
 
 
-def _height_signs(df: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def _height_signs(df: _Tile) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Per cell of a tile: M2 amplitude, M2 phase, lopsidedness, depth of the lowest tide.
 
     The signs ``serving_policy.HEIGHT_MAX_SKEW`` and its neighbours read. A
@@ -505,7 +592,7 @@ def _atlas_coverage_cells(parquet_dir: str, tile_deg: float = _TILE_SIZE_DEG) ->
 
 
 def _nearest_cell_with_distance(
-    df: pl.DataFrame, lat: float, lon: float, required_col: str | None = None
+    df: _Tile, lat: float, lon: float, required_col: str | None = None
 ) -> tuple[int, float] | None:
     """Metric-nearest cell of one tile and its distance in metres, or None.
 
@@ -540,7 +627,7 @@ def _nearest_cell_with_distance(
     return idx, float(np.hypot(dlat_m, dlon_m))
 
 
-def _extract_constants(df: pl.DataFrame, idx: int, suffix: str) -> dict[str, tuple[float, float]]:
+def _extract_constants(tile: _Tile, idx: int, suffix: str) -> dict[str, tuple[float, float]]:
     """Pull constituent (amp, phase) pairs from one cell row.
 
     ``suffix`` is one of ``"h"``, ``"u"``, ``"v"`` — selects which trio of
@@ -549,15 +636,18 @@ def _extract_constants(df: pl.DataFrame, idx: int, suffix: str) -> dict[str, tup
     out: dict[str, tuple[float, float]] = {}
     amp_suffix = f"_{suffix}_amp"
     g_suffix = f"_{suffix}_g"
-    for col in df.columns:
+    constants = tile.constants(suffix)
+    if constants.width == 0:
+        return out  # an atlas without this variable
+    row = constants.row(idx, named=True)
+    for col, value in row.items():
         if not col.endswith(amp_suffix):
             continue
         cname = col[: -len(amp_suffix)]
-        amp = float(df[col][idx])
         phase_col = f"{cname}{g_suffix}"
-        if phase_col not in df.columns:
+        if phase_col not in row:
             continue
-        phase = float(df[phase_col][idx])
+        amp, phase = float(value), float(row[phase_col])
         if np.isfinite(amp) and np.isfinite(phase):
             out[cname] = (amp, phase)
     return out
@@ -679,7 +769,7 @@ class MarcAtlasRegistry:
         required_col: str | None = None,
         *,
         neighbours: bool = False,
-    ) -> tuple[pl.DataFrame, int] | None:
+    ) -> tuple[_Tile, int] | None:
         """Nearest qualifying cell of ``atlas``, optionally across tile seams.
 
         Returns the frame it was found in and its row index, or ``None`` when
@@ -727,7 +817,7 @@ class MarcAtlasRegistry:
         df = _read_tile(str(_tile_path_at(atlas, tile_lat, tile_lon)))
         if df is None or df.height == 0:
             return None
-        best: tuple[pl.DataFrame, int] | None = None
+        best: tuple[_Tile, int] | None = None
         best_d = threshold
         found = _nearest_cell_with_distance(df, lat, lon, required_col=required_col)
         if found is not None and found[1] <= best_d:
@@ -860,12 +950,10 @@ class MarcAtlasRegistry:
         if atlas.rank <= OPEN_SEA_MAX_RANK:
             found = self._best_cell(atlas, lat, lon, required_col="M2_u_amp")
             if found is not None:
-                df, idx = found
-                u = tuple(sorted(_extract_constants(df, idx, "u").items()))
-                v = tuple(sorted(_extract_constants(df, idx, "v").items()))
+                tile, idx = found
                 # An atlas without current constants (heights only) has no
                 # tidal current to weigh against the general one.
-                kt = _max_tide_kt(u, v) if u and v else None
+                kt = _cell_tide_kt(tile.path, idx)
                 if kt is not None and kt < weak_tide_kt(atlas.name):
                     return Declined(atlas, "weak_tide", max_tide_kt=kt, keeps_height=True)
         return None
@@ -892,7 +980,7 @@ class MarcAtlasRegistry:
 
     def _nearest_live_current(
         self, atlas: AtlasMeta, lat: float, lon: float, radius_m: float
-    ) -> tuple[pl.DataFrame, int] | None:
+    ) -> tuple[_Tile, int] | None:
         """Nearest cell within ``radius_m`` whose M2 current is alive, across tile seams.
 
         A coastal MARC lattice holds zero-current cells on its land fringe
@@ -901,7 +989,7 @@ class MarcAtlasRegistry:
         cell sits one or two cells away; this finds the living one, and finds
         nothing in a river beyond the model.
         """
-        best: tuple[pl.DataFrame, int] | None = None
+        best: tuple[_Tile, int] | None = None
         best_d = radius_m
         tile_lat, tile_lon = _tile_origin_of(lat, lon, atlas.tile_deg)
         tiles = [(tile_lat, tile_lon, 0.0), *_neighbour_tiles(lat, lon, atlas.tile_deg)]
@@ -932,15 +1020,15 @@ class MarcAtlasRegistry:
         return best
 
     def _sound_height_cell(
-        self, atlas: AtlasMeta, lat: float, lon: float, nearest: tuple[pl.DataFrame, int]
-    ) -> tuple[pl.DataFrame, int] | None:
+        self, atlas: AtlasMeta, lat: float, lon: float, nearest: tuple[_Tile, int]
+    ) -> tuple[_Tile, int] | None:
         """The nearest cell whose tide is whole, or ``None`` when every one around is cut.
 
         ``serving_policy`` says what a cut tide looks like and where the
         thresholds come from. At sea the nearest cell passes and is returned
         as it was; at the back of a harbour the answer moves a few cells out.
         """
-        frames: list[pl.DataFrame] = []
+        frames: list[_Tile] = []
         parts: list[np.ndarray] = []
         cos_lat = np.cos(np.deg2rad(lat))
         fine = atlas.rank >= COASTAL_MIN_RANK
@@ -1048,7 +1136,7 @@ class MarcAtlasRegistry:
 
     def _current_cells(
         self, atlas: AtlasMeta, lat: float, lon: float
-    ) -> tuple[tuple[pl.DataFrame, int] | None, tuple[pl.DataFrame, int] | None, bool]:
+    ) -> tuple[tuple[_Tile, int] | None, tuple[_Tile, int] | None, bool]:
         """The cells answering for U and V, and whether the water there is dead.
 
         Per-variable nearest cell with finite data. M2 is the canonical proxy
