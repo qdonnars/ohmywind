@@ -34,7 +34,12 @@ pass where some served source, fine or coarse, answers within 500 m under
 60 % of the published current, with the ratio the builder measured for each
 such source (``underestimated_by``). It backs
 :func:`underestimated_pass_along`, which the engine, the API and the web (its
-own copy of the rule) use to keep the value and quote the published figure.
+own copy of the rule) use to quote the published figure. Under a quarter of it
+the value goes too (:func:`too_weak_passes_along`): the current is "unknown".
+
+``max_spring_kt`` is the high end of what is published, the figure a skipper is
+given and the one the ratios are measured against. ``unresolved_by`` alone was
+measured against the lower one (``max_spring_kt`` in the gazetteer).
 
 numpy only, loaded once, no runtime dependency on the atlases.
 """
@@ -47,6 +52,8 @@ from functools import lru_cache
 from importlib import resources
 
 import numpy as np
+
+from openwind_data.currents.levels import LEVELS
 
 # A pass influences the flow around it; at 15 km a leg midpoint sampled on
 # a 10 nm segment still lands in the race it crosses.
@@ -393,6 +400,37 @@ def unknown_pass_along(
     return served
 
 
+def _low_passes(
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float,
+    source: str | None,
+    radius_km: float,
+) -> list[UnderestimatedPass]:
+    """Every pass within reach of the leg that ``source`` reads too low, the
+    strongest published current first, then the nearest."""
+    if not source:
+        return []
+    hits = [m for m in _load().measured if source in m.underestimated_by]
+    if not hits:
+        return []
+    d = _leg_distances_km(
+        np.array([m.lat for m in hits]),
+        np.array([m.lon for m in hits]),
+        lat1,
+        lon1,
+        lat2,
+        lon2,
+    )
+    near = [
+        UnderestimatedPass(m.name, m.max_spring_kt, m.underestimated_by[source], float(km))
+        for m, km in zip(hits, d, strict=True)
+        if km <= radius_km
+    ]
+    return sorted(near, key=lambda p: (-p.max_spring_kt, p.distance_km))
+
+
 def underestimated_pass_along(
     lat1: float,
     lon1: float,
@@ -405,31 +443,32 @@ def underestimated_pass_along(
     """The pass within ``radius_km`` of the leg whose current ``source`` reads too low.
 
     ``source`` is the ``current_source`` label of the leg, fine or coarse;
-    only the sources the builder measured near a pass are known, so the
-    global model (``openmeteo_smoc``) never answers here. When the leg meets
-    several such passes the one with the strongest published current wins,
+    only the sources the builder measured near a pass are known. When the leg
+    meets several such passes the one with the strongest published current wins,
     since that is the figure a skipper must hear, then the nearest.
 
     Says nothing of the direction: a source that turns at the wrong hour is
     a matter for the serving policy or the unknown zones, not for a warning
     about strength.
     """
-    if not source:
-        return None
-    hits = [m for m in _load().measured if source in m.underestimated_by]
-    if not hits:
-        return None
-    d = _leg_distances_km(
-        np.array([m.lat for m in hits]),
-        np.array([m.lon for m in hits]),
-        lat1,
-        lon1,
-        lat2,
-        lon2,
-    )
-    near = [i for i in range(len(hits)) if d[i] <= radius_km]
-    if not near:
-        return None
-    i = max(near, key=lambda i: (hits[i].max_spring_kt, -d[i]))
-    m = hits[i]
-    return UnderestimatedPass(m.name, m.max_spring_kt, m.underestimated_by[source], float(d[i]))
+    low = _low_passes(lat1, lon1, lat2, lon2, source, radius_km)
+    return low[0] if low else None
+
+
+def too_weak_passes_along(
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float,
+    source: str | None,
+    *,
+    radius_km: float = DEFAULT_UNDERESTIMATED_RADIUS_KM,
+) -> tuple[UnderestimatedPass, ...]:
+    """The passes on the way whose current ``source`` misses: under a quarter of it.
+
+    0.1 kt at the Étel bar where 6 run is no weak current, it is none at all.
+    Its value is withheld, the water height stays, and the published figure is
+    given. The strongest first.
+    """
+    low = _low_passes(lat1, lon1, lat2, lon2, source, radius_km)
+    return tuple(p for p in low if p.ratio < LEVELS.unknown_ratio)

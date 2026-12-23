@@ -130,6 +130,70 @@ Deux autres zones ont été demandées et ne sont pas notées, faute de mesures 
 
 Trois zones n'ont qu'un mois utilisable : Hawaï (janvier 2025), Salerne et le sud-ouest de la Sicile (juillet).
 
+## Les horaires, là où la mesure permet de conclure
+
+On trouve toujours un « meilleur décalage », même dans du bruit. Il n'est donc publié que si la mesure peut trancher. Le critère a été écrit avant de regarder les résultats (constantes en tête du script) :
+
+1. au moins deux mois mesurés ;
+2. la marée (six ondes : M2, S2, N2, K1, O1, M4) explique au moins la moitié du courant mesuré, chaque mois ;
+3. décaler la source d'une heure de plus, dans un sens comme dans l'autre, augmente l'erreur d'au moins 10 % ;
+4. chaque mois retrouve le décalage de l'ensemble, à 20 minutes près (le pas du calcul).
+
+Dans une passe, on ne reprend pas le décalage de la zone autour : le même test est refait sur les seuls points mesurés à moins de 3 km de la passe, et il ne compte que si la même source y répond.
+
+<!-- table:timing -->
+
+| Lieu | Source | Part de marée | Erreur en plus à 1 h | On peut conclure | Décalage |
+| --- | --- | --- | --- | --- | --- |
+| Mer d'Iroise | MARC FINIS 250 m | 89 % | 16 % | oui | -20 min |
+| Mer d'Iroise | MARC MANGA 700 m | 89 % | 50 % | oui | +20 min |
+| Mer d'Iroise | SHOM | 87 % | 11 % | oui | +0 min |
+| Passage du Fromveur | SHOM |  | 13 % | oui | -20 min |
+| Baie Allemande | BSH DB 926 m | 89 % | 40 % | oui | +20 min |
+| Helgoland - position F (BSH Bericht 27) | BSH DB 926 m |  | 21 % | oui | +0 min |
+| Nord de la Cornouaille | modèle mondial | 89 % | 35 % | oui | -20 min |
+| Pays basque | MARC AQUI 250 m | 9 % | 0 % | non, trop peu de marée |  |
+| Embouchure de l'Adour | MARC AQUI 250 m |  |  | non, un seul mois |  |
+| Pays basque | modèle mondial | 6 % | 0 % | non, trop peu de marée |  |
+| Golfe de Gascogne (courantomètres) | MARC AQUI 250 m | 67 % | 11 % | non, un seul mois |  |
+| Golfe de Gascogne (courantomètres) | modèle mondial | 5 % | 0 % | non, trop peu de marée |  |
+| Détroit de Gibraltar | modèle mondial | 31 % | 2 % | non, trop peu de marée |  |
+| Strait of Gibraltar (Tarifa narrows) | modèle mondial |  | 5 % | non, trop peu de marée |  |
+| Galice | modèle mondial | 8 % | 1 % | non, trop peu de marée |  |
+| Lisbonne | modèle mondial | 7 % | 0 % | non, trop peu de marée |  |
+| Algarve | modèle mondial | 12 % | 0 % | non, trop peu de marée |  |
+| Delta de l'Èbre | modèle mondial | 4 % | 1 % | non, trop peu de marée |  |
+| Canal d'Ibiza | modèle mondial | 5 % | 1 % | non, trop peu de marée |  |
+| Mer Ligure | modèle mondial | 4 % | 0 % | non, trop peu de marée |  |
+| Nord de la Sardaigne | modèle mondial | 3 % | 0 % | non, trop peu de marée |  |
+| Canal de Malte | modèle mondial | 5 % | 0 % | non, trop peu de marée |  |
+| Golfe de Trieste | modèle mondial | 12 % | 1 % | non, trop peu de marée |  |
+| Skagerrak | modèle mondial | 9 % | 0 % | non, trop peu de marée |  |
+| Norvège de l'Ouest | modèle mondial | 6 % | 1 % | non, trop peu de marée |  |
+| Golfe de Salerne | modèle mondial | 14 % | 0 % | non, un seul mois |  |
+| Sud-ouest de la Sicile | modèle mondial | 10 % | 0 % | non, un seul mois |  |
+| Catalogne | modèle mondial | 4 % | 0 % | non, trop peu de marée |  |
+| Canaries | modèle mondial | 21 % | 1 % | non, trop peu de marée |  |
+| Porto Rico, côte sud-ouest | modèle mondial | 39 % | 0 % | non, trop peu de marée |  |
+| Hawaï | modèle mondial | 21 % | 0 % | non, un seul mois |  |
+| San Francisco | modèle mondial | 18 % | 1 % | non, trop peu de marée |  |
+| Détroits de Juan de Fuca et de Géorgie | modèle mondial | 64 % |  | non, aucun calage net |  |
+| Californie du Sud | modèle mondial | 21 % | 1 % | non, trop peu de marée |  |
+| Baie de New York | modèle mondial | 28 % | 3 % | non, trop peu de marée |  |
+
+<!-- /table:timing -->
+
+La coupure est nette : les lieux retenus dépassent 85 % de marée et 10 % d'erreur en plus, les autres restent presque tous sous 50 % et 3 %. Les détroits de Juan de Fuca et de Géorgie ont une marée franche, mais aucun décalage n'y cale le modèle mondial. À Gibraltar, un tiers seulement du courant suit la marée : l'heure annoncée n'y est pas jugée.
+
+## Ce que l'application en fait
+
+Le serveur tire de ces notes un niveau de confiance ([`levels.py`](../../packages/data-adapters/src/openwind_data/currents/levels.py) porte les seuils) :
+
+- **Vitesse** : la part des pointes rendues par la source servie, lue comme un écart sur le chiffre annoncé. Si la source se trompe de sens plus d'un tiers du temps en courant fort, le niveau ne dépasse pas « faible ».
+- **Horaires** : le décalage ci-dessus, seulement où l'on peut conclure.
+
+Une zone vaut là où des points ont été mesurés (`area` dans `evaluation.json`), pas dans le rectangle qui les entoure. Une passe évaluée sur le courant publié l'emporte sur la zone mesurée autour d'elle.
+
 ## Pourquoi 1 kt au large
 
 Chaque ligne compare un atlas (premier chiffre) au modèle mondial (second), selon la force de la marée de vive-eau dans l'atlas. Sous 1 kt, le modèle mondial rend mieux les pointes presque partout et se trompe moins de sens. Au-dessus, l'atlas reprend l'avantage en Iroise et en baie Allemande, pas en Cornouaille, d'où sa zone à part.
@@ -204,7 +268,7 @@ Ajouter à la marée de l'atlas la circulation du modèle mondial (sa moyenne su
 cd packages/data-adapters
 export OPENWIND_ATLAS_DIR=...   # atlas MARC, SHOM, BSH et Copernicus
 run() { env -u VIRTUAL_ENV uv run --with copernicusmarine --with xarray \
-        --with netcdf4 --with scipy python ../../scripts/score_currents.py "$@"; }
+        --with netcdf4 --with scipy --with shapely python ../../scripts/score_currents.py "$@"; }
 run download   # radars et modèle mondial, compte Copernicus requis
 run extract    # toutes les sources aux points mesurés
 run score      # notes et verdicts

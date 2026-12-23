@@ -1,0 +1,111 @@
+{
+ "sources": [
+  {
+   "id": "smoc",
+   "labels": [
+    "openmeteo_smoc"
+   ],
+   "area_km2": 361794099,
+   "origin": "direct",
+   "counts": {
+    "good": 7,
+    "fair": 12,
+    "poor": 7,
+    "unknown": 51
+   }
+  },
+  {
+   "id": "cmems_nws",
+   "labels": [
+    "cmems_nws_1500m"
+   ],
+   "area_km2": 1179131,
+   "origin": "computed",
+   "counts": {
+    "good": 4,
+    "fair": 1,
+    "poor": 4,
+    "unknown": 12
+   }
+  },
+  {
+   "id": "marc",
+   "labels": [
+    "marc_aqui_250m",
+    "marc_atlne_2000m",
+    "marc_finis_250m",
+    "marc_mane_250m",
+    "marc_manga_700m",
+    "marc_manw_250m",
+    "marc_sudbzh_250m"
+   ],
+   "area_km2": 296788,
+   "origin": "computed",
+   "counts": {
+    "good": 8,
+    "fair": 5,
+    "poor": 10,
+    "unknown": 8
+   }
+  },
+  {
+   "id": "bsh",
+   "labels": [
+    "bsh_ausalt_90m",
+    "bsh_cuxbru_90m",
+    "bsh_db_926m",
+    "bsh_idb_926m"
+   ],
+   "area_km2": 48816,
+   "origin": "computed",
+   "counts": {
+    "good": 3,
+    "fair": 0,
+    "poor": 1,
+    "unknown": 0
+   }
+  },
+  {
+   "id": "shom",
+   "labels": [
+    "shom_c2d_"
+   ],
+   "area_km2": 8246,
+   "origin": "computed",
+   "counts": {
+    "good": 4,
+    "fair": 3,
+    "poor": 1,
+    "unknown": 0
+   }
+  },
+  {
+   "id": "cmems_med",
+   "labels": [
+    "cmems_med_4200m"
+   ],
+   "area_km2": 1048,
+   "origin": "computed",
+   "counts": {
+    "good": 0,
+    "fair": 1,
+    "poor": 0,
+    "unknown": 0
+   }
+  },
+  {
+   "id": "cmems_ibi",
+   "labels": [
+    "cmems_ibi_3000m"
+   ],
+   "area_km2": 892,
+   "origin": "computed",
+   "counts": {
+    "good": 0,
+    "fair": 0,
+    "poor": 0,
+    "unknown": 0
+   }
+  }
+ ]
+}

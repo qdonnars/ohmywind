@@ -1,0 +1,1262 @@
+{
+ "passes": [
+  {
+   "name": "Raz Blanchard / Alderney Race",
+   "lat": 49.7178,
+   "lon": -2.0686,
+   "source": "marc_manw_250m",
+   "peak_kt": 7.7,
+   "confidence": {
+    "place": "Raz Blanchard / Alderney Race",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 60
+    }
+   }
+  },
+  {
+   "name": "Passage du Fromveur",
+   "lat": 48.445,
+   "lon": -5.025,
+   "source": "shom_c2d_560_ouessant",
+   "peak_kt": 6.8,
+   "confidence": {
+    "place": "Passage du Fromveur",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 30
+    },
+    "timing": {
+     "level": "good"
+    }
+   }
+  },
+  {
+   "name": "Raz de Sein",
+   "lat": 48.0345,
+   "lon": -4.7722,
+   "source": "shom_c2d_560_sein",
+   "peak_kt": 5.0,
+   "confidence": {
+    "place": "Raz de Sein",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Goulet de Brest",
+   "lat": 48.3417,
+   "lon": -4.5667,
+   "source": "shom_c2d_560_rade_brest",
+   "peak_kt": 4.1,
+   "confidence": {
+    "place": "Goulet de Brest",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Golfe du Morbihan - goulet de Port-Navalo",
+   "lat": 47.5433,
+   "lon": -2.92,
+   "source": "shom_c2d_558_morbihan",
+   "peak_kt": 6.0,
+   "confidence": {
+    "place": "Golfe du Morbihan - goulet de Port-Navalo",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 50
+    }
+   }
+  },
+  {
+   "name": "Courant de la Jument (ile de Berder)",
+   "lat": 47.5733,
+   "lon": -2.8885,
+   "source": "shom_c2d_558_morbihan",
+   "peak_kt": 7.9,
+   "confidence": {
+    "place": "Courant de la Jument (ile de Berder)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Passage de la Teignouse",
+   "lat": 47.437,
+   "lon": -3.0364,
+   "source": "marc_sudbzh_250m",
+   "peak_kt": 1.8,
+   "confidence": {
+    "place": "Passage de la Teignouse",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Raz de Barfleur",
+   "lat": 49.7014,
+   "lon": -1.2489,
+   "source": "marc_manw_250m",
+   "peak_kt": 6.8,
+   "confidence": {
+    "place": "Raz de Barfleur",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Chenal du Four",
+   "lat": 48.36,
+   "lon": -4.795,
+   "source": "shom_c2d_560_ouessant",
+   "peak_kt": 5.3,
+   "confidence": {
+    "place": "Chenal du Four",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Barre d'Étel",
+   "lat": 47.6401,
+   "lon": -3.2142,
+   "source": "marc_sudbzh_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Pont Lorois (ria d'Étel)",
+   "lat": 47.6759,
+   "lon": -3.2002,
+   "source": "marc_sudbzh_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Embouchure de l'Adour",
+   "lat": 43.5291,
+   "lon": -1.5228,
+   "source": "marc_aqui_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Lorient (chenal de la Citadelle)",
+   "lat": 47.7066,
+   "lon": -3.3683,
+   "source": "marc_sudbzh_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Saint-Malo (entrée du port)",
+   "lat": 48.642,
+   "lon": -2.037,
+   "source": "marc_manw_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Chenal du Ferlas (Bréhat)",
+   "lat": 48.835,
+   "lon": -2.985,
+   "source": "marc_manw_250m",
+   "peak_kt": 1.5,
+   "confidence": {
+    "place": "Chenal du Ferlas (Bréhat)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Sound de Chausey",
+   "lat": 48.8733,
+   "lon": -1.8223,
+   "source": "marc_manw_250m",
+   "peak_kt": 1.3,
+   "confidence": {
+    "place": "Sound de Chausey",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Rivière d'Auray (pointe du Blair)",
+   "lat": 47.5846,
+   "lon": -2.9363,
+   "source": "shom_c2d_558_morbihan",
+   "peak_kt": 1.6,
+   "confidence": {
+    "place": "Rivière d'Auray (pointe du Blair)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Barre d'Arcachon",
+   "lat": 44.55,
+   "lon": -1.27,
+   "source": "marc_aqui_250m",
+   "peak_kt": 0.9,
+   "confidence": {
+    "place": "Barre d'Arcachon",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Entrée du bassin d'Arcachon (Cap Ferret)",
+   "lat": 44.6166,
+   "lon": -1.2375,
+   "source": "marc_aqui_250m",
+   "peak_kt": 3.3,
+   "confidence": {
+    "place": "Entrée du bassin d'Arcachon (Cap Ferret)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 80
+    }
+   }
+  },
+  {
+   "name": "Barre de la Gironde",
+   "lat": 45.6,
+   "lon": -1.23,
+   "source": "marc_aqui_250m",
+   "peak_kt": 1.7,
+   "confidence": {
+    "place": "Barre de la Gironde",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Loire - Montoir",
+   "lat": 47.3,
+   "lon": -2.13,
+   "source": "marc_sudbzh_250m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Loire - Cordemais",
+   "lat": 47.2748,
+   "lon": -1.8889,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Pentland Firth (ouest des Pentland Skerries)",
+   "lat": 58.7,
+   "lon": -3.2,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 6.5,
+   "confidence": {
+    "place": "Pentland Firth (ouest des Pentland Skerries)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Merry Men of Mey (Pentland Firth)",
+   "lat": 58.65,
+   "lon": -3.13,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Gulf of Corryvreckan",
+   "lat": 56.155,
+   "lon": -5.7278,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Kyle Rhea",
+   "lat": 57.2548,
+   "lon": -5.641,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Cuan Sound",
+   "lat": 56.2682,
+   "lon": -5.6293,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Falls of Lora (Connel)",
+   "lat": 56.4569,
+   "lon": -5.3875,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Sumburgh Roost",
+   "lat": 59.8,
+   "lon": -1.3,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 3.0,
+   "confidence": {
+    "place": "Sumburgh Roost",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100
+    }
+   }
+  },
+  {
+   "name": "Mull of Kintyre",
+   "lat": 55.3,
+   "lon": -5.8,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 4.5,
+   "confidence": {
+    "place": "Mull of Kintyre",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Skerries / Holyhead race (Anglesey)",
+   "lat": 53.42,
+   "lon": -4.61,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Lundy race",
+   "lat": 51.212,
+   "lon": -4.675,
+   "source": "marc_atlne_2000m",
+   "peak_kt": 1.7,
+   "confidence": {
+    "place": "Lundy race",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Menai Strait - The Swellies",
+   "lat": 53.22,
+   "lon": -4.176,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Ramsey Sound / The Bitches",
+   "lat": 51.87,
+   "lon": -5.33,
+   "source": "marc_atlne_2000m",
+   "peak_kt": 4.9,
+   "confidence": {
+    "place": "Ramsey Sound / The Bitches",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 60
+    }
+   }
+  },
+  {
+   "name": "Jack Sound",
+   "lat": 51.735,
+   "lon": -5.259,
+   "source": "marc_atlne_2000m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Bardsey Sound",
+   "lat": 52.77,
+   "lon": -4.78,
+   "source": "marc_atlne_2000m",
+   "peak_kt": 2.5,
+   "confidence": {
+    "place": "Bardsey Sound",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "The Shoots (Severn - Prince of Wales Bridge)",
+   "lat": 51.6,
+   "lon": -2.68,
+   "source": "marc_atlne_2000m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Lavernock Point (Bristol Channel)",
+   "lat": 51.393,
+   "lon": -3.145,
+   "source": "marc_atlne_2000m",
+   "peak_kt": 3.7,
+   "confidence": {
+    "place": "Lavernock Point (Bristol Channel)",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 40
+    }
+   }
+  },
+  {
+   "name": "Portland Race",
+   "lat": 50.49,
+   "lon": -2.45,
+   "source": "marc_manga_700m",
+   "peak_kt": 5.0,
+   "confidence": {
+    "place": "Portland Race",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 60
+    }
+   }
+  },
+  {
+   "name": "The Shambles (Portland)",
+   "lat": 50.53,
+   "lon": -2.37,
+   "source": "marc_manga_700m",
+   "peak_kt": 3.3,
+   "confidence": {
+    "place": "The Shambles (Portland)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "St Alban's Head race",
+   "lat": 50.575,
+   "lon": -2.058,
+   "source": "marc_manga_700m",
+   "peak_kt": 4.3,
+   "confidence": {
+    "place": "St Alban's Head race",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Hurst Narrows (Solent ouest)",
+   "lat": 50.705,
+   "lon": -1.55,
+   "source": "marc_manga_700m",
+   "peak_kt": 4.2,
+   "confidence": {
+    "place": "Hurst Narrows (Solent ouest)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "The Bridge / The Shingles (Needles)",
+   "lat": 50.662,
+   "lon": -1.6,
+   "source": "marc_manga_700m",
+   "peak_kt": 2.4,
+   "confidence": {
+    "place": "The Bridge / The Shingles (Needles)",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 40
+    }
+   }
+  },
+  {
+   "name": "Dover Strait (South Foreland)",
+   "lat": 51.06,
+   "lon": 1.42,
+   "source": "marc_mane_250m",
+   "peak_kt": 2.9,
+   "confidence": {
+    "place": "Dover Strait (South Foreland)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Strangford Lough Narrows",
+   "lat": 54.38,
+   "lon": -5.56,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Rathlin Sound",
+   "lat": 55.27,
+   "lon": -6.22,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Torr Head (jusant)",
+   "lat": 55.195,
+   "lon": -6.064,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Westray Firth (Fall of Warness)",
+   "lat": 59.134,
+   "lon": -2.808,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 6.0,
+   "confidence": {
+    "place": "Westray Firth (Fall of Warness)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Stronsay Firth",
+   "lat": 59.1017,
+   "lon": -2.75,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 4.9,
+   "confidence": {
+    "place": "Stronsay Firth",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    }
+   }
+  },
+  {
+   "name": "Eynhallow Sound",
+   "lat": 59.137,
+   "lon": -3.125,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Bluemull Sound",
+   "lat": 60.6993,
+   "lon": -0.9871,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Mull of Galloway",
+   "lat": 54.61,
+   "lon": -4.865,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 5.0,
+   "confidence": {
+    "place": "Mull of Galloway",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Sound of Islay (Port Askaig)",
+   "lat": 55.8481,
+   "lon": -6.0977,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Dorus Mor",
+   "lat": 56.125,
+   "lon": -5.6083,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 3.8,
+   "confidence": {
+    "place": "Dorus Mor",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Sanda Sound",
+   "lat": 55.2833,
+   "lon": -5.6,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 2.1,
+   "confidence": {
+    "place": "Sanda Sound",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Grey Dogs (Bealach a' Choin Ghlais)",
+   "lat": 56.2008,
+   "lon": -5.6944,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "too_weak"
+   }
+  },
+  {
+   "name": "Dursey Sound",
+   "lat": 51.6096,
+   "lon": -10.1568,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Saltstraumen",
+   "lat": 67.2281,
+   "lon": 14.6164,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Moskstraumen",
+   "lat": 67.8,
+   "lon": 12.8333,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Marsdiep (Texel)",
+   "lat": 52.98,
+   "lon": 4.77,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 5.0,
+   "confidence": {
+    "place": "Marsdiep (Texel)",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 30
+    }
+   }
+  },
+  {
+   "name": "Westerschelde (Vlissingen)",
+   "lat": 51.43,
+   "lon": 3.58,
+   "source": "marc_manga_700m",
+   "peak_kt": 1.6,
+   "confidence": {
+    "place": "Westerschelde (Vlissingen)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Elbe - Scharhoern Riff (Cuxhaven)",
+   "lat": 53.95,
+   "lon": 8.4,
+   "source": "bsh_ausalt_90m",
+   "peak_kt": 1.8,
+   "confidence": {
+    "place": "Elbe - Scharhoern Riff (Cuxhaven)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "error_over": true
+    }
+   }
+  },
+  {
+   "name": "Elbe - Kugelbake (Cuxhaven)",
+   "lat": 53.895,
+   "lon": 8.69,
+   "source": "bsh_ausalt_90m",
+   "peak_kt": 6.2,
+   "confidence": {
+    "place": "Elbe - Kugelbake (Cuxhaven)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 20
+    }
+   }
+  },
+  {
+   "name": "Helgoland - position F (BSH Bericht 27)",
+   "lat": 54.155,
+   "lon": 7.89,
+   "source": "bsh_db_926m",
+   "peak_kt": 1.6,
+   "confidence": {
+    "place": "Helgoland - position F (BSH Bericht 27)",
+    "basis": "published",
+    "speed": {
+     "level": "good",
+     "error_pct": 10
+    },
+    "timing": {
+     "level": "good"
+    }
+   }
+  },
+  {
+   "name": "Strait of Messina",
+   "lat": 38.2458,
+   "lon": 15.6325,
+   "source": "cmems_med_4200m",
+   "peak_kt": 3.6,
+   "confidence": {
+    "place": "Strait of Messina",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 40
+    }
+   }
+  },
+  {
+   "name": "Euripus Strait (Chalkida)",
+   "lat": 38.4628,
+   "lon": 23.5894,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Strait of Gibraltar (Tarifa narrows)",
+   "lat": 35.95,
+   "lon": -5.6,
+   "source": "openmeteo_smoc",
+   "peak_kt": 3.1,
+   "confidence": {
+    "place": "Strait of Gibraltar (Tarifa narrows)",
+    "basis": "published",
+    "speed": {
+     "level": "fair",
+     "error_pct": 60
+    }
+   }
+  },
+  {
+   "name": "Bosphorus (Kandilli-Asiyan)",
+   "lat": 41.07,
+   "lon": 29.06,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Dardanelles (Nara Burnu)",
+   "lat": 40.2,
+   "lon": 26.4,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Minas Passage / Minas Basin",
+   "lat": 45.34,
+   "lon": -64.4,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Cape Split (Minas Channel)",
+   "lat": 45.33,
+   "lon": -64.5,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Old Sow whirlpool / Western Passage",
+   "lat": 44.9239,
+   "lon": -66.9866,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Hell Gate (East River)",
+   "lat": 40.7842,
+   "lon": -73.9206,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "The Race (Long Island Sound)",
+   "lat": 41.235,
+   "lon": -72.07,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Plum Gut",
+   "lat": 41.17,
+   "lon": -72.21,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Cape Cod Canal",
+   "lat": 41.7642,
+   "lon": -70.5683,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Woods Hole passage",
+   "lat": 41.5168,
+   "lon": -70.6828,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Canapitsit Channel",
+   "lat": 41.4234,
+   "lon": -70.9078,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Golden Gate",
+   "lat": 37.819,
+   "lon": -122.478,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Columbia Bar",
+   "lat": 46.25,
+   "lon": -124.033,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Deception Pass",
+   "lat": 48.4064,
+   "lon": -122.6444,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Seymour Narrows",
+   "lat": 50.1367,
+   "lon": -125.3533,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Skookumchuck Narrows (Sechelt Rapids)",
+   "lat": 49.7475,
+   "lon": -123.9078,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Nakwakto Rapids (Slingsby Channel)",
+   "lat": 51.0833,
+   "lon": -127.5667,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Porlier Pass",
+   "lat": 49.015,
+   "lon": -123.59,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Dodd Narrows",
+   "lat": 49.135,
+   "lon": -123.82,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Gabriola Passage",
+   "lat": 49.13,
+   "lon": -123.69,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Active Pass",
+   "lat": 48.8597,
+   "lon": -123.3119,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Boundary Pass",
+   "lat": 48.75,
+   "lon": -123.1,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Marcus Passage",
+   "lat": 54.1061,
+   "lon": -130.2567,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Sergius Narrows (Peril Strait)",
+   "lat": 57.41,
+   "lon": -135.64,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Cook Inlet",
+   "lat": 60.3378,
+   "lon": -151.875,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Turnagain Arm (derriere le mascaret)",
+   "lat": 60.98,
+   "lon": -149.47,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Kanmon Strait (Hayatomo Seto)",
+   "lat": 33.958,
+   "lon": 130.96,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Naruto Strait",
+   "lat": 34.2383,
+   "lon": 134.6514,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Akashi Strait",
+   "lat": 34.617,
+   "lon": 134.983,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Miyakubo Seto (zone de Kurushima)",
+   "lat": 34.17,
+   "lon": 132.97,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Kurushima Strait",
+   "lat": 34.12,
+   "lon": 132.98,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Myeongnyang / Uldolmok Strait",
+   "lat": 34.5683,
+   "lon": 126.3078,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Qiantang River bore (Haining)",
+   "lat": 30.3794,
+   "lon": 120.6889,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Gulf of Khambhat",
+   "lat": 21.5,
+   "lon": 72.5,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Gulf of Kutch",
+   "lat": 22.6,
+   "lon": 69.7,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "French Pass",
+   "lat": -40.9219,
+   "lon": 173.8336,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Cook Strait",
+   "lat": -41.2294,
+   "lon": 174.4831,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Tory Channel",
+   "lat": -41.24,
+   "lon": 174.2333,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Torres Strait / Prince of Wales Channel",
+   "lat": -10.6,
+   "lon": 142.2,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Clarence Strait - South Channel",
+   "lat": -12.05,
+   "lon": 131.1,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Banks Strait",
+   "lat": -40.65,
+   "lon": 148.1,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Chacao Channel",
+   "lat": -41.825,
+   "lon": -73.4917,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Primera Angostura (Magellan)",
+   "lat": -52.4738,
+   "lon": -69.5339,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Ponta Torres (Inhaca)",
+   "lat": -26.0,
+   "lon": 32.9,
+   "source": "openmeteo_smoc",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  }
+ ]
+}

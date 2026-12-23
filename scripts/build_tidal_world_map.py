@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["polars>=1.0", "pyarrow>=16", "shapely>=2.0"]
+# dependencies = ["polars>=1.0", "pyarrow>=16", "shapely>=2.0", "pillow>=10"]
 # ///
 """Assemble the data behind ``docs/tidal-world/map/index.html``.
 
@@ -30,7 +30,12 @@ refuse ``fetch`` of local files, so every layer is bundled into one script,
   maximum within 3 km under half the published spring current), and where
   the ``underestimated_pass`` features carry, per pass and per source of the
   cascade, the measured ratio to the published current when what the source
-  answers within 500 m stays under 60 % of it.
+  answers within 500 m stays under 60 % of it. The same option writes
+  ``current_confidence.json``, what the server knows of each source at each
+  pass and in each measured zone of ``docs/tidal-world/evaluation.json``;
+- with ``--web-dir``, ``passes.json`` (each pass, the source that answers there,
+  its strongest current and its confidence, all from the functions the server
+  runs) and ``served_sources.json`` (each source, the water it really serves).
 
 Usage::
 
@@ -46,6 +51,8 @@ import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+
+from openwind_data.currents.levels import LEVELS
 
 REPO = Path(__file__).resolve().parents[1]
 MAP_DIR = REPO / "docs" / "tidal-world" / "map"
@@ -663,7 +670,7 @@ def compute_gaps(
         if blind:
             props["unresolved_by"] = blind
         measured = (underestimated or {}).get(f["properties"]["name"])
-        if measured:
+        if measured and measured["source_ratio"]:
             props["source_ratio"] = measured["source_ratio"]
         points.append(
             {"type": "Feature", "properties": props, "geometry": f["geometry"]}
@@ -777,10 +784,11 @@ UNRESOLVED_RATIO = 0.5
 # once the engine warns instead of withholding; until then the two live side
 # by side, and only ``unresolved_by`` reaches the engine.
 UNDERESTIMATED_RADIUS_KM = 0.5
-UNDERESTIMATED_RATIO = 0.6
+UNDERESTIMATED_RATIO = LEVELS.underestimated_ratio
 # Spacing of the points asked inside that radius: finer than the 250 m
 # atlases, close to the 90 m ones.
 UNDERESTIMATED_STEP_KM = 0.125
+GLOBAL_LABEL = "openmeteo_smoc"
 _KM_PER_DEG = 111.0
 
 
@@ -954,18 +962,30 @@ def source_label_of(source, answer_label: str) -> str:
     return atlases[0].source_label if atlases else answer_label
 
 
-def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
-    """Per gazetteer pass with a published current: how much of it each source holds.
+def published_high_kt(props: dict) -> float | None:
+    """The figure a skipper is given, and the one a source is judged against.
 
-    ``{name: {"source_ratio": {label: ratio}, "underestimated_by": {...},
-    "answered_by": label or None}}``, the last one being the source the whole
-    cascade picks at the pass itself.
-    ``source_ratio`` holds every source that answers within
-    ``UNDERESTIMATED_RADIUS_KM`` of the pass, ``underestimated_by`` the ones
+    ``max_spring_kt`` stays what ``unresolved_by`` was measured against: raising
+    it there would take values away that nobody asked to withdraw.
+    """
+    kt = props.get("max_spring_high_kt") or props.get("max_spring_kt")
+    return None if kt is None else float(kt)
+
+
+def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
+    """Per gazetteer pass: who answers there, and how much of the current each source holds.
+
+    ``{name: {"answered_by": label or None, "peak_kt": {label: kt},
+    "source_ratio": {label: ratio}, "underestimated_by": {...}}}``.
+    ``answered_by`` is the source the whole cascade picks at the pass itself,
+    ``None`` in the dead water of an atlas. ``peak_kt`` holds every source that
+    answers within ``UNDERESTIMATED_RADIUS_KM`` of the pass, ``source_ratio``
+    the same over :func:`published_high_kt`, ``underestimated_by`` the ones
     under ``UNDERESTIMATED_RATIO``. Hourly over the same fortnight as
     :func:`unresolved_passes`, whose highest coefficient at Brest is 100: a
-    little over the average spring tide (95), what the published figures speak of. Passes the
-    gazetteer marks ``not_tidal`` (Bosphorus) are not a tide to measure.
+    little over the average spring tide (95), what the published figures speak of.
+    Passes the gazetteer marks ``not_tidal`` (Bosphorus) are not a tide to
+    measure: they get no peak and no ratio.
     """
     from datetime import timedelta
 
@@ -979,49 +999,281 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for f in gazetteer["features"]:
         p = f["properties"]
-        published = p.get("max_spring_kt")
-        if (
-            not published
-            or f["geometry"]["type"] != "Point"
-            or p.get("open_source_status") == "not_tidal"
-        ):
+        if f["geometry"]["type"] != "Point":
             continue
+        published = published_high_kt(p)
         lon, lat = f["geometry"]["coordinates"]
-        points = disc_points(lat, lon, UNDERESTIMATED_RADIUS_KM, UNDERESTIMATED_STEP_KM)
         kt: dict[str, float] = {}
-        for source in sources:
-            for la, lo in points:
-                answer = source.predict_current_series(la, lo, times)
-                if answer is None:
-                    continue
-                label = source_label_of(source, answer[2])
-                kt[label] = max(kt.get(label, 0.0), float(answer[0].max()))
+        if published and p.get("open_source_status") != "not_tidal":
+            points = disc_points(
+                lat, lon, UNDERESTIMATED_RADIUS_KM, UNDERESTIMATED_STEP_KM
+            )
+            for source in sources:
+                for la, lo in points:
+                    answer = source.predict_current_series(la, lo, times)
+                    if answer is None:
+                        continue
+                    label = source_label_of(source, answer[2])
+                    kt[label] = max(kt.get(label, 0.0), float(answer[0].max()))
+            # The global model is no atlas: where it answers, its strongest hour
+            # over the same fortnight is measured apart and written in the
+            # gazetteer.
+            if p.get("global_peak_kt") is not None:
+                kt[GLOBAL_LABEL] = float(p["global_peak_kt"])
         # Compared as published in the file, so 0.6 never reads as "under 0.6".
-        ratios = {k: round(v / float(published), 2) for k, v in sorted(kt.items())}
-        # The global model is no atlas: where it answers, its ratio is measured
-        # apart (its strongest hour over the same fortnight) and written in the
-        # gazetteer.
-        if p.get("global_ratio") is not None:
-            ratios["openmeteo_smoc"] = float(p["global_ratio"])
-        if ratios:
-            surveyed = sources[0].predict_current_series(lat, lon, times[:1])
-            cell = None if surveyed else whole.cell_at(lat, lon)
-            atlas = whole.atlas_named(cell.atlas_name) if cell else None
-            out[p["name"]] = {
-                "answered_by": surveyed[2]
-                if surveyed
-                else (atlas.source_label if atlas else "openmeteo_smoc"),
-                "source_ratio": ratios,
-                "underestimated_by": {
-                    k: r for k, r in ratios.items() if r < UNDERESTIMATED_RATIO
-                },
-            }
+        ratios = {k: round(v / published, 2) for k, v in sorted(kt.items())}
+        surveyed = sources[0].predict_current_series(lat, lon, times[:1])
+        cell = None if surveyed else whole.cell_at(lat, lon)
+        atlas = whole.atlas_named(cell.atlas_name) if cell else None
+        if surveyed:
+            answered_by = surveyed[2]
+        elif cell is not None and cell.current_dead:
+            answered_by = None
+        else:
+            answered_by = atlas.source_label if atlas else GLOBAL_LABEL
+        out[p["name"]] = {
+            "answered_by": answered_by,
+            "peak_kt": kt,
+            "source_ratio": ratios,
+            "underestimated_by": {
+                k: r for k, r in ratios.items() if r < UNDERESTIMATED_RATIO
+            },
+        }
     return out
 
 
-# Gazetteer keys addressed to this script: they never leave it.
-BUILDER_KEYS = ("engine", "served_by", "global_ratio")
+def confidence_data(
+    sources: list, gazetteer: dict, underestimated: dict[str, dict], evaluation: dict
+) -> dict:
+    """What the server reads to answer "can this current be trusted" (``confidence.py``).
 
+    The passes with, per source, the share of the published current it holds;
+    the measured zones with the share of the measured peaks the served source
+    gives. A lag only where the measurement could tell it, and at a pass only
+    from points measured beside it on which that very source answers.
+    """
+    from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+
+    whole = MarcAtlasRegistry(
+        atlases=tuple(a for s in sources for a in getattr(s, "atlases", ()))
+    )
+
+    def label_at(lat: float, lon: float) -> str:
+        if sources[0].covers(lat, lon):
+            return sources[0].source_label(sources[0].locate(lat, lon))
+        atlas = whole.covers(lat, lon)
+        return atlas.source_label if atlas else GLOBAL_LABEL
+
+    late: dict[str, dict[str, float]] = {}
+    zones = []
+    for z in evaluation["zones"]:
+        s = z["sources"][z["served"]]
+        ratio = round(s["peak_pct"] / 100, 2)
+        if ratio < LEVELS.unknown_ratio:
+            sys.exit(
+                f"{z['place']}: {z['served']} gives {ratio:.0%} of the measured peaks. "
+                "Unknown there: change the source served, or document the zone."
+            )
+        zone = {"place": z["place"], "source": z["served"], "ratio": ratio}
+        if s["wrong_way_pct"] is not None:
+            zone["wrong_way_pct"] = s["wrong_way_pct"]
+        if z["timing"]["conclusive"]:
+            zone["late_min"] = z["timing"]["late_min"]
+        zones.append({**zone, "area": z["area"]})
+        for p in z["passes"]:
+            answered = underestimated.get(p["name"], {}).get("answered_by")
+            if p["timing"]["conclusive"] and all(
+                label_at(la, lo) == answered for la, lo in p["points"]
+            ):
+                late.setdefault(p["name"], {})[answered] = p["timing"]["late_min"]
+    passes = []
+    for f in gazetteer["features"]:
+        name = f["properties"]["name"]
+        ratios = underestimated.get(name, {}).get("source_ratio")
+        if not ratios:
+            continue
+        lon, lat = f["geometry"]["coordinates"]
+        entry = {"name": name, "lat": lat, "lon": lon, "ratio": ratios}
+        if name in late:
+            entry["late_min"] = late[name]
+        passes.append(entry)
+    return {
+        "description": (
+            "Ce que chaque source annonce du courant réel. passes : part du courant de "
+            "vive-eau publié (haut de la référence), par source, à 500 m. zones : part des "
+            "pointes mesurées par un radar ou un courantomètre, pour la source servie, dans "
+            "la forme des points mesurés. late_min : retard (+) ou avance (-) en minutes, "
+            "seulement là où la mesure permet de conclure. Généré par "
+            "scripts/build_tidal_world_map.py --write-gaps ; ne pas modifier à la main."
+        ),
+        "passes": passes,
+        "zones": zones,
+    }
+
+
+def pass_layer(gazetteer: dict, underestimated: dict[str, dict]) -> dict:
+    """``passes.json``: every pass of the index as the server answers there.
+
+    Read from the verdicts of the server itself on the files it ships, never
+    worked out again here: the map and the card of a pass cannot disagree.
+    """
+    from openwind_data.currents.confidence import confidence_at, unknown_current_at
+    from openwind_data.currents.unknown_zones import unknown_zone_at
+
+    out = []
+    for f in gazetteer["features"]:
+        if f["geometry"]["type"] != "Point":
+            continue
+        name = f["properties"]["name"]
+        lon, lat = f["geometry"]["coordinates"]
+        info = underestimated[name]
+        source = info["answered_by"]
+        entry: dict = {"name": name, "lat": lat, "lon": lon, "source": source}
+        zone = unknown_zone_at(lat, lon)
+        if zone is not None and "current" in zone.fields:
+            reason: str | None = zone.reason
+        elif source is None:
+            reason = "model_edge"
+        else:
+            unknown = unknown_current_at(lat, lon, source)
+            reason = unknown.reason if unknown else None
+        if reason is not None:
+            entry["unknown"] = {"reason": reason}
+        else:
+            if source in info["peak_kt"]:
+                entry["peak_kt"] = round(info["peak_kt"][source], 1)
+            confidence = confidence_at(lat, lon, source)
+            if confidence is not None:
+                entry["confidence"] = confidence
+        out.append(entry)
+    return {"passes": out}
+
+
+# The sources of the page, by the start of the ``current_source`` they answer with.
+SERVED_SOURCES = {
+    "shom": "shom_c2d_",
+    "marc": "marc_",
+    "bsh": "bsh_",
+    "cmems_nws": "cmems_nws_",
+    "cmems_ibi": "cmems_ibi_",
+    "cmems_med": "cmems_med_",
+    "smoc": "openmeteo_smoc",
+}
+EARTH_KM = 6371.0
+
+
+def source_id(label: str) -> str:
+    return next(i for i, start in SERVED_SOURCES.items() if label.startswith(start))
+
+
+def sea_area_km2(geometry) -> float:
+    """Exact on the sphere: longitude against the sine of the latitude keeps areas."""
+    import numpy as np
+    from shapely import transform
+
+    flat = transform(
+        geometry, lambda c: np.column_stack([np.radians(c[:, 0]), np.sin(np.radians(c[:, 1]))])
+    )
+    return EARTH_KM**2 * flat.area
+
+
+def raster_area_km2(path: Path, bounds: list) -> float:
+    """Water one atlas really serves: the pixels of its picture that hold a current.
+
+    The pictures already leave out the land, the tides too weak to speak and
+    the water a finer atlas answers for. Rows are Web Mercator.
+    """
+    import numpy as np
+    from PIL import Image
+
+    pixels = np.asarray(Image.open(path))
+    (south, west), (north, east) = bounds
+    y = np.linspace(
+        math.asinh(math.tan(math.radians(north))),
+        math.asinh(math.tan(math.radians(south))),
+        pixels.shape[0] + 1,
+    )
+    # tanh of the Mercator ordinate is the sine of the latitude.
+    band = -np.diff(np.tanh(y)) * math.radians(east - west) / pixels.shape[1]
+    return EARTH_KM**2 * float((band * (pixels > 0).sum(axis=1)).sum())
+
+
+def served_sources(
+    raster_dir: Path, shom_dir: Path, coverage: dict, ocean, layer: dict
+) -> dict:
+    """``served_sources.json``: each source, the water it serves, how it was judged."""
+    from openwind_data.currents import confidence
+    from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+    from shapely import MultiPoint
+    from shapely.ops import unary_union
+
+    label_of = {
+        f["properties"]["atlas"]: f["properties"]["label"]
+        for f in coverage["features"]
+        if f["properties"]["layer"] in ("marc", "built") and _served(f["properties"])
+    }
+    area = dict.fromkeys(SERVED_SOURCES, 0.0)
+    labels: dict[str, list[str]] = {i: [] for i in SERVED_SOURCES}
+    for r in json.loads((raster_dir / "rasters.json").read_text())["rasters"]:
+        label = label_of[r["atlas"]]
+        labels[source_id(label)].append(label)
+        area[source_id(label)] += raster_area_km2(
+            raster_dir.parent / r["file"], r["bounds"]
+        )
+    # SHOM is no picture: it answers within half a kilometre of its points, ahead
+    # of the Ifremer atlases that hold the same water.
+    shom = ShomC2dRegistry.from_directory(shom_dir)
+    discs = []
+    for lat, lon in zip(shom.lats.tolist(), shom.lons.tolist(), strict=True):
+        k = math.cos(math.radians(lat))
+        ring = [
+            (
+                lon + 0.5 / _KM_PER_DEG / k * math.cos(math.pi * i / 8),
+                lat + 0.5 / _KM_PER_DEG * math.sin(math.pi * i / 8),
+            )
+            for i in range(16)
+        ]
+        discs.append(MultiPoint(ring).convex_hull)
+    area["shom"] = sea_area_km2(unary_union(discs).intersection(ocean))
+    area["marc"] -= area["shom"]
+    area["smoc"] = sea_area_km2(ocean) - sum(area.values())
+    labels["shom"], labels["smoc"] = [SERVED_SOURCES["shom"]], [GLOBAL_LABEL]
+
+    # What the map shows for each: its passes, then its measured zones.
+    counts = {i: dict.fromkeys(("good", "fair", "poor", "unknown"), 0) for i in area}
+    for p in layer["passes"]:
+        if p["source"] is None:
+            continue
+        if "unknown" in p:
+            counts[source_id(p["source"])]["unknown"] += 1
+        elif "speed" in p.get("confidence", {}):
+            counts[source_id(p["source"])][p["confidence"]["speed"]["level"]] += 1
+    for z in confidence.evaluations().zones:
+        block = z.block()
+        if block and "speed" in block:
+            ident = "shom" if z.source == "shom" else source_id(z.source)
+            counts[ident][block["speed"]["level"]] += 1
+    return {
+        "sources": [
+            {
+                "id": i,
+                "labels": sorted(labels[i]),
+                "area_km2": round(area[i]),
+                "origin": "direct" if i == "smoc" else "computed",
+                "counts": counts[i],
+            }
+            for i in sorted(area, key=lambda i: -area[i])
+        ]
+    }
+
+
+# Gazetteer keys addressed to this script: they never leave it.
+BUILDER_KEYS = ("engine", "served_by", "global_peak_kt")
+
+CONFIDENCE_FILE = (
+    REPO
+    / "packages/data-adapters/src/openwind_data/currents/current_confidence.json"
+)
 GAPS_FILES = (
     REPO / "packages/data-adapters/src/openwind_data/currents/tidal_gaps.geojson",
     REPO / "packages/web/src/domain/tidalGaps.json",
@@ -1106,7 +1358,7 @@ def server_gaps(
         props = {
             "kind": "pass",
             "name": p["name"],
-            "max_spring_kt": p.get("max_spring_kt"),
+            "max_spring_kt": published_high_kt(p),
             "coverage_class": p.get("coverage_class"),
         }
         if blind:
@@ -1126,7 +1378,7 @@ def server_gaps(
                     "properties": {
                         "kind": "underestimated_pass",
                         "name": name,
-                        "max_spring_kt": f["properties"]["max_spring_kt"],
+                        "max_spring_kt": published_high_kt(f["properties"]),
                         "underestimated_by": low,
                     },
                     "geometry": f["geometry"],
@@ -1146,7 +1398,9 @@ def server_gaps(
             "moitié du courant publié, served_by les sources dont la valeur est gardée malgré "
             "tout, rien n'indiquant un mauvais sens. underestimated_pass : passes dont une source servie "
             "lit moins de 60 % du courant publié à 500 m, avec le rapport mesuré par source "
-            "(underestimated_by) ; la valeur est gardée, avec un avertissement. Généré par "
+            "(underestimated_by) ; la valeur est gardée avec un avertissement, et retirée sous 25 %. "
+            "max_spring_kt est partout le haut de la référence publiée ; unresolved_by a été "
+            "mesuré contre max_spring_kt de la gazette, parfois plus bas. Généré par "
             "scripts/build_tidal_world_map.py --write-gaps le "
             f"{datetime.now(UTC).date().isoformat()} ; à régénérer quand un atlas est ajouté."
         ),
@@ -1540,11 +1794,10 @@ def main(argv: list[str] | None = None) -> int:
             f"unresolved pass: {name}: "
             + ", ".join(f"{k} ({v} kt)" for k, v in info["measured"].items())
         )
-    underestimated = (
-        underestimated_passes(cascade_sources(args.build_dir, coverage), gazetteer)
-        if args.build_dir.exists()
-        else {}
+    cascade = (
+        cascade_sources(args.build_dir, coverage) if args.build_dir.exists() else []
     )
+    underestimated = underestimated_passes(cascade, gazetteer) if cascade else {}
     for name, info in sorted(underestimated.items()):
         if info["underestimated_by"]:
             print(
@@ -1628,6 +1881,24 @@ def main(argv: list[str] | None = None) -> int:
             f"{f['properties']['area_deg2']} deg2" for f in negligible["features"]
         )
     )
+    if args.write_gaps:
+        text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+        for path in GAPS_FILES:
+            path.write_text(text)
+        if cascade:
+            evaluation = json.loads((MAP_DIR.parent / "evaluation.json").read_text())
+            CONFIDENCE_FILE.write_text(
+                json.dumps(
+                    confidence_data(cascade, gazetteer, underestimated, evaluation),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                + "\n"
+            )
+        print(
+            f"tidal_gaps: {len(text) / 1e3:.0f} kB, "
+            f"{sum(1 for f in snapshot['features'] if f['properties']['kind'] == 'pass')} passes"
+        )
     if args.web_dir is not None:
         export_web(
             args.web_dir,
@@ -1640,14 +1911,20 @@ def main(argv: list[str] | None = None) -> int:
             negligible,
             strong_general_current(ocean),
         )
-    if args.write_gaps:
-        text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
-        for path in GAPS_FILES:
-            path.write_text(text)
-        print(
-            f"tidal_gaps: {len(text) / 1e3:.0f} kB, "
-            f"{sum(1 for f in snapshot['features'] if f['properties']['kind'] == 'pass')} passes"
-        )
+        if cascade and ocean is not None:
+            layer = pass_layer(gazetteer, underestimated)
+            rasters = args.web_dir / "raster"
+            shom_dir = args.build_dir / "shom_c2d"
+            for name, data in (
+                ("passes.json", layer),
+                (
+                    "served_sources.json",
+                    served_sources(rasters, shom_dir, coverage, ocean, layer),
+                ),
+            ):
+                (args.web_dir / name).write_text(
+                    json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+                )
     print(
         f"data.js: {out.stat().st_size / 1e3:.0f} kB, {len(sources['features'])} sources, "
         f"{len(gazetteer['features'])} gazetteer entries, {len(masks)} mask(s), {len(coverage['features'])} coverage features"

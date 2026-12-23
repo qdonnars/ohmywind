@@ -19,7 +19,7 @@ says almost nothing (docs/tidal-world/evaluation.md).
 Usage, from ``packages/data-adapters``::
 
     OPENWIND_ATLAS_DIR=... env -u VIRTUAL_ENV uv run --with copernicusmarine \\
-        --with xarray --with netcdf4 --with scipy \\
+        --with xarray --with netcdf4 --with scipy --with shapely \\
         python ../../scripts/score_currents.py download --site whub
 """
 
@@ -84,6 +84,22 @@ FINE_M = 1000
 # a warning, would show as unknown. ``unknown`` lists what it would change.
 UNKNOWN_WRONG_WAY_PCT = 100 / 3
 UNKNOWN_PEAK_KT = 0.8  # measured, median of the daily peaks
+
+# --- Does the measurement say anything of the hours? Written before the results
+# were looked at (2026-12-23), like the rule above. A lag is always found, even
+# in noise: it is published as a level only where all of this holds.
+TIDE_PCT = 50  # the tide explains that much of the measured current, each month
+RISE_PCT = 10  # error one hour off the best lag, on both sides, above the least
+LAG_STEP_MIN = 20  # each month finds the lag of the whole record, a step apart
+MIN_MONTHS = 2
+# At a pass: the same test on the points measured this close to it, never the
+# lag of the zone around.
+PASS_KM = 3.0
+
+# A zone is where something was measured, not the box around it. Each point
+# stands for a disc: three quarters of the spacing just closes a square grid.
+AREA_SPACING = 0.75
+MOORING_KM = 3.0
 
 STRONG_KT = 0.5  # "strong current": the strongest quarter, never under this
 MIN_SHARE = 0.3  # share of hours with good data for a radar cell to count
@@ -413,12 +429,16 @@ def _peaks(speed: np.ndarray, ok: np.ndarray, days: np.ndarray) -> np.ndarray:
     return np.array(rows)
 
 
-def _lag_min(cand, obs, ok: np.ndarray, hours: np.ndarray) -> int:
-    """Minutes the source runs late (+) or early (-) on the measurement."""
+def _lag(cand, obs, ok: np.ndarray, hours: np.ndarray) -> tuple[int, float | None]:
+    """Minutes the source runs late (+) or early (-) on the measurement, and how
+    much worse it fits one hour off that lag, percent, on the better side.
+
+    The second is ``None`` when the best lag is so far that an hour more falls
+    out of the range tried."""
     h = hours.astype("datetime64[h]").astype("int64")
     joined = np.r_[False, np.diff(h) == 1]
-    best, at = np.inf, 0
-    for m in range(-180, 181, 20):
+    errors: dict[int, float] = {}
+    for m in range(-180, 181, LAG_STEP_MIN):
         whole, part = divmod(m / 60.0, 1.0)
         # The source read ``m`` minutes later than the hour of the measurement.
         a = [np.roll(c, -int(whole), axis=0) for c in cand]
@@ -430,10 +450,61 @@ def _lag_min(cand, obs, ok: np.ndarray, hours: np.ndarray) -> int:
         inner[:4] = inner[-4:] = False
         for k in np.flatnonzero(~joined)[1:]:
             inner[k - 4 : k + 4] = False
-        e = float(np.nanmean(err[inner]))
-        if e < best:
-            best, at = e, m
-    return at
+        errors[m] = float(np.nanmean(err[inner]))
+    # No hour left once the edges are cut: no lag, as before.
+    best = min((e for e in errors.values() if np.isfinite(e)), default=np.inf)
+    at = next((m for m, e in errors.items() if e == best), 0)
+    sides = [errors.get(at + d) for d in (-60, 60)]
+    if not np.isfinite(best) or best <= 0 or None in sides:
+        return at, None
+    return at, 100 * (float(np.sqrt(min(sides) / best)) - 1)
+
+
+# Periods in hours: the constituents a month of hourly values can tell apart.
+TIDE_HOURS = {
+    "M2": 12.4206012, "S2": 12.0, "N2": 12.65834751,
+    "K1": 23.93447213, "O1": 25.81933871, "M4": 6.210300601,
+}  # fmt: skip
+
+
+def tide_pct(z, cells: np.ndarray, rows: np.ndarray) -> int | None:
+    """Share of the measured current's variance a tide explains, one month at a time."""
+    h = z["hours"][rows].astype("datetime64[h]").astype("int64").astype(float)
+    w = 2 * np.pi * (h - h[0])[:, None] / np.array(list(TIDE_HOURS.values()))
+    basis = np.column_stack([np.ones(len(h)), np.cos(w), np.sin(w)])
+    left = total = 0.0
+    for key in ("obs_u", "obs_v"):
+        a = z[key][:, cells].astype(float)[rows]
+        for x in a.T:
+            ok = np.isfinite(x)
+            if ok.sum() < 10 * basis.shape[1]:
+                continue
+            fit = basis[ok] @ np.linalg.lstsq(basis[ok], x[ok], rcond=None)[0]
+            left += float(((x[ok] - fit) ** 2).sum())
+            total += float(((x[ok] - x[ok].mean()) ** 2).sum())
+    return round(100 * (1 - left / total)) if total else None
+
+
+def timing(served: str, whole: dict, months: dict[str, dict]) -> dict:
+    """The lag of the served source, and whether the measurement can tell it.
+
+    ``why_not`` names the first test that fails: ``months``, ``tide``,
+    ``rise`` or ``steady``."""
+    s = whole["sources"][served]
+    each = [m["sources"].get(served) for m in months.values()]
+    tide = [m["tide_pct"] for m in months.values()]
+    out = {"late_min": s["late_min"], "rise_pct": s["rise_pct"]}
+    if len(months) < MIN_MONTHS or None in each:
+        why = "months"
+    elif any(t is None or t < TIDE_PCT for t in tide):
+        why = "tide"
+    elif s["rise_pct"] is None or s["rise_pct"] < RISE_PCT:
+        why = "rise"
+    elif any(abs(m["late_min"] - s["late_min"]) > LAG_STEP_MIN for m in each):
+        why = "steady"
+    else:
+        return {**out, "conclusive": True}
+    return {**out, "conclusive": False, "why_not": why}
 
 
 def score(z, cells: np.ndarray, rows: np.ndarray) -> dict:
@@ -488,7 +559,7 @@ def score(z, cells: np.ndarray, rows: np.ndarray) -> dict:
                 if strong.any()
                 else None
             )
-            s["late_min"] = _lag_min((a, b), (u, v), ok, hours)
+            s["late_min"], s["rise_pct"] = _lag((a, b), (u, v), ok, hours)
         out["sources"][name] = {
             k: (None if x is None else round(x, 3 if k == "error_kt" else 0))
             for k, x in s.items()
@@ -559,6 +630,19 @@ def _tied(scored: dict, best: str) -> set[str]:
     }
 
 
+class _Extract(dict):
+    """An extraction held in memory: the archive unpacks a table at every read."""
+
+    @property
+    def files(self) -> list[str]:
+        return list(self)
+
+
+def _open(site: str) -> _Extract:
+    z = np.load(OUT / f"extract_{site}.npz")
+    return _Extract({k: z[k] for k in z.files})
+
+
 def zones(site: str, z) -> dict[str, np.ndarray]:
     """Cells of a site, one group per source served there."""
     served = z["served"]
@@ -570,31 +654,103 @@ def zones(site: str, z) -> dict[str, np.ndarray]:
     return out
 
 
+def _km(lat, lon, la: float, lo: float) -> np.ndarray:
+    return np.hypot(lat - la, (lon - lo) * np.cos(np.deg2rad(la))) * 111.0
+
+
+def area(lat: np.ndarray, lon: np.ndarray, insitu: bool) -> list[list[list[float]]]:
+    """The water really measured: rings of ``[lon, lat]``, outer ones and holes.
+
+    Read with the even-odd rule. Not the box: a radar sees a fan, and the box of
+    five moorings covers the whole Bay of Biscay."""
+    from shapely.geometry import MultiPoint, Polygon
+    from shapely.ops import unary_union
+
+    k = float(np.cos(np.deg2rad(lat.mean())))
+    if insitu:
+        radius = MOORING_KM
+    else:
+        near = [
+            np.partition(_km(lat, lon, a, o), 1)[1]
+            for a, o in zip(lat, lon, strict=True)
+        ]
+        radius = AREA_SPACING * float(np.median(near))
+    xy = MultiPoint(np.column_stack([lon * k, lat]))
+    shape = unary_union([p.buffer(radius / 111.0, quad_segs=4) for p in xy.geoms])
+    shape = shape.simplify(radius / 111.0 / 5)
+    parts = [shape] if isinstance(shape, Polygon) else list(shape.geoms)
+    return [
+        [[round(x / k, 3), round(y, 3)] for x, y in ring.coords]
+        for p in parts
+        for ring in (p.exterior, *p.interiors)
+    ]
+
+
+def gazetteer_passes() -> list[tuple[str, float, float]]:
+    fc = json.loads((DOCS / "map" / "gazetteer.geojson").read_text())
+    return [
+        (f["properties"]["name"], *reversed(f["geometry"]["coordinates"]))
+        for f in fc["features"]
+        if f["geometry"]["type"] == "Point"
+    ]
+
+
+def _by_month(z, cells: np.ndarray, months: np.ndarray) -> dict[str, dict]:
+    out = {}
+    for m in np.unique(months):
+        rows = np.flatnonzero(months == m)
+        if s := score(z, cells, rows):
+            out[str(m)] = {**s, "tide_pct": tide_pct(z, cells, rows)}
+    return out
+
+
+def passes_near(z, served: str, cells: np.ndarray, months: np.ndarray) -> list[dict]:
+    """The passes with points measured close by, and the hours read at those points."""
+    out = []
+    for name, la, lo in gazetteer_passes():
+        near = cells[_km(z["lat"][cells], z["lon"][cells], la, lo) <= PASS_KM]
+        whole = score(z, near, np.arange(len(months))) if len(near) else {}
+        if whole and served in whole["sources"]:
+            points = zip(z["lat"][near], z["lon"][near], strict=True)
+            out.append(
+                {
+                    "name": name,
+                    "points": [[round(float(a), 4), round(float(o), 4)] for a, o in points],
+                    "timing": timing(served, whole, _by_month(z, near, months)),
+                }
+            )
+    return out
+
+
 def score_site(site: str) -> list[dict]:
-    z = np.load(OUT / f"extract_{site}.npz")
+    z = _open(site)
     months = z["hours"].astype("datetime64[M]")
     rows = []
     for served, cells in zones(site, z).items():
         whole = score(z, cells, np.arange(len(months)))
         if not whole:
             continue
-        each = {
-            str(m): score(z, cells, np.flatnonzero(months == m))
-            for m in np.unique(months)
-        }
-        each = {m: s for m, s in each.items() if s}
+        each = _by_month(z, cells, months)
         la, lo = z["lat"][cells], z["lon"][cells]
         rows.append(
             {
                 "site": site,
+                "place": SITE_NAMES[site].split(" (")[0],
                 "served": served,
                 "box": [
                     round(float(x), 2) for x in (la.min(), lo.min(), la.max(), lo.max())
                 ],
                 "months": {
-                    m: {"best": pick(s), "sources": s["sources"]}
+                    m: {
+                        "best": pick(s),
+                        "tide_pct": s["tide_pct"],
+                        "sources": s["sources"],
+                    }
                     for m, s in each.items()
                 },
+                "area": area(la, lo, SITES[site]["kind"] == "insitu"),
+                "timing": timing(served, whole, each),
+                "passes": passes_near(z, served, cells, months),
                 **whole,
                 **verdict(served, whole, each),
             }
@@ -803,6 +959,33 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join("| " + " | ".join(x) + " |" for x in lines)
 
 
+WHY_NOT = {
+    "months": "non, un seul mois",
+    "tide": "non, trop peu de marée",
+    "rise": "non, aucun calage net",
+    "steady": "non, les mois se contredisent",
+}
+
+
+def _timing_table(found: dict) -> str:
+    """Whether the hours can be judged, zones then passes, the clearest first."""
+    rows = []
+    for r in found["zones"]:
+        tide = [m["tide_pct"] for m in r["months"].values() if m["tide_pct"] is not None]
+        whole = [(SITE_NAMES[r["site"]], r["timing"], f"{min(tide)} %" if tide else "")]
+        near = [(p["name"], p["timing"], "") for p in r["passes"]]
+        for name, t, share in whole + near:
+            rise = "" if t["rise_pct"] is None else f"{t['rise_pct']:.0f} %"
+            lag = f"{t['late_min']:+d} min" if t["conclusive"] else ""
+            end = "oui" if t["conclusive"] else WHY_NOT[t["why_not"]]
+            rows.append(
+                (not t["conclusive"], [name, source_name(r["served"]), share, rise, end, lag])
+            )
+    head = ["Lieu", "Source", "Part de marée", "Erreur en plus à 1 h", "On peut conclure"]
+    ranked = sorted(rows, key=lambda r: r[0])
+    return _table([*head, "Décalage"], [cells for _, cells in ranked])
+
+
 def tables(found: dict) -> dict[str, str]:
     kt = lambda x: f"{x:.1f}".replace(".", ",")  # noqa: E731
     zones, out = [], {}
@@ -850,6 +1033,7 @@ def tables(found: dict) -> dict[str, str]:
                 f"{a['error_kt']:.2f} / {g['error_kt']:.2f}".replace(".", ","),
             ]
         )
+    out["timing"] = _timing_table(found)
     head = [
         "Marée de vive-eau (kt)",
         "Atlas",
