@@ -192,6 +192,24 @@ Le serveur tire de ces notes un niveau de confiance ([`levels.py`](../../package
 - **Vitesse** : la part des pointes rendues par la source servie, lue comme un écart sur le chiffre annoncé. Si la source se trompe de sens plus d'un tiers du temps en courant fort, le niveau ne dépasse pas « faible ».
 - **Horaires** : le décalage ci-dessus, seulement où l'on peut conclure.
 
+La confiance ne baisse que si une référence officielle ou une mesure dit autre chose, ou si deux sources de confiance se contredisent ([`agreement.py`](../../packages/data-adapters/src/openwind_data/currents/agreement.py)). Une passe évaluée sur un site internet ne note plus que les sources trop grossières pour la voir.
+
+### Les atlas MARC face au SHOM
+
+Aux points SHOM où le courant de vive-eau atteint 0,8 kt, avec l'atlas qui répondrait sans lui, du 1er au 15 mars 2026 :
+
+| Atlas | Points | Pointe MARC / SHOM (10 %, médiane, 90 %) | Écart faible / moyen / fort | Décalage de plus de 30 min |
+|---|---|---|---|---|
+| MANW 250 m | 2 451 | 0,78 / 1,01 / 1,18 | 86 / 10 / 4 % | 6 % |
+| MANE 250 m | 914 | 0,75 / 0,87 / 1,06 | 81 / 16 / 3 % | 9 % |
+| MANGA 700 m | 411 | 0,76 / 0,96 / 1,04 | 80 / 18 / 1 % | 1 % |
+| AQUI 250 m | 1 121 | 0,56 / 0,86 / 0,94 | 66 / 22 / 12 % | 2 % |
+| FINIS 250 m | 2 911 | 0,55 / 1,02 / 1,43 | 55 / 32 / 13 % | 23 % |
+| SUDBZH 250 m | 807 | 0,47 / 0,83 / 1,03 | 55 / 25 / 20 % | 35 % |
+| Tous | 8 706 | 0,61 / 0,93 / 1,24 | 69 / 21 / 9 % | 14 % |
+
+Le sens est opposé plus d'un tiers du temps sur environ 1 % des points. Les seuils sont ceux de `levels.py` (25 et 67 % d'écart sur le chiffre annoncé).
+
 Une zone vaut là où des points ont été mesurés (`area` dans `evaluation.json`), pas dans le rectangle qui les entoure. Une passe évaluée sur le courant publié l'emporte sur la zone mesurée autour d'elle.
 
 ## Pourquoi 1 kt au large

@@ -31,7 +31,16 @@ La confiance par maille (`narrow_pass.py`) est transmise par le serveur avec cha
 
 ### Confiance sur la force et sur les horaires
 
-Deux questions séparées, chacune en trois niveaux (`good`, `fair`, `poor`) : le courant sera-t-il aussi fort qu'annoncé, et ses heures sont-elles bonnes ? `confidence_at` (`confidence.py`) répond près d'une passe au courant publié (`basis: published`), ou dans une zone mesurée par un radar ou un courantomètre (`basis: measured`). La passe l'emporte sur la zone. Ailleurs, rien n'est dit.
+Deux questions séparées, chacune en trois niveaux (`good`, `fair`, `poor`) : le courant sera-t-il aussi fort qu'annoncé, et ses heures sont-elles bonnes ? `confidence_at` (`confidence.py`) répond là où une preuve existe, et `basis` dit laquelle. La passe l'emporte sur la zone mesurée autour d'elle. Ailleurs, rien n'est dit : la source garde notre confiance, sans note.
+
+**Ordre des preuves** (`Evaluations.at`) :
+
+1. le courant officiel publié d'une passe (`published`), puis un radar ou un courantomètre (`measured`) ;
+2. une autre source de confiance (`compared`, `agreement.py`) : autre producteur, maille assez fine. Le SHOM n'y descend jamais sous `fair` ;
+3. notre calcul face aux prévisions du producteur (`recomputed`, le BSH, table `CONTROLS`) ;
+4. le SHOM sans rien pour le contredire (`official`, `good`).
+
+Un site internet (guide, forum, encyclopédie) ne note que les sources à plus de 500 m de maille (`sees_a_pass`). L'avertissement « trop faible » qu'il porte tombe quand la source est officielle, ou quand deux sources fines s'accordent (`believed_over`). Une source qui tient moins du quart du courant d'une passe n'est pas dedans : sa valeur est retirée, quelle que soit la référence.
 
 - **Erreur sur la vitesse** : relative à la valeur affichée, pas à la référence. `under` dit que la source annonce moins que la référence, le côté qui cache du courant. Seuils dans `LEVELS`, nulle part ailleurs.
 - **Mauvais sens** plus d'un tiers du temps dans une zone mesurée : faible au mieux.

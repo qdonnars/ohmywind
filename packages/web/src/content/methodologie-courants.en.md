@@ -33,6 +33,15 @@ There are often several computations of the current for the same place, and they
 
 **In narrow passes**, a radar sees nothing: we compare with the published stream. We expect the stream to turn within an hour of the published time, and a peak of at least 60% of the published one. Otherwise, the app warns you or withholds the value, as explained [further down](#sources-priority-and-coverage).
 
+**When confidence drops.** We start from the best source known at each place, and we trust it. Confidence only drops in two cases:
+
+1. **An official reference says otherwise**: a hydrographic office, a port, a radar or a current meter.
+2. **Two trusted sources contradict each other.** We compare Ifremer with SHOM, Copernicus with Ifremer or the BSH. Another model never takes SHOM below "fair": it is the reference in France. Two atlases from the same model do not count as two opinions, and a grid too coarse to see a narrow channel does not contradict a fine one.
+
+The BSH publishes forecasts, and we work out the tide from them: what we grade is our own calculation, against its forecasts. A figure found on a sailing website corrects neither an official service nor two fine sources that agree. It still serves as a warning where our source is too coarse to see the pass.
+
+On the whole, Ifremer matches SHOM well: over 8,706 shared points where the current reaches 0.8 knots, its peaks are 93% of SHOM's (median). The gap is small at 69% of the points, medium at 21% and large at 9%. We measured this over the first two weeks of March 2026.
+
 **Almost everywhere else, there is no local evidence.** The same rule applies, but nobody has checked the result at that spot. We then trust the source, and the card of the point says "not assessed yet". A warning takes a comparison.
 
 ## Sources, priority and coverage
