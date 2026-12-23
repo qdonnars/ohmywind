@@ -54,13 +54,13 @@ import { ColumnHeader, ColumnLabel, DurationPill } from "./rowParts";
 const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
 
 /** Departure · arrival · duration · point of sail · wind · sea · chevron.
-    The fixed tracks hold their widest value (« 0,4–1,4 », the duration
-    pill); the point of sail takes what is left and wraps, never narrower
+    The fixed tracks hold their widest value (« 0,4–1,4 », « 13–26 » and
+    its dot, the duration pill); the point of sail takes what is left and wraps, never narrower
     than its longest word that cannot be hyphenated (« Portant » came out
     « Por-tant », `.ow-sail-cell`). */
 const SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 50px 62px minmax(min-content,1fr) 46px 46px 8px",
+  gridTemplateColumns: "42px 50px 62px minmax(min-content,1fr) 50px 46px 8px",
   columnGap: 5,
 };
 
@@ -68,10 +68,11 @@ const SLOT_GRID: CSSProperties = {
 const SUB_LINE_INDENT = 42 + 5;
 
 /** On a phone the radio button takes the chevron's place, on the left: the
-    columns tighten a little to leave the point of sail some width. */
+    columns tighten a little to leave the point of sail some width. On the
+    narrowest the duration drops its clock too (`--ow-slot-duration`). */
 const PHONE_SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 48px 60px minmax(min-content,1fr) 44px 44px",
+  gridTemplateColumns: "42px 48px var(--ow-slot-duration) minmax(min-content,1fr) 48px 44px",
   columnGap: 4,
 };
 const PHONE_RADIO_GAP = 8;
@@ -256,7 +257,7 @@ function SlotRow({
       <span className="ow-sail-cell min-w-0 text-xs leading-tight" style={{ color: "var(--ow-fg-1)" }}>
         {sailText}
       </span>
-      <span className="flex items-center gap-[5px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
+      <span className="flex items-center gap-[3px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
         {cs.tws_max_kn != null && (
           <span
             aria-hidden="true"
@@ -305,7 +306,7 @@ function SlotRow({
       >
         <span className="flex items-center" style={{ gap: PHONE_RADIO_GAP }}>
           <ChoiceRadio checked={checked} />
-          <span className="flex-1 min-w-0 items-center" style={PHONE_SLOT_GRID}>
+          <span className="ow-slot-phone flex-1 min-w-0 items-center" style={PHONE_SLOT_GRID}>
             {figures}
           </span>
         </span>

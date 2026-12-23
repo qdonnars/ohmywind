@@ -15,6 +15,7 @@ import {
   CURRENTS_METHOD_ANCHOR,
   currentsHref,
   currentsReturnPath,
+  keepReturnView,
   parseCurrentsPoint,
   type CurrentsPoint,
 } from "../config/currentsLinks";
@@ -62,6 +63,7 @@ export function CurrentsPage() {
   const { t } = useT();
   useDocumentTitle(`${t("currents.title")} · OhMyWind`);
   const [back] = useState(currentsReturnPath);
+  useEffect(keepReturnView, []);
   const [point, setPoint] = useState<CurrentsPoint | null>(() => parseCurrentsPoint(window.location.search));
   // Without a point, the map opens on the last spot looked at.
   const [opening] = useState<CurrentsPoint | null>(() => {

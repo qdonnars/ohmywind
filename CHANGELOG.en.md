@@ -41,6 +41,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam stops them (#720).
 - The resolution of each source of currents is shown, in the list of sources, on the card of a point and under the currents of a spot: 250 m, 1.5 km and 8 km do not see the same passes (#726).
 - Zooming in on the current map outlines the cells of each source. The difference between 250 m and 8 km shows at a glance (#728).
+- On a phone, in the list of other departures, wind and sea no longer run together: "15–22" and "1.3–1.6" read as one number (#729).
 - Waves, and the current when it comes from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away (#714).
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo or Les Sables-d'Olonne. In Vannes and Ars-en-Ré it now comes from the tidal atlas (#680, #688).
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle. Where it is not reliable, as in Rochefort, it is no longer shown (#680).

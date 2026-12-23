@@ -43,6 +43,8 @@ export function parseCurrentsPoint(search: string): CurrentsPoint | null {
 }
 
 const RETURN_KEY = SESSION_STORAGE_KEYS.currentsReturnPath;
+const RETURN_VIEW_KEY = SESSION_STORAGE_KEYS.currentsReturnView;
+const VIEW_KEY = SESSION_STORAGE_KEYS.exploreView;
 
 /**
  * Called on every in-app navigation (`goTo`): one that leads to the currents
@@ -55,6 +57,10 @@ export function rememberCurrentsReturnPath(href: string): void {
   if (normalisePath(pathname) === CURRENTS_PATH || pathname.startsWith(REPORT_PATH)) return;
   try {
     sessionStorage.setItem(RETURN_KEY, pathname + search);
+    // Left from the currents of a spot: to be told again on each way back, as
+    // a forecast opened from the page uses the note up (`keepReturnView`).
+    if (sessionStorage.getItem(VIEW_KEY) === "currents") sessionStorage.setItem(RETURN_VIEW_KEY, "currents");
+    else sessionStorage.removeItem(RETURN_VIEW_KEY);
   } catch {
     // sessionStorage unavailable: the back link falls back to "/".
   }
@@ -68,7 +74,6 @@ export function currentsReturnPath(): string {
   }
 }
 
-const VIEW_KEY = SESSION_STORAGE_KEYS.exploreView;
 
 /** The explorer opens on the wind. Leaving its currents for the page about
     them, or coming to a forecast from that page, it opens on the currents
@@ -76,6 +81,16 @@ const VIEW_KEY = SESSION_STORAGE_KEYS.exploreView;
 export function openExplorerOnCurrents(): void {
   try {
     sessionStorage.setItem(VIEW_KEY, "currents");
+  } catch {
+    // The explorer opens on the wind, one tap away.
+  }
+}
+
+/** Called as the currents page opens, a system « back » onto it included: the
+    spot it was left from is found on its currents again. */
+export function keepReturnView(): void {
+  try {
+    if (sessionStorage.getItem(RETURN_VIEW_KEY) === "currents") openExplorerOnCurrents();
   } catch {
     // The explorer opens on the wind, one tap away.
   }
