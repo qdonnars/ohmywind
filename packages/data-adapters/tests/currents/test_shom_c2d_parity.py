@@ -88,8 +88,10 @@ def _reference_coefficient(
         target_t = target_t.replace(tzinfo=UTC)
     brest = registry.ref_ports.get("BREST")
     anchor = brest if brest is not None else port
-    semi = {n: c for n, c in anchor.constants.items() if n in ("M2", "S2", "N2")}
-    semi["K2"] = (0.272 * semi["S2"][0], semi["S2"][1])
+    twice_daily = ("2N2", "MU2", "N2", "NU2", "M2", "LAM2", "LA2", "L2", "T2", "S2", "R2", "K2")
+    semi = {n: c for n, c in anchor.constants.items() if n.upper() in twice_daily}
+    # Inferred from S2 only where the table has none, as in the synthetic one.
+    semi.setdefault("K2", (0.272 * semi["S2"][0], semi["S2"][1]))
     now = float(harmonic_predict([target_t], semi)[0])
     later = {n: (amp, phase + 90.0) for n, (amp, phase) in semi.items()}
     quarter = float(harmonic_predict([target_t], later)[0])
