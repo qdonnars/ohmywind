@@ -42,7 +42,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La résolution de chaque source de courant est affichée, dans la liste des sources, sur la fiche d'un point et sous les courants d'un spot : 250 m, 1,5 km ou 8 km ne voient pas les mêmes passes (#726).
 - En zoomant sur la carte des courants, les cellules de chaque source apparaissent avec leur contour. La différence entre 250 m et 8 km se voit d'un coup d'œil (#728).
 - Sur la carte des courants, la couleur le long des côtes est celle du courant que l'application utilise. Au sud du goulet de Brest et dans les anses de la rade, de grands carrés venus d'une source plus grossière la remplaçaient (#730).
-- Sur la carte des courants, l'eau reste sans couleur là où le courant est inconnu, et dans les lacs (#731, #XXX).
+- Sur la carte des courants, l'eau reste sans couleur là où le courant est inconnu, et dans les lacs (#731, #733).
 - Sur téléphone, dans la liste des autres départs, le vent et la mer ne se collent plus : « 15–22 » et « 1,3–1,6 » se lisaient comme un seul nombre (#729).
 - Les vagues, et le courant quand il vient du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres (#714).
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo ou aux Sables-d'Olonne. À Vannes et à Ars-en-Ré, elle vient enfin de l'atlas de marée (#680, #688).
