@@ -5,7 +5,7 @@ import L from "leaflet";
 import { CURRENTS_DATA_BASE } from "../api/currentsMap";
 import type { ThemeMode } from "../design/useTheme";
 import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
-import { closeSeams, decodePixel, isServed, speedRgb, worldNeeded, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
+import { closeSeams, decodePixel, isServed, isUnknown, SEA, speedRgb, worldNeeded, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
 
 /** One atlas's image and the source it is from. */
 export interface SpeedRaster extends RasterPixels {
@@ -95,12 +95,15 @@ export async function loadWorldRasters(view: RasterEntry["bounds"]): Promise<Spe
 }
 
 /** The colour of each pixel value of an atlas, four bytes each: transparent
-    for no cell, and for a speed the server does not serve from it. */
+    for no cell, and for a speed the server does not serve from it; the bare
+    sea where it answers that it knows no current. */
 export function rampBytes(entry: RasterEntry, theme: ThemeMode): Uint8Array {
   const out = new Uint8Array(256 * 4);
   for (let v = 0; v < 256; v++) {
     const kt = decodePixel(v, entry.scale);
-    if (kt != null && isServed(entry, kt)) out.set([...speedRgb(kt, theme), 255], v * 4);
+    if (kt == null) continue;
+    if (isUnknown(entry, kt)) out.set([...SEA[theme], 255], v * 4);
+    else if (isServed(entry, kt)) out.set([...speedRgb(kt, theme), 255], v * 4);
   }
   return out;
 }
@@ -123,13 +126,16 @@ function paint({ entry, width, height, values }: SpeedRaster, theme: ThemeMode):
 
 const PANE = "current-speeds";
 
+/** Which image goes over which, whatever the order they come in. */
+const depth = (id: CurrentSourceId) => (id === "smoc" ? 1 : id === "shom" ? 3 : 2);
+
 /** The atlases as plain images over the map, where the basemap has no style to
     draw them into (no WebGL2). Hands back what repaints them for a theme. */
 export function addSpeedImages(map: L.Map, rasters: readonly SpeedRaster[], theme: ThemeMode): (next: ThemeMode) => void {
   if (!map.getPane(PANE)) map.createPane(PANE).style.zIndex = "350";
   const layers = rasters.map((raster) => ({
     raster,
-    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE, zIndex: raster.sourceId === "smoc" ? 1 : 2 }).addTo(map),
+    layer: L.imageOverlay(paint(raster, theme), raster.entry.bounds, { opacity: 0.9, interactive: false, pane: PANE, zIndex: depth(raster.sourceId) }).addTo(map),
   }));
   return (next) => {
     for (const { raster, layer } of layers) layer.setUrl(paint(raster, next));

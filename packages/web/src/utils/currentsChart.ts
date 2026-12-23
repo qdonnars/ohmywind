@@ -9,10 +9,11 @@
 import type L from "leaflet";
 import type { ExpressionSpecification, Map as MaplibreMap } from "maplibre-gl";
 import type { ThemeMode } from "../design/useTheme";
+import { SEA } from "../domain/tidalRaster";
 import { getLang } from "../i18n";
 import { addBasemap } from "./basemapLayer";
 import { addSpeedLayer } from "./speedLayer";
-import { addSpeedImages, loadSpeedRasters, loadWorldRasters, type SpeedRaster } from "./speedRasters";
+import { addSpeedImages, loadSourceRasters, loadSpeedRasters, loadWorldRasters, type SpeedRaster } from "./speedRasters";
 
 interface Inks {
   land: string;
@@ -24,10 +25,12 @@ interface Inks {
   halo: string;
 }
 
+const sea = (theme: ThemeMode) => `rgba(${SEA[theme].join(", ")}, 0.996)`;
+
 const INKS: Record<ThemeMode, Inks> = {
   light: {
     land: "#f4f2ea",
-    sea: "rgba(203, 213, 218, 0.996)",
+    sea: sea("light"),
     coast: "#59606b",
     name: "#1d2129",
     seaName: "#33406b",
@@ -35,7 +38,7 @@ const INKS: Record<ThemeMode, Inks> = {
   },
   dark: {
     land: "#2b3037",
-    sea: "rgba(19, 38, 52, 0.996)",
+    sea: sea("dark"),
     coast: "#a3acb8",
     name: "#e3e6eb",
     seaName: "#c3cbe6",
@@ -106,11 +109,13 @@ function addCoast(map: MaplibreMap, water: string, speeds: string, theme: ThemeM
   );
 }
 
-/** Lays the chart on a map: the speeds of every atlas over those of the global
-    model, or only the ones given. */
+/** Lays the chart on a map: the speeds of the SHOM over those of every atlas,
+    over those of the global model, the order in which the server answers; or
+    only the ones given. */
 export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: Promise<SpeedRaster[]>): { setTheme: (theme: ThemeMode) => void } {
   let world: readonly SpeedRaster[] = [];
   let atlases: readonly SpeedRaster[] = [];
+  let shom: readonly SpeedRaster[] = [];
   let rasters: readonly SpeedRaster[] = [];
   let shown: MaplibreMap | null = null;
   const repaints: ((theme: ThemeMode) => void)[] = [];
@@ -126,7 +131,7 @@ export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: Promise<Sp
   });
   const draw = () => {
     const before = rasters;
-    rasters = [...world, ...atlases];
+    rasters = [...world, ...atlases, ...shom];
     if (basemap.vector) shown?.triggerRepaint();
     else repaints.push(addSpeedImages(map, rasters.filter((r) => !before.includes(r)), current));
   };
@@ -136,6 +141,11 @@ export function addCurrentsChart(map: L.Map, theme: ThemeMode, only?: Promise<Sp
     draw();
   });
   if (!only) {
+    void loadSourceRasters("shom").then((all) => {
+      if (gone) return;
+      shom = all;
+      draw();
+    });
     const follow = () => {
       const view = map.getBounds();
       void loadWorldRasters([[view.getSouth(), view.getWest()], [view.getNorth(), view.getEast()]]).then((parts) => {

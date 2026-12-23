@@ -65,6 +65,9 @@ export function speedRgb(kt: number, theme: ThemeMode): Rgb {
   return hexToRgb(colors[colors.length - 1]);
 }
 
+/** The sea without a colour, where no current is known. */
+export const SEA: Record<ThemeMode, Rgb> = { light: [203, 213, 218], dark: [19, 38, 52] };
+
 /** The ramp as a CSS gradient, for the legend. */
 export function rampGradient(theme: ThemeMode): string {
   const last = RAMP_KT[RAMP_KT.length - 1];
@@ -80,7 +83,7 @@ export function decodePixel(value: number, scale: number): number | null {
 /**
  * Dead water of a coastal atlas (rank 2 and up, ``serving_policy``: an M2
  * current under 1 cm/s): the server withholds the current there, so the map
- * draws nothing. The raster rounds to 1/40 kt, so 0.02 kt keeps only the zero
+ * draws the bare sea. The raster rounds to 1/40 kt, so 0.02 kt keeps only the zero
  * cells.
  */
 const COASTAL_MIN_RANK = 2;
@@ -93,8 +96,16 @@ const DEAD_CURRENT_KT = 0.02;
  * global model answers there, and the map has no colour for it.
  */
 export function isServed(entry: RasterEntry, kt: number): boolean {
-  if ((entry.rank ?? 0) >= COASTAL_MIN_RANK && kt < DEAD_CURRENT_KT) return false;
+  if (isUnknown(entry, kt)) return false;
   return !(entry.weak_tide_kt != null && kt < entry.weak_tide_kt);
+}
+
+/**
+ * Whether a pixel says that the server knows no current there: dead water of a
+ * coastal atlas. It answers all the same, so no source under it may show.
+ */
+export function isUnknown(entry: RasterEntry, kt: number): boolean {
+  return (entry.rank ?? 0) >= COASTAL_MIN_RANK && kt < DEAD_CURRENT_KT;
 }
 
 /** One atlas's image, decoded: its pixels, and where they are. */
