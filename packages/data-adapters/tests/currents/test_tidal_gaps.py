@@ -336,7 +336,8 @@ def test_a_quarter_of_the_current_is_the_last_value_shown(monkeypatch, ratio, go
     assert underestimated_pass_along(*here, "a_x_250m") is not None
     assert too_weak_passes_along(50.0, 0.0145, 50.0, 0.0145, "a_x_250m") == ()  # 1035 m
     assert too_weak_passes_along(*here, "b_x_250m") == ()
-    assert too_weak_passes_along(*here, None) == ()
+    # No source: a value already withheld, to be named.
+    assert bool(too_weak_passes_along(*here, None)) is goes
 
 
 def test_every_too_weak_pass_on_the_way_is_named_the_strongest_first(monkeypatch) -> None:

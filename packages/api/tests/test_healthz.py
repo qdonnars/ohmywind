@@ -119,3 +119,12 @@ def test_settings_from_env_reads_the_new_knobs() -> None:
     )
     assert settings.upstream_budget_enabled is False
     assert settings.upstream_budget_limits == {"minute": 480, "hour": 1000, "day": 8000}
+
+
+def test_the_atlas_version_is_the_short_revision_of_the_dataset() -> None:
+    revision = "d4083d02591b9571ab9bfb3a44c756d883598d58"
+    settings = Settings.from_env({"OPENWIND_ATLAS_VERSION": f" {revision}\n"})
+    assert settings.atlas_version == "d4083d02591b"
+    assert Settings.from_env({}).atlas_version == ""
+    # A server without a single atlas has no version to give.
+    assert create_app(settings).state.services.atlas_version is None

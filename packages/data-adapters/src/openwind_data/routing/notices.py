@@ -47,7 +47,7 @@ FR_TEMPLATES: dict[str, str] = {
         "en libre accès."
     ),
     "currents.underestimated": (
-        "courant sous-estimé ({zones}) : le courant publié y atteint {spring_range} kt en "
+        "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kt en "
         "vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec "
         "leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales."
     ),

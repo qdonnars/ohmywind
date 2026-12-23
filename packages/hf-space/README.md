@@ -205,7 +205,9 @@ publish one:
    rebuilds with the new atlases, production keeps its own;
 3. the promotion from `dev` to `main` brings them to production with the code.
 
-Going back is reverting that line.
+Going back is reverting that line. The API sends the first characters of the
+same hash with every current (`atlas_version`, from `OPENWIND_ATLAS_VERSION`),
+so a sailor's report names the atlases it speaks of.
 
 **The build fails when they do not come down**: no token, an expired one, the
 dataset unreachable, or a dataset without the seven MARC atlases (ATLNE,

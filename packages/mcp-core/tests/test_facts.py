@@ -424,7 +424,7 @@ def test_a_stream_that_turns_along_the_leg_keeps_a_side_for_each_figure(monkeypa
 
 def test_a_stream_read_too_low_says_so_beside_the_figure() -> None:
     """« Jusqu'à 2 kn » alone would mislead where 6 kt are published."""
-    low = "courant sous-estimé (barre d'Étel) : le courant publié y atteint 6 kt"
+    low = "courant plus fort qu'annoncé (Cap Ferret) : il y atteint 6 kt"
     morning = _departure(9, stream_too_low=low)
     noon = _departure(12, stream_too_low=low)
     facts, _ = _card([morning, noon])

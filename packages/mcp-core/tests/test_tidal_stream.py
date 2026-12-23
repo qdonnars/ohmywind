@@ -22,6 +22,7 @@ from mcp.types import CallToolResult
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import CompositeMarineAdapter
 from openwind_data.routing.notices import notice
+from openwind_data.testing import DeterministicMarineAdapter
 
 from openwind_mcp_core import build_server
 from openwind_mcp_core.server import _COMPASS, _boat_speed_named, _stream_periods
@@ -51,6 +52,7 @@ def _write_atlas(
     square: list,
     cell: tuple[float, float],
     pass_cell: tuple[float, float] | None = None,
+    m2_h_amp: float = 2.05,
     **meta: object,
 ) -> Path:
     """One atlas of a single cell with an M2 tide and stream, as in the router tests.
@@ -99,7 +101,7 @@ def _write_atlas(
                 "lat": at_lat,
                 "lon": at_lon,
                 "z0_hydro_m": -3.85,
-                "M2_h_amp": 2.05,
+                "M2_h_amp": m2_h_amp,
                 "M2_h_g": 108.0,
                 "M2_u_amp": 0.5 * times,
                 "M2_u_g": 80.0,
@@ -241,7 +243,7 @@ async def test_a_server_without_atlases_says_so() -> None:
     ("lat", "lon", "said"),
     [
         # Served, though the atlas holds a fraction of the published stream.
-        (57.2548, -5.641, "Kyle Rhea: this atlas holds about 11%"),
+        (56.125, -5.6083, "Dorus Mor: this atlas holds about 47%"),
         (55.30, -5.80, "Mull of Kintyre: the atlas does not resolve"),
         (56.155, -5.7278, "Corryvreckan: "),
     ],
@@ -262,6 +264,44 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     out = await _stream(server, lat=lat, lon=lon)
     assert said in out["warning"]
     assert "stronger than these values" in out["warning"]
+
+
+async def test_a_pass_the_atlas_hardly_holds_has_no_stream_but_its_tide(tmp_path: Path) -> None:
+    """The Étel bar: 0.1 kt in the atlas, 6 kt published. No value, the figure, the tide."""
+    lat, lon = 47.6401, -3.2142
+    square = [[-4.0, 47.0], [-2.5, 47.0], [-2.5, 48.0], [-4.0, 48.0], [-4.0, 47.0]]
+    # The tide of Étel's port, or the check against the published ranges drops it.
+    server, upstream = _server_with_atlas(
+        _write_atlas(tmp_path, "SUDBZH", 250, square, (lat, lon), m2_h_amp=1.5)
+    )
+    out = await _stream(server, lat=lat, lon=lon)
+    assert out["covered"] is False and "points" not in out and "slack" not in out
+    assert out["reason"].startswith("Barre d'Étel: unknown current")
+    assert "6 kt" in out["reason"]
+    assert len(out["high_waters"]) == 2
+    assert upstream.fetch_calls == 0
+
+
+async def test_the_forecast_there_says_it_too_rather_than_nothing(tmp_path: Path) -> None:
+    lat, lon = 47.6401, -3.2142
+    square = [[-4.0, 47.0], [-2.5, 47.0], [-2.5, 48.0], [-4.0, 48.0], [-4.0, 47.0]]
+    marc = MarcAtlasRegistry.from_directory(
+        _write_atlas(tmp_path, "SUDBZH", 250, square, (lat, lon), m2_h_amp=1.5)
+    )
+    adapter = CompositeMarineAdapter(upstream=DeterministicMarineAdapter(), marc=marc)
+    result = await build_server(adapter=adapter).call_tool(
+        "get_marine_forecast", {"lat": lat, "lon": lon, "start": START, "end": END}
+    )
+    forecast = result.structured_content
+    assert "current" not in forecast and forecast["tide"]
+    assert "6 kt" in forecast["current_unknown"]
+
+
+async def test_the_global_model_is_no_better_at_cordemais(tmp_path: Path) -> None:
+    server, _ = _server_with_atlas(tmp_path)
+    out = await _stream(server, lat=47.2748, lon=-1.8889)
+    assert out["covered"] is False
+    assert "3 kt" in out["reason"] and "get_marine_forecast" not in out["reason"]
 
 
 async def test_a_weak_tidal_stream_still_gives_the_high_waters(tmp_path: Path) -> None:

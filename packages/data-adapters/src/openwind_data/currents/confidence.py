@@ -180,7 +180,7 @@ def unknown_current_at(lat: float, lon: float, source: str | None) -> UnknownCur
     blind = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
     if blind is not None:
         return UnknownCurrent(blind.zone, "unresolved", source, blind.max_spring_kt)
-    weak = too_weak_passes_along(lat, lon, lat, lon, source)
+    weak = too_weak_passes_along(lat, lon, lat, lon, source) if source else ()
     if weak:
         return UnknownCurrent(weak[0].zone, "too_weak", source, weak[0].max_spring_kt)
     return None

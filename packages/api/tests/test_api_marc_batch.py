@@ -108,7 +108,7 @@ class TestTheAnswer:
         assert marc["atlas_resolution_m"] == 250
         assert len(marc["tide_height_m"]) == len(marc["times"]) == 7
         # Nothing in the Mediterranean, and the client keeps its SMOC baseline.
-        assert porquerolles == {"covered": False}
+        assert porquerolles == {"covered": False, "atlas_version": None}
 
     def test_the_batch_golden(self, client) -> None:
         resp = client.post(BATCH, json=_body())
@@ -135,9 +135,8 @@ class TestTheAnswer:
 
     def test_a_deployment_without_atlases_says_so_for_every_point(self, bare_client) -> None:
         overlays = _overlays(bare_client.post(BATCH, json=_body()))
-        assert (
-            overlays == [{"covered": False, "reason": "no atlas dataset loaded on this Space"}] * 3
-        )
+        reason = "no atlas dataset loaded on this Space"
+        assert overlays == [{"covered": False, "reason": reason, "atlas_version": None}] * 3
 
     def test_the_post_is_not_cached(self, client) -> None:
         """A POST body is not a cache key any intermediary honours.

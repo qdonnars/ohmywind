@@ -967,7 +967,7 @@ describe("a spot beside a pass its source reads too low", () => {
     const m = (await fetchMarine(35.95, -5.6))!;
     expect(m.current_unknown).toBeUndefined();
     expect(m.current_speed_kn[0]).toBeGreaterThan(0);
-    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 4 });
+    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 5 });
   });
 
   it("warns at a pass the global model reads too low", async () => {

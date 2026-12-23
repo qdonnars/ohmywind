@@ -122,6 +122,9 @@ class Services:
     # The land tiles handed to the web app, which retraces its routes itself:
     # served whether this server repairs or not.
     shoreline: Shoreline = field(default_factory=lambda: Shoreline(None))
+    # The revision of the atlases above, None when there are none or when the
+    # deployment does not say.
+    atlas_version: str | None = None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Services:
@@ -150,6 +153,7 @@ class Services:
                 RepairPool(settings.route_grids_dir) if settings.route_repair != "off" else None
             ),
             shoreline=Shoreline(settings.route_grids_dir),
+            atlas_version=(settings.atlas_version or None) if marc.atlases else None,
         )
 
     async def aclose(self) -> None:

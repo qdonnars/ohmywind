@@ -28,6 +28,10 @@ SHOM_C2D_DIR_ENV = "SHOM_C2D_DIR"
 # The route repair, shared with the MCP server (which reads the same two).
 ROUTE_REPAIR_ENV = "OPENWIND_ROUTE_REPAIR"
 ROUTE_GRIDS_DIR_ENV = "OPENWIND_ROUTE_GRIDS_DIR"
+# Which atlases these are, in the deployment's own terms.
+ATLAS_VERSION_ENV = "OPENWIND_ATLAS_VERSION"
+# Enough of a commit hash to find it again, short enough for a sailor's report.
+ATLAS_VERSION_CHARS = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +67,10 @@ class Settings:
             empty for the one bundled with ``openwind_data``, France and the
             coasts around it. The archive is served to the web app under
             ``/api/v1/land-tiles`` whatever ``route_repair`` says.
+        atlas_version: ``OPENWIND_ATLAS_VERSION``, the revision of the atlas
+            dataset, cut to twelve characters. Sent with every current so a
+            sailor's report names the atlases it speaks of; empty when the
+            deployment does not say.
     """
 
     marc_atlas_dir: str = ""
@@ -72,6 +80,7 @@ class Settings:
     upstream_budget_limits: Mapping[str, float] | None = None
     route_repair: str = DEFAULT_REPAIR_MODE
     route_grids_dir: str = ""
+    atlas_version: str = ""
 
     def upstream_budget(self) -> UpstreamBudget:
         """The budget these settings describe, as a fresh counter."""
@@ -93,4 +102,5 @@ class Settings:
             upstream_budget_limits=budget.limits(),
             route_repair=parse_repair_mode(env.get(ROUTE_REPAIR_ENV)),
             route_grids_dir=env.get(ROUTE_GRIDS_DIR_ENV, ""),
+            atlas_version=env.get(ATLAS_VERSION_ENV, "").strip()[:ATLAS_VERSION_CHARS],
         )

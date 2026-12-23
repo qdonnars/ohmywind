@@ -469,6 +469,15 @@ def too_weak_passes_along(
     0.1 kt at the Étel bar where 6 run is no weak current, it is none at all.
     Its value is withheld, the water height stays, and the published figure is
     given. The strongest first.
+
+    Asked with no source, to name a place whose value is already gone: the
+    passes some source holds that badly.
     """
-    low = _low_passes(lat1, lon1, lat2, lon2, source, radius_km)
-    return tuple(p for p in low if p.ratio < LEVELS.unknown_ratio)
+    if source:
+        low = _low_passes(lat1, lon1, lat2, lon2, source, radius_km)
+        return tuple(p for p in low if p.ratio < LEVELS.unknown_ratio)
+    found: dict[str, UnderestimatedPass] = {}
+    for label in sorted({k for m in _load().measured for k in m.underestimated_by}):
+        for p in too_weak_passes_along(lat1, lon1, lat2, lon2, label, radius_km=radius_km):
+            found.setdefault(p.zone, p)
+    return tuple(sorted(found.values(), key=lambda p: (-p.max_spring_kt, p.distance_km)))
