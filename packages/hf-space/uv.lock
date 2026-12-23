@@ -644,7 +644,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "huggingface-hub", extras = ["hf-xet"], specifier = ">=0.24" },
+    { name = "huggingface-hub", extras = ["hf-xet"], specifier = ">=1.5" },
     { name = "openwind-api", editable = "../api" },
     { name = "openwind-mcp-core", editable = "../mcp-core" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2" },

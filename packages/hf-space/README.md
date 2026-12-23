@@ -105,6 +105,7 @@ JSON, no key and no account required.
 | `/api/v1/passage-by-eta` | POST | Passage plan from a target arrival. |
 | `/api/v1/marine/marc` | GET | SHOM and MARC tidal atlas overlay for one point. Always 200, `covered` tells you whether there was anything to give. |
 | `/api/v1/marine/marc/coverage` | GET | Bounding boxes of the loaded atlases, so a client can skip the calls that cannot return anything. `Cache-Control: public, max-age=86400`. |
+| `/api/v1/currents/reports` | POST | What a sailor saw of a current, next to what the app announced. `201` stored, `200` already there (same number, same content), `409` number taken, `503` nowhere to keep it. See "Sailors' reports" below. |
 | `/api/v1/_client` | GET | How this deployment sees the caller, for rate-limit diagnosis. |
 | `/mcp` | POST | The MCP endpoint. Streaming transport, never compressed. |
 | `/healthz` | GET | What the process serves with: tidal atlases loaded by family, land mask, Open-Meteo budget spent, forecast cache size, memory of the process (`memory`) and of its atlas caches (`atlas_caches`), CPU slots in use. `status` is `ok` or `degraded` (with `problems`), always 200. No caller data. |
@@ -120,9 +121,11 @@ on the deployment.
 
 | Limit | Default | Environment variable |
 |---|---|---|
-| Requests per IP per minute on the POST planners | 30 | `OPENWIND_RATE_LIMIT_REQUESTS` |
+| Requests per IP per minute on the POST planners and the current reports, together | 30 | `OPENWIND_RATE_LIMIT_REQUESTS` |
 | Requests per IP per minute on `/api/v1/marine/marc` | 120 | `OPENWIND_MARC_RATE_LIMIT` |
 | Rate-limit window | 60 s | `OPENWIND_RATE_LIMIT_WINDOW_S` |
+| Current reports per IP per 24 hours | 40, `429` beyond; counted in memory under a keyed digest, no address kept | `OPENWIND_REPORTS_PER_DAY` |
+| Request body on `/api/v1/currents/reports` | 16 KiB once decompressed, `413` beyond | fixed in `openwind-api` |
 | Request body on `/api/v1/*` | 4 MiB, `413` beyond | `OPENWIND_MAX_BODY_BYTES` |
 | Request body on `/mcp` | 256 KiB, `413` beyond | `OPENWIND_MCP_MAX_BODY_BYTES` |
 | Open-Meteo calls per minute / hour / day, counted as Open-Meteo weighs them | 480 / 4 000 / 8 000 (80 % of the free tier), `503` `upstream_budget_exhausted` beyond | `OPENWIND_UPSTREAM_BUDGET_PER_MINUTE`, `_PER_HOUR`, `_PER_DAY` (`0` leaves a window unenforced); `OPENWIND_UPSTREAM_BUDGET=0` disables the budget |
@@ -134,6 +137,25 @@ on the deployment.
 | `forecast_cache` corridor points | 120, `422` beyond | fixed in `openwind-data` |
 | `forecast_cache` time axis | 400 hours, `422` beyond | fixed in `openwind-data` |
 | Steps per `/api/v1/marine/marc` call | 800, `422` beyond | fixed in the wrapper |
+
+### Sailors' reports
+
+`bucket_reports.py` keeps them in a **private storage bucket**, one JSON file
+per report, twelve months, then erased by the server itself (at start, then
+once a day). A bucket and not a dataset: a dataset is a git repository, where
+a deleted file stays in the history. A bucket keeps no version, so a deletion
+is final. Buckets of a personal account are stored in the United States.
+
+Off until both are set on the Space (a change restarts it):
+
+| Name | Kind | Value |
+|---|---|---|
+| `OPENWIND_REPORTS_BUCKET` | variable | `owner/name` of the bucket |
+| `OPENWIND_REPORTS_TOKEN` | secret | a fine-grained token with write access to that bucket and nothing else. Not `HF_TOKEN` |
+
+`/healthz` says `current_reports: true` once they are read; it does not prove
+that the token may write, only a report does. The two Spaces take a bucket and
+a token each. Reading, erasing by number: `scripts/current_reports.py`.
 
 `/api/v1/marine/marc/coverage` answers
 `{"atlases": [{"name": "FINIS", "source": "marc", "bbox": [lat_min, lon_min,

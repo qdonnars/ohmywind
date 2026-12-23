@@ -28,6 +28,8 @@ SHOM_C2D_DIR_ENV = "SHOM_C2D_DIR"
 # The route repair, shared with the MCP server (which reads the same two).
 ROUTE_REPAIR_ENV = "OPENWIND_ROUTE_REPAIR"
 ROUTE_GRIDS_DIR_ENV = "OPENWIND_ROUTE_GRIDS_DIR"
+# Where the current reports go when they go to a directory (development).
+REPORTS_DIR_ENV = "OPENWIND_REPORTS_DIR"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,9 @@ class Settings:
             empty for the one bundled with ``openwind_data``, France and the
             coasts around it. The archive is served to the web app under
             ``/api/v1/land-tiles`` whatever ``route_repair`` says.
+        reports_dir: ``OPENWIND_REPORTS_DIR``, the directory sailors' reports
+            on the currents are written to. ``None`` keeps none, and the route
+            answers 503, unless the deployment brings a store of its own.
     """
 
     marc_atlas_dir: str = ""
@@ -72,6 +77,7 @@ class Settings:
     upstream_budget_limits: Mapping[str, float] | None = None
     route_repair: str = DEFAULT_REPAIR_MODE
     route_grids_dir: str = ""
+    reports_dir: Path | None = None
 
     def upstream_budget(self) -> UpstreamBudget:
         """The budget these settings describe, as a fresh counter."""
@@ -84,6 +90,7 @@ class Settings:
     def from_env(cls, environ: dict[str, str] | None = None) -> Settings:
         env = os.environ if environ is None else environ
         raw_static = env.get("OPENWIND_STATIC_DIR", "")
+        raw_reports = env.get(REPORTS_DIR_ENV, "")
         budget = UpstreamBudget.from_env(env)
         return cls(
             marc_atlas_dir=env.get(MARC_ATLAS_DIR_ENV, ""),
@@ -93,4 +100,5 @@ class Settings:
             upstream_budget_limits=budget.limits(),
             route_repair=parse_repair_mode(env.get(ROUTE_REPAIR_ENV)),
             route_grids_dir=env.get(ROUTE_GRIDS_DIR_ENV, ""),
+            reports_dir=Path(raw_reports) if raw_reports else None,
         )
