@@ -960,6 +960,26 @@ describe("a spot beside a pass its source reads too low", () => {
     expect(isCurrentsRelevant(m)).toBe(true);
   });
 
+  it("keeps the global model's current where the pass allows it, with the published figure", async () => {
+    // Tarifa: the value has no source label, and was withheld for it.
+    stub({ covered: false });
+    const m = (await fetchMarine(35.95, -5.6))!;
+    expect(m.current_unknown).toBeUndefined();
+    expect(m.current_speed_kn[0]).toBeGreaterThan(0);
+    expect(m.tidal_gap).toMatchObject({ kind: "pass", max_spring_kt: 4 });
+  });
+
+  it("warns at a pass the global model reads too low", async () => {
+    stub({ covered: false });
+    const m = (await fetchMarine(47.276, -1.882))!;
+    expect(m.underestimated?.zone).toMatch(/Cordemais/);
+  });
+
+  it("still withholds the global model at a pass it is not allowed at", async () => {
+    stub({ covered: false });
+    expect((await fetchMarine(67.2303, 14.6164))!.current_unknown).toBeDefined(); // Saltstraumen
+  });
+
   it("quotes the measured pass rather than the vaguer gap", async () => {
     // Grey Dogs, 5 km from Corryvreckan.
     stub({ current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 });

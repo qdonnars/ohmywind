@@ -160,13 +160,13 @@ describe("MarineTable, currents warning", () => {
 
   it("says the warning on one line, and the full sentence only once unfolded", () => {
     renderCurrents(withGap);
-    const line = screen.getByRole("button", { name: /^Courants probablement faux ici · Raz de Sein · maille de / });
+    const line = screen.getByRole("button", { name: "Courants sans doute trop faibles ici · Raz de Sein · jusqu'à 6 kt publiés" });
     expect(line.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/zone de fort courant de marée/)).toBeNull();
+    expect(screen.queryByText(/le courant publié atteint 6 kt/)).toBeNull();
 
     fireEvent.click(line);
     expect(line.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/Raz de Sein est une zone de fort courant de marée/)).toBeTruthy();
+    expect(screen.getByText(/Raz de Sein : le courant publié atteint 6 kt/)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
     expect(link.getAttribute("href")).toBe("/methodologie/courants");
   });

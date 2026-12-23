@@ -48,7 +48,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Quand nos atlas de marée ne répondent pas, l'application le dit et réessaie au bout d'une minute. Elle affichait jusqu'ici le modèle global sans prévenir, pendant une demi-heure (#689).
 - Le courant de marée est lu tout au long de la route, tous les demi-milles, et plus seulement au milieu de chaque étape. Un raz ou un goulet d'un mille compte enfin pour ce qu'il est : à la sortie du golfe du Morbihan, le calcul voit 6 nœuds là où il en voyait 2,4. Les durées et les avertissements de vent contre courant en tiennent compte, et le détail d'une étape donne le courant le plus fort rencontré. (#696)
 - Dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, le plan et la page du spot donnent de nouveau un courant, même trop faible, au lieu de « inconnu ». Le plan vous prévient et indique le courant publié. Là où notre source se trompe de sens, comme à Dursey Sound, le courant est retiré (#701).
-- Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, l'avertissement indique désormais un courant publié de 4 nœuds (#709).
+- Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, le courant publié passe à 4 nœuds (#709).
+- Près d'une passe que notre source voit mal, l'avertissement donne le courant publié, sur la page du spot comme dans le plan, et dit que la valeur affichée est sans doute trop faible, plutôt que fausse (#711).
+- Au détroit de Gibraltar, la page d'un spot affiche le courant au lieu de « courant inconnu », comme le plan (#711).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

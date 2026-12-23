@@ -60,6 +60,25 @@ function underestimatedParams(low: NonNullable<MarineHourly["underestimated"]>) 
   return { zone, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1), percent: Math.round(ratio * 100) };
 }
 
+/** Near a known pass, how strong the published current is; elsewhere, or
+    without a figure, that the zone runs over 1.5 kt. */
+function TidalGapCaveat({ gap, size }: { gap: NonNullable<MarineHourly["tidal_gap"]>; size: string }) {
+  if (gap.kind === "pass" && gap.max_spring_kt != null) {
+    const kt = gap.max_spring_kt;
+    const params = { zone: gap.zone, size, kt: numFixed(kt, Number.isInteger(kt) ? 0 : 1) };
+    return (
+      <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapPass", params)}>
+        {t("explore.marineTable.tidalGap.pass", params)}
+      </CurrentCaveat>
+    );
+  }
+  return (
+    <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapZone", { size })}>
+      {t("explore.marineTable.tidalGap.zone", { size })}
+    </CurrentCaveat>
+  );
+}
+
 /** The grid the currents on screen were sampled on: "8 km" for the global
     model, the atlas cell otherwise. What the tidal-gap warning names. */
 function currentGridSize(marine: MarineHourly): string {
@@ -565,17 +584,7 @@ export function MarineTable({
         </PanelNote>
       )}
       {metric === "currents" && !marine.current_unknown && marine.tidal_gap && (
-        <CurrentCaveat
-          headline={
-            marine.tidal_gap.kind === "pass"
-              ? t("explore.marineTable.caveat.tidalGapPass", { zone: marine.tidal_gap.zone, size: currentGridSize(marine) })
-              : t("explore.marineTable.caveat.tidalGapZone", { size: currentGridSize(marine) })
-          }
-        >
-          {marine.tidal_gap.kind === "pass"
-            ? t("explore.marineTable.tidalGap.pass", { zone: marine.tidal_gap.zone, size: currentGridSize(marine) })
-            : t("explore.marineTable.tidalGap.zone", { size: currentGridSize(marine) })}
-        </CurrentCaveat>
+        <TidalGapCaveat gap={marine.tidal_gap} size={currentGridSize(marine)} />
       )}
       {metric === "currents" && marine.underestimated && (
         <CurrentCaveat headline={t("explore.marineTable.caveat.underestimated", underestimatedParams(marine.underestimated))}>

@@ -15,7 +15,7 @@
 import type { FeatureCollection, Geometry } from "geojson";
 
 import type { MarineHourly } from "../types";
-import { blindPassAt, inGeometry } from "./tidalGaps";
+import { blindPassAt, GLOBAL_CURRENT_SOURCE, inGeometry } from "./tidalGaps";
 import zonesJson from "./unknownZones.json";
 
 type UnknownReason = "managed" | "unresolved" | "non_tidal" | "model_edge";
@@ -55,7 +55,7 @@ export async function unknownCurrentAt(
 ): Promise<UnknownCurrent | null> {
   const zone = unknownZoneAt(lat, lon);
   if (zone) return zone;
-  const blind = await blindPassAt(lat, lon, data.current_source, data.marc_resolution_m);
+  const blind = await blindPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE, data.marc_resolution_m);
   return blind ? { zone: blind.zone, reason: "unresolved", fields: ["current"] } : null;
 }
 
