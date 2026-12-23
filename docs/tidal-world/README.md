@@ -348,12 +348,16 @@ Entrées du script :
   quelques cellules) ;
 - `scripts/build_tidal_world_raster.py` : le courant maximal de chaque
   cellule des atlas servis, en une image PNG 8 bits par atlas à sa maille
-  native (valeur `1 + 40 × kt`, lignes rééchantillonnées en Mercator, terre
-  retirée, atlas grossier effacé sous les cellules d'un atlas plus fin),
-  787 ko pour quatorze atlas. La page colore les pixels en continu de 0,5 à
-  5 kt et lit la valeur sous le clic. Les polygones par tranches, simplifiés à
-  500 m, faisaient des facettes à l'échelle d'une passe ; le raster est la
-  donnée telle quelle ;
+  native (valeur `1 + 40 × kt`, lignes rééchantillonnées en Mercator, atlas
+  grossier effacé sous les cellules d'un atlas plus fin). L'image suit les
+  règles du serveur : son masque de terre et non le trait Natural Earth brut,
+  qui met à terre le sud du goulet de Brest, son emprise de chaque atlas, et
+  pour un atlas côtier la cellule vivante la plus proche plutôt qu'un atlas
+  plus grossier ; la valeur 1 y marque l'eau morte, où il répond « inconnu ».
+  La page coupe le reste au trait de côte de son fond. La page colore les
+  pixels en continu de 0,5 à 5 kt et lit la valeur sous le clic. Les polygones
+  par tranches, simplifiés à 500 m, faisaient des facettes à l'échelle d'une
+  passe ; le raster est la donnée telle quelle ;
 - `scripts/fetch_global_max_current.py` puis `scripts/build_source_pictures.py` :
   la même mesure (l'heure la plus forte de 15 jours) pour les deux sources qui
   ne sont pas des atlas. Le modèle mondial est lu chez Copernicus (courant
