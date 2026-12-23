@@ -18,9 +18,13 @@ cellules, 9,3 Mo, au rang 0. Il retrouve la hauteur de marée M2 de Reykjavik
 M2 (rapport médian 1,07, phase médiane −4°) et localise le raz de Látrabjarg
 (Látraröst) à 3,0 kt de courant de marée maximal. Les autres trous restent :
 les sounds écossais ont une excellente source technique (SAMS WeStCOMS et
-NORSCOMS, maillage de 100 m) **sans licence publiée**, Messine, l'Euripe,
+NORSCOMS, maillage de 100 m) **qui n'est pas libre d'emploi** (voir la note), Messine, l'Euripe,
 Gibraltar fin, les passes galloises et nord-irlandaises n'ont toujours rien
 d'ouvert.
+
+Note du 2026-12-23 : cette page disait qu'aucune licence n'était publiée pour
+WeStCOMS. C'est faux, le [catalogue de la SAMS](https://thredds.sams.ac.uk/thredds/catalog/scoats-licence/catalog.html)
+publie un contrat d'utilisation.
 
 Chaque affirmation est **[vérifié]** (commande, fichier ou URL reproductible
 le 2026-09-22) ou **[supposé]**.
@@ -47,7 +51,7 @@ Lecture de `map/status.geojson`, `map/gaps.geojson` et du registre, coupés à
 | Islande (Látraröst, cap oriental, Westfjords) | FES2014 non publié, SMOC 8 km | **Copernicus Arctique avec marée, 3 km** | Licence Copernicus Marine [vérifié] | **intégré** (atlas construit, section 5) |
 | Breiðafjörður intérieur | rien | même produit : **terre** dans la grille de 3 km [vérifié] | | reste un trou (hors gazetteer) |
 | Féroé | NWS 1,5 km | Havstovan : modèle 0,5 nm décrit dans un rapport, seul un PDF est publié (Zenodo 7701767, CC BY 4.0) [vérifié] | | rien de plus fin d'ouvert |
-| Sounds de l'ouest écossais (Corryvreckan, Kyle Rhea, Cuan, Falls of Lora, Mull of Kintyre) | NWS 1,5 km | **SAMS WeStCOMS v3** (FVCOM, 951 éléments à moins de 2 km de Corryvreckan, horaire 2025-2026 sur thredds.sams.ac.uk) [vérifié] | **aucun texte** : « freely available » sur la page THREDDS de SAMS, pas d'attribut `license` [vérifié] | `clarify`, à demander à SAMS |
+| Sounds de l'ouest écossais (Corryvreckan, Kyle Rhea, Cuan, Falls of Lora, Mull of Kintyre) | NWS 1,5 km | **SAMS WeStCOMS v3** (FVCOM, 951 éléments à moins de 2 km de Corryvreckan, horaire 2025-2026 sur thredds.sams.ac.uk) [vérifié] | « freely available » sur la page THREDDS de SAMS, pas d'attribut `license`, mais un contrat d'utilisation v3.1 dans le catalogue (corrigé le 2026-12-23, texte à lire par une personne) | `clarify`, accord écrit à demander à SAMS |
 | Pentland Firth, Merry Men, Orcades, Sumburgh | NWS 1,5 km | **SAMS NORSCOMS v1** (155 éléments à moins de 2 km du Pentland) [vérifié] ; SSW-RS (OGL, JASMIN en 401 sans inscription) [vérifié] | aucune pour NORSCOMS ; OGL pour SSW-RS | `clarify` |
 | Galles, canal de Bristol, Menai, Irlande du Nord | NWS 1,5 km ou MANGA aveugle | rien de nouveau : Marine Institute ne couvre pas ces eaux | | UKHO seul, fermé |
 | Côte ouest irlandaise | NWS 1,5 km, IBI 3 km | Marine Institute **CONN2D 200 m** (barotrope, CC BY 4.0) [vérifié] ; NEATL 1,4 km (plus grossier que NWS) | CC BY 4.0 (attribut `license`) [vérifié] | ouvert mais fenêtre glissante de 8 jours : archivage à monter ; marée modérée [supposé] |
