@@ -51,6 +51,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Les courants sont plus proches de la réalité à l'est du détroit de Gibraltar, au nord de la Cornouaille, et au large du Portugal et de l'Espagne : le modèle global y remplace des atlas de marée qui annonçaient trop peu et se trompaient souvent de sens. À Gibraltar, le courant publié passe à 4 nœuds (#709).
 - Près d'une passe que notre source voit mal, l'avertissement donne le courant publié, sur la page du spot comme dans le plan, et dit que la valeur affichée est sans doute trop faible, plutôt que fausse (#711).
 - Au détroit de Gibraltar, la page d'un spot affiche le courant au lieu de « courant inconnu », comme le plan (#711).
+- Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

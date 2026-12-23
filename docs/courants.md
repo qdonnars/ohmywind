@@ -46,7 +46,7 @@ La hauteur ne suit pas toujours la source du courant : SHOM, BSH et Copernicus n
 
 ### Coefficient de marée
 
-Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m (`ShomC2dRegistry._coefficients`). Contre 68 valeurs publiées, l'écart moyen est de 2,3 points.
+Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m (`ShomC2dRegistry._coefficients`). Contre le coefficient tiré des constantes du marégraphe de Brest, l'écart moyen est de 1 point (2,3 quand le port ne gardait que six composantes).
 
 ## Ce que contient chaque source
 

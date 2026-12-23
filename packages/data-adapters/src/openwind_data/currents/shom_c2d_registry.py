@@ -519,9 +519,8 @@ class ShomC2dRegistry:
     def tide_coefficient(self, target_t: datetime) -> int:
         """National tidal coefficient (Brest-anchored) at ``target_t``.
 
-        An integer in [20, 120], within 2 to 3 points of the published yearly
-        table on average (the port constants hold three semi-diurnal
-        constituents out of eleven). The coefficient is defined at Brest, so
+        An integer in [20, 120], within a point on average of the same
+        computation on the constants of the Brest tide gauge. The coefficient is defined at Brest, so
         the same value applies nationwide whatever the query point.
 
         Used by the web client to render the "Coef 87 — vives-eaux" pill

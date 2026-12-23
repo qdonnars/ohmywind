@@ -51,6 +51,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the published current is now 4 knots (#709).
 - Near a pass our source sees poorly, the warning gives the published current, on the spot page and in the plan, and says the value shown is probably too weak rather than wrong (#711).
 - In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
+- Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 
