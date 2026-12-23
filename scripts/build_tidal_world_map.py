@@ -18,16 +18,17 @@ refuse ``fetch`` of local files, so every layer is bundled into one script,
 - ``mask_<atlas>.geojson`` (computed by ``scripts/build_tidal_world_mask.py``);
 - ``gaps.geojson``, computed here: the parts of the 1.5 kt mask and the
   gazetteer entries that no production source covers at 1 km or finer.
-  This is the layer meant to become a warning in the app one day;
+  For the map only: the app warns on a comparison, never on a grid size;
 - the current coverage, computed here from the build artefacts when present:
   MARC atlases (``build/marc/*/coverage.geojson``), SHOM C2D zones
   (``build/shom_c2d/shom_c2d_points.parquet``), and the spike atlases
   (``build/{bsh,cmems,cmems_arc,norkyst}/atlas/*/coverage.geojson`` and
   ``build/ofs/*/atlas/*/coverage.geojson``); written to
   ``coverage_current.geojson`` so the page works from a clean checkout too;
-- with ``--write-gaps``, the snapshot behind the ``currents.tidal_gap``
-  notice, where each pass also lists the atlases blind to it (reconstructed
-  maximum within 3 km under half the published spring current), and where
+- with ``--write-gaps``, the snapshot of the passes whose current the engine
+  withholds or warns about, where each pass also lists the atlases blind to
+  it (reconstructed maximum within 3 km under half the published spring
+  current), and where
   the ``underestimated_pass`` features carry, per pass and per source of the
   cascade, the measured ratio to the published current when what the source
   answers within 500 m stays under 60 % of it. The same option writes
@@ -1282,23 +1283,21 @@ GAPS_FILES = (
 
 def server_gaps(
     coverage: dict,
-    masks: dict,
     gaps: dict,
     unresolved: dict[str, dict] | None = None,
     underestimated: dict[str, dict] | None = None,
     gazetteer: dict | None = None,
 ) -> dict:
-    """The snapshot behind the ``currents.tidal_gap`` notice, server and web.
+    """The passes the engine withholds or warns about, server and web.
 
-    Worldwide, unlike the map's gap layer which stays inside the target area:
-    the 1.5 kt masks minus every source at MEDIUM_M or finer (what the engine
-    tags high confidence), plus the known passes without such a source. The
-    two copies must stay identical (``tidalGaps.test.ts`` reads the web one).
+    The known passes without a source at MEDIUM_M or finer (what the engine
+    tags high confidence). The two copies must stay identical
+    (``tidalGaps.test.ts`` reads the web one).
 
-    Only SHOM and MARC are subtracted, never a built atlas even once it is
-    published: the engine only raises the notice where the served source is
-    not fine, so listing Cuxhaven costs nothing while BSH answers there and
-    keeps the warning for a deployment that lacks the atlas.
+    Only SHOM and MARC count as such a source, never a built atlas even once
+    it is published: a listed pass withholds the current of coarse sources
+    only, so listing Cuxhaven costs nothing while BSH answers there and
+    protects a deployment that lacks the atlas.
 
     ``unresolved`` (from :func:`unresolved_passes`) adds ``unresolved_by`` to
     a pass, the labels of the fine atlases blind to it; such a pass stays in
@@ -1315,28 +1314,13 @@ def server_gaps(
     their stream runs the wrong way. Without either, a coarse
     source is withheld there.
     """
-    from shapely.geometry import mapping, shape
-    from shapely.ops import unary_union
-    from shapely.validation import make_valid
-
-    strong = layered_mask(masks, coverage, 1.5)
-    layers = ("shom", "marc")
-    fine_feats = [
-        f
+    fine_names = {
+        f["properties"]["name"]
         for f in coverage["features"]
-        if f["properties"]["layer"] in layers
+        if f["properties"]["layer"] in ("shom", "marc")
         and (f["properties"].get("resolution_m") or 10**9) <= MEDIUM_M
-    ]
-    fine = unary_union([make_valid(shape(f["geometry"])) for f in fine_feats])
-    fine_names = {f["properties"]["name"] for f in fine_feats}
-    left = _polygonal(strong.difference(fine)).simplify(0.01)
-    feats = [
-        {
-            "type": "Feature",
-            "properties": {"kind": "mask", "threshold_kt": 1.5},
-            "geometry": mapping(left),
-        }
-    ]
+    }
+    feats = []
     held = {
         f["properties"]["name"]: f["properties"]
         for f in (gazetteer or {"features": []})["features"]
@@ -1384,16 +1368,13 @@ def server_gaps(
                     "geometry": f["geometry"],
                 }
             )
-    sources = ", ".join(sorted(masks))
     return {
         "type": "FeatureCollection",
         "name": "tidal_gaps",
         "description": (
-            "Zones où le courant de marée est probablement fort et où aucune source de "
-            "courants à 1 km ou plus fin n'est servie. Polygone : courant tidal maximal "
-            f"> 1,5 kt reconstruit depuis les atlas ({sources}), moins la couverture fine "
-            "et moyenne, monde entier. Points : passes et raz connus sans source fine ni "
-            "moyenne (courant de vive-eau publié en nœuds) ; unresolved_by liste les "
+            "Passes et raz où la valeur d'une source de courants est retirée ou accompagnée "
+            "d'un avertissement. pass : passes connues sans source à 1 km ou plus fin "
+            "(courant de vive-eau publié en nœuds) ; unresolved_by liste les "
             "atlas à 1 km ou plus fin dont le maximum reconstruit à 3 km reste sous la "
             "moitié du courant publié, served_by les sources dont la valeur est gardée malgré "
             "tout, rien n'indiquant un mauvais sens. underestimated_pass : passes dont une source servie "
@@ -1596,7 +1577,7 @@ def main(argv: list[str] | None = None) -> int:
     gaps = compute_gaps(
         coverage, masks, gazetteer, sources, objective, unresolved, underestimated
     )
-    snapshot = server_gaps(coverage, masks, gaps, unresolved, underestimated, gazetteer)
+    snapshot = server_gaps(coverage, gaps, unresolved, underestimated, gazetteer)
     mark_underestimated(gaps, snapshot, underestimated, coverage)
     (MAP_DIR / "gaps.geojson").write_text(
         json.dumps(gaps, ensure_ascii=False, separators=(",", ":"))

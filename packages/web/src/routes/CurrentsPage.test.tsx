@@ -108,18 +108,15 @@ describe("the card of a point", () => {
     expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);
   });
 
-  it("warns of a supposed gap in the words of the spot, unless the speed was assessed and not under", async () => {
-    const at = (speed?: object) => ({
-      answer: { kind: "atlas", source: "marc_atlne_2000m", max_tide_kt: 4.9 },
-      plan: { tidal_gap: { zone: "Ramsey Sound", kind: "pass" } },
-      ...(speed ? { confidence: { speed } } : {}),
+  it("trusts the source where nothing was compared, whatever an older server supposes", async () => {
+    // Off Norfolk: a strong tide, a 1.5 km grid, no measurement.
+    explain = () => ({
+      answer: { kind: "atlas", source: "cmems_nws_1500m", max_tide_kt: 2.9 },
+      plan: { tidal_gap: { zone: "zone > 1,5 kt", kind: "mask", km: 0 } },
     });
-    for (const [speed, warned] of [[undefined, true], [{ level: "fair", under: true }, true], [{ level: "fair" }, false]] as const) {
-      explain = () => at(speed);
-      await open("/methodologie/courants?lat=51.87&lon=-5.33");
-      expect(sheet().textContent!.includes("Courant sans doute trop faible ici")).toBe(warned);
-      cleanup();
-    }
+    await open("/methodologie/courants?lat=53.415&lon=1.548");
+    expect(sheet().textContent).not.toMatch(/faux|faible|pas assez fine/);
+    expect(sheet().textContent).toContain("Vitessepas encore évaluée");
   });
 
   it("chooses the centre of the map with Enter", async () => {

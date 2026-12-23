@@ -51,6 +51,7 @@ function Says({ answer }: { answer: SheetAnswer }) {
     case "unreachable":
       return <p className="cur-says">{t("currents.sheet.unreachable")}</p>;
     case "land":
+    case "value":
       return null;
     case "unknown":
       return (
@@ -59,8 +60,6 @@ function Says({ answer }: { answer: SheetAnswer }) {
           <p className="cur-says">{t(`currents.reason.${answer.reason}`)}</p>
         </>
       );
-    case "value":
-      return answer.doubtful ? <p className="cur-doubt">{t(`currents.sheet.doubtful.${answer.doubtful}`)}</p> : null;
   }
 }
 

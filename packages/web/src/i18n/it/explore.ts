@@ -89,8 +89,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Correnti probabilmente troppo deboli qui · {zone} · fino a {kt} kn",
-  "explore.marineTable.caveat.tidalGapZone": "Correnti probabilmente sbagliate qui",
   "explore.marineTable.caveat.unknownAt": "Corrente sconosciuta qui · {zone}",
   "explore.marineTable.caveat.unknownUpTo": "Corrente sconosciuta qui · {zone} · fino a {kt} kn",
   "explore.marineTable.unreachable.current": "I nostri atlanti di marea non rispondono. Corrente del modello globale, spesso troppo debole vicino alla costa: riprovi tra un minuto.",
@@ -98,8 +96,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Corrente sconosciuta qui",
   "explore.marineTable.caveat.method": "Come sono calcolate le correnti",
   "explore.marineTable.caveat.underestimated": "Corrente più forte del previsto qui · {zone} · fino a {kt} kn",
-  "explore.marineTable.tidalGap.pass": "{zone}: la nostra fonte ha qui solo un punto ogni {size} e probabilmente indica una corrente troppo debole. Consultate il portolano o le tavole di corrente locali.",
-  "explore.marineTable.tidalGap.zone": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. La corrente di marea supera qui 1,5 kn e la nostra fonte ha solo un punto ogni {size}, troppo poco per vederla. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
   "explore.marineTable.underestimated": "{zone}: la nostra fonte vede questa corrente troppo debole. La corrente reale è più forte dei valori mostrati, soprattutto nelle sizigie. Consultate il portolano o le tavole di corrente locali.",
   "explore.marineTable.unknown.managed": "Corrente sconosciuta qui ({zone}): un'opera regola le correnti e il livello, non la marea, e nessuna delle nostre fonti la descrive. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il gestore dell'opera e il portolano.",
   "explore.marineTable.unknown.unresolved": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente che le nostre fonti non sono abbastanza fini per vedere. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",

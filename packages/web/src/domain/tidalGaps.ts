@@ -2,33 +2,36 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 /**
- * Where tidal currents are probably strong and no fine source is served.
+ * The known passes no fine source serves, and those a source reads too low.
  *
- * The same snapshot the server ships (``openwind_data/currents/tidal_gaps.geojson``):
- * the known passes of the European target area without a fine or medium
- * current source, and the zones over 1.5 kt reconstructed from the 2 km
- * atlas that no fine atlas covers. The explore view asks it for a spot whose
- * currents come from the global model, so the small print under the
- * currents table can warn before the numbers are believed. It also lists the
- * passes a served source, fine or coarse, reads under 60 % of the published
- * current (``underestimated_pass``): there the values stay on screen, with
- * the published figure beside them. Loaded on first use, since most spots
- * never need it.
+ * The same snapshot the server ships (``openwind_data/currents/tidal_gaps.geojson``).
+ * A ``pass`` takes the current of a source that cannot see it away: "unknown".
+ * An ``underestimated_pass`` was compared: a served source, fine or coarse,
+ * holds under 60 % of the published current there, the values stay on screen
+ * with the published figure beside them. Anywhere else nothing was compared,
+ * the source is trusted, and nothing is said from the size of its grid.
+ * Loaded on first use, since most spots never need it.
  */
 import type { Feature, FeatureCollection, Geometry, Point, Polygon, MultiPolygon } from "geojson";
 
 import { describeCurrentSource } from "./currentSource";
 
-export interface TidalGap {
+interface BlindPass {
   zone: string;
   maxSpringKt: number | null;
-  kind: "pass" | "mask";
   distanceKm: number;
 }
 
+interface PassProps {
+  kind: "pass";
+  name: string;
+  max_spring_kt: number | null;
+  unresolved_by?: string[];
+  served_by?: string[];
+}
+
 type GapProps =
-  | { kind: "mask"; threshold_kt: number }
-  | { kind: "pass"; name: string; max_spring_kt: number | null; unresolved_by?: string[]; served_by?: string[] }
+  | PassProps
   | { kind: "underestimated_pass"; name: string; max_spring_kt: number; underestimated_by: Record<string, number> };
 
 export interface UnderestimatedPass {
@@ -43,9 +46,7 @@ export interface UnderestimatedPass {
     when they are its own: read as "no source", a pass it serves was withheld. */
 export const GLOBAL_CURRENT_SOURCE = "openmeteo_smoc";
 
-/** A pass influences the flow around it; 15 km matches the server's rule. */
-const PASS_RADIUS_KM = 15;
-/** The blind spot of a fine grid around a channel it does not resolve; the server's rule too. */
+/** The blind spot of a grid around a channel it does not resolve; the server's rule. */
 const UNRESOLVED_RADIUS_KM = 3;
 /** The ratio is measured within 500 m of the pass: it speaks of a spot next to it, no further. */
 const UNDERESTIMATED_RADIUS_KM = 1;
@@ -80,61 +81,18 @@ export function inGeometry(lon: number, lat: number, g: Geometry): boolean {
   return false;
 }
 
-/** Pure lookup over an already loaded collection; ``tidalGapAt`` is the async front. */
-export function findTidalGap(lat: number, lon: number, gaps: FeatureCollection<Geometry, GapProps>, passRadiusKm = PASS_RADIUS_KM): TidalGap | null {
-  let best: TidalGap | null = null;
+/** The nearest pass within the blind spot that `misses` holds for. */
+function nearestPass(lat: number, lon: number, gaps: FeatureCollection<Geometry, GapProps>, misses: (p: PassProps) => boolean): BlindPass | null {
+  let best: BlindPass | null = null;
   for (const f of gaps.features) {
-    if (f.properties.kind !== "pass") continue;
+    if (f.properties.kind !== "pass" || !misses(f.properties)) continue;
     const [plon, plat] = (f as Feature<Point>).geometry.coordinates;
     const km = kmBetween(lat, lon, plat, plon);
-    if (km <= passRadiusKm && (!best || km < best.distanceKm)) {
-      best = { zone: f.properties.name, maxSpringKt: f.properties.max_spring_kt, kind: "pass", distanceKm: km };
-    }
-  }
-  if (best) return best;
-  for (const f of gaps.features) {
-    if (f.properties.kind === "mask" && inGeometry(lon, lat, f.geometry)) {
-      return { zone: "", maxSpringKt: null, kind: "mask", distanceKm: 0 };
-    }
-  }
-  return null;
-}
-
-export async function tidalGapAt(lat: number, lon: number): Promise<TidalGap | null> {
-  return findTidalGap(lat, lon, await load());
-}
-
-/**
- * The nearest pass within `radiusKm` that the atlas behind `source` misses:
- * the map builder measured its maximum there at under half the published
- * spring current (an 800 m grid has no cell in a 150 m channel), so a fine
- * pitch does not clear the warning. Pure lookup over a loaded collection.
- */
-export function findUnresolvedPass(lat: number, lon: number, source: string, gaps: FeatureCollection<Geometry, GapProps>, radiusKm = UNRESOLVED_RADIUS_KM): TidalGap | null {
-  let best: TidalGap | null = null;
-  for (const f of gaps.features) {
-    if (f.properties.kind !== "pass" || !f.properties.unresolved_by?.includes(source)) continue;
-    const [plon, plat] = (f as Feature<Point>).geometry.coordinates;
-    const km = kmBetween(lat, lon, plat, plon);
-    if (km <= radiusKm && (!best || km < best.distanceKm)) {
-      best = { zone: f.properties.name, maxSpringKt: f.properties.max_spring_kt, kind: "pass", distanceKm: km };
+    if (km <= UNRESOLVED_RADIUS_KM && (!best || km < best.distanceKm)) {
+      best = { zone: f.properties.name, maxSpringKt: f.properties.max_spring_kt, distanceKm: km };
     }
   }
   return best;
-}
-
-/**
- * Whether the currents shown for a spot deserve the tidal-gap warning: they
- * come from the global model (or from nothing) and the spot sits in a gap,
- * or from a fine atlas beside a pass it is blind to.
- */
-export async function tidalGapForSource(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<TidalGap | null> {
-  const kind = describeCurrentSource(source, resolutionM);
-  if (kind.kind === "shom") return null;
-  if (kind.kind === "marc" && kind.resolutionM <= 1000) {
-    return source ? findUnresolvedPass(lat, lon, source, await load()) : null;
-  }
-  return tidalGapAt(lat, lon);
 }
 
 /**
@@ -144,21 +102,16 @@ export async function tidalGapForSource(lat: number, lon: number, source: string
  * 2 km atlas) at every listed pass, since the list holds the passes no fine
  * source serves. There the honest answer is "unknown", not a number. Not for
  * a source the pass is ``served_by``: weak or not, nothing says its stream
- * runs the wrong way, so the value stays, with its warning.
+ * runs the wrong way, so the value stays.
  */
-export async function blindPassAt(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<TidalGap | null> {
+export async function blindPassAt(lat: number, lon: number, source: string | null | undefined, resolutionM: number | null | undefined): Promise<BlindPass | null> {
   const kind = describeCurrentSource(source, resolutionM);
   if (kind.kind === "shom") return null;
-  const all = await load();
-  const gaps = {
-    ...all,
-    features: all.features.filter((f) => f.properties.kind !== "pass" || !source || !f.properties.served_by?.includes(source)),
-  };
-  if (kind.kind === "marc" && kind.resolutionM <= 1000) {
-    return source ? findUnresolvedPass(lat, lon, source, gaps) : null;
-  }
-  const hit = findTidalGap(lat, lon, gaps, UNRESOLVED_RADIUS_KM);
-  return hit?.kind === "pass" ? hit : null;
+  const fine = kind.kind === "marc" && kind.resolutionM <= 1000;
+  return nearestPass(lat, lon, await load(), (p) => {
+    if (source && p.served_by?.includes(source)) return false;
+    return !fine || (!!source && !!p.unresolved_by?.includes(source));
+  });
 }
 
 /**

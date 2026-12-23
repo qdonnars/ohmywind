@@ -41,8 +41,6 @@ export const currents = {
   "currents.sheet.pick": "Touchez une passe ou un point en mer.",
   "currents.sheet.loading": "Lecture du courant…",
   "currents.sheet.unreachable": "Nous n'arrivons pas à lire le courant ici pour le moment. Vérifiez votre connexion, puis touchez de nouveau ce point.",
-  "currents.sheet.doubtful.wrong": "Courant probablement faux ici : notre source n'est pas assez fine pour cet endroit.",
-  "currents.sheet.doubtful.weak": "Courant sans doute trop faible ici : notre source n'est pas assez fine pour cet endroit.",
   "currents.reason.too_weak": "Notre source ne voit presque pas ce courant.",
   "currents.reason.managed": "L'usine marémotrice ou l'ouvrage règle le courant, pas la marée.",
   "currents.reason.unresolved": "Notre source n'est pas assez fine pour voir ce passage.",

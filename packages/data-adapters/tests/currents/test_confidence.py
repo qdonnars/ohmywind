@@ -13,7 +13,6 @@ import pytest
 from openwind_data.currents.confidence import (
     Evaluations,
     confidence_at,
-    doubtful_gap_at,
     evaluations,
     unknown_current_at,
 )
@@ -68,20 +67,10 @@ def test_a_pass_the_source_cannot_see_is_unresolved() -> None:
     assert confidence_at(p["lat"], p["lon"], "cmems_nws_1500m") is None
 
 
-def test_a_gap_is_supposed_unless_the_comparison_says_otherwise() -> None:
-    kintyre, nws = (55.30, -5.80), "cmems_nws_1500m"
-    assert doubtful_gap_at(*kintyre, nws) is None  # good
-    # Fair, and 1.4 times the published stream: "too weak" would be untrue.
-    marsdiep = _pass("Marsdiep (Texel)")
-    assert marsdiep["confidence"]["speed"] == {"level": "fair", "error_pct": 30}
-    assert doubtful_gap_at(marsdiep["lat"], marsdiep["lon"], marsdiep["source"]) is None
-    # Fair too, but under it: the warning stays.
-    ramsey = _pass("Ramsey Sound / The Bitches")
-    hit = doubtful_gap_at(ramsey["lat"], ramsey["lon"], ramsey["source"])
-    assert hit is not None and hit.zone == ramsey["name"]
-    hit = doubtful_gap_at(*kintyre, None)
-    assert hit is not None and hit.zone == "Mull of Kintyre"
-    assert doubtful_gap_at(46.0, -5.0, nws) is None  # no strong tide there
+def test_nothing_is_said_where_nothing_was_compared() -> None:
+    # Off Norfolk: a strong tide on a 1.5 km grid, and nobody measured it.
+    assert unknown_current_at(53.415, 1.548, "cmems_nws_1500m") is None
+    assert confidence_at(53.415, 1.548, "cmems_nws_1500m") is None
 
 
 def test_the_water_a_radar_saw_carries_a_confidence_and_its_hours() -> None:

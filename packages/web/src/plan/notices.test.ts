@@ -64,6 +64,15 @@ describe("noticeText", () => {
   });
 });
 
+describe("a plan saved before a warning was withdrawn", () => {
+  it("still opens, with the sentence it was saved with", () => {
+    const message = "courants de marée probablement forts (Raz de Sein 6 kt) et mal vus par nos sources";
+    const old = { code: "currents.tidal_gap", params: { zones: "Raz de Sein 6 kt", count: 1 }, message };
+    const saved = passage({ warnings: [message], notices: [old] });
+    expect(alertsOf(saved, complexity(), false)).toEqual([{ message, kind: "current" }]);
+  });
+});
+
 describe("the gusts in a wind warning", () => {
   afterEach(async () => {
     await setLang("fr");

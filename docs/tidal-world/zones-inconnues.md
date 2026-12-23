@@ -7,7 +7,7 @@ Rédigé le 2026-10-11, à la suite de la revue du chantier des courants de mar�
 Un chiffre faux avec une étiquette de confiance est pire qu'une absence de chiffre. Le moteur, l'API et le web **retirent** donc le courant (et, si la zone le dit, la hauteur d'eau) dans trois cas :
 
 1. **Une zone documentée** de `packages/data-adapters/src/openwind_data/currents/unknown_zones.geojson`, où aucune source servie ne décrit le courant réel.
-2. **À moins de 3 km d'une passe connue que la source ne voit pas** (`tidal_gaps.geojson`) : une grille fine que le constructeur de la carte a mesurée aveugle (`unresolved_by`), ou toute source grossière (plus de 1 km, SMOC) devant une passe de la liste, puisque la liste ne contient que les passes qu'aucune source fine ne sert. Exception : les sources que la passe nomme dans `served_by`, parce que leur courant y tourne à moins d'une heure de l'heure publiée ou, faute d'heure publiée, que rien n'indique un mauvais sens. Leur valeur est gardée, avec un avertissement : la seule erreur dangereuse est le mauvais sens.
+2. **À moins de 3 km d'une passe connue que la source ne voit pas** (`tidal_gaps.geojson`) : une grille fine que le constructeur de la carte a mesurée aveugle (`unresolved_by`), ou toute source grossière (plus de 1 km, SMOC) devant une passe de la liste, puisque la liste ne contient que les passes qu'aucune source fine ne sert. Exception : les sources que la passe nomme dans `served_by`, parce que leur courant y tourne à moins d'une heure de l'heure publiée ou, faute d'heure publiée, que rien n'indique un mauvais sens. Leur valeur est gardée, avec un avertissement là où elle a été mesurée sous 60 % du courant publié : la seule erreur dangereuse est le mauvais sens.
 3. **À moins de 1 km d'une passe où la source donne moins du quart du courant publié** (`too_weak`, seuil `LEVELS.unknown_ratio` dans `currents/levels.py`), depuis le 2026-12-23. À la barre d'Étel, l'atlas lit 0,1 nœud pour 6 publiés : afficher ce chiffre, même avec un avertissement, ne renseigne personne. Le courant publié prend sa place. La hauteur d'eau reste.
 
 Effet, partout le même :
@@ -22,7 +22,7 @@ Une zone ne corrige aucune valeur : elle la retire et cite pourquoi. C'est la di
 
 Entre servir et retirer, il y a un troisième cas : **une source qui répond, mais trop faible** (`underestimated_pass` dans `tidal_gaps.geojson`, mesuré à moins de 500 m, entre le quart et 60 % du courant publié). À moins de 1 km d'une telle passe, l'API, la fiche du spot et le calcul de passage (notice `currents.underestimated`) gardent la valeur, avertissent et donnent le courant publié. Voir « Passes sous-estimées, décision par passe ».
 
-Le seuil de 15 km de `currents.tidal_gap` ne change pas. Entre 3 et 15 km d'une passe, la valeur reste affichée avec l'avertissement « probablement trop faible ». Il se tait là où la source a été comparée au courant réel et se révèle bonne, ou annonce au moins autant que lui, comme au Marsdiep (`doubtful_gap_at`). Il reste là où elle annonce moins, comme à Ramsey Sound.
+**Partout ailleurs, on fait confiance à la source** (décision du 2026-12-23). Un avertissement demande une comparaison. Jusque-là, `currents.tidal_gap` disait la valeur « probablement trop faible » à moins de 15 km d'une passe, ou « probablement fausse » dans toute zone de plus de 1,5 kt sans atlas à 1 km, d'après la seule taille de la maille : au large du Norfolk, rien n'avait été comparé. Cet avertissement et son masque sont supprimés. La fiche du point dit « pas encore évaluée ».
 
 ## Format d'une zone
 
@@ -100,7 +100,7 @@ Appliquée depuis le 2026-12-22, quand le calcul s'est mis à lire le courant to
 | Restent inconnues | Menai (7 à 8 nœuds publiés, et non 4,8 : corrigé le 2026-12-23), Falls of Lora, Euripe | Aucun atlas servi n'a de cellule assez près : rien à mesurer. |
 | Avertir, à trancher | Bluemull, Eynhallow, Dorus Mor, Sanda | Heures publiées contradictoires à Bluemull ; pas de comparaison pour les trois autres. |
 
-`test_the_passes_the_engine_withholds_change_on_purpose_only` fige cette liste : changer une décision, c'est changer le gazetteer, régénérer (`--write-gaps`), mettre à jour ce tableau et ce test.
+`test_the_passes_the_engine_withholds_change_on_purpose_only` fige cette liste : changer une décision, c'est changer le gazetteer, régénérer (`--write-gaps`), mettre à jour ce tableau et ce test. L'empreinte du 2026-12-23 change parce que le masque est sorti du fichier : aucune passe n'a bougé.
 
 ### Sous le quart du courant publié
 

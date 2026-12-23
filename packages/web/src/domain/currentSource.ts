@@ -9,7 +9,7 @@
  * label ending in its pitch) inside its grid, the global model otherwise. The
  * line under the currents table and the page /methodologie/courants name it
  * through ``currentSourceId``; ``describeCurrentSource`` gives the pitch the
- * tidal-gap rules read.
+ * rule of the blind passes reads.
  *
  * The web only ever sees ``current_source`` when the overlay merged
  * (``mergeMarcOverlay``); on the plain Open-Meteo path the field is absent,
@@ -65,14 +65,4 @@ export function describeCurrentSource(
     if (res != null && res > 0) return { kind: "marc", resolutionM: res };
   }
   return { kind: "smoc" };
-}
-
-/**
- * A grid size for a warning: "250 m", "700 m", "2 km". Whole kilometres
- * only; no MARC atlas sits in between, and a decimal here would need the
- * locale's separator for one case that does not exist.
- */
-export function formatGridSize(resolutionM: number): string {
-  if (resolutionM >= 1000 && resolutionM % 1000 === 0) return `${resolutionM / 1000} km`;
-  return `${Math.round(resolutionM)} m`;
 }

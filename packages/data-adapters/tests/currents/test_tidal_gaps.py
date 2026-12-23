@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""Tests for the tidal-gap lookup and the notice the engine raises from it."""
+"""Tests for the passes a source cannot see, or reads too low."""
 
 from __future__ import annotations
 
@@ -19,17 +19,17 @@ from openwind_data.currents import tidal_gaps
 from openwind_data.currents.narrow_pass import confidence_for_leg
 from openwind_data.currents.tidal_gaps import (
     _in_polygon,
-    tidal_gap_at,
     too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
 )
 
 
-def test_dataset_loads_with_passes_and_at_least_one_mask() -> None:
+def test_the_snapshot_holds_passes_only() -> None:
+    """Zones drawn from the size of a grid are gone: a warning needs a comparison."""
+    assert {f["properties"]["kind"] for f in _snapshot()} == {"pass", "underestimated_pass"}
     gaps = tidal_gaps._load()
     assert len(gaps.passes) >= 20
-    assert len(gaps.rings) >= 1
     assert all(p.name for p in gaps.passes)
 
 
@@ -41,31 +41,8 @@ def test_ray_casting_honours_holes() -> None:
     assert not _in_polygon(5.0, 5.0, outer, (hole,))
 
 
-def test_known_passes_are_hits_and_open_water_is_not() -> None:
-    # Cuxhaven roads: the Elbe entry, a gap while no German atlas is served.
-    hit = tidal_gap_at(53.87, 8.70)
-    assert hit is not None and hit.kind == "pass"
-    assert "Elbe" in hit.zone or "Cuxhaven" in hit.zone
-    assert hit.distance_km < 15
-    # Pentland Firth: a famous race, only a 2 km atlas at best.
-    hit = tidal_gap_at(58.70, -3.15)
-    assert hit is not None and "Pentland" in hit.zone
-    # Mid Bay of Biscay: nothing.
-    assert tidal_gap_at(46.0, -5.0) is None
-    # Mediterranean open water: nothing.
-    assert tidal_gap_at(42.5, 5.5) is None
-
-
-def test_pass_radius_is_a_parameter() -> None:
-    assert (
-        tidal_gap_at(53.87, 8.70, pass_radius_km=0.1) is None
-        or tidal_gap_at(53.87, 8.70, pass_radius_km=0.1).kind == "mask"
-    )
-
-
 def _with_passes(monkeypatch, passes: tuple[tidal_gaps._Pass, ...]) -> None:
     gaps = tidal_gaps._Gaps(
-        rings=(),
         passes=passes,
         pass_lat=np.array([p.lat for p in passes], dtype=float),
         pass_lon=np.array([p.lon for p in passes], dtype=float),
@@ -156,139 +133,24 @@ def test_unresolved_pass_along_a_leg_measures_the_closest_point(monkeypatch) -> 
     )
 
 
-def _in_mask_plain(lon: float, lat: float) -> bool:
-    """The loop the box prefilter replaced: every ring, in file order."""
-    return any(_in_polygon(lon, lat, o, h) for o, h in tidal_gaps._load().rings)
-
-
-def test_box_prefilter_gives_the_plain_loop_answer() -> None:
-    # Points on, just inside and just outside the vertices of the largest
-    # ring (the German Bight, holes included), points on its box edges, and a
-    # spread over the European target area: the prefilter must never change
-    # a verdict, only skip rings that could not hold the point.
-    gaps = tidal_gaps._load()
-    widest = max(
-        range(len(gaps.rings)), key=lambda i: len(gaps.rings[i][0]) + len(gaps.rings[i][1])
-    )
-    outer = gaps.rings[widest][0]
-    rng = np.random.default_rng(20261104)
-    points = [(float(x), float(y)) for x, y in outer[::8]]
-    points += [
-        (float(x) + dx, float(y) + dy)
-        for x, y in outer[::16]
-        for dx, dy in rng.normal(0, 0.02, (2, 2))
-    ]
-    min_lon, min_lat, max_lon, max_lat = gaps.ring_bbox[widest]
-    points += [
-        (min_lon, (min_lat + max_lat) / 2),
-        (max_lon, min_lat),
-        ((min_lon + max_lon) / 2, max_lat),
-    ]
-    points += [
-        (float(x), float(y))
-        for x, y in zip(rng.uniform(-12, 30, 60), rng.uniform(35, 72, 60), strict=True)
-    ]
-    hits = 0
-    for lon, lat in points:
-        expected = _in_mask_plain(lon, lat)
-        assert tidal_gaps._in_mask(gaps, lon, lat) == expected, (lon, lat)
-        hits += expected
-    assert 0 < hits < len(points)
-
-
-def test_answers_are_remembered_per_snapshot(monkeypatch) -> None:
-    first = tidal_gap_at(53.15, 2.85)
-    assert first is not None and first.kind == "mask"
-    calls = 0
-    real = tidal_gaps._tidal_gap
-
-    def counting(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(tidal_gaps, "_tidal_gap", counting)
-    assert tidal_gap_at(53.15, 2.85) is first
-    assert calls == 0
-    # Another radius is another question.
-    tidal_gap_at(53.15, 2.85, pass_radius_km=1.0)
-    assert calls == 1
-    # A swapped snapshot starts with an empty memo, so a test that patches
-    # ``_load`` never reads the answers of the real one.
-    _with_passes(monkeypatch, ())
-    assert tidal_gap_at(53.15, 2.85) is None
-
-
-async def test_a_week_long_sweep_ray_casts_each_leg_once(monkeypatch) -> None:
-    # The 2026-11 audit: a 168 h sweep re-ran the point-in-polygon test of
-    # every leg against the 567 mask rings for every departure window, 97 %
-    # of the CPU of a sweep (Marseille to Porquerolles 6 s, the Iroise 14 s,
-    # on the one event loop of the server). Lowestoft to IJmuiden runs in
-    # the mask the whole way, with a current from the global model, so every
-    # leg asks. With the box prefilter and the memo a leg is ray-cast against
-    # the few rings whose box holds it, once per request; before, the count
-    # was windows x legs x rings scanned (about 200 000 here).
-    from datetime import UTC, datetime, timedelta
-
-    from openwind_data.routing.geometry import Point
-    from openwind_data.routing.passage import estimate_passage_windows
-    from openwind_data.testing import DeterministicMarineAdapter
-
-    calls = 0
-    real = tidal_gaps._in_ring
-
-    def counting(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(tidal_gaps, "_in_ring", counting)
-    # A fresh snapshot, so the memo of an earlier test does not hide the cost.
-    tidal_gaps._load.cache_clear()
-    try:
-        start = datetime(2026, 5, 14, 0, 0, tzinfo=UTC)
-        reports = await estimate_passage_windows(
-            [Point(52.4, 2.1), Point(52.9, 4.1)],
-            start,
-            start + timedelta(hours=167),
-            "cruiser_30ft",
-            adapter=DeterministicMarineAdapter(),
-        )
-    finally:
-        tidal_gaps._load.cache_clear()
-    assert len(reports) == 168
-    legs = len(reports[0].segments)
-    assert all(
-        any(
-            n.code == "currents.tidal_gap" and "zone > 1,5 kt" in n.params["zones"]
-            for n in r.notices
-        )
-        for r in reports
-    )
-    # A leg midpoint sits in at most a handful of ring boxes (outer + holes).
-    assert calls <= 20 * legs, calls
-
-
 def _snapshot() -> list[dict]:
     text = resources.files("openwind_data.currents").joinpath("tidal_gaps.geojson").read_text()
     return json.loads(text)["features"]
 
 
 def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
-    """The engine reads ``mask`` and ``pass`` features and nothing else.
-
-    A ``pass`` withdraws the current of every coarse source within 3 km but
+    """A ``pass`` withdraws the current of every coarse source within 3 km but
     those it is ``served_by``. This digest proves that a rebuild of the
     snapshot changed none of it. Update it with the decision that does, and
     with its line in ``docs/tidal-world/zones-inconnues.md``.
     """
-    read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
+    read = [f for f in _snapshot() if f["properties"]["kind"] == "pass"]
     # The published figure is only quoted: which value goes does not read it.
     for f in read:
         f["properties"].pop("max_spring_kt", None)
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
-    assert len(read) == 77
-    assert digest == "a0c5b9c0572e8f584ae9de73a4c29889b9f47d63d0ea67b50a01f33600340caa"
+    assert len(read) == 76
+    assert digest == "e21f30990b02d0d4fbad736930106924b6190b4135302ade830823e354ff2e7a"
 
 
 @pytest.mark.parametrize(
@@ -328,7 +190,7 @@ def test_underestimated_pass_carries_the_published_current_and_the_ratio() -> No
 def test_a_quarter_of_the_current_is_the_last_value_shown(monkeypatch, ratio, goes) -> None:
     none = np.empty(0)
     low = tidal_gaps._Measured("Pass", 50.0, 0.0, 6.0, {"a_x_250m": ratio})
-    gaps = tidal_gaps._Gaps((), (), none, none, measured=(low,))
+    gaps = tidal_gaps._Gaps((), none, none, measured=(low,))
     monkeypatch.setattr(tidal_gaps, "_load", lambda: gaps)
     here = (50.0, 0.013, 50.0, 0.013)  # 930 m off
     assert bool(too_weak_passes_along(*here, "a_x_250m")) is goes
@@ -347,7 +209,7 @@ def test_every_too_weak_pass_on_the_way_is_named_the_strongest_first(monkeypatch
         tidal_gaps._Measured("Low only", 50.0, 0.05, 9.0, {"a_x_250m": 0.4}),
         tidal_gaps._Measured("Strong", 50.0, 0.1, 6.0, {"a_x_250m": 0.2}),
     )
-    gaps = tidal_gaps._Gaps((), (), none, none, measured=measured)
+    gaps = tidal_gaps._Gaps((), none, none, measured=measured)
     monkeypatch.setattr(tidal_gaps, "_load", lambda: gaps)
     found = too_weak_passes_along(50.0, -0.1, 50.0, 0.2, "a_x_250m")
     assert [p.zone for p in found] == ["Strong", "Weak"]
@@ -367,7 +229,6 @@ def test_every_measured_ratio_is_under_the_threshold() -> None:
 def test_underestimated_pass_picks_the_strongest_within_the_radius(monkeypatch) -> None:
     none = np.empty(0)
     gaps = tidal_gaps._Gaps(
-        rings=(),
         passes=(),
         pass_lat=none,
         pass_lon=none,

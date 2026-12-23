@@ -442,21 +442,28 @@ class TestUnderestimated:
         assert "underestimated" not in overlay and "underestimated" not in explain
 
     @pytest.mark.parametrize(
-        ("lat", "lon", "source", "zone"),
+        ("lat", "lon", "source"),
         [
-            (55.30, -5.80, "cmems_nws_1500m", None),  # Mull of Kintyre, good
-            (52.98, 4.77, "cmems_nws_1500m", None),  # Marsdiep, fair but over
-            (51.87, -5.33, "marc_atlne_2000m", "Ramsey Sound / The Bitches"),  # fair, under
-            (51.393, -3.145, "marc_atlne_2000m", "Lavernock Point (Bristol Channel)"),
-            (55.28, -5.80, "cmems_nws_1500m", "Mull of Kintyre"),  # not compared there
+            (53.415, 1.548, "cmems_nws_1500m"),  # off Norfolk, nothing compared
+            (55.28, -5.80, "cmems_nws_1500m"),  # beside the Mull of Kintyre, the same
+            (55.30, -5.80, "cmems_nws_1500m"),  # the Mull itself, good
         ],
     )
-    async def test_too_coarse_is_not_said_against_the_comparison(
-        self, monkeypatch, lat, lon, source, zone
-    ) -> None:
+    async def test_no_warning_without_a_comparison(self, monkeypatch, lat, lon, source) -> None:
         monkeypatch.setattr(SERVICES, "marc", _Answering(source))
         body, _ = marine_routes.explain_point(SERVICES, lat, lon)
-        assert (body["plan"].get("tidal_gap") or {}).get("zone") == zone
+        assert body["answer"]["source"] == source
+        assert body["plan"] == {}
+        assert "underestimated" not in body and "unknown" not in body
+
+    async def test_a_pass_measured_weak_warns_and_a_blind_one_is_unknown(self, monkeypatch) -> None:
+        monkeypatch.setattr(SERVICES, "marc", _Answering("cmems_nws_1500m"))
+        pentland, _ = marine_routes.explain_point(SERVICES, 58.70, -3.20)
+        assert pentland["underestimated"]["max_spring_kt"] == 16.0
+        assert "unknown" not in pentland
+        corryvreckan, _ = marine_routes.explain_point(SERVICES, 56.155, -5.7278)
+        assert "Corryvreckan" in corryvreckan["plan"]["blind_pass"]["name"]
+        assert corryvreckan["unknown"]["reason"] == "unresolved"
 
 
 class TestConfidence:

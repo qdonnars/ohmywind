@@ -5,8 +5,8 @@ import type {
   MarineHourly,
 } from "../types";
 import { API_BASE } from "./config";
-import { GLOBAL_CURRENT_SOURCE, tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
-import { answersForGap, readConfidence } from "../domain/currentConfidence";
+import { GLOBAL_CURRENT_SOURCE, underestimatedPassAt } from "../domain/tidalGaps";
+import { readConfidence } from "../domain/currentConfidence";
 import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold, type OverlayUnknown, type UnknownCurrent } from "../domain/unknownCurrent";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
@@ -669,7 +669,7 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
   const merged = mergeMarcOverlay(baseData, overlay);
   const told = toldUnknown(overlay);
   const shown = told ? withhold(merged, told) : merged;
-  const data = await withTidalGap(
+  const data = await withUnderestimated(
     lat,
     lon,
     told?.fields.includes("current") ? shown : await withUnknown(lat, lon, shown),
@@ -720,7 +720,7 @@ export async function fetchAtlasCurrent(
 
 /**
  * Blank what we know we do not know (domain/unknownCurrent): a documented
- * zone, or a pass the spot's source cannot see. Best-effort like the gap: a
+ * zone, or a pass the spot's source cannot see. Best-effort: a
  * failure to load the pass list leaves the data untouched.
  */
 async function withUnknown(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
@@ -733,21 +733,15 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
 }
 
 /**
- * Stamp the pass next to a spot whose current the source reads too low; or
- * else the tidal gap it sits in, when its currents come from the global model
- * or a coarse atlas. One warning, never both: the one with a measure first.
- * And no gap where the server's assessment answers for it: the gap only
- * supposes from the size of the grid, the assessment compared.
- * Best-effort: a failure to load the gap file leaves the data untouched.
+ * Stamp the pass next to a spot whose current the source was measured to read
+ * too low. Where nothing was compared, the source is trusted: no mark.
+ * Best-effort: a failure to load the pass list leaves the data untouched.
  */
-async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
+async function withUnderestimated(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
   if (data.current_unknown) return data;
   try {
     const low = await underestimatedPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE);
-    if (low) return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
-    if (answersForGap(data.confidence?.speed)) return data;
-    const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
-    return gap ? { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } } : data;
+    return low ? { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } } : data;
   } catch {
     return data;
   }

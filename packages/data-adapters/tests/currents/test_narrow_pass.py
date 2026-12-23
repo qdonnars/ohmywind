@@ -49,15 +49,15 @@ def test_unknown_source_treated_conservatively() -> None:
 def test_fine_atlas_drops_to_medium_beside_a_pass_it_misses(monkeypatch) -> None:
     # The builder found the atlas blind to the pass (reconstructed maximum
     # under half the published spring current within 3 km): a fine pitch
-    # no longer earns "high" there, so the tidal-gap notice still fires.
+    # no longer earns "high" there.
     from openwind_data.currents import narrow_pass
-    from openwind_data.currents.tidal_gaps import TidalGap
+    from openwind_data.currents.tidal_gaps import BlindPass
 
     monkeypatch.setattr(
         narrow_pass,
         "unresolved_pass_at",
         lambda lat, lon, source, **_: (
-            TidalGap("Saltstraumen", 8.0, "pass", 0.9)
+            BlindPass("Saltstraumen", 8.0, 0.9)
             if source == "norkyst_lofoten_800m" and abs(lat - 67.23) < 0.03
             else None
         ),

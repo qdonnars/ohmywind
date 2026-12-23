@@ -27,7 +27,6 @@ from openwind_data.adapters.base import (
     StreamReader,
     WindPoint,
 )
-from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
@@ -624,39 +623,32 @@ def _lost_places(
 
 # How many zone names the notice quotes before "…": the sentence is read
 # on a phone, and three names already say "this whole coast".
-_TIDAL_GAP_NAMES_MAX = 3
+_PLACE_NAMES_MAX = 3
 
 
 def _named(zones: list[str]) -> str:
-    return ", ".join(zones[:_TIDAL_GAP_NAMES_MAX]) + (
-        "…" if len(zones) > _TIDAL_GAP_NAMES_MAX else ""
-    )
+    return ", ".join(zones[:_PLACE_NAMES_MAX]) + ("…" if len(zones) > _PLACE_NAMES_MAX else "")
 
 
-def _tidal_gap_warnings(
+def _current_warnings(
     segments: list[SegmentReport],
     withheld: list[dict[str, str]],
     low: Iterable[UnderestimatedPass] = (),
 ) -> list[Notice]:
-    """The notices for legs whose current is unknown, or from a source blind to a strong tide.
+    """The notices for legs whose current is unknown, or measured too low.
 
-    A leg whose current was withheld (``current_source == "unknown"``) raises ``currents.unknown``: the ETA runs
-    without current there, and the sailor must hear where. Any other leg
-    "without a fine source" (``current_confidence`` not ``"high"``: the
-    global 8 km model, a 2 km atlas, no current at all) falls to
-    ``currents.tidal_gap`` where it sits in a zone the exploration flagged
-    (a known race within 15 km, or more than 1.5 kt reconstructed with no
-    fine atlas): the value is kept, but it is probably too weak. Not where the
-    source was compared with the real current there and is good, or not under it.
-
-    ``withheld`` goes with ``segments``: the places that took each leg's current
-    away (``_SegmentWalker.unknown_places``). ``low`` are the passes crossed with a current measured well under the
-    published one: ``currents.underestimated`` quotes the published figure.
-    A place is named once per passage, by the most precise of the three.
+    A leg whose current was withheld (``current_source == "unknown"``) raises
+    ``currents.unknown``: the ETA runs without current there, and the sailor
+    must hear where. ``withheld`` goes with ``segments``: the places that took
+    each leg's current away (``_SegmentWalker.unknown_places``). ``low`` are
+    the passes crossed with a current measured well under the published one:
+    ``currents.underestimated`` quotes the published figure. A place is named
+    once per passage, "unknown" first. Where nothing was compared, the source
+    is trusted and nothing is said.
     """
     # Unknown first, over the whole route: the approach legs of a pass come
     # before the leg that crosses it, and a place already named "unknown"
-    # must not be named again as "probably too weak".
+    # must not be named again as "stronger than announced".
     unknown: dict[str, str] = {}
     for places in withheld:
         for name, said in places.items():
@@ -670,19 +662,6 @@ def _tidal_gap_warnings(
         for seg, places in zip(segments, withheld, strict=True)
     )
     springs = {p.zone: p.max_spring_kt for p in low if p.zone not in unknown}
-    zones: dict[str, str] = {}
-    for seg in segments:
-        if seg.current_source == UNKNOWN_CURRENT_SOURCE or seg.current_confidence == "high":
-            continue
-        lat = (seg.start.lat + seg.end.lat) / 2
-        lon = (seg.start.lon + seg.end.lon) / 2
-        gap = doubtful_gap_at(lat, lon, seg.current_source)
-        if gap is not None and gap.zone not in (*zones, *unknown, *springs):
-            # The published current goes with the name: the values served are
-            # too weak there, and the sailor needs the figure to count with.
-            zones[gap.zone] = (
-                gap.zone if gap.max_spring_kt is None else f"{gap.zone} {gap.max_spring_kt:g} kt"
-            )
     out: list[Notice] = []
     if unknown:
         out.append(
@@ -699,10 +678,6 @@ def _tidal_gap_warnings(
                 spring_range=weakest if weakest == strongest else f"{weakest}-{strongest}",
                 count=len(springs),
             )
-        )
-    if zones:
-        out.append(
-            notice("currents.tidal_gap", zones=_named(list(zones.values())), count=len(zones))
         )
     return out
 
@@ -889,7 +864,7 @@ async def _estimate_with_model(
     if backward:
         low.reverse()
         withheld.reverse()
-    warnings.extend(_tidal_gap_warnings(reports, withheld, [p for passes in low for p in passes]))
+    warnings.extend(_current_warnings(reports, withheld, [p for passes in low for p in passes]))
 
     departure = anchor if backward else anchor_utc
     arrival = anchor_utc if backward else anchor

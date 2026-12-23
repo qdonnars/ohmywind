@@ -110,7 +110,6 @@ export function withhold(data: MarineHourly, unknown: UnknownCurrent): MarineHou
     tide_height_zh_m: noTide && data.tide_height_zh_m ? blank(data.tide_height_zh_m) : data.tide_height_zh_m,
     current_source: noCurrent ? "unknown" : data.current_source,
     // A height withheld alone says nothing against the current.
-    tidal_gap: noCurrent ? undefined : data.tidal_gap,
     underestimated: noCurrent ? undefined : data.underestimated,
     // Nothing is announced: there is nothing to trust or not.
     confidence: noCurrent ? undefined : data.confidence,

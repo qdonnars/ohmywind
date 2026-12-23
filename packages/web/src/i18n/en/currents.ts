@@ -40,8 +40,6 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.sheet.pick": "Tap a pass or a point at sea.",
   "currents.sheet.loading": "Reading the current…",
   "currents.sheet.unreachable": "We cannot read the current here right now. Check your connection, then tap this point again.",
-  "currents.sheet.doubtful.wrong": "Current probably wrong here: our source is not fine enough for this place.",
-  "currents.sheet.doubtful.weak": "Current probably too weak here: our source is not fine enough for this place.",
   "currents.reason.too_weak": "Our source hardly sees this current.",
   "currents.reason.managed": "The tidal power plant or the works set the current, not the tide.",
   "currents.reason.unresolved": "Our source is not fine enough to see this passage.",

@@ -244,8 +244,7 @@ async def test_a_server_without_atlases_says_so() -> None:
     [
         # Served, though the atlas holds a fraction of the published stream.
         (56.125, -5.6083, "Dorus Mor: this atlas holds about 47%"),
-        # A mile and a half off, where nothing was compared.
-        (55.28, -5.80, "Mull of Kintyre: the atlas does not resolve"),
+        # A pass the atlas cannot see.
         (56.155, -5.7278, "Corryvreckan: "),
     ],
 )
@@ -267,11 +266,18 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     assert "stronger than these values" in out["warning"]
 
 
-@pytest.mark.parametrize(("lat", "lon"), [(55.30, -5.80), (52.98, 4.77)])
-async def test_a_pass_the_atlas_was_found_to_hold_carries_none(
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [
+        (55.30, -5.80),  # Mull of Kintyre: nine tenths of the published stream
+        (52.98, 4.77),  # Marsdiep: 1.4 times it
+        (55.28, -5.80),  # a mile and a half off the Mull: nothing was compared
+        (53.415, 1.548),  # off Norfolk, the same, far from any pass
+    ],
+)
+async def test_without_a_low_comparison_the_atlas_is_trusted(
     tmp_path: Path, lat: float, lon: float
 ) -> None:
-    """The Mull of Kintyre and the Marsdiep: nine tenths and 1.4 times the published stream."""
     west, east, south, north = lon - 1, lon + 1, lat - 1, lat + 1
     square = [[west, south], [east, south], [east, north], [west, north], [west, south]]
     label = {"source": {"short": "cmems"}, "zone": "nws"}

@@ -11,7 +11,6 @@ import { currentsLevel, tidesLevel, waveInk, waveLevel, windLevelVar, windSoftVa
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { t, useLang, useT, type Key } from "../i18n";
 import { numFixed } from "../plan/format";
-import { describeCurrentSource, formatGridSize } from "../domain/currentSource";
 import { PanelNote } from "./PanelNote";
 import { CurrentCaveat } from "./CurrentCaveat";
 import { CurrentSourceLine } from "./CurrentSourceLine";
@@ -40,32 +39,6 @@ function unknownHeadline({ reason, zone, max_spring_kt: kt }: NonNullable<Marine
   return kt != null
     ? t("explore.marineTable.caveat.unknownUpTo", { zone, kt: springKt(kt) })
     : t("explore.marineTable.caveat.unknownAt", { zone });
-}
-
-/** Near a known pass, how strong its current gets; elsewhere, or without a
-    figure, that the zone runs over 1.5 kt. */
-function TidalGapCaveat({ gap, size }: { gap: NonNullable<MarineHourly["tidal_gap"]>; size: string }) {
-  if (gap.kind === "pass" && gap.max_spring_kt != null) {
-    return (
-      <CurrentCaveat
-        headline={t("explore.marineTable.caveat.tidalGapPass", { zone: gap.zone, kt: springKt(gap.max_spring_kt) })}
-      >
-        {t("explore.marineTable.tidalGap.pass", { zone: gap.zone, size })}
-      </CurrentCaveat>
-    );
-  }
-  return (
-    <CurrentCaveat headline={t("explore.marineTable.caveat.tidalGapZone")}>
-      {t("explore.marineTable.tidalGap.zone", { size })}
-    </CurrentCaveat>
-  );
-}
-
-/** The grid the currents on screen were sampled on: "8 km" for the global
-    model, the atlas cell otherwise. What the tidal-gap warning names. */
-function currentGridSize(marine: MarineHourly): string {
-  const src = describeCurrentSource(marine.current_source, marine.marc_resolution_m);
-  return src.kind === "marc" ? formatGridSize(src.resolutionM) : "8 km";
 }
 
 // One per displayed table row. ``waves`` exposes 3 (direction/height/period),
@@ -590,9 +563,6 @@ export function MarineTable({
         <CurrentCaveat headline={unknownHeadline(marine.current_unknown)}>
           {t(UNKNOWN_NOTE[marine.current_unknown.reason], { zone: marine.current_unknown.zone })}
         </CurrentCaveat>
-      )}
-      {metric === "currents" && !marine.current_unknown && marine.tidal_gap && (
-        <TidalGapCaveat gap={marine.tidal_gap} size={currentGridSize(marine)} />
       )}
       {metric === "currents" && marine.underestimated && (
         <CurrentCaveat

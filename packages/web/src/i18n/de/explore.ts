@@ -90,8 +90,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich zu schwach · {zone} · bis zu {kt} kn",
-  "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch",
   "explore.marineTable.caveat.unknownAt": "Strömung hier unbekannt · {zone}",
   "explore.marineTable.caveat.unknownUpTo": "Strömung hier unbekannt · {zone} · bis zu {kt} kn",
   "explore.marineTable.unreachable.current": "Unsere Gezeitenatlanten antworten nicht. Strömung des globalen Modells, in Küstennähe oft zu schwach: Versuchen Sie es in einer Minute erneut.",
@@ -99,8 +97,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Strömung hier unbekannt",
   "explore.marineTable.caveat.method": "Wie die Strömungen berechnet werden",
   "explore.marineTable.caveat.underestimated": "Strömung hier stärker als angesagt · {zone} · bis zu {kt} kn",
-  "explore.marineTable.tidalGap.pass": "{zone}: Unsere Quelle hat hier nur einen Punkt alle {size} und zeigt die Strömung wahrscheinlich zu schwach. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
-  "explore.marineTable.tidalGap.zone": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. Der Gezeitenstrom übersteigt hier 1,5 kn, und unsere Quelle hat nur einen Punkt alle {size}, zu wenig, um ihn zu sehen. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
   "explore.marineTable.underestimated": "{zone}: Unsere Quelle sieht diese Strömung zu schwach. Die tatsächliche Strömung ist stärker als die angezeigten Werte, vor allem bei Springtide. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
   "explore.marineTable.unknown.managed": "Strömung hier unbekannt ({zone}): Ein Bauwerk regelt hier Strömung und Wasserstand, nicht die Gezeiten, und keine unserer Quellen beschreibt es. Statt einer falschen Zahl zeigen wir nichts an. Wenden Sie sich an den Betreiber des Bauwerks und ziehen Sie das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, für die unsere Quellen nicht fein genug sind. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",

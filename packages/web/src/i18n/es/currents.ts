@@ -40,8 +40,6 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.sheet.pick": "Toque un paso o un punto en el mar.",
   "currents.sheet.loading": "Leyendo la corriente…",
   "currents.sheet.unreachable": "Ahora no podemos leer la corriente aquí. Compruebe su conexión y vuelva a tocar este punto.",
-  "currents.sheet.doubtful.wrong": "Corriente probablemente falsa aquí: nuestra fuente no es lo bastante fina para este lugar.",
-  "currents.sheet.doubtful.weak": "Corriente probablemente demasiado débil aquí: nuestra fuente no es lo bastante fina para este lugar.",
   "currents.reason.too_weak": "Nuestra fuente apenas ve esta corriente.",
   "currents.reason.managed": "La central mareomotriz o la obra regula la corriente, no la marea.",
   "currents.reason.unresolved": "Nuestra fuente no es lo bastante fina para ver este paso.",

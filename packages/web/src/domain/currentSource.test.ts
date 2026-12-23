@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { describeCurrentSource, formatGridSize, currentSourceId } from "./currentSource";
+import { describeCurrentSource, currentSourceId } from "./currentSource";
 
 describe("describeCurrentSource", () => {
   it("reads the plain Open-Meteo path as SMOC, whatever shape the absence takes", () => {
@@ -35,8 +35,7 @@ describe("describeCurrentSource", () => {
 
   it("reads any atlas of the standard format from its pitch suffix", () => {
     // BSH, Copernicus and NorKyst answer with the same label shape as MARC;
-    // a 90 m atlas described as the global model got the tidal-gap warning
-    // at Cuxhaven with "a 90 m grid that cannot see it".
+    // a 90 m atlas described as the global model would be blind at Cuxhaven.
     expect(describeCurrentSource("bsh_ausalt_90m", 90)).toEqual({ kind: "marc", resolutionM: 90 });
     expect(describeCurrentSource("cmems_nws_1500m", null)).toEqual({ kind: "marc", resolutionM: 1500 });
     expect(describeCurrentSource("norkyst_lofoten_800m", undefined)).toEqual({ kind: "marc", resolutionM: 800 });
@@ -46,18 +45,6 @@ describe("describeCurrentSource", () => {
     expect(describeCurrentSource("openmeteo_smoc", null)).toEqual({ kind: "smoc" });
     expect(describeCurrentSource("marc_mystery", null)).toEqual({ kind: "smoc" });
     expect(describeCurrentSource("somethingelse", 250)).toEqual({ kind: "smoc" });
-  });
-});
-
-describe("formatGridSize", () => {
-  it("writes metres under a kilometre and whole kilometres above", () => {
-    expect(formatGridSize(250)).toBe("250 m");
-    expect(formatGridSize(700)).toBe("700 m");
-    expect(formatGridSize(2000)).toBe("2 km");
-  });
-
-  it("keeps an odd size in metres rather than inventing a decimal", () => {
-    expect(formatGridSize(1500)).toBe("1500 m");
   });
 });
 

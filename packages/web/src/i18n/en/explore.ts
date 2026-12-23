@@ -91,8 +91,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Currents probably too weak here · {zone} · up to {kt} kt",
-  "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
   "explore.marineTable.caveat.unknownUpTo": "Current unknown here · {zone} · up to {kt} kt",
   "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
@@ -100,8 +98,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
   "explore.marineTable.caveat.underestimated": "Current stronger than forecast here · {zone} · up to {kt} kt",
-  "explore.marineTable.tidalGap.pass": "{zone}: our source only has one point every {size} here and probably gives a current that is too weak. Check the sailing directions or local current tables.",
-  "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and our source only has one point every {size}, too few to see it. We are working to extend our coverage, but not all the data is open.",
   "explore.marineTable.underestimated": "{zone}: our source reads this stream too weak. The real stream is stronger than the values shown, above all at springs. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
   "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that our sources are not fine enough to see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
