@@ -8,7 +8,6 @@
 #   "polars>=1.0",
 #   "pyarrow>=16",
 #   "shapely>=2.0",
-#   "rasterio>=1.3",
 #   "pillow>=10",
 #   "openwind-data",
 # ]
@@ -24,15 +23,18 @@ facets and the simplification into steps. The data is a grid with one
 maximum per cell, so it ships as a grid: one 8-bit PNG per atlas at its
 native pitch, rows resampled to Web Mercator so Leaflet can stretch it
 between two corners without distortion, pixel value ``1 + round(kt * 40)``
-(0 is no cell, 255 caps at 6.35 kt), and a manifest ``rasters.json`` with
+(0 is no cell, 255 caps at 6.35 kt; 1 in a coastal atlas is dead water, where
+the server answers « unknown » and no other source speaks), and a manifest ``rasters.json`` with
 the bounds and the number of native rows (a column of the image is a column
 of cells), from which the page draws the outline of the cells. It colours the
 pixels itself.
 
 Rules, the same as the masks: the maximum is reconstructed hourly over one
-spring/neap cycle from all the constituents of the cell; the regridded MARC
-atlases, which carry extrapolated values over land, are cut with the
-Natural Earth 10 m ocean polygon, a native model grid is its own land mask;
+spring/neap cycle from all the constituents of the cell; a coastal atlas
+answers for its gaps as it does on the server (``coastal_answer``); it and the
+regridded MARC atlases, which carry extrapolated values over land, are cut
+with the land mask of the server, and the page cuts what is left at the
+shoreline of its basemap;
 where an atlas ahead in the
 cascade (rank, then resolution) has a cell, the one behind is blanked, so
 the picture shows what the server serves.
@@ -40,7 +42,7 @@ the picture shows what the server serves.
 Usage::
 
     uv run scripts/build_tidal_world_raster.py --atlas-dir build/marc/FINIS build/marc/MANGA ... \\
-        --ocean build/natural_earth/ne_10m_ocean.geojson \\
+        --data-dir <a directory laid out as the server's: atlases, SHOM, land_mask.npz> \\
         --out-dir packages/web/public/methodologie/tidal/raster
 """
 
@@ -81,8 +83,12 @@ def _pitch(values: np.ndarray) -> float:
 
 def atlas_grid(
     atlas_dir: Path, days: int, mask_mod
-) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
-    """``(metadata, lats, lons, kt[nlat, nlon])`` on the atlas's own regular grid, NaN where no cell."""
+) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """``(metadata, lats, lons, kt[nlat, nlon], silent)`` on the atlas's own regular grid.
+
+    ``kt`` is NaN where the atlas does not answer; ``silent`` is where it does,
+    to say it knows no current (dead water).
+    """
     meta = json.loads((atlas_dir / "metadata.json").read_text())
     start = datetime(2026, 3, 1, tzinfo=UTC)
     times = [start + timedelta(hours=h) for h in range(24 * days)]
@@ -106,25 +112,85 @@ def atlas_grid(
     ix = np.rint((lon - lon0) / dlon).astype(int)
     arr = np.full((iy.max() + 1, ix.max() + 1), np.nan)
     arr[iy, ix] = kt
+    silent = np.zeros(arr.shape, dtype=bool)
+    if int(meta.get("rank", 0)) >= 2:
+        arr, silent = coastal_answer(
+            arr,
+            (lat0 + dlat * arr.shape[0] / 2, dlat, dlon),
+            float(meta["resolution_m"]),
+        )
     # An apron of about 3 km of empty pixels around the atlas: filled later
     # from the coarser atlases, it covers the coarse pixels that straddle
     # this atlas's edge once they are blanked, so no hairline of basemap
     # shows along the seam.
     k = max(1, int(round(3000.0 / float(meta["resolution_m"]))))
     arr = np.pad(arr, k, constant_values=np.nan)
+    silent = np.pad(silent, k)
     lat0 -= k * dlat
     lon0 -= k * dlon
     rows = lat0 + dlat * np.arange(arr.shape[0])
     cols = lon0 + dlon * np.arange(arr.shape[1])
     arr = _apply_serving_policy(meta, rows, cols, arr)
-    vb = meta.get("validity_bbox")
-    if vb:
-        # The runtime refuses the atlas outside its validity box (ATLNE in
-        # the North Sea); the picture must not show what is not served.
-        lat_ok = (rows >= vb[0]) & (rows <= vb[2])
-        lon_ok = (cols >= vb[1]) & (cols <= vb[3])
-        arr = np.where(lat_ok[:, None] & lon_ok[None, :], arr, np.nan)
-    return meta, rows, cols, arr
+    # The runtime refuses the atlas outside its coverage (the edges of a 250 m
+    # MARC model are not valid) and its validity box (ATLNE in the North Sea);
+    # the picture must not show what is not served.
+    from openwind_data.currents.marc_atlas import _scan_atlas
+
+    served = _scan_atlas(atlas_dir)
+    assert served is not None
+    for south, west, north, east in filter(None, (served.bbox, served.validity_bbox)):
+        lat_ok = (rows >= south) & (rows <= north)
+        lon_ok = (cols >= west) & (cols <= east)
+        inside = lat_ok[:, None] & lon_ok[None, :]
+        arr, silent = np.where(inside, arr, np.nan), silent & inside
+    return meta, rows, cols, arr, silent
+
+
+def coastal_answer(
+    arr: np.ndarray,
+    lattice: tuple[float, float, float],
+    resolution_m: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """``(kt, silent)``: what a coastal atlas answers over its whole lattice.
+
+    The rule of ``MarcAtlasRegistry._current_cells``: the nearest cell within
+    5 km speaks, and when it is dead water, the nearest living one within
+    three cells; past that the server says the current is unknown. It never
+    goes down to a coarser atlas, so neither does the picture. ``lattice`` is
+    a latitude for the width of a degree, then the two pitches.
+    """
+    from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+    from openwind_data.currents.serving_policy import DEAD_CURRENT_M2_MS
+
+    lat, dlat, dlon = lattice
+    alive = arr >= DEAD_CURRENT_M2_MS * MS_TO_KN
+    dead = np.isfinite(arr) & ~alive
+    step_y, step_x = dlat * 111_195.0, dlon * 111_195.0 * np.cos(np.radians(lat))
+    reach = MarcAtlasRegistry._MAX_CELL_DISTANCE_M
+    ny, nx = int(reach / step_y), int(reach / step_x)
+    steps = sorted(
+        (float(np.hypot(y * step_y, x * step_x)), y, x)
+        for y in range(-ny, ny + 1)
+        for x in range(-nx, nx + 1)
+    )
+    out = np.where(alive, arr, np.nan)
+    silent = np.zeros(arr.shape, dtype=bool)
+    py, px = np.nonzero(~alive)
+    waits = dead[py, px]  # its nearest cell is dead: only a living one will do
+    for metres, y, x in steps[1:]:
+        if metres > reach or py.size == 0:
+            break
+        if metres > 3.0 * resolution_m:
+            silent[py[waits], px[waits]] = True
+            py, px, waits = py[~waits], px[~waits], waits[~waits]
+        qy, qx = py + y, px + x
+        inside = (qy >= 0) & (qy < arr.shape[0]) & (qx >= 0) & (qx < arr.shape[1])
+        qy, qx = np.where(inside, qy, 0), np.where(inside, qx, 0)
+        found = inside & alive[qy, qx]
+        out[py[found], px[found]] = arr[qy[found], qx[found]]
+        waits = waits | (inside & dead[qy, qx])
+        py, px, waits = py[~found], px[~found], waits[~found]
+    return out, silent
 
 
 def _apply_serving_policy(
@@ -185,23 +251,25 @@ def fill_pinholes(arr: np.ndarray) -> np.ndarray:
     return out
 
 
-def ocean_mask(rows: np.ndarray, cols: np.ndarray, ocean) -> np.ndarray:
-    """True where the pixel centre is at sea."""
-    from rasterio import features
-    from rasterio.transform import from_origin
+def server_land_mask(data_dir: Path):
+    """The land mask of the server, the water of its atlases cleared from it."""
+    from openwind_data.currents.land_mask import load_land_mask
+    from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+    from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 
-    dlat = float(rows[1] - rows[0]) if rows.size > 1 else 0.01
-    dlon = float(cols[1] - cols[0]) if cols.size > 1 else 0.01
-    # north-up transform over the pixel edges
-    transform = from_origin(cols[0] - dlon / 2, rows[-1] + dlat / 2, dlon, dlat)
-    burned = features.rasterize(
-        [(ocean, 1)],
-        out_shape=(rows.size, cols.size),
-        transform=transform,
-        fill=0,
-        dtype="uint8",
+    land = load_land_mask(
+        data_dir,
+        marc=MarcAtlasRegistry.from_directory(data_dir),
+        shom=ShomC2dRegistry.from_directory(data_dir),
     )
-    return burned[::-1].astype(bool)  # back to south-up
+    if not land.loaded:
+        raise SystemExit(f"no land_mask.npz in {data_dir}")
+    return land
+
+
+def server_land(rows: np.ndarray, cols: np.ndarray, mask) -> np.ndarray:
+    """True where the server calls the pixel centre land and answers nothing."""
+    return mask.is_land_many(*np.meshgrid(rows, cols, indexing="ij"))
 
 
 def fill_from_coarser(
@@ -301,7 +369,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--atlas-dir", type=Path, nargs="+", required=True)
     parser.add_argument(
-        "--ocean", type=Path, default=Path("build/natural_earth/ne_10m_ocean.geojson")
+        "--data-dir",
+        type=Path,
+        required=True,
+        help="laid out as the server's: the atlases, the SHOM and land_mask.npz",
     )
     parser.add_argument(
         "--out-dir",
@@ -312,25 +383,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     from PIL import Image
-    from shapely.geometry import shape
-    from shapely.ops import unary_union
 
     mask_mod = _mask_module()
     t0 = time.perf_counter()
-    ocean = None
-    if args.ocean.exists():
-        fc = json.loads(args.ocean.read_text())
-        ocean = unary_union([shape(f["geometry"]) for f in fc["features"]])
-    else:
-        print(
-            f"WARNING: no ocean polygon at {args.ocean}, land not removed",
-            file=sys.stderr,
-        )
+    land = server_land_mask(args.data_dir)
 
     grids = []
     for atlas_dir in args.atlas_dir:
-        meta, rows, cols, arr = atlas_grid(atlas_dir, args.days, mask_mod)
-        grids.append((meta, rows, cols, fill_pinholes(arr)))
+        meta, rows, cols, arr, silent = atlas_grid(atlas_dir, args.days, mask_mod)
+        grids.append((meta, rows, cols, fill_pinholes(arr), silent))
         print(
             f"[{meta['atlas']}] {arr.shape[1]}x{arr.shape[0]} px, {int(np.isfinite(arr).sum())} cells, "
             f"max {np.nanmax(arr):.1f} kt ({time.perf_counter() - t0:.0f} s)",
@@ -342,26 +403,30 @@ def main(argv: list[str] | None = None) -> int:
     # Mosaic: a finer raster fills its holes from the coarser ones, then the
     # coast is cut at the finer pitch, then the coarser rasters are blanked
     # under every finer pixel, so exactly one raster speaks at each point.
-    # The coastline only cuts the regridded atlases (MARC), whose regular
-    # lattice carries extrapolated values over land. A native model grid
-    # (BSH, Copernicus) is its own land mask, and the 1:10M Natural Earth
-    # shoreline is worse than it: it drew the Elbe narrower and further
-    # south than the 90 m model and removed 12 % of its sea cells, which
-    # read on the map as a channel shifted off the river.
+    # The land cuts the regridded atlases (MARC), whose regular lattice
+    # carries extrapolated values over it, and the coastal ones, which answer
+    # around their cells. It is the server's: the bare 1:10M Natural Earth
+    # shoreline has the south of the goulet de Brest on land, and a sea cell
+    # cut there came back below with the value of a 1.5 km atlas. An open-sea
+    # model on its own grid (Copernicus, BSH 926 m) is its own land mask.
     masked = []
-    for meta, rows, cols, arr in grids:
+    silences = []  # per raster: where it says « unknown », and no other speaks
+    for meta, rows, cols, arr, silent in grids:
         regrid = (meta.get("grid") or {}).get("origin") == "regrid"
-        if ocean is not None and regrid:
-            arr = np.where(ocean_mask(rows, cols, ocean), arr, np.nan)
+        if regrid or int(meta.get("rank", 0)) >= 2:
+            ashore = server_land(rows, cols, land)
+            arr, silent = np.where(ashore, np.nan, arr), silent & ~ashore
         masked.append((meta, rows, cols, arr))
+        silences.append(silent & np.isnan(arr))
     grids = masked
     filled = []
     owned = []  # per raster: the atlas's own cells
     borrowed = []  # per raster: pixels that came from a coarser atlas
     for i, (meta, rows, cols, arr) in enumerate(grids):
-        own = np.isfinite(arr)
+        own = np.isfinite(arr) | silences[i]
         coarser = [(r, c, a) for _m, r, c, a in grids[i + 1 :]]
         arr = fill_from_coarser(rows, cols, arr, coarser) if coarser else arr
+        arr = np.where(silences[i], np.nan, arr)
         filled.append((meta, rows, cols, arr))
         owned.append(own)
         borrowed.append(np.isfinite(arr) & ~own)
@@ -407,8 +472,8 @@ def main(argv: list[str] | None = None) -> int:
     from openwind_data.currents.serving_policy import OPEN_SEA_MAX_RANK, weak_tide_kt
 
     manifest = []
-    for meta, rows, cols, arr in grids:
-        img, south, north = to_mercator_rows(rows, arr)
+    for (meta, rows, cols, arr), silent in zip(grids, silences, strict=True):
+        img, south, north = to_mercator_rows(rows, np.where(silent, 0.0, arr))
         dlon = float(cols[1] - cols[0])
         name = meta["atlas"].lower()
         Image.fromarray(encode(img), mode="L").save(

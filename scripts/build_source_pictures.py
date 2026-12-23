@@ -10,7 +10,7 @@ these two get the same kind of image here, same measure (the fastest hour of
 the source does not answer, Web Mercator rows), listed apart in
 ``sources.json``: the page reads them only when their row is unfolded.
 
-- ``shom``: each pixel at sea within half a kilometre of a point of the SHOM
+- ``shom``: each pixel the server calls sea within half a kilometre of a point of the SHOM
   has the speed of the nearest one, as the server serves it.
 - ``smoc``: one cell in three of the 1/12 degree grid, each with its own value,
   no mean (the picture is a few hundred pixels wide), and nothing where a
@@ -24,9 +24,9 @@ along a coast the server reads the nearest cell at sea.
 Usage, from ``packages/data-adapters``, after ``fetch_global_max_current.py``
 and ``build_tidal_world_raster.py``::
 
-    env -u VIRTUAL_ENV uv run --with pillow --with rasterio --with shapely \\
+    env -u VIRTUAL_ENV uv run --with pillow \\
         python ../../scripts/build_source_pictures.py --global-max .../global_max.npz \\
-        --shom-dir ... --ocean .../ne_10m_ocean.geojson
+        --data-dir <the one build_tidal_world_raster.py was given>
 """
 
 from __future__ import annotations
@@ -71,11 +71,11 @@ def _km(lat1, lon1, lat2, lon2):
     return 111.195 * np.hypot(lat2 - lat1, (lon2 - lon1) * k)
 
 
-def shom_grid(shom_dir: Path, ocean, raster):
+def shom_grid(data_dir: Path, raster):
     """``(rows, cols, kt)``: the SHOM's own water, NaN elsewhere."""
     from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 
-    shom = ShomC2dRegistry.from_directory(shom_dir)
+    shom = ShomC2dRegistry.from_directory(data_dir)
     start = datetime(2026, 3, 1, tzinfo=UTC)
     times = [start + timedelta(hours=h) for h in range(24 * DAYS)]
     phases: dict[str, tuple] = {}
@@ -108,7 +108,7 @@ def shom_grid(shom_dir: Path, ocean, raster):
         take = (d <= SHOM_KM) & (d < near[box])
         near[box] = np.where(take, d, near[box])
         kt[box] = np.where(take, speed, kt[box])
-    kt[~raster.ocean_mask(rows, cols, ocean)] = np.nan
+    kt[raster.server_land(rows, cols, raster.server_land_mask(data_dir))] = np.nan
     return rows, cols, kt
 
 
@@ -171,19 +171,13 @@ def beside_the_coast(kt: np.ndarray) -> np.ndarray:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--global-max", type=Path, required=True)
-    p.add_argument("--shom-dir", type=Path, required=True)
-    p.add_argument("--ocean", type=Path, required=True)
+    p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out-dir", type=Path, default=OUT)
     a = p.parse_args()
 
     from PIL import Image
-    from shapely.geometry import shape
-    from shapely.ops import unary_union
 
     raster = _raster_module()
-    ocean = unary_union(
-        [shape(f["geometry"]) for f in json.loads(a.ocean.read_text())["features"]]
-    )
     ahead = json.loads((a.out_dir / "rasters.json").read_text())["rasters"]
     entries: list[dict] = []
     world: list[dict] = []
@@ -216,7 +210,7 @@ def main() -> int:
             f"{file.stat().st_size / 1e3:.0f} kB",
         )
 
-    write("shom", *shom_grid(a.shom_dir, ocean, raster))
+    write("shom", *shom_grid(a.data_dir, raster))
     write("smoc", *global_grid(a.global_max, a.out_dir, [*ahead, entries[0]]))
     with np.load(a.global_max) as z:
         lat, lon, kt = (
