@@ -20,3 +20,13 @@ def route_repair_off(monkeypatch):
     goldens, ``TestRouteRepairDefault``, the guidance tests).
     """
     monkeypatch.setenv("OPENWIND_ROUTE_REPAIR", "off")
+
+
+@pytest.fixture(autouse=True)
+def coarse_land_check(monkeypatch):
+    """Check routes on the mask a test hands in, for the same reason.
+
+    The fine shoreline refuses that straight line, as it should. Its own
+    tests (``test_fine_land_check.py``) turn it back on.
+    """
+    monkeypatch.setenv("OPENWIND_LAND_CHECK", "coarse")

@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""Where a drawn route runs over land, from the coarse land mask.
+"""Where a drawn route runs over land.
+
+Two shorelines. The fine one (``FineLand``, OpenStreetMap at about 45 m)
+where it holds the whole route: :func:`fine_land_faults`. The coarse mask
+everywhere else, described below: it does not see an island narrower than
+about 4 km, so a route over Groix, Porquerolles or Ushant used to be timed
+without a word.
 
 The engine times a polyline exactly as drawn. A small model asked for
 Cherbourg to Guernsey drew the leg straight across the Cotentin and got back
@@ -14,8 +20,8 @@ couple of kilometres inland, never a quay or an anchorage under a cliff;
 the price is that a spit narrower than about 4 km, the tombolos of Giens,
 goes unseen.
 
-Pure functions of the points and the mask: an empty mask (no file shipped)
-finds nothing.
+Pure functions of the points and the shoreline: an empty mask (no file
+shipped) finds nothing.
 """
 
 from __future__ import annotations
@@ -28,6 +34,13 @@ from itertools import pairwise
 import numpy as np
 
 from openwind_data.currents.land_mask import LandMask
+from openwind_data.routing.auto_route.repair import (
+    M_PER_NM,
+    FineLand,
+    RepairParams,
+    leg_land,
+    nearest_sea,
+)
 from openwind_data.routing.geometry import (
     Point,
     haversine_distance,
@@ -60,6 +73,100 @@ class LandCrossing:
     land_nm: float
     lat: float
     lon: float
+
+
+@dataclass(frozen=True, slots=True)
+class WaypointAshore:
+    """A waypoint on land. ``index`` counts from 0.
+
+    ``sea`` is the nearest open water and ``distance_m`` how far it is, both
+    None when there is none within reach or when the coarse mask, which
+    cannot tell, found the waypoint.
+    """
+
+    index: int
+    sea: Point | None = None
+    distance_m: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LandFaults:
+    """What puts a route over land; empty for a route at sea.
+
+    ``fine`` tells which shoreline answered.
+    """
+
+    ashore: list[WaypointAshore]
+    crossings: list[LandCrossing]
+    fine: bool = False
+
+    def __bool__(self) -> bool:
+        return bool(self.ashore or self.crossings)
+
+
+# Less land than this in the whole route is not worth a refusal: a quay, a
+# breakwater, a rock the shoreline draws in 45 m pixels, a leg cut a little
+# short round a headland.
+MIN_LAND_M = 300.0
+
+
+def fine_land_faults(points: Sequence[Point], fine: FineLand) -> LandFaults | None:
+    """What puts the route over land on the fine shoreline, None where it does not hold it all.
+
+    A departure or an arrival within ``RepairParams.max_snap_m`` of open
+    water is a harbour: its leg is measured from that water. Legs are
+    straight on the grid, as the route repair and the maps draw them, not
+    along the great circle the engine sails: a route the repair hands out
+    then always passes this check.
+    """
+    region = fine.region_for(points)
+    if region is None:
+        return None
+    pts = list(points)
+
+    def legs() -> list[tuple[int, float, Point]]:
+        found = []
+        for i, (a, b) in enumerate(pairwise(pts)):
+            hit = leg_land(region, a, b)
+            if hit is not None:
+                found.append((i, hit[0], hit[1]))
+        return found
+
+    # An end too far inland for a harbour is more than MIN_LAND_M from the
+    # sea too, so a route that passes here has none, and costs no search.
+    if sum(m for _, m, _ in legs()) < MIN_LAND_M:
+        return LandFaults([], [], fine=True)
+
+    reach = RepairParams().max_snap_m
+    last = len(pts) - 1
+    ashore: list[WaypointAshore] = []
+    for i, p in enumerate(points):
+        end = i in (0, last)
+        if not end and not region.is_land(p):
+            continue
+        near = nearest_sea(region, p, 2 * reach)
+        if end and near is not None and near[1] <= reach:
+            pts[i] = near[0]
+            continue
+        ashore.append(WaypointAshore(i, *(near or (None, None))))
+    crossed = legs()
+    if sum(m for _, m, _ in crossed) < MIN_LAND_M:
+        return LandFaults([], [], fine=True)
+    return LandFaults(
+        ashore,
+        [
+            LandCrossing(leg=i, land_nm=max(0.1, round(m / M_PER_NM, 1)), lat=p.lat, lon=p.lon)
+            for i, m, p in crossed
+        ],
+        fine=True,
+    )
+
+
+def coarse_land_faults(points: Sequence[Point], mask: LandMask) -> LandFaults:
+    """What puts the route over land on the coarse mask."""
+    return LandFaults(
+        [WaypointAshore(i) for i in waypoints_ashore(points, mask)], land_crossings(points, mask)
+    )
 
 
 def waypoints_ashore(points: Sequence[Point], mask: LandMask) -> list[int]:

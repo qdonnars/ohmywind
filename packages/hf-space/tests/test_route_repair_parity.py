@@ -136,19 +136,24 @@ async def test_by_default_neither_shell_repairs_the_route(monkeypatch) -> None:
     assert resp.status_code == 200
     assert "repaired_route" not in resp.json()
 
-    # No coarse land mask in this test deployment (no atlases): the coarse
-    # check finds nothing and the route is planned as sent, unrepaired.
-    result = await server.call_tool(
-        "plan_passage",
-        {
-            "waypoints": [
-                {"lat": MARSEILLE[0], "lon": MARSEILLE[1]},
-                {"lat": PORQUEROLLES[0], "lon": PORQUEROLLES[1]},
-            ],
-            "departure": DEPARTURE.isoformat(),
-            "archetype": "cruiser_30ft",
-        },
-    )
+    # The MCP server plans no other route than the one sent either: it
+    # refuses this one, over land on the fine shoreline, with a route at sea
+    # for the assistant to send back.
+    args = {
+        "waypoints": [
+            {"lat": MARSEILLE[0], "lon": MARSEILLE[1]},
+            {"lat": PORQUEROLLES[0], "lon": PORQUEROLLES[1]},
+        ],
+        "departure": DEPARTURE.isoformat(),
+        "archetype": "cruiser_30ft",
+    }
+    with pytest.raises(Exception, match="A route at sea is ready"):
+        await server.call_tool("plan_passage", args)
+
+    # The way back: the coarse mask alone (none in this test deployment, it
+    # has no atlases) finds nothing and the route is planned as sent.
+    monkeypatch.setenv("OPENWIND_LAND_CHECK", "coarse")
+    result = await build_server(adapter=built.marine).call_tool("plan_passage", args)
     mcp = result.structured_content
     assert "route_changes" not in mcp
     assert [(p["lat"], p["lon"]) for p in mcp["waypoints"]] == [MARSEILLE, PORQUEROLLES]

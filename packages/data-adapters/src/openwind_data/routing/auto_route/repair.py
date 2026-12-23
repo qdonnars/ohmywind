@@ -392,6 +392,21 @@ def leg_crosses_land(region: _Region | _World, a: Point, b: Point) -> bool:
     return bool((hit[1:] & hit[:-1]).any())
 
 
+def leg_land(region: _Region | _World, a: Point, b: Point) -> tuple[float, Point] | None:
+    """The metres of the leg over land and where it first lands, None for a leg at sea.
+
+    Sampled and judged as in :func:`leg_crosses_land`.
+    """
+    (r0, c0), (r1, c1) = region.pixel(a), region.pixel(b)
+    hit = region.land_at(*_segment_samples((r0, c0), (r1, c1)))
+    if not (hit[1:] & hit[:-1]).any():
+        return None
+    # Straight in degrees rather than on the grid: a place to name, not to sail.
+    t = int(np.argmax(hit)) / (len(hit) - 1)
+    first = Point(a.lat + t * (b.lat - a.lat), a.lon + t * (b.lon - a.lon))
+    return float(hit.mean()) * haversine_distance(a, b) * M_PER_NM, first
+
+
 def _search(
     region: _Region | _World, a: Point, b: Point, rp: RepairParams, max_px: int | None
 ) -> tuple[list[Point], int] | None:
