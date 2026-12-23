@@ -24,7 +24,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### Fixes
 
-- Opening the app while the site was being updated could leave a blank page, at every visit. It now repairs itself within seconds (#724).
+- Opening the app while the site was being updated could leave a blank page, at every visit. It now repairs itself within seconds, and a missing file is no longer kept (#724, #XXX).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
 - Passage times change. The wind, the sea and the current are those of the hour you are there, and the current is followed hour by hour: if it turns on the way, the duration takes it into account (#691, #695).
 - The current is read all along the route, every half mile, and no longer only at the middle of each leg. Leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. The detail of a leg gives the strongest current met (#696).

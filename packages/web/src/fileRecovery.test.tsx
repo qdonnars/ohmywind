@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import html from "../index.html?raw";
+import { LazyPageBoundary } from "./components/LazyPageBoundary";
 
 const source = /<script id="file-recovery">([\s\S]*?)<\/script>/.exec(html)![1];
 
@@ -45,5 +47,30 @@ describe("a file of the site kept broken by the browser", () => {
     const { recover, reload } = page();
     for (let i = 0; i < 5; i++) await recover();
     expect(reload).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("a page whose file is missing", () => {
+  afterEach(() => {
+    cleanup();
+    delete window.owRecoverFiles;
+    vi.restoreAllMocks();
+  });
+
+  const open = async (error: Error) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const recover = vi.fn(async () => true);
+    window.owRecoverFiles = recover;
+    render(<LazyPageBoundary load={() => Promise.reject(error)} fallback={null} />);
+    await screen.findByRole("alert");
+    return recover;
+  };
+
+  it("starts the repair by itself", async () => {
+    expect(await open(new TypeError("Failed to fetch dynamically imported module: https://x.fr/assets/a.js"))).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves alone a page that failed for another reason", async () => {
+    expect(await open(new TypeError("Cannot read properties of undefined"))).not.toHaveBeenCalled();
   });
 });
