@@ -54,7 +54,7 @@ other MCP client (Goose, Continue, Zed) that accepts a stdio command.
 ```
 
 Replace `/ABSOLUTE/PATH/TO/ohmywind` with your local repo path. Restart the
-client. The four tools should appear under the `ohmywind` server.
+client. The six tools should appear under the `ohmywind` server.
 
 ### Sanity check (without a chat client)
 

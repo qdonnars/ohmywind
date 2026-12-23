@@ -4,69 +4,54 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
-## 1.17.0 · Next release · The height of water in harbour
+## 1.17.0 · Next release · Truer currents, and the height of water in harbour
 
 ### New
 
-- When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change (#685).
-- A link to a trip can open a comparison directly: the list of departures with the chosen time already ticked, or the routes under their names, "North about" and "South about" (#684).
-- While a comparison is on screen, its address keeps it: reload it, save it or send it, and the same comparison opens (#684).
-- A compared route that the app moved to stay at sea now says so on its row (#684).
-- In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the trip in OhMyWind (#686).
-- Before computing a trip, OhMyWind gives your assistant the tide at both harbours, sunrise and sunset, and what is worth checking or asking you: harbour access, your draught, night sailing (#692).
-- Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. Nothing is shown where the tide does not matter, as in the Mediterranean (#687).
+- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap at sea, with its source and how far to trust the speed and the timing (#XXX).
+- Under a spot's currents, one line says where the value comes from and how far to trust it. What we have not assessed is not rated (#XXX).
+- Our current sources are chosen on measurements: each one is compared with radars and instruments at sea, in 27 places, and the scores are published. The page also says where each value comes from, directly available or computed (#709, #715).
+- Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. It is still missing in some harbours outside France, such as Dublin or Cuxhaven (#687).
 - In the boat settings, "Avoid the night" adds a departure or an arrival at night to the alerts, with the time of sunrise or sunset. The setting is off to begin with and does not change the calculation (#687).
-- A line under the threshold speed recalls what this engine setting is for (#687).
-- In your assistant's card, each departure shows what matters at that hour: water missing at the harbour, the wait at a gate, a night arrival, with the water height at both ends. Your assistant can take into account your draught and the harbour's access rule, with its source (#697).
-- The button on your assistant's card opens the same comparison in OhMyWind: every departure computed, or the routes side by side, with the engine settings (#698).
-- On the site for assistants (mcp.ohmywind.fr), a "How it works" page shows who does what between you, your assistant and OhMyWind, with instructions ready to copy so that it knows your boat and your limits (#700).
-- The press page adds Peter Gustafsson's article on BLUR.SE, which names OhMyWind among the sailing software built with artificial intelligence (#669).
-- Your assistant also sees, for each departure, the strongest stream met on the way and its hours, as in the Raz de Sein, a stream faster than the boat, and a whole night spent at sea (#704).
-- If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
+- When the forecast gives gusts, the wind alert states them next to the mean wind, and a separate alert warns you from 34 knots. The difficulty of the passage does not change (#685).
+- A link to a trip can open a comparison of departures or routes directly. Its address keeps it: reload it, save it or send it, and the same one opens (#684).
+- In Claude and ChatGPT, the trip card has a new layout: pick the route and the departure at the top, read the result below, and one button opens the same comparison in OhMyWind (#686, #698).
+- Before computing a trip, OhMyWind gives your assistant the tide at both harbours, sunrise and sunset, and what is worth checking or asking you: harbour access, your draught, night sailing (#692).
+- For each departure your assistant sees what matters at that hour: water missing at the harbour, the wait at a gate, the strongest current met, a night at sea. If you rule out the night, the card opens on a daylight departure (#697, #704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
-- The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust (#715).
-- Under a spot's currents, one line says where the value comes from and how far to trust it, for the speed and for the timing. Nothing is said of what we have not assessed (#XXX).
-- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap, a pass or any point at sea, with how far to trust the speed and the timing, and the source. The sources are below, and the text on our method is still there, folded (#XXX).
+- On the site for assistants (mcp.ohmywind.fr), a "How it works" page shows who does what between you, your assistant and OhMyWind, with instructions ready to copy (#700).
+- The press page adds Peter Gustafsson's article on BLUR.SE, which names OhMyWind among the sailing software built with artificial intelligence (#702).
 
 ### Fixes
 
-- The direction of the stream is told from your boat. Your assistant now gets "with you" or "against you", and for a pass the hours at which it runs each way: it sometimes announced it the wrong way round (#716).
-- When your assistant reads the stream beside a pass, OhMyWind points out the place close by where it runs much harder. At the entrance of the Gulf of Morbihan it announced 1 to 2 knots where 4 to 5 run (#719).
-- Your assistant no longer mistakes the boat's speed in light wind for the wind's (#719).
-- The "Wind against current" alert now says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716).
-- Your assistant can no longer compute a trip that runs across an island or a peninsula, such as Groix, Porquerolles, Ushant or Quiberon. OhMyWind refuses the route and most often offers one at sea, to check on the map (#710).
-- The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).
-- Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#680).
-- Where the height of water is not reliable, in Rochefort for instance, it is no longer shown (#680).
-- A spot's page and the plan map now show the detailed currents of the North Sea, the Elbe estuary, the British Isles and the Mediterranean. The app was keeping the global model's values, or saying "current unknown", as off Cuxhaven (#679).
-- In a pass where our source gives too weak a current, as at Cap Ferret, Chausey or in the Auray river, the spot's page warns you and gives the published stream. The map of current sources shows these passes, and 23 new ones (#690).
-- In the Bristol Channel and off north Cornwall, currents and water heights are no longer far too low (#681).
-- The tidal coefficient follows the official definition: its gap with the published tables drops from 6 points to 2 on average. The SHOM currents, which depend on it, improve too, above all after a big spring tide (#681).
-- The plan map no longer shows a depth under your waypoints. The figures came from a grid that is too coarse: a rock could lie awash where 10 m were announced. For depths, rely on your nautical chart (#703).
-- Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
-- In the installed app, a link to a trip opens even when a plan is already on screen (#684).
-- At the back of harbours where the current is unknown, such as Vannes or Ars-en-Ré, the height of water comes from the tidal atlas, no longer from the global model, which was metres off (#688).
-- The wind, the sea and the current of each step are those of the hour you are there. On a slow route, the current of a tidal race could be read several hours too early, sometimes the wrong way round, and the duration was wrong as a result. The current is now followed hour by hour: if it turns on the way, the duration takes it into account (#691).
-- A current across the route makes it longer: the boat corrects its heading to stay on the drawn line, and the duration takes it into account. If the current is stronger than the boat, a warning says so. The duration is prudent when the current turns on the way (#693).
-- On the site and in the app, a foul stream that slows the boat right down, as in the Fromveur, is no longer carried on unchanged until the arrival: the duration takes the turn of the tide into account (#695).
-- In the Elbe estuary and the German Bight, the time the stream turns is more accurate: the currents now come from two months of German forecasts instead of five days, some of which were dated a day early (#694).
-- SHOM currents are now described as what they are, computed values rather than measurements. Every current source is credited, with a link under the table (#689).
-- When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour (#689).
-- The tidal stream is read all along the route, every half mile, and no longer only at the middle of each leg. A race or a narrows a mile long now counts for what it is: leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. Durations and wind-against-current warnings take it into account, and the detail of a leg gives the strongest current met. (#696)
-- In passes abroad such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the plan and the spot page give a current again, even if too weak, instead of "unknown". The plan warns you and gives the published stream. Where our source runs the wrong way, as in Dursey Sound, the current is withheld (#701).
-- Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the warning now states a published current of 5 knots (#709).
-- Off Bergen and western Norway, currents are closer to reality: the tidal atlas announced a fifth of the measured peaks there and often pointed the wrong way (#715).
-- Warnings for tidal passes sit in the right place: at Cap Ferret, Cordemais, the Étel bar, the Adour, the Lorient entrance and Chausey, the mark was beside the channel, sometimes ashore. In Wales and the Bristol Channel, the published current was too low: 7 to 8 knots in the Swellies instead of 4.8, 5 knots north of Lundy and off Lavernock Point (#715).
-- Near a pass our source sees poorly, the warning gives the published current, on the spot page and in the plan, and says the value shown is probably too weak rather than wrong (#711).
-- In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
-- Waves, and the current and sea level when they come from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away, sometimes on the other side of a headland or an island (#714).
-- Where our source sees less than a quarter of the published current, the app no longer shows a figure: the current is given as "unknown", with the published current in its place. This is the case in fourteen passes, among them the Étel bar, the entrances to Saint-Malo and Lorient, and the Adour. The height of water stays, and in a plan only the water near the pass loses its current (#XXX).
-- Near a pass our source sees poorly, the warning gives the strongest value nautical publications state, no longer an average: up to 6 knots at La Teignouse, for instance (#XXX).
-- The "tidal streams probably strong" warning says more simply what our sources lack, and no longer appears in a plan where their current was compared with the real one and found close to it or stronger, as at the Mull of Kintyre and in the Marsdiep (#XXX).
-- Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam has stopped them since 1970 (#XXX).
-- Assistants reading the current within two miles of a pass whose current is unknown are now told so, instead of only getting the value of the point (#XXX).
-- Where our source barely sees the current, as at the Étel bar, the table shows a hatched "Unknown" band rather than an empty row (#XXX).
+- Passage times change. The wind, the sea and the current are those of the hour you are there, and the current is followed hour by hour: if it turns on the way, the duration takes it into account (#691, #695).
+- The current is read all along the route, every half mile, and no longer only at the middle of each leg. Leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. The detail of a leg gives the strongest current met (#696).
+- A current across the route makes it longer: the boat corrects its heading to stay on the drawn line. If it is stronger than the boat, a warning says so (#693).
+- Currents are closer to reality east of the Strait of Gibraltar, off north Cornwall, off Portugal and Spain, and off western Norway: the global model replaces tidal atlases that announced too little there and often pointed the wrong way (#709, #715).
+- In the Bristol Channel, currents and water heights are far less underestimated (#681).
+- A spot's page and the plan map now show the detailed currents of the North Sea and the Elbe estuary. The app was keeping those of the global model, or saying "current unknown", as off Cuxhaven (#679).
+- In the Elbe estuary and the German Bight, the time the stream turns is more accurate: the currents come from two months of German forecasts instead of five days (#694).
+- In a pass where our source gives too weak a current, as at Cap Ferret or Chausey, the value stays on screen with a warning and the strongest current stated by nautical publications. Twenty-three more passes are followed (#690, #701, #711, #715, #XXX).
+- Where our source sees less than a quarter of the published current, or points the wrong way, the app no longer shows a figure: a hatched band says "Unknown", with the published current. This is the case at the Étel bar, in the Adour, and at the entrances to Saint-Malo and Lorient. The height of water stays (#701, #XXX).
+- In the Strait of Gibraltar and in passes such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the app now gives a current instead of "unknown" (#701, #711).
+- Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam stops them (#XXX).
+- Waves, and the current when it comes from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away (#714).
+- The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo or Les Sables-d'Olonne. In Vannes and Ars-en-Ré it now comes from the tidal atlas (#680, #688).
+- Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle. Where it is not reliable, as in Rochefort, it is no longer shown (#680).
+- The tidal coefficient follows the official definition, much closer to the published tables (#681, #712).
+- The plan map no longer shows a depth under your waypoints: the grid was too coarse, a rock could lie awash where 10 m were announced. For depths, rely on your nautical chart (#703).
+- The direction of the stream is told from your boat. Your assistant now gets "with you" or "against you", and for a pass the hours at which it runs each way: it sometimes announced it the wrong way round (#716, #717).
+- When your assistant reads the current beside a pass, OhMyWind points out the place close by where it runs much harder, or the neighbouring pass whose current is unknown (#719, #XXX).
+- Your assistant can no longer compute a trip that runs across an island or a peninsula, such as Groix, Porquerolles or Quiberon. OhMyWind refuses the route and most often offers one at sea, to check on the map (#710).
+- The "Wind against current" alert now says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716).
+- Every current source is credited, and SHOM currents are described as what they are, computed values. When our tidal atlases do not answer, the app says so instead of changing source without a word (#689).
+- Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan. In the installed app, a link to a trip opens even when a plan is already on screen (#684).
+
+### Behind the scenes
+
+- Comparing a week of departures is about five times faster, and the server uses far less memory (#673, #713).
+- For programs connected to our server for assistants: `favourable` and `adverse` become `stream_with_you` and `stream_against_you` in `get_tidal_stream` (#716).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

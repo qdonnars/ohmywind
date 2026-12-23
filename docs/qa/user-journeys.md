@@ -129,7 +129,7 @@ Prompt type: « Exécute les parcours J2, J3, J5 de docs/qa/user-journeys.md con
 - Attendu: (a) une vibration courte par point posé. (b) Écran gardé allumé sur un plan calculé seulement, relâché sur une autre page, en arrière-plan ou sur Off, repris au retour. (c) Custom Tab dans la tâche de l'app ; un seul Retour ramène sur /a-propos. (d) l'explorateur avec les Réglages ouverts par-dessus (l'adresse devient /, « OK » laisse sur la carte), puis /plan avec le dernier plan. (e) Spots, réglages et dernier plan restaurés après un unique rechargement ; l'app rouvre sur le plan si c'est là qu'elle avait été fermée. (f) Aucune mention de Google Play, App Store, Android, iPhone ni d'aucune boutique, alors que le site en porte dans le communiqué.
 
 ### J19. Route réparée et réglages portés par le lien (/plan, MCP)
-- Précondition: un seul calcul, sur une route en ligne droite qui coupe la terre dans une zone couverte (Brest Moulin-Blanc 48.383,-4.430 → Camaret 48.283,-4.595). L'application retrace la route elle-même, dans le navigateur, quel que soit le réglage du serveur. Côté MCP, la réparation demande `OPENWIND_ROUTE_REPAIR=compute` sur le serveur visé (elle est coupée par défaut, donc en production) ; sans elle, le MCP applique son contrôle grossier de la terre.
+- Précondition: un seul calcul, sur une route en ligne droite qui coupe la terre dans une zone couverte (Brest Moulin-Blanc 48.383,-4.430 → Camaret 48.283,-4.595). L'application retrace la route elle-même, dans le navigateur, quel que soit le réglage du serveur. Côté MCP, la réparation demande `OPENWIND_ROUTE_REPAIR=compute` sur le serveur visé (elle est coupée par défaut, donc en production) ; sans elle, le MCP refuse une route qui coupe la terre et propose le plus souvent une route en mer à lui renvoyer (J32).
 - Étapes: ouvrir `/plan?wpts=48.38300,-4.43000;48.28300,-4.59500&archetype=cruiser_30ft&motor=4,5.5&eff=0.85`. Observer l'adresse, la carte et le tiroir, déplier « Route ajustée pour rester en mer » (« i »). Ouvrir les Réglages, « Bateau ». Côté MCP, `plan_passage` sur la même route avec `motor_threshold_kn=4`, `motor_speed_kn=5.5`.
 - Attendu: l'adresse prend la route réparée (6 points) ; l'encart tient sur une ligne et se déplie sur « Le tronçon 1 coupait la terre … 10,1 nm au lieu de 8,9 nm », la mise en garde et « Revenir à mon tracé » ; aucun tronçon ne passe sur la terre. « Réglages du lien · moteur à 5,5 kn quand la voile fait moins de 4 kn · coefficient de performance 85 % » avec « Revenir à mes réglages » ; les Réglages inchangés. Avec la réparation activée, le MCP renvoie les mêmes points (`by_server: true`), `route_changes`, `departure_tide` et `arrival_tide` (ZH, tendance, BM/PM, coefficient) et un `openwind_url` qui porte `motor=4,5.5`.
 
@@ -184,6 +184,26 @@ Prompt type: « Exécute les parcours J2, J3, J5 de docs/qa/user-journeys.md con
 - Précondition: `/healthz` du serveur répond `current_reports: true`, sinon tout envoi échoue. Retirer ensuite les retours d'essai avec `scripts/current_reports.py delete <numéro>`.
 - Étapes: depuis la fiche d'un point de la page Courants, ouvrir « Votre retour » (ou `/courants/retour?lat=48.03&lon=-4.76&nom=Raz de Sein`). Changer l'heure, choisir « Hier ». Répondre à la première question, envoyer. Recommencer réseau coupé, fermer la page, rétablir le réseau, rouvrir l'app. Ouvrir la page dans la Rance (48,567 N 1,975 W), puis en Méditerranée au large, puis sans `lat`.
 - Attendu: la valeur annoncée est celle de la colonne la plus proche du tableau des courants et suit l'heure choisie, toujours en 24 h ; « Envoyer » reste inactif sans réponse ; la question « L'heure où il change » n'apparaît que là où le courant se retourne régulièrement ; courant inconnu : « Nous n'annonçons pas de valeur ici » et d'autres réponses. Après l'envoi, « Merci » et un numéro du type 7K2-QF4. Réseau coupé : « Gardé sur votre appareil », puis un seul retour reçu à la réouverture, sous le même numéro. « ← » ramène à la page d'où l'on vient, sur le même point. Sans `lat`, page introuvable.
+
+### J29. Hauteur d'eau, nuit et rafales (/plan)
+- Précondition: deux calculs au plus, un départ dans les deux jours.
+- Étapes: calculer Saint-Malo (48,645 N 2,03 W) vers Granville (48,83 N 1,61 W), départ de nuit. Dans les Réglages, « Bateau », activer « Éviter la nuit ». Calculer Marseille (43,29 N 5,35 E) vers Porquerolles (43,01 N 6,20 E).
+- Attendu: hauteur d'eau au départ et à l'arrivée, qui monte ou qui descend, sur la première route, rien sur la seconde. « Éviter la nuit » ajoute une alerte avec l'heure du lever ou du coucher du soleil, la durée ne change pas. Si des rafales sont prévues, l'alerte de vent les donne ; une alerte à part paraît dès 34 nœuds.
+
+### J30. Lien de comparaison (/plan)
+- Précondition: aucun plan à l'écran.
+- Étapes: calculer un plan, comparer les départs, choisir une ligne, copier l'adresse, l'ouvrir dans un nouvel onglet, recharger. Même chose avec deux itinéraires. Depuis l'app installée, ouvrir le lien alors qu'un autre plan est à l'écran.
+- Attendu: la même comparaison revient, l'heure choisie cochée, les itinéraires sous leurs noms.
+
+### J31. Sens et force du courant (explorer, /plan)
+- Précondition: aucune ; sonder aussi le serveur sans passer par le relais, qui garde les courants jusqu'à minuit.
+- Étapes: demander le courant au cap Fréhel (48,70 N 2,30 W) pour le 1er janvier 2027 à 03:00 UTC. Ouvrir un spot à Cuxhaven (53,88 N 8,72 E), à Gibraltar (35,98 N 5,60 W), à Messine (38,24 N 15,64 E), à Dursey Sound (51,607 N 10,155 W). Calculer Vannes vers Houat.
+- Attendu: Fréhel, environ 1,3 nœud vers 296°, jamais vers l'est. Cuxhaven, Gibraltar et Messine donnent un courant ; Dursey dit « Inconnu ». Une étape de Vannes vers Houat donne un courant maximal de 4 à 6 nœuds selon la marée, à la sortie du golfe.
+
+### J32. Assistants (Claude et ChatGPT)
+- Précondition: connecteur retiré puis ajouté, pour qu'il relise la liste des outils.
+- Étapes: demander un trajet de Saint-Malo à Granville le lendemain, avec 1,8 m de tirant d'eau. Demander Lorient vers Belle-Île. Demander à quelle heure passer le raz de Sein. Ouvrir la page « Comment ça marche » du serveur dans les cinq langues et télécharger le skill.
+- Attendu: l'assistant vérifie l'accès au port, puis montre la carte ; son bouton ouvre la même comparaison dans OhMyWind. La route de Belle-Île contourne Groix. Le courant du raz est dit « avec vous » ou « contre vous », dans le même sens que l'application.
 
 ## Historique des bugs trouvés via ces parcours
 
