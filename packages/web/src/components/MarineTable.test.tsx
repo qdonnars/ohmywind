@@ -139,19 +139,22 @@ describe("MarineTable, currents source", () => {
   const line = () => screen.getByRole("link", { name: /Détail$/ });
   const gauges = () => [...line().querySelectorAll(".ow-gauge")].map((g) => g.querySelectorAll(".is-on").length);
 
-  it("names the source, and the trust in the speed and in the hours, each on its own gauge", () => {
+  it("names the source, and trusts it as far as the weaker of its speed and its hours", () => {
     renderSource({ current_source: "shom_c2d_558_morbihan", confidence: { speed: { level: "good" }, timing: { level: "fair" } } });
-    expect(line().getAttribute("aria-label")).toBe("Source SHOM. Confiance, vitesse bonne, horaires moyenne. Détail");
-    expect(gauges()).toEqual([3, 2]);
+    expect(line().getAttribute("aria-label")).toBe("Source SHOM. Résolution point à moins de 500\u00a0m. Confiance moyenne. Détail");
+    expect(gauges()).toEqual([2]);
   });
 
-  it("shows only what was assessed", () => {
+  it("shows the only one that was assessed, and nothing where neither was", () => {
     renderSource({ confidence: { speed: { level: "poor" } } });
-    expect(line().getAttribute("aria-label")).toBe("Source Mercator. Confiance, vitesse faible. Détail");
+    expect(line().getAttribute("aria-label")).toBe("Source Mercator. Résolution 8\u00a0km. Confiance faible. Détail");
     expect(gauges()).toEqual([1]);
     cleanup();
+    renderSource({ confidence: { timing: { level: "good" } } });
+    expect(gauges()).toEqual([3]);
+    cleanup();
     renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
-    expect(line().getAttribute("aria-label")).toBe("Source BSH. Détail");
+    expect(line().getAttribute("aria-label")).toBe("Source BSH. Résolution 90\u00a0m. Détail");
     expect(line().textContent).not.toMatch(/Confiance/);
   });
 
@@ -167,7 +170,7 @@ describe("MarineTable, currents source", () => {
     });
     expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["Inconnu"]);
     expect(rowOf("Portant vers").every((c) => c.textContent === "")).toBe(true);
-    expect(line().getAttribute("aria-label")).toBe("Source Ifremer. Détail");
+    expect(line().getAttribute("aria-label")).toBe("Source Ifremer. Résolution 250\u00a0m. Détail");
     // The one figure the warning keeps: « unknown » must not read as « calm ».
     expect(screen.getByRole("button", { name: "Courant inconnu ici · Barre d'Étel · jusqu'à 6 kt" })).toBeTruthy();
   });

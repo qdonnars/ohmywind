@@ -41,6 +41,21 @@ export function currentSourceId(label: string | null | undefined): CurrentSource
   return id ?? null;
 }
 
+/** Pitch of the global model's grid, 1/12 of a degree. Its label does not say
+    it, the atlases' labels do. */
+const GLOBAL_RESOLUTION_M = 8000;
+
+/** The SHOM publishes points, not a grid: one answers no further than this. */
+export const SHOM_REACH_M = 500;
+
+/** The distance between two values of a source, in metres, read from its
+    label; `null` for the SHOM's points and for a label that does not say. */
+export function sourceResolutionM(label: string | null | undefined): number | null {
+  if (currentSourceId(label) === "smoc") return GLOBAL_RESOLUTION_M;
+  const pitch = /_(\d+)m$/.exec(label ?? "");
+  return pitch ? Number(pitch[1]) : null;
+}
+
 export type CurrentSourceKind =
   | { kind: "smoc" }
   | { kind: "marc"; resolutionM: number }

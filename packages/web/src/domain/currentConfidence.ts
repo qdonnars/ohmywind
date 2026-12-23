@@ -3,7 +3,8 @@
 
 /**
  * How far an announced current can be trusted: its speed on one side, the
- * hours of its strongest and weakest on the other, never mixed.
+ * hours of its strongest and weakest on the other. Where there is room for one
+ * gauge only, the weaker of the two speaks (``weakestLevel``).
  *
  * The server decides (``confidence`` in the answers of
  * ``/api/v1/marine/marc``, the same block in ``passes.json``). This module
@@ -48,3 +49,10 @@ export function readConfidence(raw: unknown): CurrentConfidence | undefined {
 
 /** How many of the gauge's three notches a level fills. */
 export const CONFIDENCE_NOTCHES: Record<ConfidenceLevel, 1 | 2 | 3> = { good: 3, fair: 2, poor: 1 };
+
+/** The one level of the line under a spot's currents: the weaker of the speed
+    and the hours, or the only one assessed. */
+export function weakestLevel(confidence: CurrentConfidence | undefined): ConfidenceLevel | null {
+  const levels = [confidence?.speed?.level, confidence?.timing?.level];
+  return (["poor", "fair", "good"] as const).find((l) => levels.includes(l)) ?? null;
+}

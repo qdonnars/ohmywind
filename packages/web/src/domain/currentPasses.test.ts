@@ -40,12 +40,14 @@ describe("served_sources.json", () => {
   it("keeps the file's order and its counts", () => {
     const sources = readServedSources({
       sources: [
-        { id: "cmems_nws", origin: "computed", counts: { good: 3, fair: 2, poor: 1, unknown: 1 } },
+        { id: "cmems_nws", labels: ["cmems_nws_1500m"], origin: "computed", counts: { good: 3, fair: 2, poor: 1, unknown: 1 } },
         { id: "smoc", origin: "direct", counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
+        { id: "marc", labels: ["marc_manga_700m", "marc_atlne_2000m", "marc_finis_250m"], origin: "computed" },
         { id: "a later one" },
       ],
     });
-    expect(sources.map((s) => s.id)).toEqual(["cmems_nws", "smoc"]);
+    expect(sources.map((s) => s.id)).toEqual(["cmems_nws", "smoc", "marc"]);
+    expect(sources.map((s) => s.resolutionM)).toEqual([[1500, 1500], undefined, [250, 2000]]);
     expect(sources[0].counts).toEqual({ good: 3, fair: 2, poor: 1, unknown: 1 });
   });
 

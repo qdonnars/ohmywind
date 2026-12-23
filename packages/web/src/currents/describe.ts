@@ -5,9 +5,10 @@ import { formatCoordinates } from "../api/coordinates";
 import type { PointAnswer } from "../api/currentsMap";
 import type { CurrentsPoint } from "../config/currentsLinks";
 import type { CurrentConfidence } from "../domain/currentConfidence";
-import type { Pass } from "../domain/currentPasses";
-import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
+import type { Pass, ServedSource } from "../domain/currentPasses";
+import { currentSourceId, SHOM_REACH_M, sourceResolutionM, type CurrentSourceId } from "../domain/currentSource";
 import { t } from "../i18n";
+import { numFixed } from "../plan/format";
 
 /** « Confiance, vitesse bonne, horaires moyenne », or null when nothing was
     assessed: what is not assessed is not mentioned. */
@@ -16,6 +17,24 @@ export function confidenceInWords(confidence: CurrentConfidence | undefined): st
   if (confidence?.speed) parts.push(t("currents.confidence.ariaSpeed", { level: t(`currents.level.${confidence.speed.level}`) }));
   if (confidence?.timing) parts.push(t("currents.confidence.ariaTiming", { level: t(`currents.level.${confidence.timing.level}`) }));
   return parts.length ? t("currents.confidence.aria", { parts: parts.join(", ") }) : null;
+}
+
+const inUnits = (m: number) => (m < 1000 ? `${m}\u00a0m` : `${numFixed(m / 1000, m % 1000 ? 1 : 0)}\u00a0km`);
+
+/** « 250 m », « 1,5 km »; for a point of the SHOM, how near it is. `null` for
+    a source we do not know. */
+export function resolutionAt(source: string | null | undefined): string | null {
+  const m = sourceResolutionM(source);
+  if (m) return inUnits(m);
+  return currentSourceId(source) === "shom" ? t("currents.resolution.near", { size: inUnits(SHOM_REACH_M) }) : null;
+}
+
+/** The same over a whole source: « 250 m à 2 km ». */
+export function resolutionRange(source: ServedSource): string | null {
+  if (source.id === "shom") return t("currents.resolution.points");
+  if (!source.resolutionM) return null;
+  const [from, to] = source.resolutionM;
+  return from === to ? inUnits(from) : t("currents.resolution.range", { from: inUnits(from), to: inUnits(to) });
 }
 
 export type SheetAnswer = PointAnswer | { kind: "loading" };

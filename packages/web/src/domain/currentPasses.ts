@@ -8,7 +8,7 @@
  */
 
 import { readConfidence, type CurrentConfidence } from "./currentConfidence";
-import { CURRENT_SOURCE_IDS, type CurrentSourceId } from "./currentSource";
+import { CURRENT_SOURCE_IDS, sourceResolutionM, type CurrentSourceId } from "./currentSource";
 import { fromOverlay, type UnknownReason } from "./unknownCurrent";
 
 export interface Pass {
@@ -58,6 +58,8 @@ export interface ServedSource {
   origin: "direct" | "computed";
   /** Places assessed by level; absent when the file does not say. */
   counts?: Record<(typeof COUNT_LEVELS)[number], number>;
+  /** Its finest and its coarsest grid, in metres; absent without a grid. */
+  resolutionM?: [number, number];
 }
 
 /** The sources in the file's order, the widest served first. Without the
@@ -67,11 +69,14 @@ export function readServedSources(body: unknown): ServedSource[] {
     const id = CURRENT_SOURCE_IDS.find((known) => known === s.id);
     if (!id) return [];
     const counts = (s.counts ?? {}) as Record<string, unknown>;
+    const labels = Array.isArray(s.labels) ? s.labels.filter((l): l is string => typeof l === "string") : [];
+    const pitches = labels.map(sourceResolutionM).filter(isNumber);
     return [
       {
         id,
         origin: s.origin === "direct" ? "direct" : "computed",
         counts: Object.fromEntries(COUNT_LEVELS.map((l) => [l, isNumber(counts[l]) ? counts[l] : 0])) as ServedSource["counts"],
+        ...(pitches.length ? { resolutionM: [Math.min(...pitches), Math.max(...pitches)] as [number, number] } : {}),
       },
     ];
   });
