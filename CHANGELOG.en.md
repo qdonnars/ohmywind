@@ -8,7 +8,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### New
 
-- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap at sea, with its source and how far to trust the speed and the timing (#720).
+- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap at sea, with its source and how far to trust the speed and the timing. The global model is in colour too, and each source shows on a small map where it answers (#720, #721).
 - Under a spot's currents, one line says where the value comes from and how far to trust it. What we have not assessed is not rated (#720).
 - Our current sources are chosen on measurements: each one is compared with radars and instruments at sea, in 27 places, and the scores are published. The page also says where each value comes from, directly available or computed (#709, #715).
 - Your plan gives the height of water at the departure and at the arrival, and says whether it is rising or falling. It is still missing in some harbours outside France, such as Dublin or Cuxhaven (#687).

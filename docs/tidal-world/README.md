@@ -275,10 +275,14 @@ travail).
 courant annoncé ici. La fiche ne donne pas de valeur : elle est dans les
 prévisions du spot, à un toucher de là. La couleur (dégradé violet, 0 à 5 kt)
 dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance ;
-« Inconnu » est hachuré. Elle lit trois choses :
+« Inconnu » est hachuré. Elle lit quatre choses :
 
 - `raster/rasters.json` et ses images : le courant maximal des atlas servis,
   recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel ;
+- `raster/sources.json` : le modèle mondial, peint sous les atlas (l'Europe
+  d'abord, le reste du monde seulement pour qui s'y déplace), et les images du
+  SHOM et du modèle mondial que la liste des sources montre à l'ouverture de
+  leur ligne ;
 - `passes.json` et `served_sources.json` : les passes avec leur
   confiance et leur pointe (qui ne sert qu'à choisir la pastille gardée quand
   plusieurs se chevauchent), les sources classées par surface servie. Sans ces fichiers, la
@@ -347,6 +351,12 @@ Entrées du script :
   5 kt et lit la valeur sous le clic. Les polygones par tranches, simplifiés à
   500 m, faisaient des facettes à l'échelle d'une passe ; le raster est la
   donnée telle quelle ;
+- `scripts/fetch_global_max_current.py` puis `scripts/build_source_pictures.py` :
+  la même mesure (l'heure la plus forte de 15 jours) pour les deux sources qui
+  ne sont pas des atlas. Le modèle mondial est lu chez Copernicus (courant
+  total : marée, circulation, vent et vagues), chaque case garde sa valeur ;
+  le long des côtes, une case vide prend celle de sa voisine en mer, comme le
+  fait le serveur. À relancer quand la cascade change ;
 - `--shipped-from https://…hf.space` : la liste des atlas servis est lue sur
   le serveur (`/api/v1/marine/marc/coverage`), la même que la page lit au
   chargement pour badger « dans la cascade » dans le registre. Sans

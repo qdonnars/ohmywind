@@ -309,6 +309,8 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-level-unknown { background: repeating-linear-gradient(45deg, var(--ow-hatch-line) 0 1.1px, transparent 1.1px 3.6px); box-shadow: inset 0 0 0 1px var(--ow-hatch-line); }
 .cur-source-detail { display: grid; gap: 14px; padding: 2px 0 16px; }
 .cur-source-map { height: 180px; border-radius: 10px; background: var(--ow-bg-2); z-index: 0; }
+.cur-source-map .leaflet-control-attribution { font-size: 9px; white-space: nowrap; }
+.cur-source-world { height: auto; aspect-ratio: 5 / 3; max-width: 480px; }
 .cur-used {
   display: inline-block;
   margin-bottom: 10px !important;

@@ -27,6 +27,8 @@ export interface RasterEntry {
 
 export interface RasterManifest {
   rasters: RasterEntry[];
+  /** The global model under the atlases, the part around Europe first. */
+  world?: RasterEntry[];
 }
 
 type Rgb = [number, number, number];
@@ -159,4 +161,60 @@ function closeOnce(rasters: readonly RasterPixels[]): void {
     }
     for (const [at, value] of fills) values[at] = value;
   });
+}
+
+type Box = [[number, number], [number, number]];
+
+/** Cells this close, in degrees, are one place on a picture of a sea. */
+const ONE_PLACE_DEG = 0.8;
+/** Under this many cells, a source is a few places, too small to be seen. */
+const FEW_CELLS = 400;
+
+/**
+ * Where an image holds a current the server serves: the box around it, and,
+ * for a source that only answers in a few narrows, the middle of each of them.
+ */
+export function servedExtent({ entry, bounds, width, height, values }: RasterPixels & { entry: RasterEntry }): { box: Box | null; places: [number, number][] } {
+  const [[south, west], [north, east]] = bounds;
+  const top = mercatorY(north);
+  const step = (mercatorY(south) - top) / height;
+  const latOf = (row: number) => (Math.atan(Math.exp((0.5 - (top + (row + 0.5) * step)) * 2 * Math.PI)) * 360) / Math.PI - 90;
+  const lonOf = (col: number) => west + ((col + 0.5) / width) * (east - west);
+  let [r0, r1, c0, c1] = [height, -1, width, -1];
+  const cells: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const kt = decodePixel(values[i], entry.scale);
+    if (kt == null || !isServed(entry, kt)) continue;
+    const [row, col] = [Math.floor(i / width), i % width];
+    [r0, r1, c0, c1] = [Math.min(r0, row), Math.max(r1, row), Math.min(c0, col), Math.max(c1, col)];
+    if (cells.length <= FEW_CELLS) cells.push(i);
+  }
+  if (r1 < 0) return { box: null, places: [] };
+  const box: Box = [[latOf(r1), lonOf(c0)], [latOf(r0), lonOf(c1)]];
+  if (cells.length > FEW_CELLS) return { box, places: [] };
+  const groups: Box[] = [];
+  for (const i of cells) {
+    const [lat, lon] = [latOf(Math.floor(i / width)), lonOf(i % width)];
+    const near = groups.find(([[s, w], [n, e]]) => lat > s - ONE_PLACE_DEG && lat < n + ONE_PLACE_DEG && lon > w - ONE_PLACE_DEG && lon < e + ONE_PLACE_DEG);
+    if (!near) {
+      groups.push([[lat, lon], [lat, lon]]);
+      continue;
+    }
+    near[0] = [Math.min(near[0][0], lat), Math.min(near[0][1], lon)];
+    near[1] = [Math.max(near[1][0], lat), Math.max(near[1][1], lon)];
+  }
+  return { box, places: groups.map(([[s, w], [n, e]]) => [(s + n) / 2, (w + e) / 2]) };
+}
+
+/**
+ * Which parts of the global model a view needs, the first one apart: it is
+ * where the app is used, and always there. Another is wanted when the view
+ * reaches into it from outside the first.
+ */
+export function worldNeeded(world: readonly RasterEntry[], [[south, west], [north, east]]: Box): RasterEntry[] {
+  if (!world.length) return [];
+  const [home, ...rest] = world;
+  const [[hs, hw], [hn, he]] = home.bounds;
+  if (south >= hs && north <= hn && west >= hw && east <= he) return [home];
+  return [home, ...rest.filter(({ bounds: [[s, w], [n, e]] }) => south < n && north > s && west < e && east > w)];
 }

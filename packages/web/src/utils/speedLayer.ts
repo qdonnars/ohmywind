@@ -125,23 +125,25 @@ export function addSpeedLayer(map: MaplibreMap, water: string, theme: ThemeMode,
   const land: CustomLayerInterface = { id: "current-speeds-land", type: "custom", render: (gl) => setAlpha(gl, 0) };
 
   let program: WebGLProgram | null = null;
-  let drawn: Drawn[] | null = null;
+  // Kept by image: the parts of the world come in as the reader goes there.
+  const drawn = new Map<SpeedRaster, Drawn>();
   const speeds: CustomLayerInterface = {
     id: "current-speeds",
     type: "custom",
     onAdd: (_map, gl) => {
       program = compile(gl as WebGL2RenderingContext);
-      drawn = null;
+      drawn.clear();
     },
     onRemove: (_map, gl) => {
-      for (const d of drawn ?? []) [d.values, d.ramp].forEach((t) => gl.deleteTexture(t));
+      for (const d of drawn.values()) [d.values, d.ramp].forEach((t) => gl.deleteTexture(t));
       gl.deleteProgram(program);
-      drawn = null;
+      drawn.clear();
     },
     render: (context, { defaultProjectionData }: CustomRenderMethodInput) => {
       const gl = context as WebGL2RenderingContext;
-      if (program && !drawn && rasters().length) drawn = rasters().map((r) => upload(gl, r, theme));
-      if (program && drawn) {
+      const shown = rasters();
+      for (const r of program ? shown : []) if (!drawn.has(r)) drawn.set(r, upload(gl, r, theme));
+      if (program && shown.length) {
         gl.useProgram(program);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
@@ -152,7 +154,8 @@ export function addSpeedLayer(map: MaplibreMap, water: string, theme: ThemeMode,
         gl.uniform1i(gl.getUniformLocation(program, "u_values"), 0);
         gl.uniform1i(gl.getUniformLocation(program, "u_ramp"), 1);
         const corners = gl.getUniformLocation(program, "u_corners");
-        for (const d of drawn) {
+        for (const r of shown) {
+          const d = drawn.get(r)!;
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, d.ramp);
           gl.activeTexture(gl.TEXTURE0);
