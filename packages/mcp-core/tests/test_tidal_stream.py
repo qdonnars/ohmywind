@@ -244,7 +244,8 @@ async def test_a_server_without_atlases_says_so() -> None:
     [
         # Served, though the atlas holds a fraction of the published stream.
         (56.125, -5.6083, "Dorus Mor: this atlas holds about 47%"),
-        (55.30, -5.80, "Mull of Kintyre: the atlas does not resolve"),
+        # A mile and a half off, where nothing was compared.
+        (55.28, -5.80, "Mull of Kintyre: the atlas does not resolve"),
         (56.155, -5.7278, "Corryvreckan: "),
     ],
 )
@@ -264,6 +265,17 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     out = await _stream(server, lat=lat, lon=lon)
     assert said in out["warning"]
     assert "stronger than these values" in out["warning"]
+
+
+async def test_a_pass_the_atlas_was_found_to_hold_carries_none(tmp_path: Path) -> None:
+    """The Mull of Kintyre itself: coarse grid, but nine tenths of the published stream."""
+    lat, lon = 55.30, -5.80
+    square = [[-6.8, 54.3], [-4.8, 54.3], [-4.8, 56.3], [-6.8, 56.3], [-6.8, 54.3]]
+    label = {"source": {"short": "cmems"}, "zone": "nws"}
+    root = _write_atlas(tmp_path, "CMEMS_NWS", 1500, square, (lat, lon), **label)
+    server, _ = _server_with_atlas(root)
+    out = await _stream(server, lat=lat, lon=lon)
+    assert out["covered"] is True and "warning" not in out
 
 
 async def test_a_pass_the_atlas_hardly_holds_has_no_stream_but_its_tide(tmp_path: Path) -> None:

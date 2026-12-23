@@ -13,6 +13,7 @@ import pytest
 from openwind_data.currents.confidence import (
     Evaluations,
     confidence_at,
+    doubtful_gap_at,
     evaluations,
     unknown_current_at,
 )
@@ -65,6 +66,16 @@ def test_a_pass_the_source_cannot_see_is_unresolved() -> None:
     unknown = unknown_current_at(p["lat"], p["lon"], "cmems_nws_1500m")
     assert unknown is not None and unknown.reason == "unresolved"
     assert confidence_at(p["lat"], p["lon"], "cmems_nws_1500m") is None
+
+
+def test_a_gap_is_supposed_only_where_nothing_was_compared() -> None:
+    kintyre, nws = (55.30, -5.80), "cmems_nws_1500m"
+    assert doubtful_gap_at(*kintyre, nws) is None  # good
+    ramsey = _pass("Ramsey Sound / The Bitches")
+    assert doubtful_gap_at(ramsey["lat"], ramsey["lon"], ramsey["source"]) is None  # fair
+    hit = doubtful_gap_at(*kintyre, None)
+    assert hit is not None and hit.zone == "Mull of Kintyre"
+    assert doubtful_gap_at(46.0, -5.0, nws) is None  # no strong tide there
 
 
 def test_the_water_a_radar_saw_carries_a_confidence_and_its_hours() -> None:

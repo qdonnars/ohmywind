@@ -437,6 +437,15 @@ class TestUnderestimated:
         assert explain["plan"]["blind_pass"]["name"] == "Jack Sound"
         assert "underestimated" not in overlay and "underestimated" not in explain
 
+    async def test_a_source_judged_sound_is_not_said_too_coarse(self, monkeypatch) -> None:
+        """The Mull of Kintyre under Copernicus 1.5 km, then a mile and a half off."""
+        monkeypatch.setattr(SERVICES, "marc", _Answering("cmems_nws_1500m"))
+        body, _ = marine_routes.explain_point(SERVICES, 55.30, -5.80)
+        assert body["confidence"]["speed"]["level"] == "good" and body["plan"] == {}
+        body, _ = marine_routes.explain_point(SERVICES, 55.28, -5.80)
+        assert "confidence" not in body
+        assert body["plan"]["tidal_gap"]["zone"] == "Mull of Kintyre"
+
 
 class TestConfidence:
     async def test_water_a_radar_measured_without_any_atlas(self) -> None:

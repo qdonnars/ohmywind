@@ -1960,8 +1960,25 @@ class TestTidalGapNotice:
         assert len(gap) == 1
         assert "Elbe" in gap[0].params["zones"] or "Cuxhaven" in gap[0].params["zones"]
         assert gap[0].params["count"] >= 1
-        assert "maille de 2 à 8 km" in gap[0].message
+        assert "un point tous les 2 à 8 km" in gap[0].message
         assert any("courants de marée probablement forts" in w for w in report.warnings)
+
+    @pytest.mark.parametrize(("lat", "warned"), [(55.30, False), (55.25, True)])
+    async def test_a_source_found_sound_at_the_pass_raises_nothing(self, lat, warned) -> None:
+        # The Mull of Kintyre under Copernicus 1.5 km, nine tenths of the
+        # published stream; then three miles south, where nothing was compared.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=3.0,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
+        report = await estimate_passage(
+            [Point(lat, -5.805), Point(lat, -5.795)], DEPARTURE, "cruiser_30ft", adapter=adapter
+        )
+        gap = [n for n in report.notices if n.code == "currents.tidal_gap"]
+        assert bool(gap) is warned
 
     async def test_marseille_to_porquerolles_is_quiet(self) -> None:
         adapter = StubAdapter(tws_kn=12.0, twd_deg=0.0, current_kn=0.3, current_to_deg=90.0)

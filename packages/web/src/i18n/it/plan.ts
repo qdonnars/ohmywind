@@ -165,7 +165,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "vento debole: velocità minima {min_speed_kn} kn, traversata molto lenta",
   "plan.notice.passage.model_fallback":
     "modello {model} senza dati su {fallback_count}/{total} punti (probabilmente fuori copertura); ripiego automatico su {others}",
-  "plan.notice.currents.tidal_gap": "Correnti di marea probabilmente forti ({zones}) e non risolte dalle nostre fonti: le correnti indicate provengono da una maglia di 2-8 km che non le vede. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
+  "plan.notice.currents.tidal_gap": "Correnti di marea probabilmente forti ({zones}) e viste male dalle nostre fonti: hanno solo un punto ogni 2-8 km, troppo poco per queste acque, e le correnti indicate sono probabilmente troppo deboli. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
   "plan.notice.currents.underestimated": "Corrente sottostimata ({zones}): la corrente pubblicata vi raggiunge {spring_range} kt nelle sizigie e le nostre fonti ne vedono molta meno. L'orario di arrivo è calcolato con il loro valore, troppo debole. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown": "Corrente sconosciuta ({zones}): nessuna delle nostre fonti vi descrive la corrente reale, l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown_water": "Corrente sconosciuta su {count} tratto/i: il modello di marea non descrive queste acque (fiume oltre il suo dominio, bacino, chiusa), l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",

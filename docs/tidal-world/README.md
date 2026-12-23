@@ -356,6 +356,8 @@ avertissement avant que BSH n'y réponde.
 
 La même couleur, « couvert, marée non significative », couvre ensuite tout ce qu'un modèle **servi** calcule sans marée, **sans rien télécharger** : les atlas ne gardent que les cellules à 0,2 kt ou plus, donc le domaine mouillé du modèle moins ses cellules gardées est exactement là où il a trouvé moins que ça. `scripts/build_tidal_domain.py` lit ce domaine dans le masque terre-mer d'un seul fichier brut par modèle (`map/domain_<modèle>.geojson` : Copernicus MED, IBI, NWS, Arctique Islande, les huit boîtes NorKyst), et `negligible_tide()` en retire les étendues de cellules des masques servis puis la terre. Résultat du 2026-09-23 : 421 degrés carrés, la Méditerranée ouverte, le Kattegat, les fjords norvégiens calmes, le large islandais, plus la Baltique mesurée. Fichier web `negligible.geojson`, 83 ko compressés.
 
+**Retiré le 2026-12-23.** La nouvelle page « Les courants » ne dessine plus cette couche : `--web-dir` n'écrit plus que `passes.json` et `served_sources.json`, et `negligible_tide()` est sortie du script avec les six autres copies (gazetteer, registre, statuts, zone objectif, emprises construites, boîte de Gibraltar). `negligible_bal.geojson` et les `domain_*.geojson` restent dans `map/`, comme trace de la mesure.
+
 Chaque passe du cliché porte aussi `unresolved_by` : les libellés des atlas
 à 1 km ou plus fin (construits ou servis, tous ceux dont l'emprise contient
 la passe ; les plus grossiers sont déjà `medium` par leur maille) dont le
@@ -370,7 +372,7 @@ rétrograde une source fine à `medium` sur toute étape dont un point passe à
 moins de 3 km d'une passe qui la liste (le milieu d'une étape de 10 nm est à
 9 km du chenal qu'elle traverse, la distance se mesure au point le plus
 proche de l'étape), et le moteur lève `currents.pass_unresolved` (et non
-`currents.tidal_gap`, dont la phrase parle d'une maille de 2 à 8 km) pour
+`currents.tidal_gap`, dont la phrase parle d'un point tous les 2 à 8 km) pour
 les étapes concernées. Le rayon de 3 km, le même que la zone aveugle du
 runtime, absorbe un point de gazetteer posé à côté de l'axe du chenal : à
 1,5 km de l'ancien point du chenal du Four (déplacé dans le chenal le

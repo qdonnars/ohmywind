@@ -1494,219 +1494,6 @@ def served_atlases(api_base: str) -> frozenset[str]:
     return frozenset(str(a["name"]) for a in payload.get("atlases", []))
 
 
-def _rounded(fc: dict, decimals: int = 4) -> dict:
-    """The same collection with coordinates at ``decimals`` places (10 m at 4):
-    the bands ship with 15 digits otherwise, twice the bytes for nothing."""
-
-    def walk(x):
-        # shapely's ``mapping`` hands out nested tuples, json.dumps lists both.
-        if isinstance(x, (list, tuple)):
-            if x and isinstance(x[0], (int, float)):
-                return [round(float(v), decimals) for v in x]
-            return [walk(v) for v in x]
-        return x
-
-    return {
-        **fc,
-        "features": [
-            {
-                **f,
-                "geometry": {
-                    **f["geometry"],
-                    "coordinates": walk(f["geometry"]["coordinates"]),
-                },
-            }
-            for f in fc["features"]
-        ],
-    }
-
-
-NEGLIGIBLE_KT = 0.5
-
-
-def negligible_tide(
-    coverage: dict, masks: dict, served_names: frozenset[str], ocean=None
-) -> dict:
-    """Water a tidal model covers and finds without a tide worth planning around.
-
-    Two inputs, no download for the first:
-
-    - ``domain_<model>.geojson`` (``scripts/build_tidal_domain.py``): the wet
-      domain of a served model, read from the land-sea mask of one raw file.
-      The atlas keeps only the cells reaching 0.2 kt, so the domain minus the
-      atlas's own cells is where the model found less than that.
-    - ``negligible_<name>.geojson`` (mask builder, ``--min-speed-kt 0``): a sea
-      no served atlas reaches, measured for the map only and never served
-      (the Baltic: serving it would replace the global model's currents,
-      which carry the wind-driven flow of the Øresund, with a near-zero tide);
-      its cells minus where it reaches ``NEGLIGIBLE_KT``.
-
-    From their union the served cells are removed (the threshold-0 extent of
-    every mask but the unserved FES one), then the land. Without this colour
-    the Baltic, the Kattegat and the open Mediterranean read as holes in the
-    data rather than seas without tide.
-    """
-    from shapely.geometry import mapping, shape
-    from shapely.ops import unary_union
-    from shapely.validation import make_valid
-
-    del coverage  # the served cells come from the masks, at their raster pitch
-    parts = []
-    for path in sorted(MAP_DIR.glob("domain_*.geojson")):
-        for f in json.loads(path.read_text())["features"]:
-            if set(f["properties"].get("atlases") or []) <= served_names:
-                parts.append(make_valid(shape(f["geometry"])))
-    for path in sorted(MAP_DIR.glob("negligible_*.geojson")):
-        fc = json.loads(path.read_text())
-        ext = [f for f in fc["features"] if f["properties"].get("threshold_kt") == 0.0]
-        strong = [
-            f
-            for f in fc["features"]
-            if f["properties"].get("threshold_kt") == NEGLIGIBLE_KT
-        ]
-        if ext:
-            g = make_valid(shape(ext[0]["geometry"]))
-            if strong:
-                g = g.difference(make_valid(shape(strong[0]["geometry"])))
-            parts.append(g)
-    if not parts:
-        return {"type": "FeatureCollection", "features": []}
-    cells = unary_union(
-        [
-            make_valid(shape(f["geometry"]))
-            for stem, fc in masks.items()
-            if stem != "mask_fes"
-            for f in fc["features"]
-            if f["properties"].get("threshold_kt") == 0.0
-        ]
-    )
-    geom = unary_union(parts).difference(cells)
-    if ocean is not None:
-        geom = geom.intersection(ocean)
-    # A background tint: 2 km of simplification and slivers under ~4 km2
-    # dropped keep the file light without changing what it says.
-    geom = _polygonal(geom).simplify(0.02)
-    geom = _polygonal(
-        unary_union([g for g in getattr(geom, "geoms", [geom]) if g.area > 0.0005])
-    )
-    # Snapped to a 0.001 degree grid by shapely itself, which keeps the result
-    # valid: rounding the coordinates afterwards left overlapping rings, and
-    # Leaflet's even-odd fill cancelled the overlaps until nothing showed.
-    from shapely import set_precision
-
-    geom = _polygonal(make_valid(set_precision(make_valid(geom), 0.001)))
-    if geom.is_empty:
-        return {"type": "FeatureCollection", "features": []}
-    return {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {
-                    "kind": "negligible",
-                    "area_deg2": round(geom.area, 2),
-                },
-                "geometry": mapping(geom),
-            }
-        ],
-    }
-
-
-def strong_general_current(ocean) -> dict:
-    """The strait where the global model answers because the general current is strong.
-
-    The box of the serving policy, cut to the sea: the map hatches it, or the
-    colour of the general currents alone would read as "nothing much here".
-    """
-    from openwind_data.currents.serving_policy import GIBRALTAR
-    from shapely.geometry import box, mapping
-
-    south, west, north, east = GIBRALTAR
-    area = box(west, south, east, north)
-    sea = area if ocean is None else _polygonal(area.intersection(ocean))
-    return {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {"name": "gibraltar"},
-                "geometry": mapping(sea),
-            }
-        ],
-    }
-
-
-def export_web(
-    web_dir: Path,
-    masks: dict,
-    gaps: dict,
-    status: dict,
-    objective: dict,
-    coverage: dict,
-    sources: dict,
-    negligible: dict | None = None,
-    strong_general: dict | None = None,
-) -> None:
-    """The static files ``TidalSourcesMap`` fetches, one per layer, compact JSON.
-
-    The page reads the gazetteer with its status, the status polygons (the
-    green bands, the calm water, the uncovered strong zones), the target area
-    and the registry; the built atlases are exported for the card's benefit
-    only. Everything else in ``data.js`` is for the docs page.
-    """
-    web_dir.mkdir(parents=True, exist_ok=True)
-    compact = {"ensure_ascii": False, "separators": (",", ":")}
-    # The page reads its bands from status.geojson; the masks stay on the
-    # docs page and are removed from the site if an older build left them.
-    for stale in list(web_dir.glob("mask_*.geojson")) + [
-        web_dir / "atlne_footprint.geojson"
-    ]:
-        stale.unlink(missing_ok=True)
-    # The covered water ships as rasters (build_tidal_world_raster.py); the
-    # page only draws the uncovered strong zones as polygons.
-    status = _rounded(
-        {
-            **status,
-            "features": [
-                f
-                for f in status["features"]
-                if f["properties"]["status"] not in ("covered", "calm")
-            ],
-        }
-    )
-    points = [f for f in gaps["features"] if f["geometry"]["type"] == "Point"]
-    (web_dir / "gazetteer.geojson").write_text(
-        json.dumps({"type": "FeatureCollection", "features": points}, **compact)
-    )
-    (web_dir / "status.geojson").write_text(json.dumps(status, **compact))
-    (web_dir / "objective.geojson").write_text(json.dumps(objective, **compact))
-    built = [f for f in coverage["features"] if f["properties"]["layer"] == "built"]
-    (web_dir / "coverage_built.geojson").write_text(
-        json.dumps({"type": "FeatureCollection", "features": built}, **compact)
-    )
-    (web_dir / "sources.geojson").write_text(json.dumps(sources, **compact))
-    (web_dir / "negligible.geojson").write_text(
-        json.dumps(
-            negligible or {"type": "FeatureCollection", "features": []},
-            **compact,
-        )
-    )
-    (web_dir / "strong_general.geojson").write_text(
-        json.dumps(
-            _rounded(strong_general or {"type": "FeatureCollection", "features": []}),
-            **compact,
-        )
-    )
-    for stale in (
-        "gaps_mask.geojson",
-        "coverage_spike.geojson",
-        "coverage_effective.geojson",
-        "shom_points.json",
-    ):
-        (web_dir / stale).unlink(missing_ok=True)
-    print(f"web layers written to {web_dir}")
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--build-dir", type=Path, default=REPO / "build")
@@ -1741,7 +1528,7 @@ def main(argv: list[str] | None = None) -> int:
         "--web-dir",
         type=Path,
         default=None,
-        help="also write the layers the web page loads (packages/web/public/methodologie/tidal)",
+        help="also write passes.json and served_sources.json for the web page (packages/web/public/methodologie/tidal)",
     )
     args = parser.parse_args(argv)
 
@@ -1869,18 +1656,6 @@ def main(argv: list[str] | None = None) -> int:
         + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         + ";\n"
     )
-    served_names = frozenset(
-        f["properties"]["atlas"]
-        for f in coverage["features"]
-        if f["properties"]["layer"] in ("marc", "built") and _served(f["properties"])
-    )
-    negligible = negligible_tide(coverage, masks, served_names, ocean)
-    print(
-        "negligible tide: "
-        + ", ".join(
-            f"{f['properties']['area_deg2']} deg2" for f in negligible["features"]
-        )
-    )
     if args.write_gaps:
         text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
         for path in GAPS_FILES:
@@ -1900,17 +1675,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{sum(1 for f in snapshot['features'] if f['properties']['kind'] == 'pass')} passes"
         )
     if args.web_dir is not None:
-        export_web(
-            args.web_dir,
-            masks,
-            gaps,
-            status,
-            objective,
-            coverage,
-            sources,
-            negligible,
-            strong_general_current(ocean),
-        )
+        args.web_dir.mkdir(parents=True, exist_ok=True)
         if cascade and ocean is not None:
             layer = pass_layer(gazetteer, underestimated)
             rasters = args.web_dir / "raster"
@@ -1925,6 +1690,7 @@ def main(argv: list[str] | None = None) -> int:
                 (args.web_dir / name).write_text(
                     json.dumps(data, ensure_ascii=False, indent=1) + "\n"
                 )
+            print(f"web files written to {args.web_dir}")
     print(
         f"data.js: {out.stat().st_size / 1e3:.0f} kB, {len(sources['features'])} sources, "
         f"{len(gazetteer['features'])} gazetteer entries, {len(masks)} mask(s), {len(coverage['features'])} coverage features"

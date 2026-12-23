@@ -27,10 +27,10 @@ from openwind_data.adapters.base import (
     StreamReader,
     WindPoint,
 )
+from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
-    tidal_gap_at,
     too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
@@ -646,7 +646,8 @@ def _tidal_gap_warnings(
     global 8 km model, a 2 km atlas, no current at all) falls to
     ``currents.tidal_gap`` where it sits in a zone the exploration flagged
     (a known race within 15 km, or more than 1.5 kt reconstructed with no
-    fine atlas): the value is kept, but it is probably too weak.
+    fine atlas): the value is kept, but it is probably too weak. Not where the
+    source was compared with the real current there and judged good or fair.
 
     ``withheld`` goes with ``segments``: the places that took each leg's current
     away (``_SegmentWalker.unknown_places``). ``low`` are the passes crossed with a current measured well under the
@@ -675,7 +676,7 @@ def _tidal_gap_warnings(
             continue
         lat = (seg.start.lat + seg.end.lat) / 2
         lon = (seg.start.lon + seg.end.lon) / 2
-        gap = tidal_gap_at(lat, lon)
+        gap = doubtful_gap_at(lat, lon, seg.current_source)
         if gap is not None and gap.zone not in (*zones, *unknown, *springs):
             # The published current goes with the name: the values served are
             # too weak there, and the sailor needs the figure to count with.

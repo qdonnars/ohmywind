@@ -71,6 +71,7 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
+from openwind_data.currents.confidence import doubtful_gap_at
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
@@ -79,7 +80,6 @@ from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
     DEFAULT_UNRESOLVED_RADIUS_KM,
     UnderestimatedPass,
-    tidal_gap_at,
     too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
@@ -628,7 +628,8 @@ uses unless overridden by tool parameters.
   not from a fine source crosses a zone where tidal streams are probably
   strong (a known race within 15 km, or more than 1.5 kt reconstructed
   with no fine atlas): the value is kept but probably too weak, and the
-  notice names the places.
+  notice names the places. It is not raised where the source was compared
+  with the real current and found close enough.
 
 - Minimum boat speed / SOG: 0.5 kn floor to avoid blow-up in extreme
   stalls or strongly opposing currents.
@@ -1732,7 +1733,7 @@ def _tidal_stream_view(
     gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
     if gap is None and not fine:
         # A pass whose value is served although coarse: still not resolved.
-        near = tidal_gap_at(lat, lon, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
+        near = doubtful_gap_at(lat, lon, source, pass_radius_km=DEFAULT_UNRESOLVED_RADIUS_KM)
         gap = near if near is not None and near.kind == "pass" else None
     low = underestimated_pass_along(lat, lon, lat, lon, source)
     if low is not None:

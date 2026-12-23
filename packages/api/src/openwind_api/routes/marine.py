@@ -18,10 +18,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from openwind_data.currents.confidence import confidence_at, unknown_current_at
+from openwind_data.currents.confidence import confidence_at, doubtful_gap_at, unknown_current_at
 from openwind_data.currents.narrow_pass import source_confidence
 from openwind_data.currents.tidal_gaps import (
-    tidal_gap_at,
     underestimated_pass_along,
     unknown_pass_along,
 )
@@ -511,7 +510,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     here, never a story rebuilt in the browser. Every field comes from the
     functions the cascade and the engine run (``unknown_zone_at``,
     ``ShomC2dRegistry.covers``, ``MarcAtlasRegistry.explain``,
-    ``unknown_pass_along``, ``tidal_gap_at``), in the order they run.
+    ``unknown_pass_along``, ``doubtful_gap_at``), in the order they run.
 
     ``answer.kind`` is ``land``, ``unknown`` (a documented zone, or
     ``model_edge``: dead water of a coastal atlas), ``shom``, ``atlas`` or
@@ -519,7 +518,8 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     every atlas whose emprise holds the point, in cascade order, with its
     decision (``unknown_zone`` for the one a documented zone overrides). ``plan`` says what a passage leg here gets on top: a pass
     within 3 km its source cannot see (the leg reads "unknown"), a strong
-    tidal zone within 15 km its source is too coarse for (a warning).
+    tidal zone within 15 km its source is too coarse for (a warning), unless
+    that source was judged good or fair at this very place.
     ``underestimated``, ``unknown``, ``confidence`` and ``atlas_version`` are
     the fields the overlay carries (:func:`_trust`). ``answer`` still names the
     source where a pass takes its value away: this is what would have answered.
@@ -604,7 +604,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
                 "max_spring_kt": blind.max_spring_kt,
             }
         elif not fine:
-            gap = tidal_gap_at(lat, lon)
+            gap = doubtful_gap_at(lat, lon, source)
             if gap is not None:
                 plan["tidal_gap"] = {
                     "zone": gap.zone,
