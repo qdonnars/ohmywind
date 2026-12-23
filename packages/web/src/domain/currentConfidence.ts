@@ -23,6 +23,8 @@ export interface CurrentConfidence {
     errorPct?: number;
     /** The error goes beyond `errorPct`: « over 100 % ». */
     errorOver?: true;
+    /** Our value is below what was measured or published there. */
+    under?: true;
   };
   timing?: { level: ConfidenceLevel };
 }
@@ -40,16 +42,22 @@ export function readConfidence(raw: unknown): CurrentConfidence | undefined {
   const out: CurrentConfidence = {};
   if (typeof place === "string" && place) out.place = place;
   if (speedLevel) {
-    const { error_pct: pct, error_over: over } = speed as { error_pct?: unknown; error_over?: unknown };
+    const { error_pct: pct, error_over: over, under } = speed as { error_pct?: unknown; error_over?: unknown; under?: unknown };
     out.speed = { level: speedLevel };
     if (typeof pct === "number" && Number.isFinite(pct)) {
       out.speed.errorPct = pct;
       if (over === true) out.speed.errorOver = true;
     }
+    if (under === true) out.speed.under = true;
   }
   if (timingLevel) out.timing = { level: timingLevel };
   return out;
 }
+
+/** Whether an assessment of the speed answers for the supposed gap of a coarse
+    source (``tidal_gap``): it does, unless it found our value under the
+    reference. A speed found good is never warned about. */
+export const answersForGap = (speed: CurrentConfidence["speed"]): boolean => !!speed && (speed.level === "good" || !speed.under);
 
 /** How many of the gauge's three notches a level fills. */
 export const CONFIDENCE_NOTCHES: Record<ConfidenceLevel, 1 | 2 | 3> = { good: 3, fair: 2, poor: 1 };

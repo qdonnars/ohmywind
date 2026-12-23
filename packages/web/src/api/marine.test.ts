@@ -1059,12 +1059,21 @@ describe("what the server says of a current's trust", () => {
     expect(asked.length).toBe(before);
   });
 
-  it("silences the supposed gap where the speed was assessed as good, and only there", async () => {
+  it("keeps the supposed gap where the speed was not assessed, or was found under the reference", async () => {
     // Mull of Kintyre: a coarse atlas beside a listed pass.
     const kintyre = { ...covered, current_source: "cmems_nws_1500m", atlas_resolution_m: 1500 };
-    for (const [level, warned] of [["good", false], ["fair", true], [undefined, true]] as const) {
+    const cases = [
+      [undefined, true],
+      [{ level: "good" }, false],
+      [{ level: "good", under: true }, false],
+      [{ level: "fair" }, false],
+      [{ level: "fair", under: true }, true],
+      [{ level: "poor" }, false],
+      [{ level: "poor", under: true }, true],
+    ] as const;
+    for (const [speed, warned] of cases) {
       clearMarineCache();
-      stub({ ...kintyre, confidence: level && { speed: { level } } });
+      stub({ ...kintyre, ...(speed ? { confidence: { speed } } : {}) });
       expect((await fetchMarine(55.3, -5.8))!.tidal_gap != null).toBe(warned);
     }
   });

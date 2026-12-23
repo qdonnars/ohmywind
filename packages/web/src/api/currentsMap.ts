@@ -11,7 +11,7 @@
  */
 
 import type { CurrentConfidence } from "../domain/currentConfidence";
-import { readConfidence } from "../domain/currentConfidence";
+import { answersForGap, readConfidence } from "../domain/currentConfidence";
 import { readPasses, readServedSources, type Pass, type ServedSource } from "../domain/currentPasses";
 import { fromOverlay, type OverlayUnknown, type UnknownReason } from "../domain/unknownCurrent";
 import { API_BASE } from "./config";
@@ -56,8 +56,8 @@ export type PointAnswer =
       over: "tide" | "week";
       place?: string;
       confidence?: CurrentConfidence;
-      /** A strong current this source is supposed too coarse to see. Not said
-          of a speed that was assessed: its measured error says more. */
+      /** A strong current this source is supposed too coarse to see, where no
+          assessment of its speed says better. */
       doubtful?: true;
     };
 
@@ -130,6 +130,6 @@ export async function fetchPointAnswer(lat: number, lon: number): Promise<PointA
     over,
     ...(confidence?.place ? { place: confidence.place } : {}),
     ...(confidence ? { confidence } : {}),
-    ...(e.plan?.tidal_gap && !confidence?.speed ? { doubtful: true } : {}),
+    ...(e.plan?.tidal_gap && !answersForGap(confidence?.speed) ? { doubtful: true } : {}),
   };
 }

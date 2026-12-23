@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../design/useTheme";
 import type { Pass } from "../domain/currentPasses";
 import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
-import { addBasemap } from "../utils/basemapLayer";
-import { addSpeedRasters, loadSpeedRasters } from "../utils/speedRasters";
+import { addCurrentsChart } from "../utils/currentsChart";
+import { loadSpeedRasters } from "../utils/speedRasters";
 
 /** Where a source answers: its speeds, and the passes it serves. A picture,
     not a map to handle. Nothing for a source with neither. */
@@ -46,8 +46,7 @@ export function SourceMap({ id, passes }: { id: CurrentSourceId; passes: readonl
       });
       map.attributionControl.setPrefix(false);
       map.fitBounds(bounds, { padding: [16, 16], maxZoom: 8 });
-      addBasemap(map, resolvedTheme);
-      addSpeedRasters(map, rasters, resolvedTheme);
+      addCurrentsChart(map, resolvedTheme, (r) => r.sourceId === id);
       for (const p of served) {
         const icon = L.divIcon({ className: "cur-mark", html: '<span class="cur-dot"></span>', iconSize: [0, 0] });
         L.marker([p.lat, p.lon], { icon, interactive: false, keyboard: false }).addTo(map);

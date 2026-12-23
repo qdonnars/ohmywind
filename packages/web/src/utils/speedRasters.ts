@@ -5,16 +5,12 @@ import L from "leaflet";
 import { CURRENTS_DATA_BASE } from "../api/currentsMap";
 import type { ThemeMode } from "../design/useTheme";
 import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
-import { decodePixel, isServed, speedRgb, type RasterEntry, type RasterManifest } from "../domain/tidalRaster";
+import { closeSeams, decodePixel, isServed, speedRgb, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
 
-/** One atlas's image: its speeds, and what paints them. */
-export interface SpeedRaster {
+/** One atlas's image and the source it is from. */
+export interface SpeedRaster extends RasterPixels {
   entry: RasterEntry;
   sourceId: CurrentSourceId;
-  width: number;
-  height: number;
-  values: Uint8Array;
-  painted: Partial<Record<ThemeMode, string>>;
 }
 
 /** « CMEMS_MED », « BSH_DB », « FINIS »: the source of an atlas from its
@@ -41,7 +37,7 @@ async function decode(entry: RasterEntry): Promise<SpeedRaster | null> {
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const values = new Uint8Array(canvas.width * canvas.height);
   for (let i = 0; i < values.length; i++) values[i] = data[i * 4];
-  return { entry, sourceId: atlasSource(entry.atlas), width: canvas.width, height: canvas.height, values, painted: {} };
+  return { entry, sourceId: atlasSource(entry.atlas), bounds: entry.bounds, width: canvas.width, height: canvas.height, values };
 }
 
 let loading: Promise<SpeedRaster[]> | null = null;
@@ -53,7 +49,9 @@ export function loadSpeedRasters(): Promise<SpeedRaster[]> {
     const resp = await fetch(`${CURRENTS_DATA_BASE}raster/rasters.json`);
     if (!resp.ok) throw new Error(`rasters.json: HTTP ${resp.status}`);
     const { rasters } = (await resp.json()) as RasterManifest;
-    return (await Promise.all(rasters.map(decode))).filter((r): r is SpeedRaster => r !== null);
+    const decoded = (await Promise.all(rasters.map(decode))).filter((r): r is SpeedRaster => r !== null);
+    closeSeams(decoded);
+    return decoded;
   })().catch(() => {
     loading = null;
     return [];
@@ -61,39 +59,38 @@ export function loadSpeedRasters(): Promise<SpeedRaster[]> {
   return loading;
 }
 
+/** The colour of each pixel value of an atlas, four bytes each: transparent
+    for no cell, and for a speed the server does not serve from it. */
+export function rampBytes(entry: RasterEntry, theme: ThemeMode): Uint8Array {
+  const out = new Uint8Array(256 * 4);
+  for (let v = 0; v < 256; v++) {
+    const kt = decodePixel(v, entry.scale);
+    if (kt != null && isServed(entry, kt)) out.set([...speedRgb(kt, theme), 255], v * 4);
+  }
+  return out;
+}
+
 /** The image of an atlas in a theme's ramp, as an address Leaflet can draw. */
-function paint(raster: SpeedRaster, theme: ThemeMode): string {
-  const done = raster.painted[theme];
-  if (done !== undefined) return done;
-  const { entry, width, height, values } = raster;
+function paint({ entry, width, height, values }: SpeedRaster, theme: ThemeMode): string {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  let url = "";
-  if (ctx) {
-    // At most 255 speeds in an image: each is coloured once.
-    const colors = Array.from({ length: 256 }, (_, v) => {
-      const kt = decodePixel(v, entry.scale);
-      return kt != null && isServed(entry, kt) ? speedRgb(kt, theme) : null;
-    });
-    const out = ctx.createImageData(width, height);
-    for (let i = 0; i < values.length; i++) {
-      const rgb = colors[values[i]];
-      if (rgb) out.data.set([rgb[0], rgb[1], rgb[2], 255], i * 4);
-    }
-    ctx.putImageData(out, 0, 0);
-    url = canvas.toDataURL("image/png");
+  if (!ctx) return "";
+  const ramp = rampBytes(entry, theme);
+  const out = ctx.createImageData(width, height);
+  for (let i = 0; i < values.length; i++) {
+    if (values[i]) out.data.set(ramp.subarray(values[i] * 4, values[i] * 4 + 4), i * 4);
   }
-  raster.painted[theme] = url;
-  return url;
+  ctx.putImageData(out, 0, 0);
+  return canvas.toDataURL("image/png");
 }
 
 const PANE = "current-speeds";
 
-/** Draws the atlases under everything else on the map, and hands back what
-    repaints them when the theme changes. */
-export function addSpeedRasters(map: L.Map, rasters: readonly SpeedRaster[], theme: ThemeMode): (next: ThemeMode) => void {
+/** The atlases as plain images over the map, where the basemap has no style to
+    draw them into (no WebGL2). Hands back what repaints them for a theme. */
+export function addSpeedImages(map: L.Map, rasters: readonly SpeedRaster[], theme: ThemeMode): (next: ThemeMode) => void {
   if (!map.getPane(PANE)) map.createPane(PANE).style.zIndex = "350";
   const layers = rasters.map((raster) => ({
     raster,

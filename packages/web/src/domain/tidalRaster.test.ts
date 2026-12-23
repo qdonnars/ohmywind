@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { decodePixel, isServed, rampGradient, speedRgb, type RasterEntry } from "./tidalRaster";
+import { closeSeams, decodePixel, isServed, rampGradient, speedRgb, type RasterEntry } from "./tidalRaster";
 
 const entry = (over: Partial<RasterEntry>): RasterEntry => ({
   atlas: "FINIS",
@@ -45,5 +45,30 @@ describe("what an image says", () => {
     expect(isServed(entry({ rank: 2 }), 0.1)).toBe(true);
     expect(isServed(entry({ rank: 1, weak_tide_kt: 1 }), 0.9)).toBe(false);
     expect(isServed(entry({ rank: 1, weak_tide_kt: 1 }), 1)).toBe(true);
+  });
+});
+
+describe("the seams between two atlases", () => {
+  // Six cells of 1° beside, from 3.5°E, a finer atlas of half a degree: the
+  // fourth cell was left out for being touched, half of it is in neither.
+  const make = (coarse: number[], fineFrom: number) => {
+    const bounds = (west: number, east: number): RasterEntry["bounds"] => [[0, west], [1, east]];
+    return [
+      { bounds: bounds(0, 6), width: 6, height: 1, values: Uint8Array.from(coarse) },
+      { bounds: bounds(fineFrom, fineFrom + 2.5), width: 5, height: 1, values: new Uint8Array(5).fill(90) },
+    ];
+  };
+
+  it("gives the gap the value of the next cell of its own atlas, never a mix", () => {
+    const rasters = make([10, 20, 30, 0, 0, 0], 3.5);
+    closeSeams(rasters);
+    expect(rasters[0].values[3]).toBe(30);
+    expect([...rasters[1].values]).toEqual([90, 90, 90, 90, 90]);
+  });
+
+  it("leaves what no finer atlas touches as it is: the source stops there", () => {
+    const rasters = make([10, 20, 0, 0, 0, 0], 4.6);
+    closeSeams(rasters);
+    expect([...rasters[0].values]).toEqual([10, 20, 0, 0, 0, 0]);
   });
 });

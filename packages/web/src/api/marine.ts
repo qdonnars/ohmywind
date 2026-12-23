@@ -6,7 +6,7 @@ import type {
 } from "../types";
 import { API_BASE } from "./config";
 import { GLOBAL_CURRENT_SOURCE, tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
-import { readConfidence } from "../domain/currentConfidence";
+import { answersForGap, readConfidence } from "../domain/currentConfidence";
 import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold, type OverlayUnknown, type UnknownCurrent } from "../domain/unknownCurrent";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
@@ -695,8 +695,8 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
  * Stamp the pass next to a spot whose current the source reads too low; or
  * else the tidal gap it sits in, when its currents come from the global model
  * or a coarse atlas. One warning, never both: the one with a measure first.
- * And none where the server has assessed this very current and trusts it: the
- * gap only supposes from the size of the grid, the assessment compared.
+ * And no gap where the server's assessment answers for it: the gap only
+ * supposes from the size of the grid, the assessment compared.
  * Best-effort: a failure to load the gap file leaves the data untouched.
  */
 async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
@@ -704,7 +704,7 @@ async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promi
   try {
     const low = await underestimatedPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE);
     if (low) return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
-    if (data.confidence?.speed?.level === "good") return data;
+    if (answersForGap(data.confidence?.speed)) return data;
     const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
     return gap ? { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } } : data;
   } catch {

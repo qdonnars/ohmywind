@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearMarineCache } from "../api/marine";
 import { CurrentsPage } from "./CurrentsPage";
 
-vi.mock("../utils/basemapLayer", () => ({ addBasemap: () => ({ setTheme: () => undefined }) }));
-vi.mock("../utils/speedRasters", () => ({ loadSpeedRasters: async () => [], addSpeedRasters: () => () => undefined }));
+vi.mock("../utils/currentsChart", () => ({ addCurrentsChart: () => ({ setTheme: () => undefined }) }));
+vi.mock("../utils/speedRasters", () => ({ loadSpeedRasters: async () => [] }));
 
 // Shapes of the contract, with made-up figures.
 const TRUST = { place: "Raz de Sein", basis: "published", speed: { level: "good", error_pct: 20 }, timing: { level: "fair" } };

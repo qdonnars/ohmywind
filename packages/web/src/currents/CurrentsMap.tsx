@@ -22,8 +22,7 @@ import unknownZones from "../domain/unknownZones.json";
 import { useBackDismiss } from "../hooks/useBackDismiss";
 import { t, tn, useLang } from "../i18n";
 import { numFixed } from "../plan/format";
-import { addBasemap, type Basemap } from "../utils/basemapLayer";
-import { addSpeedRasters, loadSpeedRasters } from "../utils/speedRasters";
+import { addCurrentsChart } from "../utils/currentsChart";
 import { confidenceInWords } from "./describe";
 
 /** A touch this close to a pass, in pixels, is for the pass, not the sea. */
@@ -139,8 +138,7 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
   const boxRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef(new Map<Pass, HTMLButtonElement>());
   const [map, setMap] = useState<L.Map | null>(null);
-  const basemapRef = useRef<Basemap | null>(null);
-  const repaintRef = useRef<((theme: "light" | "dark") => void) | null>(null);
+  const chartRef = useRef<ReturnType<typeof addCurrentsChart> | null>(null);
   // What the map's own handlers read, which are set once.
   const live = useRef({ passes, onSelect, theme: resolvedTheme });
   useEffect(() => {
@@ -160,7 +158,7 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
       worldCopyJump: true,
     });
     m.attributionControl.setPrefix(false);
-    basemapRef.current = addBasemap(m, live.current.theme);
+    chartRef.current = addCurrentsChart(m, live.current.theme);
     // The box settles after the map is made (fonts, the phone's toolbars),
     // and Leaflet keeps the size it first read: see SpotMap.
     const resizer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => m.invalidateSize({ animate: false }));
@@ -182,16 +180,10 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
       style: { className: "cur-unknown-zone", weight: 1, fillColor: `url(#${HATCH_ID})`, fillOpacity: 1, interactive: false },
     }).addTo(m);
     addHatch(m);
-    let gone = false;
-    void loadSpeedRasters().then((rasters) => {
-      if (!gone) repaintRef.current = addSpeedRasters(m, rasters, live.current.theme);
-    });
     setMap(m);
     return () => {
-      gone = true;
       resizer?.disconnect();
-      repaintRef.current = null;
-      basemapRef.current = null;
+      chartRef.current = null;
       m.remove();
       setMap(null);
     };
@@ -203,8 +195,7 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
   useEffect(() => {
     if (themeShown.current === resolvedTheme) return;
     themeShown.current = resolvedTheme;
-    basemapRef.current?.setTheme(resolvedTheme);
-    repaintRef.current?.(resolvedTheme);
+    chartRef.current?.setTheme(resolvedTheme);
   }, [resolvedTheme]);
 
   // One button per pass. The mouse and the finger go through the map (the

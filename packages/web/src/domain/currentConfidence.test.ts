@@ -15,6 +15,10 @@ describe("readConfidence", () => {
     });
   });
 
+  it("keeps that our value is under the reference", () => {
+    expect(readConfidence({ speed: { level: "fair", under: true } })).toEqual({ speed: { level: "fair", under: true } });
+  });
+
   it("keeps one of the two when only one was assessed", () => {
     expect(readConfidence({ timing: { level: "good" } })).toEqual({ timing: { level: "good" } });
     expect(readConfidence({ speed: { level: "fair" }, timing: { level: "later" } })).toEqual({ speed: { level: "fair" } });
