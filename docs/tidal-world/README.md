@@ -280,7 +280,8 @@ dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance
 « Inconnu » est hachuré. Elle lit quatre choses :
 
 - `raster/rasters.json` et ses images : le courant maximal des atlas servis,
-  recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel ;
+  recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel. De près,
+  la carte trace le contour des cellules de la source, d'après `rows` ;
 - `raster/sources.json` : le modèle mondial, peint sous les atlas (l'Europe
   d'abord, le reste du monde seulement pour qui s'y déplace), et les images du
   SHOM et du modèle mondial que la liste des sources montre à l'ouverture de

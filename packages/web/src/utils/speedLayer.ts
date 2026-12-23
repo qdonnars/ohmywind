@@ -16,7 +16,8 @@
  *
  * Every pixel keeps the value of its cell up to the limit between two
  * sources: no blend, no smoothing when zoomed in. Zoomed out, where several
- * cells share a point of the screen, it is their mean.
+ * cells share a point of the screen, it is their mean. From close, a thin line
+ * goes around each cell: that is what 250 m or 8 km look like.
  */
 
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from "maplibre-gl";
@@ -38,19 +39,48 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D u_values;
 uniform sampler2D u_ramp;
+uniform vec4 u_lat;   // Mercator angle of the north and the south edge, latitude of the north edge, its span
+uniform vec2 u_cells; // columns and rows of cells, 0 without a grid
+uniform vec3 u_ink;
 in vec2 v_uv;
 out vec4 color;
+
+// The image has even rows of Mercator, the grid even rows of latitude.
+float latitude(float m) { return 2.0 * atan(exp(m)) - 1.5707963; }
+float mercator(float lat) { return log(tan(0.7853982 + lat / 2.0)); }
+
 void main() {
-  vec2 cell = texture(u_values, v_uv).rg;
+  vec2 at = v_uv;
+  float line = 0.0;
+  if (u_cells.y > 0.0) {
+    vec2 grid = u_cells * vec2(v_uv.x, (u_lat.z - latitude(mix(u_lat.x, u_lat.y, v_uv.y))) / u_lat.w);
+    vec2 perPixel = fwidth(grid);
+    float widest = max(perPixel.x, perPixel.y);
+    if (widest < SHOWN) {
+      vec2 centre = floor(grid) + 0.5;
+      float m = mercator(u_lat.z - centre.y / u_cells.y * u_lat.w);
+      at = vec2(centre.x / u_cells.x, (m - u_lat.x) / (u_lat.y - u_lat.x));
+      vec2 edge = min(fract(grid), 1.0 - fract(grid)) / perPixel;
+      line = (1.0 - smoothstep(0.35, 0.95, min(edge.x, edge.y))) * (1.0 - smoothstep(FULL, SHOWN, widest));
+    }
+  }
+  vec2 cell = line > 0.0 || at != v_uv ? textureLod(u_values, at, 0.0).rg : texture(u_values, v_uv).rg;
   if (cell.g < 0.02) discard;
   vec4 speed = texelFetch(u_ramp, ivec2(int(cell.r / cell.g * 255.0 + 0.5), 0), 0);
   if (speed.a == 0.0) discard;
-  color = vec4(speed.rgb, 1.0);
+  color = vec4(mix(speed.rgb, u_ink, line * 0.28), 1.0);
 }`;
+
+/** The outline of the cells comes in when one is this many pixels of the
+    screen across, and is whole at twice that. */
+const CELL_SHOWN_PX = 7;
+const FRAGMENT_SOURCE = FRAGMENT.replaceAll("SHOWN", (1 / CELL_SHOWN_PX).toFixed(4)).replaceAll("FULL", (0.5 / CELL_SHOWN_PX).toFixed(4));
+/** The outline darkens on the light theme, lightens on the dark one. */
+const OUTLINE: Record<ThemeMode, [number, number, number]> = { light: [0.12, 0.09, 0.3], dark: [0.85, 0.83, 1] };
 
 function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
   const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT_SOURCE]] as const) {
     const shader = gl.createShader(type);
     if (!shader) return null;
     gl.shaderSource(shader, source);
@@ -77,6 +107,8 @@ interface Drawn {
   ramp: WebGLTexture;
   /** Its four corners in Mercator: north-west, north-east, south-west, south-east. */
   corners: [number, number][];
+  lat: [number, number, number, number];
+  cells: [number, number];
 }
 
 function upload(gl: WebGL2RenderingContext, raster: SpeedRaster, theme: ThemeMode): Drawn {
@@ -97,7 +129,15 @@ function upload(gl: WebGL2RenderingContext, raster: SpeedRaster, theme: ThemeMod
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rampBytes(raster.entry, theme));
   const [[south, west], [north, east]] = raster.bounds;
   const [x0, x1, y0, y1] = [mercatorX(west), mercatorX(east), mercatorY(north), mercatorY(south)];
-  return { values, ramp, corners: [[x0, y0], [x1, y0], [x0, y1], [x1, y1]] };
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const angle = (deg: number) => Math.log(Math.tan(Math.PI / 4 + rad(deg) / 2));
+  return {
+    values,
+    ramp,
+    corners: [[x0, y0], [x1, y0], [x0, y1], [x1, y1]],
+    lat: [angle(north), angle(south), rad(north), rad(north - south)],
+    cells: raster.entry.rows ? [width, raster.entry.rows] : [0, 0],
+  };
 }
 
 /** Corners on the screen, worked out in double precision: in the shader, a
@@ -154,12 +194,17 @@ export function addSpeedLayer(map: MaplibreMap, water: string, theme: ThemeMode,
         gl.uniform1i(gl.getUniformLocation(program, "u_values"), 0);
         gl.uniform1i(gl.getUniformLocation(program, "u_ramp"), 1);
         const corners = gl.getUniformLocation(program, "u_corners");
+        const lat = gl.getUniformLocation(program, "u_lat");
+        const cells = gl.getUniformLocation(program, "u_cells");
+        gl.uniform3fv(gl.getUniformLocation(program, "u_ink"), OUTLINE[theme]);
         for (const r of shown) {
           const d = drawn.get(r)!;
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, d.ramp);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, d.values);
+          gl.uniform4fv(lat, d.lat);
+          gl.uniform2fv(cells, d.cells);
           gl.uniform4fv(corners, onScreen(defaultProjectionData.mainMatrix, d.corners));
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }

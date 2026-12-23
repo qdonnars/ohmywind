@@ -20,6 +20,9 @@ export interface RasterEntry {
   /** ``[[south, west], [north, east]]`` in degrees. */
   bounds: [[number, number], [number, number]];
   scale: number;
+  /** Rows of cells of the source's own grid; a column of the image is a column
+      of cells. Absent for what is no grid, the SHOM. */
+  rows?: number;
   /** Spring current under which the server leaves the point to the global
       model (``serving_policy.weak_tide_kt``); open-sea atlases only. */
   weak_tide_kt?: number;
