@@ -8,12 +8,16 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import signal
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from openwind_data.routing.auto_route import NavGrid, dispatch
 from openwind_data.routing.auto_route.dispatch import RepairPool, parse_repair_mode
@@ -163,3 +167,34 @@ async def test_a_repair_too_slow_is_dropped(monkeypatch, tmp_path):
     assert await pool.repair(_route()) is None
     assert time.perf_counter() - started < 0.4
     assert pool.shed == 1
+
+
+def test_the_worker_does_not_outlive_a_server_killed_outright(tmp_path) -> None:
+    script = tmp_path / "server.py"
+    script.write_text(
+        """
+import asyncio, os, signal
+from openwind_data.routing.auto_route.dispatch import RepairPool
+from openwind_data.routing.geometry import Point
+
+if __name__ == "__main__":
+    pool = RepairPool()
+    asyncio.run(pool.repair([Point(47.52, -3.18), Point(47.52, -3.08)]))
+    print(*pool._pool._processes, flush=True)
+    os.kill(os.getpid(), signal.SIGKILL)
+"""
+    )
+    # Not captured through a pipe the worker would hold open.
+    out = tmp_path / "out"
+    with out.open("w") as f:
+        subprocess.run([sys.executable, str(script)], stdout=f, timeout=60, check=False)
+    pid = int(out.read_text())
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    pytest.fail("the worker outlived its server")

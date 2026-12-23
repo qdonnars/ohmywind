@@ -28,6 +28,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### Fixes
 
+- Your assistant can no longer compute a trip that runs across an island or a peninsula, such as Groix, Porquerolles, Ushant or Quiberon. OhMyWind refuses the route and most often offers one at sea, to check on the map.
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#680).
 - Where the height of water is not reliable, in Rochefort for instance, it is no longer shown (#680).

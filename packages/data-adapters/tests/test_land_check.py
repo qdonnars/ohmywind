@@ -13,10 +13,12 @@ import numpy as np
 import pytest
 
 from openwind_data.currents.land_mask import LandMask
+from openwind_data.routing.auto_route.repair import BUNDLED_GRIDS_DIR, FineLand, repair_route
 from openwind_data.routing.geometry import Point, haversine_distance, interpolate_great_circle
 from openwind_data.routing.land_check import (
     STEP_NM,
     LandCrossing,
+    fine_land_faults,
     land_crossings,
     waypoints_ashore,
 )
@@ -132,3 +134,94 @@ def test_a_leg_across_the_world_is_walked_quickly(mask: LandMask) -> None:
     t = time.perf_counter()
     land_crossings(zigzag, mask)
     assert time.perf_counter() - t < 3.0
+
+
+# The fine shoreline shipped with the package.
+
+
+@pytest.fixture(scope="module")
+def fine() -> FineLand:
+    return FineLand.from_directory(BUNDLED_GRIDS_DIR)
+
+
+ACROSS = {
+    "Lorient to Groix by the middle of the island": [
+        Point(47.7285, -3.3655),
+        Point(47.6985, -3.3665),
+        Point(47.63, -3.48),
+        Point(47.615, -3.52),
+    ],
+    "north to south of Porquerolles": [Point(43.03, 6.20), Point(42.96, 6.21)],
+    "east to west of Ushant": [Point(48.46, -5.00), Point(48.455, -5.16)],
+    "west to east of Quiberon": [Point(47.52, -3.18), Point(47.52, -3.08)],
+    "north-east to south-west of Belle-Ile": [Point(47.37, -3.12), Point(47.27, -3.27)],
+}
+
+
+@pytest.mark.parametrize("name", ACROSS)
+def test_an_island_or_a_peninsula_is_seen(fine: FineLand, name: str) -> None:
+    faults = fine_land_faults(ACROSS[name], fine)
+    assert faults and faults.crossings and faults.fine
+    assert faults.crossings[0].land_nm >= 0.2
+
+
+def test_a_waypoint_on_an_island_is_named_with_its_nearest_water(fine: FineLand) -> None:
+    route = ACROSS["Lorient to Groix by the middle of the island"]
+    faults = fine_land_faults(route, fine)
+    assert faults is not None
+    (ashore,) = faults.ashore
+    assert ashore.index == 2 and ashore.sea is not None
+    assert ashore.distance_m == pytest.approx(169, abs=20)
+
+
+# From one harbour to another, as they are drawn: their quays, their heads
+# and the breakwaters in 45 m pixels are not a reason to refuse.
+HARBOURS = {
+    "Lorient to Port-Tudy": [
+        Point(47.7285, -3.3655),
+        Point(47.6985, -3.3665),
+        Point(47.6795, -3.3905),
+        Point(47.6465, -3.4455),
+    ],
+    "Saint-Malo to Granville, drawn by a model": [
+        Point(48.65, -2.02),
+        Point(48.69, -2.01),
+        Point(48.73, -1.9),
+        Point(48.76, -1.75),
+        Point(48.833, -1.592),
+    ],
+    "Etel to Port-Tudy over the bar, drawn by a model": [
+        Point(47.6575, -3.205),
+        Point(47.63, -3.215),
+        Point(47.625, -3.35),
+        Point(47.6486, -3.4383),
+    ],
+}
+
+
+@pytest.mark.parametrize("name", HARBOURS)
+def test_a_route_between_harbours_passes(fine: FineLand, name: str) -> None:
+    faults = fine_land_faults(HARBOURS[name], fine)
+    assert faults is not None and not faults, faults
+
+
+def test_an_end_far_inland_is_named(fine: FineLand) -> None:
+    faults = fine_land_faults([Point(47.95, -3.10), Point(47.60, -3.30)], fine)
+    assert faults is not None and [w.index for w in faults.ashore] == [0]
+
+
+def test_no_answer_where_the_fine_shoreline_does_not_hold_the_route(fine: FineLand) -> None:
+    assert fine_land_faults([Point(54.0, -5.0), Point(54.2, -4.5)], fine) is None
+    assert fine_land_faults(ACROSS["east to west of Ushant"], FineLand()) is None
+
+
+@pytest.mark.parametrize("name", ACROSS)
+def test_the_route_the_repair_finds_passes(fine: FineLand, name: str) -> None:
+    """Else the caller sends back the route it was given and is refused again."""
+    faults = fine_land_faults(ACROSS[name], fine)
+    assert faults is not None
+    dropped = {w.index for w in faults.ashore}
+    repair = repair_route(fine, [p for i, p in enumerate(ACROSS[name]) if i not in dropped])
+    assert repair is not None and repair.refusal is None
+    sent = [Point(round(p.lat, 5), round(p.lon, 5)) for p in repair.points]
+    assert not fine_land_faults(sent, fine)

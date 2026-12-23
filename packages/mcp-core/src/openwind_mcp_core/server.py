@@ -38,9 +38,11 @@ by design (see PR #74 for the full reasoning).
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import itertools
 import json
+import logging
 import math
 import os
 import re
@@ -108,7 +110,7 @@ from openwind_data.routing.custom_polar import (
     parse_polar,
 )
 from openwind_data.routing.geometry import Point, haversine_distance
-from openwind_data.routing.land_check import land_crossings, waypoints_ashore
+from openwind_data.routing.land_check import LandFaults, coarse_land_faults, fine_land_faults
 from openwind_data.routing.notices import Notice
 from openwind_data.sun import night_arrival, night_departure, sun_times
 from openwind_data.views import (
@@ -142,6 +144,8 @@ from .render import (
     build_ohmywind_url,
 )
 from .skill import SKILLS_DIR
+
+logger = logging.getLogger(__name__)
 
 # MCP Apps UI resource URI for plan_passage. The host fetches this resource
 # and renders it in a sandboxed iframe (see ``PLAN_CARD_HTML`` for why it
@@ -412,6 +416,20 @@ def _archetype_summary(p: Any) -> dict[str, Any]:
 # this deployment applies it: the route repair is off unless
 # ``OPENWIND_ROUTE_REPAIR`` turns it on, and a model told that a route over
 # land gets repaired would stop rounding the headlands itself.
+_METHODOLOGY_LAND_FINE = """\
+- A land check before any forecast request. Where an OpenStreetMap
+  shoreline at about 45 m covers the whole route (France and the coasts
+  around it, from Lisbon to Rotterdam and to Naples, the south coast of
+  England included), a route with more than about 300 m over land is
+  refused; a departure or an arrival within 3 km of open water counts as a
+  harbour. Elsewhere the check is coarse: a route whose legs run a couple of
+  kilometres over land, or a waypoint inland, is refused (Natural Earth
+  10 m, about 1 km, coast widened by 2 km; water a fine current atlas
+  resolves counts as sea), and a narrow island or a leg shaving a headland
+  passes. The polyline is timed exactly as drawn, and keeping it off the
+  coast is still the caller's job. No obstacle check (shoals, marks, traffic
+  schemes)."""
+
 _METHODOLOGY_LAND_COARSE = """\
 - A coarse land check only: a route whose legs run a couple of
   kilometres over land, or a waypoint inland, is refused before any
@@ -436,6 +454,25 @@ _METHODOLOGY_LAND_REPAIR = """\
   about 4 km or a leg shaving a headland passes: the polyline is timed
   exactly as drawn, and keeping it off the coast is still the caller's job. No obstacle check (shoals, marks, traffic
   schemes)."""
+
+# {detour} is ``_PLAN_LAND_DETOUR`` where the server searches a route at sea.
+_PLAN_LAND_FINE = """\
+This server checks the route against the land before any forecast
+request, and refuses one that runs over it, with each leg and
+waypoint named.{detour}
+
+Where its fine shoreline (about 45 m) covers the whole route (France
+and the coasts around it, from Lisbon to Rotterdam and to Naples),
+it sees islands and spits: more than about 300 m over land is
+refused. Give the harbours where they are, they count as sea.
+Elsewhere the check is coarse (about 1 km): a narrow island, or a
+leg that shaves a headland, passes and is timed as drawn, too short,
+too fast, and scored on conditions the boat would never meet.
+
+So the route is still yours to draw."""
+
+_PLAN_LAND_DETOUR = """ When
+it can, the refusal gives a route at sea: send that one back."""
 
 _PLAN_LAND_COARSE = """\
 This server runs a coarse land check before anything else: a leg
@@ -868,66 +905,147 @@ async def _sweep_one_route(
     return reports, windows, effective_interval, meta_notices, curves
 
 
-def _land_refusal(routes: list[tuple[str | None, list[Point]]], mask: LandMask) -> str | None:
+# ``OPENWIND_LAND_CHECK``: how far ``plan_passage`` looks for land under a
+# route, and the way back if the server suffers from it (set it on the
+# deployment and restart). ``detour`` (the default): the fine shoreline where
+# it holds the route, a few milliseconds, and a refusal that carries a route
+# at sea, searched in the repair worker (a second of processor, about 100 MB
+# held once it has started). ``fine``: the same check, no search. ``coarse``:
+# the 1 km mask alone, which does not see an island narrower than 4 km.
+# Not ``OPENWIND_ROUTE_REPAIR``, which plans another route than the one sent.
+LAND_CHECK_ENV = "OPENWIND_LAND_CHECK"
+LAND_CHECKS = ("detour", "fine", "coarse")
+
+
+def _land_check_from_env() -> str:
+    raw = os.environ.get(LAND_CHECK_ENV, "").strip().lower()
+    if raw and raw not in LAND_CHECKS:
+        logger.warning("%s=%r is not one of %s", LAND_CHECK_ENV, raw, "|".join(LAND_CHECKS))
+    return raw if raw in LAND_CHECKS else LAND_CHECKS[0]
+
+
+def _name_faults(pts: list[Point], faults: LandFaults) -> list[str]:
+    """Each waypoint and leg on land. Counted from 1, as the model reads its own list."""
+    said = []
+    for w in faults.ashore:
+        p = pts[w.index]
+        text = f"waypoint {w.index + 1} ({p.lat:.3f}, {p.lon:.3f}) is inland"
+        if w.sea is not None and w.distance_m is not None:
+            text += (
+                f" (the nearest open water is at {w.sea.lat:.4f}, {w.sea.lon:.4f}, "
+                f"{w.distance_m:.0f} m away)"
+            )
+        said.append(text)
+    said += [
+        f"leg {c.leg + 1} (waypoint {c.leg + 1} to {c.leg + 2}) runs about "
+        f"{c.land_nm:g} nm over land from {c.lat:.3f}, {c.lon:.3f}"
+        for c in faults.crossings
+    ]
+    return said
+
+
+def _land_refusal(
+    routes: list[tuple[str | None, list[Point]]],
+    faults: Sequence[LandFaults | None],
+    detours: Sequence[list[Point] | None],
+) -> str | None:
     """Why a route has to be redrawn before anything is computed, or None.
 
     Checked before the first forecast request: a leg across the Cotentin
     used to come back as a quiet 11 h 40 passage, scored on wind over
-    fields, and the user found the error on the map. Waypoints count from 1,
-    as the model reads its own list; a route is named only when there are
-    several.
+    fields, and the user found the error on the map. A route is named only
+    when there are several. ``detours`` holds, route by route, the route at
+    sea the server found in place of the one refused.
     """
     found: list[str] = []
-    for label, pts in routes:
+    ready: list[str] = []
+    redraw = False
+    for (label, pts), fault, detour in zip(routes, faults, detours, strict=True):
+        if not fault:
+            continue
         prefix = f'route "{label}": ' if label else ""
-        found += [
-            f"{prefix}waypoint {i + 1} ({pts[i].lat:.3f}, {pts[i].lon:.3f}) is inland"
-            for i in waypoints_ashore(pts, mask)
-        ]
-        found += [
-            f"{prefix}leg {c.leg + 1} (waypoint {c.leg + 1} to {c.leg + 2}) runs about "
-            f"{c.land_nm:g} nm over land from {c.lat:.3f}, {c.lon:.3f}"
-            for c in land_crossings(pts, mask)
-        ]
+        found += [prefix + text for text in _name_faults(pts, fault)]
+        if detour is None:
+            redraw = True
+            continue
+        dropped = [str(w.index + 1) for w in fault.ashore]
+        without = (
+            f" (without waypoint {', '.join(dropped)}: put back in open water a stop the user wants)"
+            if dropped
+            else ""
+        )
+        ready.append(
+            f" {prefix[:1].upper() + prefix[1:]}{'a' if prefix else 'A'} route at sea is "
+            f"ready{without}, send it as waypoints: " + waypoints_json(detour) + "."
+        )
     if not found:
         return None
-    return (
-        "This route crosses land, so no forecast was requested: "
-        + "; ".join(found)
-        + ". Redraw it at sea: keep the first and last waypoints where the user leaves "
-        "and arrives (a harbour is at sea for this check) and add waypoints between "
-        "them to go round the headland, peninsula or island each leg cuts, then call "
-        "plan_passage again. A route over land is not one the boat can sail; never move "
+    text = "This route crosses land, so no forecast was requested: " + "; ".join(found) + "."
+    if ready:
+        text += (
+            "".join(ready) + " It clears the land, not the rocks and shoals: "
+            "the user still has to study it on the map."
+        )
+    if redraw:
+        text += (
+            " Redraw it at sea: keep the first and last waypoints where the user leaves "
+            "and arrives (a harbour is at sea for this check) and add waypoints between "
+            "them to go round the headland, peninsula or island each leg cuts, then call "
+            "plan_passage again."
+        )
+    return text + (
+        " A route over land is not one the boat can sail; never move "
         "the departure or the arrival to get past this check."
     )
 
 
+async def _detour(pool: RepairPool, pts: list[Point], faults: LandFaults) -> list[Point] | None:
+    """The route at sea to hand back with a refusal, None when the search gives none.
+
+    Searched without the waypoints ashore, which the repair refuses. None
+    too when the worker is busy or late (``RepairPool.repair``): the refusal
+    then goes out with the legs to redraw. Never raises, an answer without a
+    route is still the right answer.
+    """
+    dropped = {w.index for w in faults.ashore}
+    if not faults.fine or dropped & {0, len(pts) - 1}:
+        return None
+    try:
+        rep = await pool.repair([p for i, p in enumerate(pts) if i not in dropped])
+    except Exception:
+        logger.exception("no route at sea to hand back")
+        return None
+    return rep.points if rep is not None and rep.refusal is None else None
+
+
 def _land_gate(
     routes: list[tuple[str | None, list[Point]]],
-    land: LandMask,
+    faults: Sequence[LandFaults | None],
     repairs: Sequence[Repair | None],
     mode: str,
+    detours: Sequence[list[Point] | None] | None = None,
 ) -> tuple[list[list[Point]], list[list[int]], list[str]]:
     """The routes to plan, the server's waypoints in each and what it changed.
 
     ``repairs`` holds, route by route, what ``RepairPool.repair`` returned
     (None where no fine shoreline grid holds the route, and for every route
     in ``off`` mode). ``mode`` is ``OPENWIND_ROUTE_REPAIR``. ``off``: a route
-    the coarse mask puts over land is refused (``_land_refusal``).
-    ``compute``: a repaired route is planned in place of the one sent. ``suggest``: repaired the same way, but a
-    route with a leg retraced is refused with the repaired waypoints, for the
-    caller to send back. A route no fine grid holds is checked as in ``off``.
-    Raises ValueError on a refusal.
+    over land (``faults``) is refused (``_land_refusal``), with the route at
+    sea found in its place if any (``detours``). ``compute``: a repaired
+    route is planned in place of the one sent. ``suggest``: repaired the same
+    way, but a route with a leg retraced is refused with the repaired
+    waypoints, for the caller to send back. A route that came back unrepaired
+    is checked as in ``off``. Raises ValueError on a refusal.
     """
     out: list[list[Point]] = []
     added: list[list[int]] = []
     changes: list[str] = []
     refusals: list[str] = []
-    coarse: list[tuple[str | None, list[Point]]] = []
-    for (label, pts), rep in zip(routes, repairs, strict=True):
+    checked: list[LandFaults | None] = []
+    for (label, pts), rep, fault in zip(routes, repairs, faults, strict=True):
         prefix = f'Route "{label}": ' if label else ""
+        checked.append(fault if rep is None else None)
         if rep is None:
-            coarse.append((label, pts))
             out.append(pts)
             added.append([])
         elif rep.refusal:
@@ -945,7 +1063,7 @@ def _land_gate(
             out.append(rep.points)
             added.append(rep.added)
             changes += [prefix + c for c in rep.changes]
-    refusal = _land_refusal(coarse, land) if coarse else None
+    refusal = _land_refusal(routes, checked, detours or [None] * len(routes))
     if refusal or refusals:
         raise ValueError(" ".join([*refusals, *([refusal] if refusal else [])]))
     return out, added, changes
@@ -1463,8 +1581,10 @@ def build_server(
         tool_timeout_s: the deadline of every tool call, in seconds
             (``OPENWIND_MCP_TOOL_TIMEOUT_S``, default 90; 0 disables it). See
             ``guards.py``.
-        repair_pool: the worker that repairs a route crossing land, used
-            unless ``OPENWIND_ROUTE_REPAIR=off``. Defaults to a pool of its
+        repair_pool: the fine shoreline routes are checked against and the
+            worker that finds a route at sea, unused with
+            ``OPENWIND_LAND_CHECK=coarse`` and ``OPENWIND_ROUTE_REPAIR=off``
+            together. Defaults to a pool of its
             own on ``OPENWIND_ROUTE_GRIDS_DIR``, else the grids bundled with
             ``openwind_data``. A deployment that serves both shells passes
             the API's, so the web app and the connector repair a route with
@@ -1506,19 +1626,36 @@ def build_server(
     timeout_s = tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env()
     # Route repair: off by default; ``compute`` or ``suggest`` from
     # OPENWIND_ROUTE_REPAIR, on the shoreline grids bundled with
-    # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, no
-    # pool is built (a pool handed in is ignored) and no grid is read. The
-    # repair is a second of search: it runs in a worker process, never on
-    # the event loop the other requests share.
+    # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, the
+    # same search only serves a refusal (see ``LAND_CHECK_ENV``). It is a
+    # second of work: it runs in a worker process, never on the event loop
+    # the other requests share.
     repair_mode = parse_repair_mode(os.environ.get("OPENWIND_ROUTE_REPAIR"))
-    if repair_mode == "off":
+    repairing = repair_mode != "off"
+    land_check = _land_check_from_env()
+    # The pool holds the fine shoreline (3 MB, read on the first route) as
+    # well as the worker, which starts with the first route to retrace.
+    if not repairing and land_check == "coarse":
         repair_pool = None
     elif repair_pool is None:
         repair_pool = RepairPool(os.environ.get("OPENWIND_ROUTE_GRIDS_DIR"))
-    methodology = _METHODOLOGY.replace(
-        "{land_rule}",
-        _METHODOLOGY_LAND_COARSE if repair_pool is None else _METHODOLOGY_LAND_REPAIR,
-    )
+    if repairing:
+        methodology_land, plan_land = _METHODOLOGY_LAND_REPAIR, _PLAN_LAND_REPAIR
+    elif land_check == "coarse":
+        methodology_land, plan_land = _METHODOLOGY_LAND_COARSE, _PLAN_LAND_COARSE
+    else:
+        methodology_land = _METHODOLOGY_LAND_FINE
+        plan_land = _PLAN_LAND_FINE.replace(
+            "{detour}", _PLAN_LAND_DETOUR if land_check == "detour" else ""
+        )
+    methodology = _METHODOLOGY.replace("{land_rule}", methodology_land)
+
+    def land_faults(points: list[Point]) -> LandFaults:
+        if land_check != "coarse" and repair_pool is not None:
+            faults = fine_land_faults(points, repair_pool.fine)
+            if faults is not None:
+                return faults
+        return coarse_land_faults(points, land)
 
     @server.resource(
         PLAN_UI_RESOURCE_URI,
@@ -2182,7 +2319,7 @@ def build_server(
                 (stay at sea). Each route costs its own forecast requests:
                 pass them only when the user weighs two ways to go.
             inland_waterway: true only when the user sails up a river or a
-                canal the coarse shoreline counts as land (the Seine to
+                canal the shoreline counts as land (the Seine to
                 Rouen, the Loire to Nantes): it turns the land check off for
                 this call. Never set it to get past a refusal at sea; redraw
                 the route instead.
@@ -2291,8 +2428,19 @@ def build_server(
         if not inland_waterway:
             routes: list[tuple[str | None, list[Point]]] = [(main_label if alts else None, pts)]
             routes += [(label, p) for label, p in alts]
-            repairs = [await repair_pool.repair(p) if repair_pool else None for _, p in routes]
-            fixed, added, route_changes = _land_gate(routes, land, repairs, repair_mode)
+            repairs = [
+                await repair_pool.repair(p) if repair_pool and repairing else None
+                for _, p in routes
+            ]
+            # Off the event loop: an end ashore costs a search of its harbour.
+            faults = [await asyncio.to_thread(land_faults, p) for _, p in routes]
+            detours = [
+                await _detour(repair_pool, p, f)
+                if f and rep is None and repair_pool and land_check == "detour"
+                else None
+                for (_, p), f, rep in zip(routes, faults, repairs, strict=True)
+            ]
+            fixed, added, route_changes = _land_gate(routes, faults, repairs, repair_mode, detours)
             pts, main_added, alts_added = fixed[0], added[0], added[1:]
             alts = [(label, p) for (label, _), p in zip(alts, fixed[1:], strict=True)]
         changed = {"route_changes": route_changes} if route_changes else {}
@@ -2521,9 +2669,7 @@ def build_server(
         .replace("{polar_max}", f"{POLAR_MAX_TWS_ENTRIES} TWS x {POLAR_MAX_TWA_ENTRIES} TWA")
         .replace(
             "{land_rule}",
-            _land_rule(
-                _PLAN_LAND_COARSE if repair_pool is None else _PLAN_LAND_REPAIR, land_indent
-            ),
+            _land_rule(plan_land, land_indent),
         )
     )
     server.tool(
