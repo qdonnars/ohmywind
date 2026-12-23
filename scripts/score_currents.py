@@ -79,6 +79,12 @@ STAKE_KT = 0.8  # below this median daily peak, no choice changes a passage
 FOOTPRINT_KM = 1.25
 FINE_M = 1000
 
+# A rule written down and NOT applied: neither the server nor the verdicts read
+# it. A source that points the wrong way this often, where the current is worth
+# a warning, would show as unknown. ``unknown`` lists what it would change.
+UNKNOWN_WRONG_WAY_PCT = 100 / 3
+UNKNOWN_PEAK_KT = 0.8  # measured, median of the daily peaks
+
 STRONG_KT = 0.5  # "strong current": the strongest quarter, never under this
 MIN_SHARE = 0.3  # share of hours with good data for a radar cell to count
 MIN_COVER = 0.8  # share of a zone's cells a source must cover to be scored
@@ -665,6 +671,75 @@ def cmd_score(args: argparse.Namespace) -> None:
             print(f"  {n:34}", "  ".join(f"{k} {v}" for k, v in s.items()))
 
 
+def would_be_unknown(peak_kt: float, wrong_way_pct: float | None) -> bool:
+    """The rule in waiting: strong current, wrong way more than a third of the time."""
+    return (
+        peak_kt > UNKNOWN_PEAK_KT
+        and wrong_way_pct is not None
+        and wrong_way_pct > UNKNOWN_WRONG_WAY_PCT
+    )
+
+
+def _served_cells(site: str) -> list[tuple[str, bool, bool]]:
+    """(source, above the peak limit, unknown whole and every month) per cell.
+
+    The cell is scored on its own, on its strongest quarter. One cell of a
+    radar is noisy: the count says where to look, the zone decides."""
+    z = np.load(OUT / f"extract_{site}.npz")
+    days, months = (z["hours"].astype(f"datetime64[{x}]") for x in "DM")
+    data = {k: z[k] for k in z.files}
+    out = []
+    for i, served in enumerate(z["served"]):
+        cell = np.array([i])
+        pair = (
+            ("smoc:utotal", "smoc:vtotal")
+            if served == GLOBAL
+            else (f"tide_u:{served}", f"tide_v:{served}")
+        )
+        if pair[0] not in data:
+            continue
+        a, b = (data[k][:, cell].astype(float) for k in pair)
+        u, v = (data[k][:, cell].astype(float) for k in ("obs_u", "obs_v"))
+        ok = np.isfinite(a) & np.isfinite(b) & np.isfinite(u) & np.isfinite(v)
+        speed = np.hypot(u, v)
+        if ok.sum() < MIN_PAIRS_MOORING:
+            continue
+        peaks = _peaks(speed, ok, days)
+        if not np.isfinite(peaks).any():
+            continue
+        peak = float(np.nanmedian(peaks))
+        strong = ok & (speed >= max(STRONG_KT, float(np.percentile(speed[ok], 75))))
+        wrong = a * u + b * v < 0
+        each = [strong] + [strong & (months == m)[:, None] for m in np.unique(months)]
+        shares = [100 * float(wrong[k].mean()) for k in each if k.sum() >= 15]
+        out.append(
+            (
+                str(served),
+                peak > UNKNOWN_PEAK_KT,
+                bool(shares) and all(would_be_unknown(peak, x) for x in shares),
+            )
+        )
+    return out
+
+
+def cmd_unknown(args: argparse.Namespace) -> None:
+    """What the rule in waiting would change. Prints, writes nothing."""
+    zones = json.loads((OUT / "scores.json").read_text())["zones"]
+    print("Whole zones:")
+    for r in zones:
+        way = r["sources"].get(r["served"], {}).get("wrong_way_pct")
+        if would_be_unknown(r["measured"]["peak_kt"], way):
+            print(f"  {r['site']} / {r['served']}: {way:.0f} % wrong way")
+    print("Cells, wrong over the whole record and in each month:")
+    for site in args.site or sorted({r["site"] for r in zones}):
+        cells = _served_cells(site)
+        for name in sorted({c[0] for c in cells}):
+            strong = [c for c in cells if c[0] == name and c[1]]
+            bad = sum(c[2] for c in strong)
+            if bad:
+                print(f"  {site} / {name}: {bad} of {len(strong)}")
+
+
 # --------------------------------------------------------------------------
 # publish: what is committed. Scores only, never a value of an atlas.
 
@@ -815,6 +890,7 @@ def main() -> None:
     for name, run in (
         ("extract", cmd_extract),
         ("score", cmd_score),
+        ("unknown", cmd_unknown),
         ("publish", cmd_publish),
     ):
         q = sub.add_parser(name)
