@@ -6,6 +6,13 @@ import type { ErrorInfo, ReactNode } from "react";
 import { useT } from "../i18n";
 import { isModuleLoadError, lazyFor, type PageLoader } from "./lazyPage";
 
+declare global {
+  interface Window {
+    /** Set by index.html: true when it is reloading the page itself. */
+    owRecoverFiles?: () => Promise<boolean>;
+  }
+}
+
 interface Props {
   load: PageLoader;
   /** Shown while the chunk is on its way. */
@@ -40,8 +47,12 @@ export class LazyPageBoundary extends Component<Props, State> {
   // component can only fail again. Offline the reload still works, the shell
   // is precached; it simply lands back on this message until the connection
   // returns.
+  // First what index.html does for a file the browser kept broken: a plain
+  // reload would find it broken again.
   private reload = (): void => {
-    window.location.reload();
+    void (window.owRecoverFiles?.() ?? Promise.resolve(false)).then((reloading) => {
+      if (!reloading) window.location.reload();
+    });
   };
 
   render(): ReactNode {
