@@ -284,7 +284,7 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
     read = [f for f in _snapshot() if f["properties"]["kind"] in ("mask", "pass")]
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
     assert len(read) == 77
-    assert digest == "b8ec87c7aa52800f816b7aafe456619c0fa230c279d62799c46f9b32a99d603b"
+    assert digest == "abafe6ea2d4d6d7448fd31fc9664d878ddb169e4eae99a39078991e16e31c326"
 
 
 @pytest.mark.parametrize(
@@ -293,7 +293,7 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
         # Listed for their measure alone: coarse source, value still served.
         (56.125, -5.6083, "cmems_nws_1500m", False),  # Dorus Mor
         (60.6993, -0.9871, "cmems_nws_1500m", False),  # Bluemull Sound
-        (47.276, -1.882, "marc_atlne_2000m", False),  # Loire, Cordemais
+        (47.276, -1.882, "openmeteo_smoc", False),  # Loire, Cordemais
         # Fine sources that miss the pass by far: still served, still high.
         (47.6395, -3.2105, "marc_sudbzh_250m", True),  # Barre d'Étel
         (43.5305, -1.5245, "marc_aqui_250m", True),  # Adour

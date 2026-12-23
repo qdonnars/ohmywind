@@ -12,7 +12,7 @@ Les règles se lisent dans l'ordre, la première qui s'applique décide.
 | 1 | Zone documentée comme inconnue (Rance, Seine maritime) | Courant retiré, et la hauteur si la zone le demande | `unknown_zones.py`, `unknown_zones.geojson` |
 | 2 | Un point SHOM C2D est assez proche | SHOM | `ShomC2dRegistry._MAX_NEAREST_KM` |
 | 3 | Un ou plusieurs atlas harmoniques contiennent le point | Le rang le plus élevé, puis la maille la plus fine, parmi ceux que la règle 4 n'écarte pas | `MarcAtlasRegistry.covers` |
-| 4 | L'atlas est retiré, découpé ou confiné ici, n'a pas de cellule assez proche, ou est un atlas de large à marée trop faible | Atlas suivant | `serving_policy.py` (`WITHHELD_ATLASES`, `EXCLUDED_BOXES`, `WEAK_TIDE_KT`), `validity_bbox` des métadonnées |
+| 4 | L'atlas est retiré, découpé ou confiné ici, n'a pas de cellule assez proche, ou est un atlas de large à marée trop faible | Atlas suivant | `serving_policy.py` (`WITHHELD_ATLASES`, `EXCLUDED_BOXES`, `WEAK_TIDE_KT`, `OCEAN_WEAK_TIDE_KT`), `validity_bbox` des métadonnées |
 | 5 | L'atlas retenu est côtier et n'a que de l'eau morte autour du point | Courant retiré, pas de repli | `DEAD_CURRENT_M2_MS`, `DEAD_HEIGHT_M2_M`, `MarcAtlasRegistry.cell_at` |
 | 6 | Aucun atlas ne répond | Modèle global SMOC, par Open-Meteo | `CompositeMarineAdapter` dans `router.py` |
 
@@ -61,7 +61,7 @@ Défini à Brest, le même partout : 100 fois l'amplitude semi-diurne sur 3,05 m
 À savoir :
 
 - **Le courant moyen des atlas n'est pas servi.** MARC publie un `Z0` de courant, nos analyses un `z0_u_ms` : le prédicteur les ignore (`harmonic.py`, `docs/harmonic_atlas_format.md`). Un atlas donne la marée seule.
-- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison de `WEAK_TIDE_KT` et du découpage de Gibraltar.
+- **Remplacer SMOC par un atlas fait perdre le vent et la circulation.** C'est la raison des seuils de marée faible et des découpages de Gibraltar et du nord de la Cornouaille. Chaque choix est noté contre des mesures dans [`tidal-world/evaluation.md`](tidal-world/evaluation.md).
 - **SHOM à 500 m ne veut pas dire SHOM fin.** Environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus. Le seuil borne la distance au point, pas la finesse du modèle.
 
 Le banc derrière l'ordre SHOM puis MARC : [`bench/currents_resolution_2026-09-12_1347.md`](bench/currents_resolution_2026-09-12_1347.md). Les autres sources étudiées : [`tidal-world/README.md`](tidal-world/README.md). Le format des atlas : [`harmonic_atlas_format.md`](harmonic_atlas_format.md).

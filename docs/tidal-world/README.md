@@ -20,6 +20,7 @@ Documents liés :
 - [`spike-bsh.md`](spike-bsh.md) : spike bout en bout sur la source BSH (Allemagne).
 - [`spike-cmems-arctic.md`](spike-cmems-arctic.md) : trous de la zone objectif au 2026-09-22 et spike Copernicus Arctique avec marée (Islande, 3 km).
 - [`bench-observations.md`](bench-observations.md) : la cascade servie, SMOC et l'hybride contre les radars HF (Iroise, baie allemande, Pays basque, Gibraltar) et des courantomètres du golfe de Gascogne (2026-10-11).
+- [`evaluation.md`](evaluation.md) : **quelle source sert le courant et pourquoi**, toutes les sources notées contre les mesures avec une règle écrite (2026-12-23).
 - [`map/index.html`](map/index.html) : carte interactive (ouvrir le fichier dans un navigateur).
 - `.github/workflows/archive-bsh-currents.yml` : archivage deux fois par jour, actif dès que la variable `HF_ARCHIVE_DATASET` est posée.
 
@@ -34,9 +35,9 @@ Cette section prime sur les recommandations plus bas quand elles divergent.
 
 **Périmètre servi** (`packages/data-adapters/src/openwind_data/currents/serving_policy.py`, dans le code et non dans le jeu de données, que dev et prod partagent) :
 - NorKyst (huit boîtes) et Copernicus Arctique Islande sont retirés de la cascade. Ils sortent de la mission, la façade française et ses voisins. NorKyst efface en plus le courant côtier norvégien sans battre le global. L'Islande coûte 0,02 kt contre le global, retirée quand même pour le périmètre.
-- Le détroit de Gibraltar (35,70 à 36,25 N, 6,10 à 5,20 W) est découpé hors des atlas Copernicus IBI et MED.
+- Le détroit de Gibraltar (35,70 à 36,25 N, 6,50 à 5,00 W) est découpé hors des atlas Copernicus IBI et MED, et le nord de la Cornouaille (50,17 à 51,02 N, 6,20 à 5,08 W) hors d'ATLNE et de Copernicus NWS, pour le courant seulement : la hauteur reste servie. Le modèle mondial y rend mieux les pointes et le sens ([`evaluation.md`](evaluation.md), 2026-12-23).
 - L'atlas Copernicus MED est confiné à la Méditerranée : le domaine de son modèle déborde sur le golfe de Gascogne et la façade atlantique ibérique, où le banc contre observations l'a mesuré à 1,7 à 3,1 fois la M2 observée (`bench-observations.md`).
-- Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
+- Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`), ou 1 kt pour ATLNE, Copernicus IBI et MED (`OCEAN_WEAK_TIDE_KT`, depuis le 2026-12-23). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
 - Les atlas restent dans le jeu de données : les remettre se fait en retirant une ligne.
 
 **Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice) et à moins de 3 km d'une passe que la source ne voit pas.

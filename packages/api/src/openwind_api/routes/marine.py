@@ -241,7 +241,11 @@ def overlay_for_point(
         }, 86400
     # If neither MARC nor SHOM has anything at this point, return uncovered
     # so the client keeps its Open-Meteo SMOC baseline.
-    if cell is None and not shom_covers:
+    # The tide height lives on where only the current passed to the global model.
+    height_only = services.marc.height_cell_at(lat, lon) if marc_loaded and cell is None else None
+    if height_only is not None and not height_only.constants:
+        height_only = None
+    if cell is None and not shom_covers and height_only is None:
         if not marc_loaded:
             # Cached briefly: attaching the dataset must not take a day to
             # become visible.
@@ -255,7 +259,7 @@ def overlay_for_point(
     # MARC gives heights + currents on a regular grid (when covered); SHOM
     # gives hand-curated currents only (no heights). Tide always comes from
     # MARC because SHOM C2D ships no height series.
-    h_result = services.marc.predict_height_series(lat, lon, times) if cell else None
+    h_result = services.marc.predict_height_series(lat, lon, times) if cell or height_only else None
     marc_c_result = (
         services.marc.predict_current_series(lat, lon, times)
         if cell and not current_unknown
@@ -281,11 +285,12 @@ def overlay_for_point(
         c_speeds_dirs_source = None
         atlas_resolution_m = None
 
+    height_from = cell or height_only
     payload: dict[str, Any] = {
         "covered": True,
         **({"declined": declined} if declined else {}),
         "atlas_resolution_m": atlas_resolution_m,
-        "z0_hydro_m": cell.z0_hydro_m if cell else None,
+        "z0_hydro_m": height_from.z0_hydro_m if height_from else None,
         "times": [t.isoformat() for t in times],
         # National tidal coefficient at the start of the requested window
         # (Brest-anchored, integer in [20, 120]). Surfaced whenever the
@@ -378,8 +383,11 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       Either shape may carry ``"declined": [{"atlas", "label",
       "resolution_m", "reason", "max_tide_kt"?, "box"?}]``: the atlases that
       hold the point and pass on it (``weak_tide``: a coarse atlas under
-      0.2 kt, where the general current of the global model matters more;
+      the threshold of ``serving_policy``, where the general current of the global model matters more;
       ``excluded``: a box the serving policy cuts out; ``no_cell``).
+      Where such an atlas still holds the tide height, the answer is covered,
+      carries the height and neither current nor ``current_source``: the
+      client keeps its Open-Meteo current.
       ``{"covered": true, "current_source": "marc_finis_250m",
          "atlas_resolution_m": 250, "z0_hydro_m": -3.85, "times": [...],
          "current_speed_kn": [...], "current_direction_to_deg": [...],

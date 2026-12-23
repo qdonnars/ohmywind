@@ -998,6 +998,11 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
                 kt[label] = max(kt.get(label, 0.0), float(answer[0].max()))
         # Compared as published in the file, so 0.6 never reads as "under 0.6".
         ratios = {k: round(v / float(published), 2) for k, v in sorted(kt.items())}
+        # The global model is no atlas: where it answers, its ratio is measured
+        # apart (its strongest hour over the same fortnight) and written in the
+        # gazetteer.
+        if p.get("global_ratio") is not None:
+            ratios["openmeteo_smoc"] = float(p["global_ratio"])
         if ratios:
             surveyed = sources[0].predict_current_series(lat, lon, times[:1])
             cell = None if surveyed else whole.cell_at(lat, lon)
@@ -1005,7 +1010,7 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
             out[p["name"]] = {
                 "answered_by": surveyed[2]
                 if surveyed
-                else (atlas.source_label if atlas else None),
+                else (atlas.source_label if atlas else "openmeteo_smoc"),
                 "source_ratio": ratios,
                 "underestimated_by": {
                     k: r for k, r in ratios.items() if r < UNDERESTIMATED_RATIO
@@ -1015,7 +1020,7 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
 
 
 # Gazetteer keys addressed to this script: they never leave it.
-BUILDER_KEYS = ("engine", "served_by")
+BUILDER_KEYS = ("engine", "served_by", "global_ratio")
 
 GAPS_FILES = (
     REPO / "packages/data-adapters/src/openwind_data/currents/tidal_gaps.geojson",
@@ -1353,6 +1358,30 @@ def negligible_tide(
     }
 
 
+def strong_general_current(ocean) -> dict:
+    """The strait where the global model answers because the general current is strong.
+
+    The box of the serving policy, cut to the sea: the map hatches it, or the
+    colour of the general currents alone would read as "nothing much here".
+    """
+    from openwind_data.currents.serving_policy import GIBRALTAR
+    from shapely.geometry import box, mapping
+
+    south, west, north, east = GIBRALTAR
+    area = box(west, south, east, north)
+    sea = area if ocean is None else _polygonal(area.intersection(ocean))
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"name": "gibraltar"},
+                "geometry": mapping(sea),
+            }
+        ],
+    }
+
+
 def export_web(
     web_dir: Path,
     masks: dict,
@@ -1362,6 +1391,7 @@ def export_web(
     coverage: dict,
     sources: dict,
     negligible: dict | None = None,
+    strong_general: dict | None = None,
 ) -> None:
     """The static files ``TidalSourcesMap`` fetches, one per layer, compact JSON.
 
@@ -1404,6 +1434,12 @@ def export_web(
     (web_dir / "negligible.geojson").write_text(
         json.dumps(
             negligible or {"type": "FeatureCollection", "features": []},
+            **compact,
+        )
+    )
+    (web_dir / "strong_general.geojson").write_text(
+        json.dumps(
+            _rounded(strong_general or {"type": "FeatureCollection", "features": []}),
             **compact,
         )
     )
@@ -1594,7 +1630,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.web_dir is not None:
         export_web(
-            args.web_dir, masks, gaps, status, objective, coverage, sources, negligible
+            args.web_dir,
+            masks,
+            gaps,
+            status,
+            objective,
+            coverage,
+            sources,
+            negligible,
+            strong_general_current(ocean),
         )
     if args.write_gaps:
         text = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))

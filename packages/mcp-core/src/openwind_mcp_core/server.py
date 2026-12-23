@@ -534,8 +534,8 @@ uses unless overridden by tool parameters.
   models analysed over one year of hourly currents (NWS 1.5 km from the
   Channel to Shetland and Ireland, IBI 3 km for Iberia, Morocco and the
   Canaries, MED 4.2 km for the Mediterranean straits, confined to the
-  Mediterranean, kept only where the tide reaches 0.2 kt, and never in
-  the Strait of Gibraltar, where the
+  Mediterranean, and never in
+  the Strait of Gibraltar and its eastern approach, where the
   tide alone would erase the Atlantic inflow) when the waypoint falls
   inside a covered emprise; otherwise Open-Meteo Marine (SMOC, 8 km
   global, tide plus general circulation, tides from FES2014). Norway and
@@ -544,7 +544,9 @@ uses unless overridden by tool parameters.
   Priority between atlases is explicit in their metadata (rank, then
   resolution): a validated atlas (MARC, BSH) beats a Copernicus one. An
   open-sea atlas (rank 0 basin or 1 shelf: ATLNE, MANGA, BSH 926 m,
-  Copernicus) answers only where its spring tidal current reaches 0.2 kt:
+  Copernicus) answers only where its spring tidal current reaches 0.2 kt,
+  1 kt for those that face the ocean or the Mediterranean (ATLNE, IBI,
+  MED), scored against coastal radars:
   below, the general current matters more than the tide, and the global
   model, which holds it, answers. Coastal and pass atlases keep every cell.
   Each leg surfaces a ``current_source`` field so the caller knows which
@@ -1255,6 +1257,17 @@ def _single_facts(
     return tide, facts
 
 
+def _tide_turns(times: list[datetime], heights: list[float | None]) -> dict[str, Any]:
+    """The high and low waters of a height series."""
+    return {
+        key: [
+            {"time": t.isoformat(), "height_m": round(v, 2)}
+            for t, v in _turning_points(times, heights, highest=highest)
+        ]
+        for key, highest in (("high_waters", True), ("low_waters", False))
+    }
+
+
 def _tidal_stream_view(
     adapter: MarineDataAdapter,
     lat: float,
@@ -1285,16 +1298,28 @@ def _tidal_stream_view(
             "reason": "a documented zone where no source describes the real stream",
             "openwind_url": link,
         }
+    heights = [p.tide_height_m for p in points]
     if source is None:
+        # Set aside on purpose (a weak tide, or a box the global model reads
+        # better): the current is real, and the tide often still an atlas's.
+        has_height = any(h is not None for h in heights)
+        set_aside = has_height or any(
+            d.reason in ("weak_tide", "excluded") for d in adapter.marc.declined_at(lat, lon)
+        )
         return {
             "covered": False,
-            "reason": "no tidal atlas covers this point (most of the Mediterranean, the open "
-            "sea); get_marine_forecast reports the global model's current where it matters",
+            "reason": (
+                "the global model reads the current better than the tidal atlases here: call "
+                "get_marine_forecast for its strength and direction"
+                if set_aside
+                else "no tidal atlas covers this point (most of the Mediterranean, the open "
+                "sea); get_marine_forecast reports the global model's current where it matters"
+            ),
+            **(_tide_turns(times, heights) if has_height else {}),
             "openwind_url": link,
         }
     speeds = [p.current_speed_kn for p in points]
     dirs = [p.current_direction_to_deg for p in points]
-    heights = [p.tide_height_m for p in points]
     if all(h is None for h in heights):
         # SHOM C2D primes on the current and carries no height; MARC still has
         # the height at that point, as the web's tide chart shows it.
@@ -1347,14 +1372,7 @@ def _tidal_stream_view(
         ],
     }
     if any(h is not None for h in heights):
-        out["high_waters"] = [
-            {"time": t.isoformat(), "height_m": round(v, 2)}
-            for t, v in _turning_points(times, heights, highest=True)
-        ]
-        out["low_waters"] = [
-            {"time": t.isoformat(), "height_m": round(v, 2)}
-            for t, v in _turning_points(times, heights, highest=False)
-        ]
+        out |= _tide_turns(times, heights)
     if along is not None:
         out["favourable"] = _runs(times, along, lambda v: v >= CURRENT_RELEVANCE_THRESHOLD_KN)
         out["adverse"] = _runs(times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN)

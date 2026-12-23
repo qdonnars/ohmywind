@@ -193,6 +193,35 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     assert "stronger than these values" in out["warning"]
 
 
+async def test_a_weak_tidal_stream_still_gives_the_high_waters(tmp_path: Path) -> None:
+    """St Ives: the current is left to the global model, which costs a weather
+    request this tool does not make. The tide of the atlas is still an answer."""
+    lat, lon = 50.23, -5.5
+    square = [[-6.5, 49.2], [-4.5, 49.2], [-4.5, 51.2], [-6.5, 51.2], [-6.5, 49.2]]
+    server, upstream = _server_with_atlas(
+        _write_atlas(tmp_path, "ATLNE", 2000, square, (lat, lon), rank=1)
+    )
+    out = await _stream(server, lat=lat, lon=lon)
+    assert out["covered"] is False and "get_marine_forecast" in out["reason"]
+    assert "points" not in out and "source" not in out
+    assert out["high_waters"] and out["low_waters"]
+    assert upstream.fetch_calls == 0
+
+
+async def test_a_box_the_global_model_reads_better_is_not_called_uncovered(
+    tmp_path: Path,
+) -> None:
+    """Tarifa: 4 kt of current. "No atlas covers this point" reads as no current."""
+    lat, lon = 36.0, -5.6
+    square = [[-6.6, 35.0], [-4.6, 35.0], [-4.6, 37.0], [-6.6, 37.0], [-6.6, 35.0]]
+    server, _ = _server_with_atlas(
+        _write_atlas(tmp_path, "CMEMS_IBI", 3000, square, (lat, lon), rank=0)
+    )
+    out = await _stream(server, lat=lat, lon=lon)
+    assert out["covered"] is False
+    assert "global model reads the current better" in out["reason"]
+
+
 async def test_window_is_capped(atlas_dir: Path) -> None:
     server, _ = _server_with_atlas(atlas_dir)
     with pytest.raises(Exception, match="400"):

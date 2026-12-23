@@ -893,8 +893,8 @@ def test_gibraltar_is_cut_out_of_the_copernicus_tide(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("lat", "lon"),
-    [(51.3, -3.4), (51.4, -3.1), (51.0, -5.3), (50.56, -4.98), (50.3, -5.3), (50.23, -5.5)],
-    ids=["Minehead", "Weston", "Hartland", "Padstow", "Perranporth", "St Ives"],
+    [(51.3, -3.4), (51.4, -3.1), (51.21, -4.11), (50.56, -4.98), (50.83, -4.56)],
+    ids=["Minehead", "Weston", "Ilfracombe", "Padstow", "Bude"],
 )
 def test_manga_gives_way_in_the_bristol_channel(tmp_path: Path, lat: float, lon: float) -> None:
     """The Channel model ends there with a tenth of the stream: the coarser
