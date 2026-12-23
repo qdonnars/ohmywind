@@ -26,7 +26,6 @@ const loads = vi.hoisted(() => ({ atlasDelay: 0 }));
 vi.mock("./speedRasters", () => ({
   addSpeedImages: () => () => undefined,
   loadSpeedRasters: () => new Promise((done) => setTimeout(() => done([image("bsh"), image("marc")]), loads.atlasDelay)),
-  loadSourceRasters: async (id: string) => [image(id)],
   loadWorldRasters: async () => [image("smoc")],
 }));
 
@@ -42,12 +41,12 @@ describe("the currents chart", () => {
     loads.atlasDelay = 0;
   });
 
-  // The order in which the server answers, whatever the images' arrival.
-  it.each([0, 10])("draws the SHOM over the atlases, over the global model (atlases after %i ms)", async (delay) => {
+  // Whatever the images' arrival.
+  it.each([0, 10])("draws the atlases over the global model (atlases after %i ms)", async (delay) => {
     loads.atlasDelay = delay;
     addCurrentsChart(map, "light");
     await settle();
-    expect(order()).toEqual(["smoc", "bsh", "marc", "shom"]);
+    expect(order()).toEqual(["smoc", "bsh", "marc"]);
   });
 
   it("draws only the source it is given", async () => {
