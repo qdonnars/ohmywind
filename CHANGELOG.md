@@ -8,8 +8,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Nouveautés
 
-- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez en mer, avec sa source et la confiance dans la vitesse et dans les horaires (#XXX).
-- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier. Ce que nous n'avons pas évalué n'est pas noté (#XXX).
+- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez en mer, avec sa source et la confiance dans la vitesse et dans les horaires (#720).
+- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier. Ce que nous n'avons pas évalué n'est pas noté (#720).
 - Nos sources de courant sont choisies sur des mesures : chacune est comparée à des radars et des appareils en mer, en 27 lieux, et les notes sont publiées. La page dit aussi d'où vient chaque valeur, directement disponible ou calculée (#709, #715).
 - Votre plan donne la hauteur d'eau au départ et à l'arrivée, et dit si elle monte ou descend. Elle manque encore dans certains ports étrangers, comme Dublin ou Cuxhaven (#687).
 - Dans les réglages du bateau, « Éviter la nuit » ajoute aux alertes un départ ou une arrivée de nuit, avec l'heure du lever ou du coucher du soleil. Le réglage est désactivé au départ et ne change pas le calcul (#687).
@@ -32,17 +32,17 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Dans le canal de Bristol, les courants et les hauteurs d'eau sont beaucoup moins sous-estimés (#681).
 - La page d'un spot et la carte du plan montrent enfin les courants fins de la mer du Nord et de l'estuaire de l'Elbe. L'application gardait jusqu'ici ceux du modèle mondial, ou affichait « courant inconnu », comme devant Cuxhaven (#679).
 - Dans l'estuaire de l'Elbe et la baie allemande, l'heure de la renverse est plus juste : les courants viennent de deux mois de prévisions allemandes au lieu de cinq jours (#694).
-- Dans une passe où notre source donne un courant trop faible, comme au Cap Ferret ou à Chausey, la valeur reste affichée avec un avertissement et le courant le plus fort que publient les documents nautiques. Vingt-trois passes de plus sont suivies (#690, #701, #711, #715, #XXX).
-- Là où notre source voit moins du quart du courant publié, ou se trompe de sens, l'application n'affiche plus de chiffre : une bande hachurée dit « Inconnu », avec le courant publié. C'est le cas de la barre d'Étel, de l'Adour, des entrées de Saint-Malo et de Lorient. La hauteur d'eau y reste affichée (#701, #XXX).
+- Dans une passe où notre source donne un courant trop faible, comme au Cap Ferret ou à Chausey, la valeur reste affichée avec un avertissement et le courant le plus fort que publient les documents nautiques. Vingt-trois passes de plus sont suivies (#690, #701, #711, #715, #720).
+- Là où notre source voit moins du quart du courant publié, ou se trompe de sens, l'application n'affiche plus de chiffre : une bande hachurée dit « Inconnu », avec le courant publié. C'est le cas de la barre d'Étel, de l'Adour, des entrées de Saint-Malo et de Lorient. La hauteur d'eau y reste affichée (#701, #720).
 - Au détroit de Gibraltar et dans des passes étrangères comme le Pentland Firth, Ramsey Sound ou le détroit de Messine, l'application donne maintenant un courant au lieu de « inconnu » (#701, #711).
-- En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête (#XXX).
+- En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête (#720).
 - Les vagues, et le courant quand il vient du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres (#714).
 - La hauteur d'eau au fond des ports est juste : elle ne change plus de plusieurs mètres quand le point est posé quelques centaines de mètres plus loin, comme à Saint-Malo ou aux Sables-d'Olonne. À Vannes et à Ars-en-Ré, elle vient enfin de l'atlas de marée (#680, #688).
 - Le zéro des cartes suit les niveaux publiés par le Shom : dans la plupart des ports français, la hauteur annoncée était trop faible, jusqu'à 40 cm à La Rochelle. Là où elle n'est pas fiable, comme à Rochefort, elle n'est plus affichée (#680).
 - Le coefficient de marée suit la définition officielle, bien plus près de l'annuaire (#681, #712).
 - La carte du plan n'affiche plus de profondeur sous vos points : la grille était trop grossière, une roche pouvait affleurer là où 10 m étaient annoncés. Pour les fonds, fiez-vous à votre carte marine (#703).
 - Le sens du courant est dit du point de vue de votre bateau. Votre assistant reçoit « courant avec vous » ou « contre vous », et pour une passe les heures où il porte dans chaque direction : il lui arrivait de l'annoncer à l'envers (#716, #717).
-- Quand votre assistant lit le courant à côté d'un passage, OhMyWind lui signale l'endroit tout proche où il est nettement plus fort, ou la passe voisine dont le courant est inconnu (#719, #XXX).
+- Quand votre assistant lit le courant à côté d'un passage, OhMyWind lui signale l'endroit tout proche où il est nettement plus fort, ou la passe voisine dont le courant est inconnu (#719, #720).
 - Votre assistant ne peut plus calculer un trajet qui traverse une île ou une presqu'île, comme Groix, Porquerolles ou Quiberon. OhMyWind refuse la route et lui en propose le plus souvent une en mer, à vérifier sur la carte (#710).
 - L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#716).
 - Chaque source de courant est créditée, et les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées. Quand nos atlas de marée ne répondent pas, l'application le dit au lieu de changer de source sans prévenir (#689).
