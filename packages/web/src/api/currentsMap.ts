@@ -57,13 +57,14 @@ export type PointAnswer =
       place?: string;
       confidence?: CurrentConfidence;
       /** A strong current this source is supposed too coarse to see, where no
-          assessment of its speed says better. */
-      doubtful?: true;
+          assessment of its speed says better: too weak at a pass, as the
+          band under the spot's table says it, wrong in a wider zone. */
+      doubtful?: "weak" | "wrong";
     };
 
 interface Explain {
   answer?: { kind?: string; source?: string; zone?: string | null; reason?: string; max_tide_kt?: number | null };
-  plan?: { blind_pass?: { name?: string }; tidal_gap?: unknown };
+  plan?: { blind_pass?: { name?: string }; tidal_gap?: { kind?: string } | null };
   unknown?: OverlayUnknown;
   confidence?: unknown;
 }
@@ -130,6 +131,6 @@ export async function fetchPointAnswer(lat: number, lon: number): Promise<PointA
     over,
     ...(confidence?.place ? { place: confidence.place } : {}),
     ...(confidence ? { confidence } : {}),
-    ...(e.plan?.tidal_gap && !answersForGap(confidence?.speed) ? { doubtful: true } : {}),
+    ...(e.plan?.tidal_gap && !answersForGap(confidence?.speed) ? { doubtful: e.plan.tidal_gap.kind === "pass" ? "weak" : "wrong" } : {}),
   };
 }

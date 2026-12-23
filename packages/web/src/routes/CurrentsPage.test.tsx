@@ -89,12 +89,37 @@ describe("the card of a point", () => {
     expect(sheet().textContent).not.toMatch(/\d/);
   });
 
-  it("names a point at sea by its coordinates, with the server's own value and no trust it does not give", async () => {
+  it("gives a point at sea the card of a pass, by its coordinates, and says what was not assessed without a gauge", async () => {
     explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2.14 } });
     await open("/methodologie/courants?lat=48.3&lon=-5.2");
     expect(sheet().textContent).toContain("2,1 nœuds");
-    expect(sheet().textContent).not.toContain("À quel point s'y fier");
-    expect(within(sheet()).getByRole("heading").textContent).toMatch(/48/);
+    expect(sheet().textContent).toContain("À quel point s'y fier ?Vitessepas encore évaluéeHorairespas encore évalués");
+    expect(sheet().querySelector(".ow-gauge")).toBeNull();
+    expect(within(sheet()).getByRole("button", { name: /Source\s*Ifremer/ })).toBeTruthy();
+    expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" })).toBeTruthy();
+    expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ })).toBeTruthy();
+    expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);
+  });
+
+  it("warns of a supposed gap in the words of the spot, unless the speed was assessed and not under", async () => {
+    const at = (speed?: object) => ({
+      answer: { kind: "atlas", source: "marc_atlne_2000m", max_tide_kt: 4.9 },
+      plan: { tidal_gap: { zone: "Ramsey Sound", kind: "pass" } },
+      ...(speed ? { confidence: { speed } } : {}),
+    });
+    for (const [speed, warned] of [[undefined, true], [{ level: "fair", under: true }, true], [{ level: "fair" }, false]] as const) {
+      explain = () => at(speed);
+      await open("/methodologie/courants?lat=51.87&lon=-5.33");
+      expect(sheet().textContent!.includes("Courant sans doute trop faible ici")).toBe(warned);
+      cleanup();
+    }
+  });
+
+  it("chooses the centre of the map with Enter", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2 } });
+    await open("/methodologie/courants");
+    fireEvent.keyDown(document.querySelector(".cur-canvas")!, { key: "Enter" });
+    expect(window.location.search).toMatch(/^\?lat=50(\.0\d*)?&lon=-2(\.0\d*)?$/);
   });
 
   it("says « on land », with nothing to follow", async () => {

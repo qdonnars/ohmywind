@@ -4,7 +4,7 @@
 import { ConfidenceGauge } from "../components/ConfidenceGauge";
 import { CURRENT_REPORT_ENABLED, openExplorerOnCurrents, reportHref } from "../config/currentsLinks";
 import { saveLastSpot } from "../config/lastSpot";
-import type { CurrentConfidence } from "../domain/currentConfidence";
+import type { ConfidenceLevel, CurrentConfidence } from "../domain/currentConfidence";
 import { CURRENT_SOURCE_NAME, type CurrentSourceId } from "../domain/currentSource";
 import { t, tn, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
@@ -15,34 +15,39 @@ import { answerSource, type SheetAnswer, type SheetPoint } from "./describe";
 /** Zoom of the explorer opened on a point: the pass and its approaches. */
 const FORECAST_ZOOM = 11;
 
-function Trust({ confidence }: { confidence: CurrentConfidence }) {
-  const { speed, timing } = confidence;
+/** How far to trust the speed and the hours, at any point at sea: what was
+    not assessed says so in words, without a gauge, an empty one being read as
+    « very poor ». */
+function Trust({ confidence }: { confidence: CurrentConfidence | undefined }) {
+  const speed = confidence?.speed;
+  const timing = confidence?.timing;
   return (
     <section className="cur-box">
       <h3>{t("currents.sheet.trust")}</h3>
-      {speed && (
-        <>
-          <p className="cur-row">
-            <span>{t("currents.sheet.speed")}</span>
-            <ConfidenceGauge level={speed.level} size="sheet" />
-            <b>{t(`currents.level.${speed.level}`)}</b>
-          </p>
-          {speed.errorPct != null && (
-            <p className="cur-row is-under">
-              <span>{t("currents.sheet.error")}</span>
-              <b>{t(speed.errorOver ? "currents.sheet.errorOver" : "currents.sheet.errorPct", { percent: speed.errorPct })}</b>
-            </p>
-          )}
-        </>
-      )}
-      {timing && (
-        <p className={`cur-row${speed ? " is-next" : ""}`}>
-          <span>{t("currents.sheet.timing")}</span>
-          <ConfidenceGauge level={timing.level} size="sheet" />
-          <b>{t(`currents.level.${timing.level}`)}</b>
+      <p className="cur-row">
+        <span>{t("currents.sheet.speed")}</span>
+        {speed ? <Level level={speed.level} /> : <em>{t("currents.sheet.speedNotYet")}</em>}
+      </p>
+      {speed?.errorPct != null && (
+        <p className="cur-row is-under">
+          <span>{t("currents.sheet.error")}</span>
+          <b>{t(speed.errorOver ? "currents.sheet.errorOver" : "currents.sheet.errorPct", { percent: speed.errorPct })}</b>
         </p>
       )}
+      <p className="cur-row is-next">
+        <span>{t("currents.sheet.timing")}</span>
+        {timing ? <Level level={timing.level} /> : <em>{t("currents.sheet.timingNotYet")}</em>}
+      </p>
     </section>
+  );
+}
+
+function Level({ level }: { level: ConfidenceLevel }) {
+  return (
+    <>
+      <ConfidenceGauge level={level} size="sheet" />
+      <b>{t(`currents.level.${level}`)}</b>
+    </>
   );
 }
 
@@ -70,7 +75,7 @@ function Value({ answer }: { answer: SheetAnswer }) {
             {numFixed(answer.peakKt, 1)} <span>{tn("currents.knot", answer.peakKt)}</span>
           </p>
           <p className="cur-says">{tn(answer.over === "week" ? "currents.week" : "currents.peak", answer.peakKt)}</p>
-          {answer.doubtful && <p className="cur-doubt">{t("currents.sheet.doubtful")}</p>}
+          {answer.doubtful && <p className="cur-doubt">{t(`currents.sheet.doubtful.${answer.doubtful}`)}</p>}
         </>
       );
   }
@@ -128,7 +133,7 @@ export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
         {under && <p className="cur-under">{under}</p>}
         <Value answer={answer} />
       </div>
-      {answer.kind === "value" && answer.confidence && <Trust confidence={answer.confidence} />}
+      {answer.kind === "value" && <Trust confidence={answer.confidence} />}
       {source && (
         <button type="button" className="cur-box cur-source" onClick={() => onOpenSource(source)}>
           <span>{t("currents.source.label")}</span>

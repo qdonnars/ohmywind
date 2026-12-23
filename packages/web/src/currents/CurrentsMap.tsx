@@ -163,7 +163,7 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
     // and Leaflet keeps the size it first read: see SpotMap.
     const resizer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => m.invalidateSize({ animate: false }));
     resizer?.observe(box);
-    m.on("click", (e: L.LeafletMouseEvent) => {
+    const pick = (at: L.Point) => {
       // Only the chips one sees: the ones left out for want of room come with
       // the zoom, and must not answer for the chip drawn over them.
       const items = live.current.passes
@@ -172,10 +172,18 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
           const { x, y } = m.latLngToContainerPoint([pass.lat, pass.lon]);
           return { pass, x, y };
         });
-      const near = nearestWithin(e.containerPoint, items, PASS_REACH_PX);
-      const sea = e.latlng.wrap();
+      const near = nearestWithin(at, items, PASS_REACH_PX);
+      const sea = m.containerPointToLatLng(at).wrap();
       live.current.onSelect(near ? near.pass : { lat: sea.lat, lon: sea.lng });
-    });
+    };
+    m.on("click", (e: L.LeafletMouseEvent) => pick(e.containerPoint));
+    // The arrows move the map, Enter chooses its centre, marked by a cross.
+    const onEnter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.target !== box) return;
+      e.preventDefault();
+      pick(m.getSize().divideBy(2));
+    };
+    box.addEventListener("keydown", onEnter);
     L.geoJSON(unknownZones as unknown as FeatureCollection, {
       style: { className: "cur-unknown-zone", weight: 1, fillColor: `url(#${HATCH_ID})`, fillOpacity: 1, interactive: false },
     }).addTo(m);
@@ -183,6 +191,7 @@ export function CurrentsMap({ passes, point, selected, opening, showConfidence, 
     setMap(m);
     return () => {
       resizer?.disconnect();
+      box.removeEventListener("keydown", onEnter);
       chartRef.current = null;
       m.remove();
       setMap(null);

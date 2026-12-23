@@ -169,6 +169,23 @@
   box-shadow: 0 0 0 2px var(--ow-bg-1), inset 0 0 0 2px var(--ow-bg-1);
 }
 
+/* Where Enter lands, while the keyboard is on the map. */
+.cur-canvas:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 700;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  background:
+    linear-gradient(var(--ow-fg-0), var(--ow-fg-0)) center / 26px 2px no-repeat,
+    linear-gradient(var(--ow-fg-0), var(--ow-fg-0)) center / 2px 26px no-repeat;
+  filter: drop-shadow(0 0 1px var(--ow-bg-1)) drop-shadow(0 0 1px var(--ow-bg-1));
+  pointer-events: none;
+}
+
 /* The legend. */
 .cur-legend {
   display: flex;
@@ -237,6 +254,7 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-row > span:first-child { flex: 1; color: var(--ow-fg-1); }
 /* The three levels start on one line, whatever the length of their name. */
 .cur-row > .ow-gauge + b { min-width: 4.6em; }
+.cur-row > em { font-style: normal; color: var(--ow-fg-1); }
 .cur-row.is-under { min-height: 0; padding-bottom: 10px; }
 .cur-row.is-next { min-height: 42px; margin: 0 -13px !important; padding: 0 13px !important; border-top: 1px solid var(--ow-line-2); }
 .cur-source { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 14.5px; }
