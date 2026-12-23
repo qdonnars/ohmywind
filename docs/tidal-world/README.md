@@ -40,7 +40,7 @@ Cette section prime sur les recommandations plus bas quand elles divergent.
 - Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`), ou 1 kt pour ATLNE, Copernicus IBI et MED (`OCEAN_WEAK_TIDE_KT`, depuis le 2026-12-23). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
 - Les atlas restent dans le jeu de données : les remettre se fait en retirant une ligne.
 
-**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice) et à moins de 3 km d'une passe que la source ne voit pas.
+**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice, la Vilaine en amont du barrage d'Arzal), à moins de 3 km d'une passe que la source ne voit pas, et à moins de 1 km d'une passe où elle donne moins du quart du courant publié.
 
 **Feuille de route :**
 1. Fait : zones inconnues et passes aveugles (PR #450), périmètre servi (cette section).
@@ -381,8 +381,7 @@ par l'atlas servi n'est jamais listée pour lui (Raz de Sein, Fromveur, Elbe
 n'est plus comptée comme couverte : Saltstraumen repasse en rouge sous
 NorKyst, Lundy et les Shoots en violet sous MANGA.
 
-**Passes sous-estimées (2026-12-22, lues par l'API et le web, pas encore par
-le calcul de passage).** Le
+**Passes sous-estimées (2026-12-22).** Le
 critère ci-dessus absout un chenal lent dès qu'un courant fort passe à moins
 de 3 km. Le script en mesure donc un second, `underestimated_passes()` : le
 maximum que la source **répond** à moins de 500 m de la passe reste sous 60 %
@@ -410,6 +409,18 @@ tests), et la carte publique. Celle-ci peint en brun une passe que la cascade
 sert au point même avec moins de 60 % du courant publié
 (`mark_underestimated()`), sauf là où l'application n'affiche aucune valeur.
 Décision par passe : `docs/tidal-world/zones-inconnues.md`.
+
+**Confiance et couche des passes (2026-12-23).** La référence d'une passe est la
+borne haute du courant publié (`max_spring_high_kt`), pas `max_spring_kt`, que
+`unresolved_by` garde seul. `--write-gaps` écrit aussi
+`openwind_data/currents/current_confidence.json` (passes et zones mesurées, lu
+par le serveur), et `--web-dir` deux fichiers que la page affiche :
+`passes.json`, la réponse du serveur à chaque passe (source, courant maximal
+annoncé, confiance ou « inconnu »), et `served_sources.json`, l'étendue et les
+passes de chaque source servie. Les deux sont identiques d'une génération à
+l'autre tant que les atlas ne changent pas, et un test compare `passes.json` à
+`/marine/marc/explain`. Ordre : `score_currents.py`, puis ce script avec les
+deux options.
 
 **Masques « là où les courants comptent »** : reconstruction horaire sur
 15 jours de chaque cellule d'un atlas, maximum, rastérisation, fermeture

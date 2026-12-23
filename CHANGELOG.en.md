@@ -37,7 +37,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#680).
 - Where the height of water is not reliable, in Rochefort for instance, it is no longer shown (#680).
 - A spot's page and the plan map now show the detailed currents of the North Sea, the Elbe estuary, the British Isles and the Mediterranean. The app was keeping the global model's values, or saying "current unknown", as off Cuxhaven (#679).
-- In a pass where our source gives too weak a current, as on the Étel bar, at the entrances to Saint-Malo and Lorient, the spot's page warns you and gives the published stream. The map of current sources shows these passes, and 23 new ones (#690).
+- In a pass where our source gives too weak a current, as at Cap Ferret, Chausey or in the Auray river, the spot's page warns you and gives the published stream. The map of current sources shows these passes, and 23 new ones (#690).
 - In the Bristol Channel and off north Cornwall, currents and water heights are no longer far too low (#681).
 - The tidal coefficient follows the official definition: its gap with the published tables drops from 6 points to 2 on average. The SHOM currents, which depend on it, improve too, above all after a big spring tide (#681).
 - The plan map no longer shows a depth under your waypoints. The figures came from a grid that is too coarse: a rock could lie awash where 10 m were announced. For depths, rely on your nautical chart (#703).
@@ -52,13 +52,16 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - When our tidal atlases do not answer, the app says so and tries again after a minute. Until now it showed the global model without a word, for half an hour (#689).
 - The tidal stream is read all along the route, every half mile, and no longer only at the middle of each leg. A race or a narrows a mile long now counts for what it is: leaving the Gulf of Morbihan, the calculation sees 6 knots where it saw 2.4. Durations and wind-against-current warnings take it into account, and the detail of a leg gives the strongest current met. (#696)
 - In passes abroad such as the Pentland Firth, Ramsey Sound or the Strait of Messina, the plan and the spot page give a current again, even if too weak, instead of "unknown". The plan warns you and gives the published stream. Where our source runs the wrong way, as in Dursey Sound, the current is withheld (#701).
-- Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the warning now states a published current of 4 knots (#709).
+- Currents are closer to reality east of the Strait of Gibraltar, north of Cornwall, and off Portugal and Spain: the global model replaces tidal atlases that announced too little there and often pointed the wrong way. At Gibraltar, the warning now states a published current of 5 knots (#709, #XXX).
 - Off Bergen and western Norway, currents are closer to reality: the tidal atlas announced a fifth of the measured peaks there and often pointed the wrong way (#715).
 - Warnings for tidal passes sit in the right place: at Cap Ferret, Cordemais, the Étel bar, the Adour, the Lorient entrance and Chausey, the mark was beside the channel, sometimes ashore. In Wales and the Bristol Channel, the published current was too low: 7 to 8 knots in the Swellies instead of 4.8, 5 knots north of Lundy and off Lavernock Point (#715).
 - Near a pass our source sees poorly, the warning gives the published current, on the spot page and in the plan, and says the value shown is probably too weak rather than wrong (#711).
 - In the Strait of Gibraltar, a spot's page shows the current instead of "unknown current", as the plan does (#711).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
 - Waves, and the current and sea level when they come from the global model, are read at the place nearest to your point. Three times out of four they were taken further south or west, up to about ten kilometres away, sometimes on the other side of a headland or an island (#714).
+- Where our source sees less than a quarter of the published current, the app no longer shows a figure: the current is given as "unknown", with the published current in its place. This is the case in fourteen passes, among them the Étel bar, the entrances to Saint-Malo and Lorient, and the Adour. The height of water stays, and in a plan only the water near the pass loses its current (#XXX).
+- Near a pass our source sees poorly, the warning gives the strongest value nautical publications state, no longer an average: up to 6 knots at La Teignouse, for instance (#XXX).
+- Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam has stopped them since 1970 (#XXX).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

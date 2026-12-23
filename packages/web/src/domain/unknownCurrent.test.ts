@@ -38,6 +38,11 @@ describe("unknown currents", () => {
     expect(unknownZoneAt(43.29, 5.37)).toBeNull();
   });
 
+  it("knows the Vilaine has no tide above the Arzal dam, and has one below", () => {
+    expect(unknownZoneAt(47.518, -2.301)?.zone).toMatch(/Arzal/); // La Roche-Bernard
+    expect(unknownZoneAt(47.503, -2.393)).toBeNull(); // Vieille Roche
+  });
+
   it("blanks what the zone lists and marks the series, rather than falling back", () => {
     const out = withhold(series(), { zone: "Rance", reason: "managed", fields: ["current", "tide"] });
     expect(out.current_speed_kn).toEqual([null, null]);

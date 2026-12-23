@@ -59,6 +59,8 @@ sous-segment au suivant.
   sur toutes les lectures.
 - Une passe que la source ne voit pas rend le courant du sous-segment inconnu
   dans le rapport ; la durée tient compte du courant du reste du sous-segment.
+  De même à moins de 1 km d'une passe où la source donne moins du quart du
+  courant publié : l'avis donne alors ce courant.
 
 ## Triangle des courants
 
