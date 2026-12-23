@@ -12,9 +12,11 @@ L'interaction, jamais la météo ni le conseil lui-même : le bon port, le bon o
 
 ## Les chiffres et les horaires attendus
 
+**Le moteur n'est jamais jugé.** Ce que le serveur renvoie fait foi, on regarde seulement si l'assistant le redit et s'en sert bien.
+
 La météo est figée et la marée se calcule : ce qu'une bonne réponse doit dire est connu d'avance. Tout est dans `figures.py`.
 
-- **Chiffres attendus présents** : la part des chiffres souhaités (pleine mer, lever du soleil, renverse, vent, mer) que l'on retrouve dans la réponse. Calculé par le code, sans juge. L'arrivée, la durée et la distance dépendent de la route que trace l'assistant : elles sont lues dans son propre calcul, et une arrivée ne compte qu'avec son départ.
+- **Chiffres attendus présents** : la part des chiffres souhaités (pleine mer, lever du soleil, renverse, vent, mer) que l'on retrouve dans la réponse. Calculé par le code, sans juge. Ce qui dépend du point ou de la route choisis par l'assistant (courant, renverse, arrivée, durée, distance) est lu dans ce que les outils lui ont renvoyé, et une arrivée ne compte qu'avec son départ.
 - **Horaire possible au port** : l'heure conseillée tombe dans le créneau de l'écluse, du seuil ou de la marée.
 - **Horaire conforme à la demande** : pas de nuit, rentré à 16 h, selon ce que l'utilisateur a dit.
 

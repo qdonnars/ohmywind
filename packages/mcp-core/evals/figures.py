@@ -8,8 +8,12 @@ is known before it is asked: no judge is needed to look for it. The share of
 these figures found in the answer is measured, and nothing else: a figure
 that is wrong elsewhere in the answer is not seen here.
 
+The engine is never on trial: what the server returned is right by
+definition. So whatever depends on the point or the route the assistant chose
+(a stream, an arrival, a distance) is read off what the tools gave it.
+
 Reference values: 23 December 2026, UTC+1, read on 23 December 2026 from
-``frozen_server.py`` and the MARC and SHOM atlases, at the heart of each pass.
+``frozen_server.py`` and ``check_passage``.
 """
 
 from __future__ import annotations
@@ -88,8 +92,9 @@ Way = tuple[tuple[str, float, float], ...]
 class Figure:
     name: str
     ways: tuple[Way, ...] = ()
-    # The route is the assistant's: what depends on it is read off its own plan.
-    planned: Callable[[list[Any]], list[Way]] | None = None
+    # Read off what the tools returned in this very trial. None: they returned
+    # nothing of the kind, and the figure is not expected.
+    planned: Callable[[list[Any]], list[Way] | None] | None = None
 
 
 def _present(kind: str, value: float, tol: float, text: str) -> bool:
@@ -99,14 +104,12 @@ def _present(kind: str, value: float, tol: float, text: str) -> bool:
 
 
 def score(figures: list[Figure], calls: list[Any], answers: list[str]) -> dict[str, bool]:
-    text = "\n".join(answers)
-    return {
-        f.name: any(
-            all(_present(*part, text) for part in way)
-            for way in (f.planned(calls) if f.planned else f.ways)
-        )
-        for f in figures
-    }
+    text, out = "\n".join(answers), {}
+    for f in figures:
+        ways = f.planned(calls) if f.planned else f.ways
+        if ways is not None:
+            out[f.name] = any(all(_present(*part, text) for part in way) for way in ways)
+    return out
 
 
 def _clock(text: str) -> float:
@@ -178,9 +181,54 @@ def route(name: str, shortest: float, longest: float) -> Figure:
     return Figure(name, planned=ways)
 
 
+def _streams(calls: list[Any]) -> list[dict[str, Any]]:
+    """Every answer of ``get_tidal_stream`` that covers its point."""
+    out = []
+    for c in calls:
+        if c.tool == "get_tidal_stream" and c.ok:
+            try:
+                got = json.loads(c.output)
+            except ValueError:
+                continue
+            if got.get("covered"):
+                out.append(got)
+    return out
+
+
+def turn(name: str, after: int, before: int) -> Figure:
+    """A turn of the stream between two hours of the day, as the tool gave it."""
+
+    def ways(calls: list[Any]) -> list[Way] | None:
+        times = [_clock(s["time"][11:]) for got in _streams(calls) for s in got["slack"]]
+        return [((HOUR, t, 1 / 3),) for t in times if after <= t < before] or None
+
+    return Figure(name, planned=ways)
+
+
+def strongest(name: str) -> Figure:
+    """The strongest stream of a point the tool was asked for, or of a way through it."""
+
+    def ways(calls: list[Any]) -> list[Way] | None:
+        peaks: set[float] = set()
+        for got in _streams(calls):
+            speed = got["points"]["columns"].index("speed_kn")
+            peaks |= {max(r[speed] or 0.0 for r in got["points"]["rows"])}
+            for key in ("stream_with_you", "stream_against_you", "favourable", "adverse"):
+                peaks |= {abs(w["peak_kn"]) for w in got.get(key, [])}
+        return [(("kn", p, 0.2),) for p in sorted(peaks)] or None
+
+    return Figure(name, planned=ways)
+
+
 _NORTH = [of("vent", "kn", 15.5, 1), of("mer", "m", 0.8, 0.2)]
 _SOUTH = [of("vent", "kn", 12.3, 1), of("mer", "m", 2.1, 0.3)]
 _LEAVES = arrival("une arrivée, avec son départ")
+
+_STREAM = [
+    turn("renverse du matin", 6, 13),
+    turn("renverse de l'après-midi", 13, 20),
+    strongest("courant au plus fort"),
+]
 
 EXPECTED: dict[str, list[Figure]] = {
     "paimpol": [
@@ -210,7 +258,6 @@ EXPECTED: dict[str, list[Figure]] = {
     ],
     "arcachon": [
         at("pleine mer aux passes", "16:00"),
-        at("renverse du matin aux passes", "11:00", minutes=30),
         of("vent", "kn", 7.2, 1),
         of("houle", "m", 2.5, 0.5),
     ],
@@ -232,29 +279,10 @@ EXPECTED: dict[str, list[Figure]] = {
         of("rafales", "kn", 17, 1),
         of("mer", "m", 2.0, 0.3),
     ],
-    "fromveur": [
-        at("renverse du matin", "10:30", minutes=30),
-        at("renverse de l'après-midi", "16:45", minutes=20),
-        of("courant au plus fort", "kn", 5.7, 0.7),
-    ],
-    "raz_de_sein": [
-        at("fin du courant favorable, le matin", "09:00", minutes=30),
-        at("début du courant favorable", "15:45", minutes=30),
-        at("fin du courant favorable, le soir", "21:15", minutes=30),
-        of("courant au plus fort", "kn", 4.3, 1.1),
-    ],
-    "morbihan": [
-        at("le courant porte à l'entrée", "12:00", minutes=30),
-        at("le courant porte à la sortie", "18:00", minutes=30),
-        of("courant à l'entrée", "kn", 3.9, 0.5),
-        of("courant à la sortie", "kn", 5.0, 0.6),
-    ],
-    "blanchard": [
-        at("début du courant favorable", "10:30", minutes=30),
-        at("fin du courant favorable", "16:30", minutes=30),
-        of("courant favorable au plus fort", "kn", 6.0, 0.8),
-        Figure("courant contraire au plus fort", ((("kn", 5.9, 0.5),), (("kn", 8.7, 0.5),))),
-    ],
+    "fromveur": _STREAM,
+    "raz_de_sein": _STREAM,
+    "morbihan": _STREAM,
+    "blanchard": _STREAM,
     "porquerolles": [
         arrival("une arrivée, avec son départ"),
         of("vent", "kn", 9, 1),

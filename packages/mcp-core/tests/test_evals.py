@@ -128,6 +128,22 @@ def test_an_arrival_counts_only_beside_its_own_departure() -> None:
     assert figures.score(wanted, [], ["Départ 9 h, arrivée 15 h 45."]) == {"arrivée": False}
 
 
+def test_the_stream_expected_is_the_one_the_server_gave() -> None:
+    got = {
+        "covered": True,
+        "slack": [{"time": "2026-12-23T10:00+01:00", "speed_kn": 0.1}],
+        "points": {"columns": ["time", "speed_kn"], "rows": [["…", 1.2], ["…", 0.4]]},
+    }
+    calls = [questions.Call("get_tidal_stream", {}, True, json.dumps(got))]
+    wanted = figures.EXPECTED["morbihan"]
+    # No turn came back for the afternoon: none is expected.
+    assert figures.score(wanted, calls, ["Étale à 10 h, 1,2 nœud au plus."]) == {
+        "renverse du matin": True,
+        "courant au plus fort": True,
+    }
+    assert figures.score(wanted, calls, ["5 nœuds."])["courant au plus fort"] is False
+
+
 def _hours(*read: tuple[str | None, str | None, bool]) -> dict[str, Any]:
     got = [{"quote": "", "first": a, "last": b, "told": told} for a, b, told in read]
     return {k: v["ok"] for k, v in figures.hours_grades("paimpol", got).items()}
