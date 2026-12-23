@@ -9,6 +9,7 @@
 import type L from "leaflet";
 import type { ExpressionSpecification, Map as MaplibreMap } from "maplibre-gl";
 import type { ThemeMode } from "../design/useTheme";
+import { SEA } from "../domain/tidalRaster";
 import { getLang } from "../i18n";
 import { addBasemap } from "./basemapLayer";
 import { addSpeedLayer } from "./speedLayer";
@@ -24,10 +25,12 @@ interface Inks {
   halo: string;
 }
 
+const sea = (theme: ThemeMode) => `rgba(${SEA[theme].join(", ")}, 0.996)`;
+
 const INKS: Record<ThemeMode, Inks> = {
   light: {
     land: "#f4f2ea",
-    sea: "rgba(203, 213, 218, 0.996)",
+    sea: sea("light"),
     coast: "#59606b",
     name: "#1d2129",
     seaName: "#33406b",
@@ -35,7 +38,7 @@ const INKS: Record<ThemeMode, Inks> = {
   },
   dark: {
     land: "#2b3037",
-    sea: "rgba(19, 38, 52, 0.996)",
+    sea: sea("dark"),
     coast: "#a3acb8",
     name: "#e3e6eb",
     seaName: "#c3cbe6",
