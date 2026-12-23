@@ -50,8 +50,6 @@ export function passAnswer(pass: Pass): PointAnswer {
   if (pass.unknown) return { kind: "unknown", reason: pass.unknown, place: pass.name, ...source };
   return {
     kind: "value",
-    peakKt: pass.peakKt ?? null,
-    over: "tide",
     place: pass.name,
     ...source,
     ...(pass.confidence ? { confidence: pass.confidence } : {}),

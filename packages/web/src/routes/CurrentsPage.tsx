@@ -45,16 +45,15 @@ const anchorOf = (hash: string) => {
 const scrollBehavior = (): ScrollBehavior =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** The card's answer for a pass: the file's peak, which is the pass's own,
-    and everything else from the server when it answered. */
+/** The card's answer for a pass: the server's when it answered, else what the
+    file says of it. */
 function mergePass(pass: Pass, server: PointAnswer | null): PointAnswer {
   const known = passAnswer(pass);
   if (!server || server.kind === "unreachable" || server.kind === "land") return known;
   if (server.kind === "value") {
-    // The map hatches this pass: the card does not contradict it with a
-    // figure, whichever of the file and the server is the older.
-    if (known.kind !== "value") return known;
-    return { ...known, ...server, peakKt: known.peakKt ?? server.peakKt, over: known.peakKt != null ? "tide" : server.over };
+    // The map says this pass is unknown: the card does not contradict it,
+    // whichever of the file and the server is the older.
+    return known.kind === "value" ? { ...known, ...server } : known;
   }
   return server;
 }

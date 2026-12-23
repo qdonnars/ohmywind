@@ -6,9 +6,8 @@ import { CURRENT_REPORT_ENABLED, openExplorerOnCurrents, reportHref } from "../c
 import { saveLastSpot } from "../config/lastSpot";
 import type { ConfidenceLevel, CurrentConfidence } from "../domain/currentConfidence";
 import { CURRENT_SOURCE_NAME, type CurrentSourceId } from "../domain/currentSource";
-import { t, tn, useLang } from "../i18n";
+import { t, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
-import { numFixed } from "../plan/format";
 import { mapViewQuery } from "../utils/mapViewParams";
 import { answerSource, type SheetAnswer, type SheetPoint } from "./describe";
 
@@ -51,7 +50,7 @@ function Level({ level }: { level: ConfidenceLevel }) {
   );
 }
 
-function Value({ answer }: { answer: SheetAnswer }) {
+function Says({ answer }: { answer: SheetAnswer }) {
   switch (answer.kind) {
     case "loading":
       return <p className="cur-says">{t("currents.sheet.loading")}</p>;
@@ -67,17 +66,7 @@ function Value({ answer }: { answer: SheetAnswer }) {
         </>
       );
     case "value":
-      return answer.peakKt == null ? (
-        <p className="cur-says">{t("currents.sheet.noValue")}</p>
-      ) : (
-        <>
-          <p className="cur-value">
-            {numFixed(answer.peakKt, 1)} <span>{tn("currents.knot", answer.peakKt)}</span>
-          </p>
-          <p className="cur-says">{tn(answer.over === "week" ? "currents.week" : "currents.peak", answer.peakKt)}</p>
-          {answer.doubtful && <p className="cur-doubt">{t(`currents.sheet.doubtful.${answer.doubtful}`)}</p>}
-        </>
-      );
+      return answer.doubtful ? <p className="cur-doubt">{t(`currents.sheet.doubtful.${answer.doubtful}`)}</p> : null;
   }
 }
 
@@ -90,13 +79,9 @@ export function PointSummary({ sheet }: { sheet: SheetPoint }) {
     <>
       <span className="cur-summary-name">{name}</span>
       {answer.kind === "unknown" && <b>{t("currents.unknown")}</b>}
-      {answer.kind === "value" && answer.peakKt != null && (
-        <b>
-          {numFixed(answer.peakKt, 1)} {tn("currents.knot", answer.peakKt)}
-        </b>
-      )}
       {answer.kind === "value" && answer.confidence?.speed && (
         <span className="cur-summary-level">
+          {t("currents.confidence.speed")}
           <ConfidenceGauge level={answer.confidence.speed.level} />
           {t(`currents.level.${answer.confidence.speed.level}`)}
         </span>
@@ -112,8 +97,8 @@ interface PointSheetProps {
   onOpenSource: (id: CurrentSourceId) => void;
 }
 
-/** The card of the point: how strong it gets, how far to trust it, who says
-    so, and the way to its forecast. */
+/** The card of the point: how far to trust its current, who says it, and the
+    way to its forecast. */
 export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
   useLang();
   if (!sheet || sheet.answer.kind === "land") {
@@ -131,7 +116,7 @@ export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
       <div aria-live="polite">
         <h2 className="cur-place">{name}</h2>
         {under && <p className="cur-under">{under}</p>}
-        <Value answer={answer} />
+        <Says answer={answer} />
       </div>
       {answer.kind === "value" && <Trust confidence={answer.confidence} />}
       {source && (

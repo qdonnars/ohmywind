@@ -17,7 +17,8 @@ export interface Pass {
   lon: number;
   /** The label of the source that answers there. */
   source?: string;
-  /** The strongest current we announce there; absent when unknown. */
+  /** The strongest current we announce there; absent when unknown. Not shown:
+      it says which chip stays when several overlap. */
   peakKt?: number;
   unknown?: UnknownReason;
   confidence?: CurrentConfidence;

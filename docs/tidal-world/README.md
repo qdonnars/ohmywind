@@ -271,17 +271,19 @@ sous `public/methodologie/tidal/` par l'option `--web-dir`, et la page autonome
 `docs/tidal-world/map/index.html` (Leaflet, `data.js`, toutes les couches de
 travail).
 
-**La page du site** répond à deux questions d'un marin : quel courant est
-annoncé ici, et à quel point s'y fier. La couleur (dégradé violet, 0 à 5 kt)
+**La page du site** répond à une question d'un marin : à quel point se fier au
+courant annoncé ici. La fiche ne donne pas de valeur : elle est dans les
+prévisions du spot, à un toucher de là. La couleur (dégradé violet, 0 à 5 kt)
 dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance ;
 « Inconnu » est hachuré. Elle lit trois choses :
 
 - `raster/rasters.json` et ses images : le courant maximal des atlas servis,
   recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel ;
-- `passes.json` et `served_sources.json` : les passes avec leur pointe et leur
-  confiance, les sources classées par surface servie. Sans ces fichiers, la
+- `passes.json` et `served_sources.json` : les passes avec leur
+  confiance et leur pointe (qui ne sert qu'à choisir la pastille gardée quand
+  plusieurs se chevauchent), les sources classées par surface servie. Sans ces fichiers, la
   page se passe des pastilles et des décomptes ;
-- `/api/v1/marine/marc/explain` pour le point touché : la source, la valeur, la
+- `/api/v1/marine/marc/explain` pour le point touché : la source, la
   confiance ou la raison d'un courant inconnu, telles que le serveur les donne.
 
 Les autres couches écrites par `--web-dir` (`gazetteer`, `status`, `objective`,

@@ -63,11 +63,11 @@ async function open(address: string) {
 const sheet = () => document.querySelector(".cur-sheet") as HTMLElement;
 
 describe("the card of a point", () => {
-  it("gives an assessed pass its peak, its trust, its source and its two ways out", async () => {
+  it("gives an assessed pass its trust, its source and its two ways out", async () => {
     explain = () => ({ answer: { kind: "atlas", source: "shom_c2d_560_sein" }, confidence: TRUST });
     await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
     expect(within(sheet()).getByRole("heading", { name: "Raz de Sein" })).toBeTruthy();
-    expect(sheet().textContent).toContain("5,0 nœudsannoncés, en pointe");
+    expect(sheet().textContent).not.toMatch(/nœud|annonc/);
     expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Erreur possible.*20\s%.*Horaires.*moyenne/);
     expect(within(sheet()).getByRole("button", { name: /Source\s*SHOM/ })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" }).getAttribute("href")).toBe("/?center=48.03450,-4.77220&zoom=11");
@@ -92,7 +92,7 @@ describe("the card of a point", () => {
   it("gives a point at sea the card of a pass, by its coordinates, and says what was not assessed without a gauge", async () => {
     explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2.14 } });
     await open("/methodologie/courants?lat=48.3&lon=-5.2");
-    expect(sheet().textContent).toContain("2,1 nœuds");
+    expect(sheet().textContent).not.toMatch(/nœud|annonc/);
     expect(sheet().textContent).toContain("À quel point s'y fier ?Vitessepas encore évaluéeHorairespas encore évalués");
     expect(sheet().querySelector(".ow-gauge")).toBeNull();
     expect(within(sheet()).getByRole("button", { name: /Source\s*Ifremer/ })).toBeTruthy();
@@ -136,7 +136,7 @@ describe("the card of a point", () => {
     cleanup();
     // A pass keeps what the file says of it.
     await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
-    expect(sheet().textContent).toContain("5,0 nœuds");
+    expect(sheet().textContent).toMatch(/Vitesse.*bonne/);
   });
 });
 
@@ -148,7 +148,7 @@ describe("the page around it", () => {
   it("does without its two files", async () => {
     files = false;
     await open("/methodologie/courants?lat=48.3&lon=-5.2");
-    expect(sheet().textContent).toContain("2,0 nœuds");
+    expect(sheet().textContent).toContain("À quel point s'y fier ?");
     expect(document.querySelectorAll(".cur-source-row")).toHaveLength(7);
     expect(screen.queryByText("Pas encore évaluée")).toBeNull();
   });

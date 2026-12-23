@@ -20,8 +20,7 @@ import { nearestWithin, visibleChips, type Pass } from "../domain/currentPasses"
 import { rampGradient } from "../domain/tidalRaster";
 import unknownZones from "../domain/unknownZones.json";
 import { useBackDismiss } from "../hooks/useBackDismiss";
-import { t, tn, useLang } from "../i18n";
-import { numFixed } from "../plan/format";
+import { t, useLang } from "../i18n";
 import { addCurrentsChart } from "../utils/currentsChart";
 import { confidenceInWords } from "./describe";
 
@@ -73,11 +72,7 @@ function chipHtml(pass: Pass, kind: ChipKind): string {
 function passLabel(pass: Pass): string {
   if (pass.unknown) return t("currents.pass.unknown", { name: pass.name });
   const words = confidenceInWords(pass.confidence);
-  const value =
-    pass.peakKt != null
-      ? t("currents.pass.value", { name: pass.name, kt: numFixed(pass.peakKt, 1), unit: tn("currents.knot", pass.peakKt) })
-      : pass.name;
-  return words ? `${value}. ${words}` : value;
+  return words ? `${pass.name}. ${words}` : pass.name;
 }
 
 /** The capsule of the map, drawn in the legend. */

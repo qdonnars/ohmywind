@@ -233,10 +233,8 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 
 /* The card of the point. */
 .cur-sheet { padding: 12px 14px 4px; }
-.cur-place { font-size: 15px; font-weight: 600; color: var(--ow-fg-1); overflow-wrap: anywhere; }
+.cur-place { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .cur-under { font-size: 13px; color: var(--ow-fg-1); }
-.cur-value { font-size: 42px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.cur-value > span { font-size: 18px; font-weight: 600; letter-spacing: 0; }
 .cur-unknown { font-size: 28px; font-weight: 700; line-height: 1.25; }
 .cur-says { font-size: 13.5px; color: var(--ow-fg-1); }
 .cur-doubt { margin-top: 6px !important; font-size: 13.5px; font-weight: 600; color: var(--ow-warn-ink); }
@@ -362,7 +360,6 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
     box-shadow: var(--ow-shadow-1);
   }
   .cur-sheet { padding: 18px 20px 10px; border: 1px solid var(--ow-line-2); border-radius: 14px; background: var(--ow-bg-1); }
-  .cur-value { font-size: 54px; }
   .cur-unknown { font-size: 33px; }
   .cur-sources, .cur-method { padding-inline: 0; }
   .cur-source-row { grid-template-columns: 1.1fr 1.1fr 1.3fr 18px; gap: 12px 20px; }
