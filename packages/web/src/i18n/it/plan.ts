@@ -185,7 +185,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Mare agitato: Hs {hs_range} m su {nm} nm",
   "plan.notice.complexity.sea.5": "Mare molto agitato: Hs {hs_range} m su {nm} nm",
   "plan.notice.complexity.current":
-    "Vento contro corrente: corrente contraria di {current_range} kt su {nm} nm, mare corto probabile",
+    "Vento contro corrente: corrente di {current_range} kt opposta al vento su {nm} nm, mare corto probabile",
   "plan.notice.complexity.chop_short":
     "Mare corto: Hs {hs_range} m a Tp {tp_range} s su {nm} nm, mare sgradevole",
   "plan.notice.complexity.chop_following":

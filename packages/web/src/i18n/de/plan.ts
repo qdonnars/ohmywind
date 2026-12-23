@@ -182,7 +182,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Grobe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.sea.5": "Hohe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.current":
-    "Wind gegen Strom: {current_range} kn Gegenstrom auf {nm} nm, kabbelige See wahrscheinlich",
+    "Wind gegen Strom: {current_range} kn Strom gegen den Wind auf {nm} nm, kabbelige See wahrscheinlich",
   "plan.notice.complexity.chop_short":
     "Kurze Kabbelsee: Hs {hs_range} m bei Tp {tp_range} s auf {nm} nm, unangenehme See",
   "plan.notice.complexity.chop_following":

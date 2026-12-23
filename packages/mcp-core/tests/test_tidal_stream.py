@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -23,6 +23,7 @@ from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import CompositeMarineAdapter
 
 from openwind_mcp_core import build_server
+from openwind_mcp_core.server import _COMPASS, _stream_periods
 
 
 class StubAdapter:
@@ -146,10 +147,70 @@ async def test_a_heading_splits_the_day_into_carrying_and_stemming(atlas_dir: Pa
     out = await _stream(server, **IN_ATLAS, heading_deg=60)
     assert out["heading_deg"] == 60
     assert all(p["along_kn"] is not None for p in _rows(out["points"]))
-    assert out["favourable"]
-    assert out["adverse"]
-    assert all(w["peak_kn"] > 0 for w in out["favourable"])
-    assert all(w["peak_kn"] < 0 for w in out["adverse"])
+    assert out["stream_with_you"]
+    assert out["stream_against_you"]
+    assert all(w["peak_kn"] > 0 for w in out["stream_with_you"])
+    assert all(w["peak_kn"] < 0 for w in out["stream_against_you"])
+
+
+async def test_each_period_says_which_heading_it_carries_and_which_it_slows(
+    atlas_dir: Path,
+) -> None:
+    """The direction is served in words, and agrees with the degrees of the table."""
+    server, _ = _server_with_atlas(atlas_dir)
+    out = await _stream(server, **IN_ATLAS)
+    assert len(out["periods"]) >= 3
+    rows = _rows(out["points"])
+    for period in out["periods"]:
+        assert period["flows_to"] == period["carries_boats_heading"]
+        flows = _COMPASS.index(period["flows_to"]) * 22.5
+        assert (flows + 180) % 360 == _COMPASS.index(period["slows_boats_heading"]) * 22.5
+        inside = [r for r in rows if period["start"] <= r["time"] <= period["end"]]
+        assert all(abs((r["direction_to_deg"] - flows + 180) % 360 - 180) < 90 for r in inside)
+        assert period["peak_kn"] == max(r["speed_kn"] for r in inside)
+
+
+async def test_without_a_heading_the_answer_asks_which_way(atlas_dir: Path) -> None:
+    server, _ = _server_with_atlas(atlas_dir)
+    assert "which way" in (await _stream(server, **IN_ATLAS))["which_way"]
+    assert "which_way" not in await _stream(server, **IN_ATLAS, heading_deg=60)
+
+
+def _periods(steps: list[tuple[float | None, float | None]]) -> list[tuple[str, int, int]]:
+    start = datetime(2026, 12, 23, tzinfo=UTC)
+    times = [start + timedelta(hours=i) for i in range(len(steps))]
+    found = _stream_periods(times, [s for s, _ in steps], [d for _, d in steps])
+    return [
+        (
+            p["flows_to"],
+            datetime.fromisoformat(p["start"]).hour,
+            datetime.fromisoformat(p["end"]).hour,
+        )
+        for p in found
+    ]
+
+
+def test_a_turn_between_two_steps_starts_a_new_period() -> None:
+    """No slack falls on a step: the reversal alone must cut."""
+    assert _periods([(2, 45), (2, 50), (2, 225), (2, 220)]) == [
+        ("north-east", 0, 1),
+        ("south-west", 2, 3),
+    ]
+
+
+def test_a_stream_that_rotates_without_stopping_is_cut() -> None:
+    assert _periods([(2, 200), (2, 220), (2, 275), (2, 285), (2, 350), (2, 10)]) == [
+        ("west-south-west", 0, 3),
+        ("north", 4, 5),
+    ]
+
+
+def test_a_stream_too_weak_to_matter_or_unknown_makes_no_period() -> None:
+    assert _periods([(0.1, 45), (0.2, 50), (None, None), (0.1, 225)]) == []
+
+
+def test_north_is_not_averaged_to_south() -> None:
+    assert _periods([(2, 350), (2, 10), (2, 355), (2, 5)]) == [("north", 0, 3)]
 
 
 async def test_outside_every_atlas_says_so(atlas_dir: Path) -> None:

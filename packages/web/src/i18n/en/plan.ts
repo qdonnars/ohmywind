@@ -181,7 +181,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Rough sea: Hs {hs_range} m over {nm} nm",
   "plan.notice.complexity.sea.5": "Very rough sea: Hs {hs_range} m over {nm} nm",
   "plan.notice.complexity.current":
-    "Wind against current: {current_range} kt of opposing current over {nm} nm, choppy sea likely",
+    "Wind against current: {current_range} kt of current running against the wind over {nm} nm, choppy sea likely",
   "plan.notice.complexity.chop_short":
     "Short chop: Hs {hs_range} m at Tp {tp_range} s over {nm} nm, uncomfortable sea",
   "plan.notice.complexity.chop_following":
