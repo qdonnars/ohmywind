@@ -64,6 +64,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Près d'une passe mal vue par notre source, l'avertissement donne la valeur la plus forte que publient les documents nautiques, et non plus une moyenne : jusqu'à 6 nœuds à la Teignouse, par exemple (#XXX).
 - L'avertissement « courants de marée probablement forts » dit plus simplement ce qui manque à nos sources, et ne s'affiche plus dans un plan là où leur courant a été comparé au courant réel et trouvé proche ou plus fort, comme au Mull of Kintyre et au Marsdiep (#XXX).
 - En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête depuis 1970 (#XXX).
+- Les assistants qui lisent les courants à moins de deux milles d'une passe au courant inconnu en sont prévenus, au lieu de ne donner que la valeur du point (#XXX).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

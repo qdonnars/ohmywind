@@ -481,3 +481,29 @@ def too_weak_passes_along(
         for p in too_weak_passes_along(lat1, lon1, lat2, lon2, label, radius_km=radius_km):
             found.setdefault(p.zone, p)
     return tuple(sorted(found.values(), key=lambda p: (-p.max_spring_kt, p.distance_km)))
+
+
+def known_passes_near(
+    lat: float, lon: float, radius_km: float
+) -> tuple[tuple[str, float, float], ...]:
+    """The passes measured against a published current within ``radius_km``, nearest first.
+
+    ``(name, lat, lon)``: whether their current is served is a question for
+    the source that answers there, see :func:`too_weak_passes_along`.
+    """
+    measured = _load().measured
+    if not measured:
+        return ()
+    d = _leg_distances_km(
+        np.array([m.lat for m in measured]),
+        np.array([m.lon for m in measured]),
+        lat,
+        lon,
+        lat,
+        lon,
+    )
+    return tuple(
+        (measured[i].name, measured[i].lat, measured[i].lon)
+        for i in np.argsort(d)
+        if d[i] <= radius_km
+    )

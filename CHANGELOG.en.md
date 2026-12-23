@@ -64,6 +64,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Near a pass our source sees poorly, the warning gives the strongest value nautical publications state, no longer an average: up to 6 knots at La Teignouse, for instance (#XXX).
 - The "tidal streams probably strong" warning says more simply what our sources lack, and no longer appears in a plan where their current was compared with the real one and found close to it or stronger, as at the Mull of Kintyre and in the Marsdiep (#XXX).
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam has stopped them since 1970 (#XXX).
+- Assistants reading the current within two miles of a pass whose current is unknown are now told so, instead of only getting the value of the point (#XXX).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

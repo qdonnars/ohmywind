@@ -80,6 +80,7 @@ from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
     DEFAULT_UNRESOLVED_RADIUS_KM,
     UnderestimatedPass,
+    known_passes_near,
     too_weak_passes_along,
     underestimated_pass_along,
     unknown_pass_along,
@@ -1599,6 +1600,29 @@ def _stronger_nearby(
     )
 
 
+def _unknown_nearby(adapter: CompositeMarineAdapter, lat: float, lon: float) -> str | None:
+    """A note when a pass close by has a stream we cannot give.
+
+    Beside :func:`_stronger_nearby`, which compares served values and so stays
+    silent there: a mile off the Étel bar the answer is a weak stream, and
+    nothing would say that 6 kt may run on the bar.
+    """
+    for name, at_lat, at_lon in known_passes_near(lat, lon, _NEARBY_NM * 1.852):
+        answering = adapter.streams().point(at_lat, at_lon).source or GLOBAL_CURRENT_SOURCE
+        weak = too_weak_passes_along(at_lat, at_lon, at_lat, at_lon, answering)
+        here = next((p for p in weak if p.zone == name), None)
+        if here is None:
+            continue
+        north = at_lat - lat
+        east = (at_lon - lon) * math.cos(math.radians(lat))
+        way = _compass(math.degrees(math.atan2(east, north)))
+        return (
+            f"{math.hypot(north, east) * 60:.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}: "
+            f"{_too_weak_text(here)}"
+        )
+    return None
+
+
 def _tidal_stream_view(
     adapter: MarineDataAdapter,
     lat: float,
@@ -1650,8 +1674,10 @@ def _tidal_stream_view(
         set_aside = has_height or any(
             d.reason in ("weak_tide", "excluded") for d in adapter.marc.declined_at(lat, lon)
         )
+        unknown_near = _unknown_nearby(adapter, lat, lon)
         return {
             "covered": False,
+            **({"unknown_nearby": unknown_near} if unknown_near else {}),
             "reason": (
                 "the global model reads the current better than the tidal atlases here: call "
                 "get_marine_forecast for its strength and direction"
@@ -1698,6 +1724,7 @@ def _tidal_stream_view(
             row.append(r2(heights[i]))
         rows.append(row)
     stronger = _stronger_nearby(adapter, lat, lon, times[0])
+    unknown_near = _unknown_nearby(adapter, lat, lon)
     out: dict[str, Any] = {
         "lat": lat,
         "lon": lon,
@@ -1706,6 +1733,7 @@ def _tidal_stream_view(
         "confidence": confidence_for_point(lat, lon, source),
         "heading_deg": heading_deg,
         **({"stronger_nearby": stronger} if stronger else {}),
+        **({"unknown_nearby": unknown_near} if unknown_near else {}),
         "periods": _stream_periods(times, speeds, dirs),
         **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
         "points": _table(columns, rows),
@@ -2129,7 +2157,8 @@ def build_server(
 
         Returns ``covered``, ``source``, ``confidence``, ``stronger_nearby``
         (only when the stream runs much harder within 2 nm: where, and how
-        hard), ``periods`` (which way
+        hard), ``unknown_nearby`` (only when a pass within 2 nm has a stream
+        no source here gives: tell the user), ``periods`` (which way
         the stream flows, from when to when, the heading it carries and the
         heading it slows: take the direction from here, never work it out from
         a slack or from the degrees), ``which_way`` (what to ask when no

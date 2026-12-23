@@ -297,6 +297,22 @@ async def test_a_pass_the_atlas_hardly_holds_has_no_stream_but_its_tide(tmp_path
     assert upstream.fetch_calls == 0
 
 
+async def test_a_mile_off_that_pass_the_answer_still_names_it(tmp_path: Path) -> None:
+    lat, lon = 47.6401, -3.2142
+    square = [[-4.0, 47.0], [-2.5, 47.0], [-2.5, 48.0], [-4.0, 48.0], [-4.0, 47.0]]
+    server, _ = _server_with_atlas(
+        _write_atlas(tmp_path, "SUDBZH", 250, square, (lat, lon), m2_h_amp=1.5)
+    )
+    near = await _stream(server, lat=lat - 1.5 / 60, lon=lon)
+    assert near["covered"] is True
+    note = near["unknown_nearby"]
+    assert (
+        "1.5 nm to the north" in note and "Barre d'Étel: unknown current" in note and "6 kt" in note
+    )
+    far = await _stream(server, lat=lat - 2.9 / 60, lon=lon)
+    assert "unknown_nearby" not in far
+
+
 async def test_the_forecast_there_says_it_too_rather_than_nothing(tmp_path: Path) -> None:
     lat, lon = 47.6401, -3.2142
     square = [[-4.0, 47.0], [-2.5, 47.0], [-2.5, 48.0], [-4.0, 48.0], [-4.0, 47.0]]
