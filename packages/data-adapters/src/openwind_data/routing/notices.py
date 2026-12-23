@@ -85,7 +85,8 @@ FR_TEMPLATES: dict[str, str] = {
     "complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",
     "complexity.current": (
-        "Vent contre courant : courant {current_range} kt opposé sur {nm} nm, mer hachée probable"
+        "Vent contre courant : courant {current_range} kt opposé au vent sur {nm} nm, "
+        "mer hachée probable"
     ),
     "complexity.chop_short": (
         "Clapot court : Hs {hs_range} m à Tp {tp_range} s sur {nm} nm, mer désagréable"

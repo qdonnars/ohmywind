@@ -35,7 +35,8 @@ from openwind_mcp_core.facts import (
     labels_of,
     trip_facts,
 )
-from openwind_mcp_core.passage_facts import _nights_at_sea, _strongest_stream
+from openwind_mcp_core.passage_facts import _chop, _nights_at_sea, _strongest_stream
+from openwind_mcp_core.server import _told_from_the_boat
 
 CASES = Path(__file__).parent / "facts_cases"
 NAMES = (
@@ -176,7 +177,7 @@ def _load(name: str) -> tuple[dict, list[Departure], dict]:
                 level=w["complexity"]["level"],
                 tws_max_kn=w["conditions_summary"]["tws_max_kn"],
                 gust_max_kn=context.get("gust_max_kn_by_departure", {}).get(label),
-                wind_against_current=None
+                chop=None
                 if raz
                 else next((x for x in w["warnings"] if x.startswith("Vent contre")), None),
                 departure_access=_reading(sill, w, "departure_tide", case),
@@ -341,9 +342,9 @@ def test_every_fact_of_a_departure_is_given() -> None:
 @pytest.mark.parametrize(
     ("speed", "sets_to", "said"),
     [
-        (3.52, 352.0, "Courant jusqu'à 3,5 kn de face, entre 12:48 et 15:13"),
-        (3.52, 170.0, "Courant jusqu'à 3,5 kn portant, entre 12:48 et 15:13"),
-        (2.0, 275.0, "Courant jusqu'à 2,0 kn de travers, entre 12:48 et 15:13"),
+        (3.52, 352.0, "Courant contre vous, jusqu'à 3,5 kn, entre 12:48 et 15:13"),
+        (3.52, 170.0, "Courant avec vous, jusqu'à 3,5 kn, entre 12:48 et 15:13"),
+        (2.0, 275.0, "Courant en travers de votre route, jusqu'à 2,0 kn, entre 12:48 et 15:13"),
         (1.9, 352.0, None),
     ],
 )
@@ -356,6 +357,51 @@ def test_a_strong_stream_is_told_from_the_course(speed, sets_to, said) -> None:
     facts, _ = _card([departure])
     texts = [f.text for f in facts.by_departure[departure.key] if f.kind == "courant"]
     assert texts == ([said] if said else [])
+
+
+def _leg(**kw) -> SimpleNamespace:
+    base = {
+        "bearing_deg": 180.0,
+        "distance_nm": 5.0,
+        "sea_flag": "wind_against_current",
+        "current_speed_kn": 3.0,
+        "current_direction_to_deg": 180.0,
+        "current_max_kn": 3.5,
+        "current_max_direction_to_deg": 175.0,
+    }
+    return SimpleNamespace(**(base | kw))
+
+
+def test_wind_against_a_fair_stream_is_never_told_as_a_foul_one() -> None:
+    """The Four, southbound with the ebb into a southerly: broken sea, fair stream."""
+    said = _chop(SimpleNamespace(segments=(_leg(), _leg(sea_flag=None))), "Vent contre courant")
+    assert said == (
+        "Mer hachée probable sur 5 nm, là où le vent rencontre le courant "
+        "(courant avec vous, jusqu'à 3,5 kn)"
+    )
+    assert "contre vous" not in said
+
+
+def test_the_broken_sea_names_each_side_the_stream_runs_on() -> None:
+    turned = _leg(current_max_kn=None, current_max_direction_to_deg=None, bearing_deg=0.0)
+    said = _chop(SimpleNamespace(segments=(_leg(), turned)), "Vent contre courant")
+    assert said is not None and "(courant avec vous puis contre vous, jusqu'à 3,5 kn)" in said
+    assert _chop(SimpleNamespace(segments=(_leg(),)), None) is None
+
+
+def test_the_difficulty_loses_the_sentence_written_from_the_wind() -> None:
+    told = _told_from_the_boat(
+        {
+            "level": 4,
+            "rationale": "vent max 16 kn (soutenu), vent contre courant",
+            "warnings": [
+                {"code": "complexity.current", "message": "Vent contre courant : ..."},
+                {"code": "complexity.sea.3", "message": "Mer formée"},
+            ],
+        }
+    )
+    assert told["rationale"] == "vent max 16 kn (soutenu), mer hachée"
+    assert [w["code"] for w in told["warnings"]] == ["complexity.sea.3"]
 
 
 def test_a_stream_read_too_low_says_so_beside_the_figure() -> None:
@@ -396,7 +442,7 @@ def test_the_strongest_stream_of_the_trip_is_read() -> None:
     withheld = leg(11)
     stream = _strongest_stream(SimpleNamespace(segments=(calm, race, withheld)), DAY.tzinfo)
     assert stream is not None
-    assert (stream.speed_kn, stream.side, stream.start.hour) == (3.5, "de face", 10)
+    assert (stream.speed_kn, stream.side, stream.start.hour) == (3.5, "contre vous", 10)
     # No figure where the current is withheld or unknown.
     assert _strongest_stream(SimpleNamespace(segments=(withheld,)), DAY.tzinfo) is None
 

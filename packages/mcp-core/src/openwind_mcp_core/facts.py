@@ -53,6 +53,19 @@ class Fact:
     word: tuple[str | None, str, str] | None = None
 
 
+def stream_side(sets_to_deg: float, bearing_deg: float) -> str:
+    """Seen from the boat's course, never from the wind.
+
+    In words that name the boat: "portant" and "de travers" are also points of
+    sail, and an assistant that read them beside "vent contre courant" told the
+    sailor of a foul stream where it was fair.
+    """
+    off = abs((sets_to_deg - bearing_deg + 180) % 360 - 180)
+    if off <= 45:
+        return "avec vous"
+    return "contre vous" if off >= 135 else "en travers de votre route"
+
+
 @dataclass(frozen=True, slots=True)
 class Stream:
     """The strongest current met on the way, and the leg it is met on."""
@@ -65,9 +78,7 @@ class Stream:
 
     @property
     def side(self) -> str:
-        """Seen from the boat's course, not from the wind."""
-        off = abs((self.sets_to_deg - self.bearing_deg + 180) % 360 - 180)
-        return "portant" if off <= 45 else "de face" if off >= 135 else "de travers"
+        return stream_side(self.sets_to_deg, self.bearing_deg)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,8 +92,8 @@ class Departure:
     level: int
     tws_max_kn: float | None = None
     gust_max_kn: float | None = None
-    # The engine's own sentence, when wind stands against current.
-    wind_against_current: str | None = None
+    # The sea a wind against the current raises, told from the boat like ``stream``.
+    chop: str | None = None
     stream: Stream | None = None
     # The engine's own sentence, when the stream is faster than the boat.
     overpowered: str | None = None
@@ -350,15 +361,15 @@ def facts_of(d: Departure, *, night_ok: bool | None) -> list[Fact]:
         out.append(
             Fact(
                 "courant",
-                f"Courant jusqu'à {metres(s.speed_kn)} kn {s.side}, "
+                f"Courant {s.side}, jusqu'à {metres(s.speed_kn)} kn, "
                 f"entre {clock(s.start)} et {clock(s.end)}",
             )
         )
     for kind, text in (("sous_estime", d.stream_too_low), ("inconnu", d.stream_unknown)):
         if text:
             out.append(Fact(kind, text[0].upper() + text[1:]))
-    if d.wind_against_current:
-        out.append(Fact("clapot", d.wind_against_current))
+    if d.chop:
+        out.append(Fact("clapot", d.chop))
     if d.duration_h >= LONG_PASSAGE_H:
         out.append(Fact("duree", f"{d.duration_h:.0f} h de route"))
     return out

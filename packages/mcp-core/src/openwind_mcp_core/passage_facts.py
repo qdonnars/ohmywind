@@ -27,6 +27,8 @@ from .facts import (
     TripFacts,
     card_view,
     labels_of,
+    metres,
+    stream_side,
     trip_facts,
 )
 
@@ -140,6 +142,35 @@ def _strongest_stream(report: Any, tz: tzinfo | None) -> Stream | None:
     )
 
 
+def _chop(report: Any, engine_says: str | None) -> str | None:
+    """Where the wind meets the current, with the side of the boat it runs on.
+
+    The engine's sentence is written from the wind ("vent contre courant").
+    Beside the strongest stream, written from the boat, an assistant kept
+    "contre" and announced a foul stream where it was fair: one point of view.
+    """
+    if engine_says is None:
+        return None
+    speeds, sides, miles = [], {}, 0.0
+    for s in report.segments:
+        if s.sea_flag != "wind_against_current":
+            continue
+        speed, sets_to = s.current_max_kn, s.current_max_direction_to_deg
+        if speed is None or sets_to is None:
+            speed, sets_to = s.current_speed_kn, s.current_direction_to_deg
+        if speed is None or sets_to is None:
+            continue
+        speeds.append(speed)
+        sides[stream_side(sets_to, s.bearing_deg)] = None
+        miles += s.distance_nm
+    if not speeds:
+        return engine_says
+    return (
+        f"Mer hachée probable sur {max(miles, 1):.0f} nm, là où le vent rencontre le courant "
+        f"(courant {' puis '.join(sides)}, jusqu'à {metres(max(speeds))} kn)"
+    )
+
+
 def _nights_at_sea(
     start: Point, end: Point, leaves: datetime, lands: datetime
 ) -> tuple[tuple[datetime, datetime], ...]:
@@ -194,7 +225,7 @@ def _departure(
         level=row["level"],
         tws_max_kn=max((s.tws_kn for s in report.segments), default=None),
         gust_max_kn=max(gusts, default=None),
-        wind_against_current=said(_AGAINST),
+        chop=_chop(report, said(_AGAINST)),
         overpowered=said(_OVERPOWERED),
         stream_too_low=said(_TOO_LOW),
         stream_unknown=said(_UNKNOWN),

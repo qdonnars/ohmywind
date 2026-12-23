@@ -28,6 +28,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### Fixes
 
+- The direction of the stream is told from your boat. Your assistant now gets "with you" or "against you", and for a pass the hours at which it runs each way: it sometimes announced it the wrong way round (#716).
+- The "Wind against current" alert now says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716).
 - Your assistant can no longer compute a trip that runs across an island or a peninsula, such as Groix, Porquerolles, Ushant or Quiberon. OhMyWind refuses the route and most often offers one at sea, to check on the map (#710).
 - The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a few hundred metres further, as in Saint-Malo, Les Sables-d'Olonne or Ars-en-Ré (#680).
 - Chart datum follows the levels published by the Shom: in most French harbours the height given was too low, by up to 40 cm in La Rochelle (#680).

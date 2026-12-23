@@ -125,6 +125,7 @@ from pydantic import ConfigDict, Field
 
 from .access import HarbourAccess, parse_access, parse_draught
 from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
+from .facts import stream_side
 from .guards import guarded, tool_timeout_from_env
 from .passage_facts import (
     HOW_TO_READ,
@@ -1171,6 +1172,35 @@ def _in_zone(obj: Any, tz: tzinfo | None) -> Any:
 _ROUTE_LEVEL_NOTICES = ("passage.long_route",)
 
 
+# "Vent contre courant : ..." is written from the wind. The facts say the same
+# sea from the boat, and side by side the two were read as a foul stream.
+_TOLD_FROM_THE_WIND = "complexity.current"
+
+
+def _told_from_the_boat(complexity: dict[str, Any]) -> dict[str, Any]:
+    """The difficulty without its sentence written from the wind (the facts have it)."""
+    out = dict(complexity)
+    out["rationale"] = out["rationale"].replace("vent contre courant", "mer hachée")
+    if "warnings" in out:
+        out["warnings"] = [w for w in out["warnings"] if w.get("code") != _TOLD_FROM_THE_WIND]
+    return out
+
+
+def _model_passage(report: Any, score: Any) -> dict[str, Any]:
+    """One passage as the model reads it: each leg says whose side the stream is on."""
+    out = passage_envelope(report, score)
+    legs = []
+    for leg in out["passage"]["segments"]:
+        speed, sets_to = leg["current_speed_kn"], leg["current_direction_to_deg"]
+        if speed is not None and sets_to is not None and speed >= CURRENT_RELEVANCE_THRESHOLD_KN:
+            leg = leg | {"current_side": stream_side(sets_to, leg["bearing_deg"])}
+        legs.append(leg)
+    return {
+        "passage": out["passage"] | {"segments": legs},
+        "complexity": _told_from_the_boat(out["complexity"]),
+    }
+
+
 def _model_windows(
     windows: list[dict[str, Any]], route_notes: list[str], tz: tzinfo | None
 ) -> list[dict[str, Any]]:
@@ -1191,6 +1221,8 @@ def _model_windows(
             hard, soft = [], []
             for n in notices:
                 code = str(n.get("code"))
+                if code == _TOLD_FROM_THE_WIND:
+                    continue
                 if code in _ROUTE_LEVEL_NOTICES:
                     if n["message"] not in route_notes:
                         route_notes.append(n["message"])
@@ -1199,6 +1231,7 @@ def _model_windows(
                 else:
                     soft.append(n["message"])
             w["warnings"] = hard + soft
+        w["complexity"] = _told_from_the_boat(w["complexity"])
         departure = datetime.fromisoformat(w["departure"])
         if tz is not None:
             departure = departure.astimezone(tz)
@@ -1215,6 +1248,84 @@ def _drop_notices(obj: Any) -> Any:
     return obj
 
 
+_COMPASS = (
+    "north north-north-east north-east east-north-east east east-south-east south-east "
+    "south-south-east south south-south-west south-west west-south-west west west-north-west "
+    "north-west north-north-west"
+).split()
+# No step of a period flows further than this from the direction it is given.
+_SAME_WAY_DEG = 60.0
+
+
+# Sent when no heading was given. With the right table written, an assistant
+# still added "so the best window is", for a way nobody had named, and that
+# sentence is where it got the stream backwards.
+_WHICH_WAY = (
+    "No heading was given. Say which periods carry the user one way and which the other, copied "
+    "from periods, and ask which way they are going. Do not name a best hour before they answer."
+)
+
+
+def _compass(deg: float) -> str:
+    return _COMPASS[round(deg / 22.5) % 16]
+
+
+def _mean_direction(steps: Sequence[tuple[datetime, float, float]]) -> float:
+    """The way these steps flow together, the strong ones weighing more."""
+    east = math.fsum(v * math.sin(math.radians(d)) for _, v, d in steps)
+    north = math.fsum(v * math.cos(math.radians(d)) for _, v, d in steps)
+    return math.degrees(math.atan2(east, north)) % 360
+
+
+def _one_way(steps: Sequence[tuple[datetime, float, float]]) -> bool:
+    mean = _mean_direction(steps)
+    return all(abs((d - mean + 180) % 360 - 180) <= _SAME_WAY_DEG for _, _, d in steps)
+
+
+def _stream_periods(
+    times: Sequence[datetime], speeds: Sequence[float | None], dirs: Sequence[float | None]
+) -> list[dict[str, Any]]:
+    """The stream told as periods: from when to when, which way, for whom.
+
+    A model given hours of slack and degrees works out the rest by itself, and
+    gets it backwards: at the Fromveur it wrote the right table, then sent the
+    boat off at the opposite turn. So each period says which heading it
+    carries and which it slows. A stream that rotates without stopping is cut
+    so that every step stays within ``_SAME_WAY_DEG`` of its period.
+    """
+    periods: list[list[tuple[datetime, float, float]]] = []
+    running = False
+    for t, speed, to in zip(times, speeds, dirs, strict=True):
+        if speed is None or to is None or speed < CURRENT_RELEVANCE_THRESHOLD_KN:
+            running = False
+            continue
+        step = (t, speed, to)
+        if running and _one_way([*periods[-1], step]):
+            periods[-1].append(step)
+        else:
+            periods.append([step])
+        running = True
+    out = []
+    for steps in periods:
+        # A single step is the edge of the window or the turn itself.
+        if len(steps) < 2:
+            continue
+        to = _mean_direction(steps)
+        peak_at, peak, _ = max(steps, key=lambda s: s[1])
+        out.append(
+            {
+                "start": steps[0][0].isoformat(),
+                "end": steps[-1][0].isoformat(),
+                "flows_to": _compass(to),
+                "carries_boats_heading": _compass(to),
+                "slows_boats_heading": _compass(to + 180),
+                "peak_kn": round(peak, 2),
+                "peak_at": peak_at.isoformat(),
+            }
+        )
+    return out
+
+
 def _material_current_and_tide(points: Any) -> dict[str, Any]:
     """The current and the tide at a point, only where they matter.
 
@@ -1229,6 +1340,11 @@ def _material_current_and_tide(points: Any) -> dict[str, Any]:
     if currents and max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN:
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
+            "periods": _stream_periods(
+                [p.time for p in currents],
+                [p.current_speed_kn for p in currents],
+                [p.current_direction_to_deg for p in currents],
+            ),
         } | _table(
             ["time", "speed_kn", "direction_to_deg"],
             [
@@ -1478,6 +1594,8 @@ def _tidal_stream_view(
         "source": source,
         "confidence": confidence_for_point(lat, lon, source),
         "heading_deg": heading_deg,
+        "periods": _stream_periods(times, speeds, dirs),
+        **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
         "points": _table(columns, rows),
         # Slack: the dips where the stream nearly stops. A pass with a
         # double-humped flood also dips to 2 kt mid-tide, which is no slack:
@@ -1492,8 +1610,10 @@ def _tidal_stream_view(
     if any(h is not None for h in heights):
         out |= _tide_turns(times, heights)
     if along is not None:
-        out["favourable"] = _runs(times, along, lambda v: v >= CURRENT_RELEVANCE_THRESHOLD_KN)
-        out["adverse"] = _runs(times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN)
+        out["stream_with_you"] = _runs(times, along, lambda v: v >= CURRENT_RELEVANCE_THRESHOLD_KN)
+        out["stream_against_you"] = _runs(
+            times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN
+        )
     # Same blind spot as a plan: a coarse source is blind to every pass on
     # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
     # 5 kt run), a fine one only to the passes it was measured missing.
@@ -1890,16 +2010,21 @@ def build_server(
             heading_deg: optional course through the point (true degrees,
                 the direction you head to). With it, each step gets
                 ``along_kn`` (positive: the stream carries you, negative: it
-                stems you) and the answer lists the ``favourable`` and
-                ``adverse`` windows.
+                stems you) and the answer lists the ``stream_with_you`` and
+                ``stream_against_you`` windows. Give it whenever you know
+                which way the user goes.
             step_minutes: 5 to 180, default 30.
 
-        Returns ``covered``, ``source``, ``confidence``, ``points`` (a table:
+        Returns ``covered``, ``source``, ``confidence``, ``periods`` (which way
+        the stream flows, from when to when, the heading it carries and the
+        heading it slows: take the direction from here, never work it out from
+        a slack or from the degrees), ``which_way`` (what to ask when no
+        heading was given), ``points`` (a table:
         ``columns`` time, ``speed_kn``, ``direction_to_deg`` it flows to,
         ``along_kn``, ``height_m`` around mean sea level; one row per step),
         ``slack`` (the moments the stream nearly
-        stops), ``high_waters`` / ``low_waters``, ``favourable`` /
-        ``adverse`` when a heading is given, ``tide_coefficient`` (French
+        stops), ``high_waters`` / ``low_waters``, ``stream_with_you`` /
+        ``stream_against_you`` when a heading is given, ``tide_coefficient`` (French
         national coefficient, Brest, on French atlases), a ``warning`` when
         the atlas does not resolve the pass, and ``openwind_url``.
 
@@ -2160,9 +2285,11 @@ def build_server(
         under the keel, a stream faster than the boat (the route cannot be held
         while it lasts), difficulty 5 of 5, gusts of 34 kn or more, night (at
         the departure, on arrival, or a whole one at sea),
-        strong wind, the strongest current met from 2 kn (seen from the course:
-        "de face" slows the boat) and the hours of the leg it is on, a pass
-        where our sources read too weak a stream or none, wind against current, a long route. They are measures:
+        strong wind, the strongest current met from 2 kn ("avec vous" carries
+        the boat, "contre vous" slows her: repeat that side as it is) and the
+        hours of the leg it is on, a pass where our sources read too weak a
+        stream or none, the broken sea where the wind meets the current, a long
+        route. They are measures:
         nothing is ranked, set aside or recommended, the choice is yours and
         the user's. In compare-windows mode:
 
@@ -2179,7 +2306,8 @@ def build_server(
 
         - ``passage``: per-segment timing report (distance_nm, duration_h,
           model used, segments[] with TWS/TWA/boat_speed/Hs and the sea
-          state decided per segment, ``sea_level`` and ``sea_flag``, warnings).
+          state decided per segment, ``sea_level`` and ``sea_flag``, the side
+          of the current seen from the boat, ``current_side``, warnings).
         - ``complexity``: 1-5 difficulty score with wind/sea breakdown and a
           human-readable rationale.
         - ``openwind_url``: deep-link to ohmywind.fr/plan that renders the
@@ -2602,7 +2730,7 @@ def build_server(
         cards = [facts.card]
         body = (
             single_payload(facts)
-            | passage_envelope(report, score)
+            | _model_passage(report, score)
             | tide
             | {
                 "openwind_url": build_ohmywind_url(
@@ -2638,7 +2766,7 @@ def build_server(
                 alt_entries.append(
                     {"label": label, "waypoints": _route_view(alt_pts, alt_added)}
                     | single_payload(alt_facts)
-                    | passage_envelope(alt_report, alt_score)
+                    | _model_passage(alt_report, alt_score)
                     | alt_tide
                     | {
                         "openwind_url": build_ohmywind_url(
