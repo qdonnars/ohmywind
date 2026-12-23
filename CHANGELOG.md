@@ -52,6 +52,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Près d'une passe que notre source voit mal, l'avertissement donne le courant publié, sur la page du spot comme dans le plan, et dit que la valeur affichée est sans doute trop faible, plutôt que fausse (#711).
 - Au détroit de Gibraltar, la page d'un spot affiche le courant au lieu de « courant inconnu », comme le plan (#711).
 - Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).
+- Les vagues, et le courant et le niveau de la mer quand ils viennent du modèle mondial, sont lus à l'endroit le plus proche de votre point. Trois fois sur quatre, ils étaient pris plus au sud ou à l'ouest, jusqu'à une dizaine de kilomètres, parfois de l'autre côté d'une pointe ou d'une île (#PR).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

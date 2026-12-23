@@ -65,7 +65,12 @@ def test_it_reports_the_budget_and_the_cache() -> None:
         "spent_total": 0.0,
         "refused_total": 0,
     }
-    assert body["forecast_cache"] == {"entries": 0, "max_entries": 64, "inflight": 0}
+    assert body["forecast_cache"] == {
+        "entries": 0,
+        "max_entries": 64,
+        "inflight": 0,
+        "marine_grid_corrected": 0,
+    }
 
 
 def test_it_reports_the_memory_and_what_the_atlas_caches_hold(tmp_path) -> None:

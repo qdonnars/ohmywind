@@ -110,6 +110,21 @@ _MARINE_VARS = (
 # = 1852 m by definition, so 1 kn = 1.852 km/h.
 _KMH_TO_KN = 1 / 1.852
 
+# Open-Meteo declares the grid of its Météo-France marine models (currents, sea
+# level and waves alike) half a cell too far north and east: Copernicus puts
+# the nodes on multiples of 1/12°, Open-Meteo on multiples plus 1/24°
+# (``MfWaveDomain.grid`` in open-meteo/open-meteo, since 2025-02-14; reported
+# there as issue 2494). For three points in four the cell it picks is
+# then not the nearest, up to 10 km off, 2 kt of difference near Ushant. Asking half a
+# cell further north-east gives the nearest one. No value is changed: this only
+# chooses the cell.
+#
+# The day the grid is corrected, the adapter sees it in the coordinates of the
+# answer (``marine_grid_shift``), stops shifting and says so in the log. This
+# constant and its users can then go.
+MARINE_GRID_SHIFT_DEG = 1 / 24
+_MARINE_CELLS_PER_DEG = 12
+
 CACHE_TTL = timedelta(minutes=30)
 # Lat/lon rounding for cache key — 2dp ≈ 1.1 km, matches AROME native grid (~1.3 km).
 # Two waypoints in the same AROME cell share a cache entry.
@@ -223,6 +238,7 @@ class OpenMeteoAdapter:
         self._http_min_interval_s = http_min_interval_s
         self._http_lock = asyncio.Lock()
         self._last_http_at: float = 0.0
+        self._marine_shift: float = MARINE_GRID_SHIFT_DEG
 
     async def _pace_http(self) -> None:
         """Block until ≥ ``http_min_interval_s`` has elapsed since the last
@@ -499,20 +515,7 @@ class OpenMeteoAdapter:
         start: datetime,
         end: datetime,
     ) -> SeaSeries:
-        params = {
-            "latitude": lat,
-            "longitude": lon,
-            "hourly": _MARINE_VARS,
-            "timezone": "UTC",
-            "start_date": start.date().isoformat(),
-            "end_date": end.date().isoformat(),
-        }
-        resp = await self._get_paced(client, MARINE_URL, params)
-        try:
-            _raise_for_status_with_horizon(resp, "open-meteo-marine", start)
-        except _OffCoverageError:
-            return SeaSeries(points=())
-        return _parse_sea(_json(resp), start, end)
+        return (await self._fetch_sea_batch(client, [(lat, lon)], start, end))[0]
 
     def stats(self) -> dict[str, int]:
         """The cache's size and the requests in the air, for a health check."""
@@ -520,6 +523,9 @@ class OpenMeteoAdapter:
             "entries": len(self._cache),
             "max_entries": CACHE_MAX_ENTRIES,
             "inflight": len(self._inflight),
+            # 1 once Open-Meteo has corrected its grid: time to drop
+            # MARINE_GRID_SHIFT_DEG, here and in the web app.
+            "marine_grid_corrected": int(self._marine_shift == 0.0),
         }
 
     # ---- batched multi-coordinate prewarm --------------------------------
@@ -660,21 +666,64 @@ class OpenMeteoAdapter:
         start: datetime,
         end: datetime,
     ) -> list[SeaSeries]:
-        params = {
-            "latitude": ",".join(str(p[0]) for p in points),
-            "longitude": ",".join(str(p[1]) for p in points),
-            "hourly": _MARINE_VARS,
-            "timezone": "UTC",
-            "start_date": start.date().isoformat(),
-            "end_date": end.date().isoformat(),
-        }
-        resp = await self._get_paced(client, MARINE_URL, params)
-        try:
-            _raise_for_status_with_horizon(resp, "open-meteo-marine", start)
-        except _OffCoverageError:
-            return [SeaSeries(points=()) for _ in points]
-        elems = _as_coord_list(_json(resp), len(points))
+        elems: list[dict[str, Any]] = []
+        # Twice at most: the second time only when the first answer shows that
+        # the grid is not the one the request was written for.
+        for _ in range(2):
+            shift = self._marine_shift
+            asked = [_marine_query_point(lat, lon, shift) for lat, lon in points]
+            params = {
+                "latitude": ",".join(str(p[0]) for p in asked),
+                "longitude": ",".join(str(p[1]) for p in asked),
+                "hourly": _MARINE_VARS,
+                "timezone": "UTC",
+                "start_date": start.date().isoformat(),
+                "end_date": end.date().isoformat(),
+            }
+            resp = await self._get_paced(client, MARINE_URL, params)
+            try:
+                _raise_for_status_with_horizon(resp, "open-meteo-marine", start)
+            except _OffCoverageError:
+                return [SeaSeries(points=()) for _ in points]
+            elems = _as_coord_list(_json(resp), len(points))
+            shown = marine_grid_shift(elems)
+            if shown is None or shown == shift:
+                break
+            if shown != self._marine_shift:
+                self._marine_shift = shown
+                _logger.warning(
+                    "open-meteo marine grid %s: MARINE_GRID_SHIFT_DEG %s",
+                    "is corrected" if shown == 0.0 else "is half a cell off again",
+                    "is no longer applied and can be removed" if shown == 0.0 else "applies again",
+                )
         return [_parse_sea(el, start, end) for el in elems]
+
+
+def _marine_query_point(lat: float, lon: float, shift: float) -> tuple[float, float]:
+    """Where to ask so that the cell given back is the nearest to the point."""
+    lon += shift
+    return lat + shift, lon - 360.0 if lon > 180.0 else lon
+
+
+def marine_grid_shift(elems: list[dict[str, Any]]) -> float | None:
+    """How far off the grid of a marine answer is, None when it does not say.
+
+    Each element names the cell it was read at: on a multiple of 1/12° when
+    the grid is right, half a cell further when it is not. A multiple of 0.25°
+    proves nothing: it may come from the ECMWF wave model that stands in when
+    the Météo-France one is late.
+    """
+    for el in elems:
+        lat, lon = el.get("latitude"), el.get("longitude")
+        if lat is None or lon is None:
+            continue
+        cells = (float(lat) * _MARINE_CELLS_PER_DEG, float(lon) * _MARINE_CELLS_PER_DEG)
+        off = [abs(c - round(c)) for c in cells]
+        if min(off) > 0.4:
+            return MARINE_GRID_SHIFT_DEG
+        if max(off) < 0.1 and any(round(c) % 3 for c in cells):
+            return 0.0
+    return None
 
 
 def _error_reason(resp: httpx.Response) -> str:
