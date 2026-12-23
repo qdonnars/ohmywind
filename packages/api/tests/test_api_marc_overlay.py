@@ -23,6 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask as _LandMask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry as _MarcAtlasRegistry
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry as _ShomC2dRegistry
@@ -41,6 +42,8 @@ SERVICES = SimpleNamespace(
     shom=_ShomC2dRegistry.from_directory(""),
     land=_LandMask.empty(),
     atlas_version="d4083d02591b",
+    # Nothing to compare with: what atlases say of each other is tested in the engine.
+    sources=SimpleNamespace(agreement=lambda lat, lon, source: None),
 )
 
 _TIDAL = Path(__file__).parents[2] / "web/public/methodologie/tidal"
@@ -495,7 +498,9 @@ class TestConfidence:
             monkeypatch.setattr(SERVICES, "shom", _Answering(p["source"]))
             body, _ = marine_routes.explain_point(SERVICES, p["lat"], p["lon"])
             assert body["answer"]["source"] == p["source"], p["name"]
-            assert body.get("confidence") == p.get("confidence"), p["name"]
+            # One source at a time here: two that agree need the real atlases.
+            if p.get("confidence", {}).get("basis") != "compared":
+                assert body.get("confidence") == p.get("confidence"), p["name"]
             unknown = body.get("unknown")
             assert (unknown and {"reason": unknown["reason"]}) == p.get("unknown"), p["name"]
 
@@ -506,6 +511,7 @@ class TestConfidence:
         root = os.environ["MARC_ATLAS_DIR"]
         monkeypatch.setattr(SERVICES, "marc", _MarcAtlasRegistry.from_directory(root))
         monkeypatch.setattr(SERVICES, "shom", _ShomC2dRegistry.from_directory(root))
+        monkeypatch.setattr(SERVICES, "sources", Sources(SERVICES.marc, SERVICES.shom))
         for p in json.loads((_TIDAL / "passes.json").read_text())["passes"]:
             body, _ = marine_routes.explain_point(SERVICES, p["lat"], p["lon"])
             assert body["answer"].get("source") == p["source"], p["name"]

@@ -17,6 +17,7 @@ from openwind_data.currents.confidence import (
     unknown_current_at,
 )
 from openwind_data.currents.levels import LEVELS
+from openwind_data.currents.tidal_gaps import underestimated_pass_along
 
 ROOT = Path(__file__).parents[4]
 TIDAL = ROOT / "packages/web/public/methodologie/tidal"
@@ -34,17 +35,30 @@ def _pass(name: str) -> dict:
     return next(p for p in _passes() if p["name"] == name)
 
 
-def test_a_pass_says_how_much_of_the_published_current_its_source_holds() -> None:
+def test_the_shom_is_the_reference_and_is_not_graded() -> None:
     p = _pass("Raz de Sein")
     assert confidence_at(p["lat"], p["lon"], "shom_c2d_560_sein") == {
         "place": "Raz de Sein",
-        "basis": "published",
-        "speed": {"level": "good", "error_pct": 20, "under": True},
+        "basis": "official",
+        "speed": {"level": "good"},
     }
-    # Two kilometres off, the race says nothing any more.
-    assert confidence_at(p["lat"] + 0.018, p["lon"], "shom_c2d_560_sein") != confidence_at(
-        p["lat"], p["lon"], "shom_c2d_560_sein"
-    )
+    # Where nothing was ever compared, the same.
+    assert confidence_at(49.75, -1.0, "shom_c2d_561_cotentin") == {
+        "basis": "official",
+        "speed": {"level": "good"},
+    }
+    # Its hours were measured in the Fromveur, and stay said.
+    f = _pass("Passage du Fromveur")
+    assert confidence_at(f["lat"], f["lon"], f["source"])["timing"] == {"level": "good"}
+
+
+def test_no_shom_value_is_warned_against() -> None:
+    """Auray: 1.6 kt in the SHOM tables, 4 in an encyclopedia. The SHOM stands."""
+    p = _pass("Rivière d'Auray (pointe du Blair)")
+    at = (p["lat"], p["lon"])
+    assert p["source"].startswith("shom_c2d_")
+    assert underestimated_pass_along(*at, *at, p["source"]) is None
+    assert underestimated_pass_along(*at, *at, "marc_atlne_2000m") is not None
 
 
 def test_a_current_too_weak_to_mean_anything_has_no_confidence() -> None:
@@ -95,7 +109,7 @@ def made_up() -> Evaluations:
     return Evaluations.of(
         {
             "passes": [
-                {"name": "Pass", "lat": 0.5, "lon": 0.5, "ratio": {"shom_c2d_1_a": 0.7}},
+                {"name": "Pass", "lat": 0.5, "lon": 0.5, "ratio": {"bsh_1_a": 0.7}},
                 {
                     "name": "Timed",
                     "lat": 0.8,
@@ -107,7 +121,7 @@ def made_up() -> Evaluations:
             "zones": [
                 {
                     "place": "Zone",
-                    "source": "shom",
+                    "source": "bsh_1_a",
                     "ratio": 0.9,
                     "wrong_way_pct": 40.0,
                     "area": [_square(0, 0, 1, 1), _square(0.2, 0.2, 0.3, 0.3)],
@@ -119,22 +133,21 @@ def made_up() -> Evaluations:
 
 def test_a_pass_wins_over_the_measured_zone_around_it(made_up: Evaluations) -> None:
     at = made_up.at
-    assert at(0.5, 0.5, "shom_c2d_1_a")["basis"] == "published"
-    # A sheet the pass was not judged on, or a kilometre and a half away.
-    assert at(0.5, 0.5, "shom_c2d_2_b")["basis"] == "measured"
-    assert at(0.5, 0.5135, "shom_c2d_1_a")["basis"] == "measured"
+    assert at(0.5, 0.5, "bsh_1_a")["basis"] == "published"
+    # A kilometre and a half away.
+    assert at(0.5, 0.5135, "bsh_1_a")["basis"] == "measured"
     assert at(0.8, 0.8, "x")["timing"] == {"level": "fair"}
 
 
 def test_a_zone_stops_where_the_measurements_do(made_up: Evaluations) -> None:
-    assert made_up.at(0.1, 0.1, "shom_c2d_1_a") is not None
-    assert made_up.at(0.25, 0.25, "shom_c2d_1_a") is None  # a hole nobody measured
-    assert made_up.at(1.1, 0.5, "shom_c2d_1_a") is None
+    assert made_up.at(0.1, 0.1, "bsh_1_a") is not None
+    assert made_up.at(0.25, 0.25, "bsh_1_a") is None  # a hole nobody measured
+    assert made_up.at(1.1, 0.5, "bsh_1_a") is None
     assert made_up.at(0.1, 0.1, "marc_finis_250m") is None
 
 
 def test_a_zone_running_the_wrong_way_is_poor(made_up: Evaluations) -> None:
-    assert made_up.at(0.1, 0.1, "shom_c2d_1_a")["speed"] == {
+    assert made_up.at(0.1, 0.1, "bsh_1_a")["speed"] == {
         "level": "poor",
         "error_pct": 10,
         "under": True,
@@ -177,7 +190,9 @@ def test_the_map_shows_the_verdict_of_the_server() -> None:
     for p in passes:
         unknown = unknown_current_at(p["lat"], p["lon"], p["source"])
         assert p.get("unknown") == (unknown and {"reason": unknown.reason}), p["name"]
-        assert p.get("confidence") == confidence_at(p["lat"], p["lon"], p["source"]), p["name"]
+        # What two atlases say of each other needs the atlases: see below.
+        if p.get("confidence", {}).get("basis") != "compared":
+            assert p.get("confidence") == confidence_at(p["lat"], p["lon"], p["source"]), p["name"]
         if unknown:
             assert "peak_kt" not in p
 

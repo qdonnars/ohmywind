@@ -31,6 +31,15 @@ Il existe souvent plusieurs calculs du courant pour un même endroit, et ils ne 
 
 **Dans les passes étroites**, un radar ne voit rien : nous comparons au courant publié. Nous attendons une renverse à moins d'une heure de l'heure publiée, et une pointe d'au moins 60 % du courant publié. Sinon, l'application vous prévient ou retire la valeur, comme expliqué [plus bas](#sources-priorité-et-couverture).
 
+**Quand la confiance baisse.** Nous partons de la meilleure source connue à chaque endroit, et nous lui faisons confiance. La confiance ne baisse que dans deux cas :
+
+1. **Une référence officielle dit autre chose** : un service hydrographique, un port, un radar ou un courantomètre.
+2. **Deux sources de confiance se contredisent.** Nous comparons l'Ifremer au SHOM, Copernicus à l'Ifremer ou au BSH. Le SHOM ne descend jamais sous « moyenne » à cause d'un autre modèle : c'est la référence en France. Deux atlas issus du même modèle ne comptent pas comme deux avis, et une maille trop grosse pour voir un goulet ne contredit pas une maille fine.
+
+Le BSH publie des prévisions, et nous en tirons la marée : c'est notre calcul que nous notons, face à ses propres prévisions. Un chiffre trouvé sur un site de voile ne corrige ni un service officiel ni deux sources fines qui s'accordent. Il sert encore d'avertissement là où notre source est trop grossière pour voir la passe.
+
+En moyenne, l'Ifremer retrouve bien le SHOM : sur 8 706 points communs où le courant atteint 0,8 nœud, ses pointes valent 93 % de celles du SHOM (médiane). L'écart est faible sur 69 % des points, moyen sur 21 % et fort sur 9 %. Nous l'avons mesuré sur la première quinzaine de mars 2026.
+
 **Presque partout ailleurs, il n'y a pas de preuve locale.** La même règle s'applique, mais personne n'a vérifié le résultat à cet endroit. Nous faisons alors confiance à la source, et la fiche du point dit « pas encore évaluée ». Un avertissement demande une comparaison.
 
 ## Sources, priorité et couverture

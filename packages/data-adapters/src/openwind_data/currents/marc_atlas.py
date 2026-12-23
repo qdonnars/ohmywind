@@ -1162,8 +1162,9 @@ class MarcAtlasRegistry:
         at each point, for a value nobody asks. Not memoised here.
         """
         atlas = self.covers(lat, lon)
-        if atlas is None:
-            return None
+        return None if atlas is None else self._constants(atlas, lat, lon)
+
+    def _constants(self, atlas: AtlasMeta, lat: float, lon: float) -> CurrentConstants:
         u_found, v_found, dead = self._current_cells(atlas, lat, lon)
         return CurrentConstants(
             atlas,
@@ -1261,6 +1262,19 @@ class MarcAtlasRegistry:
         speeds_kn = np.hypot(u_ms, v_ms) * MS_TO_KN
         dirs_to_deg = (np.rad2deg(np.arctan2(u_ms, v_ms))) % 360.0
         return speeds_kn, dirs_to_deg, cell.atlas_name
+
+    def candidates(self, lat: float, lon: float) -> list[AtlasMeta]:
+        """The atlases whose waters hold the point, in cascade order, weak tide or not."""
+        return self._candidates(lat, lon)
+
+    def current_of(self, atlas: AtlasMeta, lat: float, lon: float) -> CurrentConstants | None:
+        """:meth:`current_constants_at` of one atlas, whichever answers there.
+
+        For comparing sources (``agreement``): ``None`` without a cell in reach.
+        """
+        if self._best_cell(atlas, lat, lon) is None:
+            return None
+        return self._constants(atlas, lat, lon)
 
 
 @lru_cache(maxsize=512)

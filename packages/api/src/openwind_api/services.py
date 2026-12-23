@@ -37,6 +37,7 @@ import httpx
 from openwind_data.adapters.base import MarineDataAdapter
 from openwind_data.adapters.budget import UpstreamBudget
 from openwind_data.adapters.openmeteo import OpenMeteoAdapter
+from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import compose_marine_adapter
@@ -128,6 +129,11 @@ class Services:
     atlas_version: str | None = None
     # Where sailors' reports on the currents go, None when nowhere.
     reports: ReportDesk | None = None
+    # The same atlases, set against each other: what a point's confidence reads.
+    sources: Sources = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sources", Sources(self.marc, self.shom))
 
     @classmethod
     def from_settings(cls, settings: Settings, *, reports: ReportStore | None = None) -> Services:

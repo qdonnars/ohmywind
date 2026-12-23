@@ -42,9 +42,9 @@
    "area_km2": 296788,
    "origin": "computed",
    "counts": {
-    "good": 8,
+    "good": 9,
     "fair": 5,
-    "poor": 10,
+    "poor": 7,
     "unknown": 8
    }
   },
@@ -59,9 +59,9 @@
    "area_km2": 48816,
    "origin": "computed",
    "counts": {
-    "good": 3,
+    "good": 4,
     "fair": 0,
-    "poor": 1,
+    "poor": 0,
     "unknown": 0
    }
   },
@@ -74,8 +74,8 @@
    "origin": "computed",
    "counts": {
     "good": 4,
-    "fair": 3,
-    "poor": 1,
+    "fair": 4,
+    "poor": 0,
     "unknown": 0
    }
   },

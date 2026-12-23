@@ -418,6 +418,13 @@ class ShomC2dRegistry:
         idx, dist_km = self._nearest(lat, lon)
         return None if idx is None else float(dist_km)
 
+    def nearest_point(self, lat: float, lon: float, within_km: float) -> tuple[float, float] | None:
+        """Where the nearest C2D point lies, ``None`` when none is ``within_km``."""
+        idx, dist_km = self._nearest(lat, lon)
+        if idx is None or dist_km > within_km:
+            return None
+        return float(self.lats[idx]), float(self.lons[idx])
+
     def coverage_zones(self) -> tuple[tuple[str, tuple[float, float, float, float]], ...]:
         """One bounding box per SHOM zone, sorted by zone name.
 

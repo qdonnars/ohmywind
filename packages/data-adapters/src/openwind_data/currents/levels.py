@@ -50,6 +50,11 @@ class Levels:
 LEVELS = Levels()
 
 
+def is_official(source: str) -> bool:
+    """The tables of a hydrographic office: the SHOM's, for now."""
+    return source.startswith("shom_c2d_")
+
+
 def speed_error(ratio: float) -> float:
     """``|1 / ratio - 1|``, infinite for a source that announces nothing."""
     # Rounded far below anything we publish: 1 / 0.8 must not land a hair

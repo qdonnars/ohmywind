@@ -103,7 +103,8 @@ describe("« Votre retour »", () => {
     });
     expect(screen.getByText(sent[0].number as string)).toBeTruthy();
     expect(JSON.stringify(sent[0])).not.toContain("Raz de Sein");
-    expect(hasUnsavedInput()).toBe(false);
+    // Released by an effect, which may run just after the thanks are shown.
+    await waitFor(() => expect(hasUnsavedInput()).toBe(false));
   });
 
   it("follows the hour chosen, never an hour to come", async () => {

@@ -53,7 +53,9 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from openwind_data.currents.levels import LEVELS
+from openwind_data.currents.agreement import Sources
+from openwind_data.currents.confidence import sees_a_pass
+from openwind_data.currents.levels import LEVELS, is_official, speed_level
 
 REPO = Path(__file__).resolve().parents[1]
 MAP_DIR = REPO / "docs" / "tidal-world" / "map"
@@ -973,6 +975,71 @@ def published_high_kt(props: dict) -> float | None:
     return None if kt is None else float(kt)
 
 
+def second_opinion(sources: list) -> Sources:
+    """The cascade as one registry, to set its sources against each other."""
+    from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+
+    atlases = tuple(a for s in sources for a in getattr(s, "atlases", ()))
+    return Sources(MarcAtlasRegistry(atlases=atlases), sources[0])
+
+
+# Who publishes a current with authority: hydrographic offices, their sailing
+# directions (the NGA's Pub. 143, hosted by a bookshop), ports, and measurements
+# in a journal. A guide, a forum or an encyclopedia is not one of them.
+OFFICIAL_HOSTS = frozenset(
+    {
+        "www.offshoreblue.com",  # NGA Pub. 143, Sailing Directions
+        "www.govinfo.gov",  # NGA
+        "www.bsh.de",
+        "nantes.port.fr",
+        "www.mlit.go.jp",
+        "os.copernicus.org",
+        "www.mdpi.com",
+        "www.vliz.be",
+        "tethys.pnnl.gov",
+        "journals.sagepub.com",
+        "link.springer.com",
+        "doi.org",
+    }
+)
+
+# The BSH publishes hours of forecast, not tidal constants: ours are held to its
+# forecast on eight days kept out of the analysis (``docs/tidal-world/
+# spike-bsh.md``). Share of its strongest current at springs, and the worst
+# median gap between the turns, spring or neap.
+CONTROLS = {
+    "bsh_db_926m": {"ratio": 0.79, "turn_min": 28},
+    "bsh_idb_926m": {"ratio": 0.97, "turn_min": 14},
+    "bsh_ausalt_90m": {"ratio": 0.86, "turn_min": 26},
+    "bsh_cuxbru_90m": {"ratio": 0.92, "turn_min": 22},
+}
+
+
+def is_official_reference(props: dict) -> bool:
+    from urllib.parse import urlparse
+
+    return urlparse(str(props.get("source_url") or "")).netloc in OFFICIAL_HOSTS
+
+
+def believed_over(props: dict, label: str, ratio: float, second) -> bool:
+    """Whether the source stands against the figure published for the pass.
+
+    An official figure always counts, and so does any figure where the source
+    holds under a quarter of it: it is not in the stream of the pass. Between
+    the two, a website does not correct a hydrographic office, nor two
+    sources fine enough to see the pass that agree with each other.
+    """
+    if is_official_reference(props) or ratio < LEVELS.unknown_ratio:
+        return False
+    if is_official(label) or (label in CONTROLS and sees_a_pass(label)):
+        return True
+    return (
+        sees_a_pass(label)
+        and second is not None
+        and speed_level(second.ratio, second.wrong_way_pct) in ("good", "fair")
+    )
+
+
 def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
     """Per gazetteer pass: who answers there, and how much of the current each source holds.
 
@@ -997,6 +1064,7 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
     whole = MarcAtlasRegistry(
         atlases=tuple(a for s in sources for a in getattr(s, "atlases", ()))
     )
+    second = second_opinion(sources)
     out: dict[str, dict] = {}
     for f in gazetteer["features"]:
         p = f["properties"]
@@ -1037,7 +1105,10 @@ def underestimated_passes(sources: list, gazetteer: dict) -> dict[str, dict]:
             "peak_kt": kt,
             "source_ratio": ratios,
             "underestimated_by": {
-                k: r for k, r in ratios.items() if r < UNDERESTIMATED_RATIO
+                k: r
+                for k, r in ratios.items()
+                if r < UNDERESTIMATED_RATIO
+                and not believed_over(p, k, r, second.agreement(lat, lon, k))
             },
         }
     return out
@@ -1095,6 +1166,8 @@ def confidence_data(
             continue
         lon, lat = f["geometry"]["coordinates"]
         entry = {"name": name, "lat": lat, "lon": lon, "ratio": ratios}
+        if is_official_reference(f["properties"]):
+            entry["official"] = True
         if name in late:
             entry["late_min"] = late[name]
         passes.append(entry)
@@ -1104,15 +1177,20 @@ def confidence_data(
             "vive-eau publié (haut de la référence), par source, à 500 m. zones : part des "
             "pointes mesurées par un radar ou un courantomètre, pour la source servie, dans "
             "la forme des points mesurés. late_min : retard (+) ou avance (-) en minutes, "
-            "seulement là où la mesure permet de conclure. Généré par "
+            "seulement là où la mesure permet de conclure. official : le courant publié vient "
+            "d'un service officiel ou d'une mesure. controls : notre calcul face aux "
+            "prévisions du producteur, sur des jours réservés. Généré par "
             "scripts/build_tidal_world_map.py --write-gaps ; ne pas modifier à la main."
         ),
         "passes": passes,
         "zones": zones,
+        "controls": CONTROLS,
     }
 
 
-def pass_layer(gazetteer: dict, underestimated: dict[str, dict]) -> dict:
+def pass_layer(
+    gazetteer: dict, underestimated: dict[str, dict], second: Sources
+) -> dict:
     """``passes.json``: every pass of the index as the server answers there.
 
     Read from the verdicts of the server itself on the files it ships, never
@@ -1143,7 +1221,7 @@ def pass_layer(gazetteer: dict, underestimated: dict[str, dict]) -> dict:
         else:
             if source in info["peak_kt"]:
                 entry["peak_kt"] = round(info["peak_kt"][source], 1)
-            confidence = confidence_at(lat, lon, source)
+            confidence = confidence_at(lat, lon, source, second)
             if confidence is not None:
                 entry["confidence"] = confidence
         out.append(entry)
@@ -1658,7 +1736,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.web_dir is not None:
         args.web_dir.mkdir(parents=True, exist_ok=True)
         if cascade and ocean is not None:
-            layer = pass_layer(gazetteer, underestimated)
+            layer = pass_layer(gazetteer, underestimated, second_opinion(cascade))
             rasters = args.web_dir / "raster"
             shom_dir = args.build_dir / "shom_c2d"
             for name, data in (

@@ -189,7 +189,7 @@ def _underestimated(lat: float, lon: float, source: str) -> dict[str, Any] | Non
     return {"zone": low.zone, "max_spring_kt": low.max_spring_kt, "ratio": low.ratio}
 
 
-def _trust(lat: float, lon: float, source: str) -> dict[str, Any]:
+def _trust(services: Services, lat: float, lon: float, source: str) -> dict[str, Any]:
     """What goes with a current of ``source`` at a point: ``unknown`` or
     ``confidence``, and ``underestimated``. Each only when there is something to say.
 
@@ -205,7 +205,7 @@ def _trust(lat: float, lon: float, source: str) -> dict[str, Any]:
     low = _underestimated(lat, lon, source)
     if low is not None:
         out["underestimated"] = low
-    confidence = confidence_at(lat, lon, source)
+    confidence = confidence_at(lat, lon, source, services.sources)
     if confidence is not None:
         out["confidence"] = confidence
     return out
@@ -240,7 +240,7 @@ def overlay_for_point(
     if payload.get("land") or "current" in gone:
         return payload, max_age
     source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
-    trust = _trust(lat, lon, source)
+    trust = _trust(services, lat, lon, source)
     if "unknown" in trust:
         for key in _CURRENT_KEYS:
             payload.pop(key, None)
@@ -461,11 +461,14 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       same, under a quarter: the current is withheld, the height is not.
       ``"reason": "unresolved"`` within 3 km of a pass the source cannot see.
       The client drops its own current as well.
-      ``"confidence": {"place": "Raz de Sein", "basis": "published" |
-      "measured", "speed": {"level": "good" | "fair" | "poor", "error_pct":
-      20, "error_over"?: true, "under"?: true}, "timing": {"level": ...}}``:
-      how the source compares here with a published current or with a radar;
-      ``under`` when it announces less than it. ``speed`` and
+      ``"confidence": {"place"?: "Raz Blanchard", "basis": ..., "speed":
+      {"level": "good" | "fair" | "poor", "error_pct"?: 20, "error_over"?:
+      true, "under"?: true}, "timing": {"level": ...}}``: how far to trust the
+      source here. ``basis`` says on what: ``published`` (an official figure),
+      ``measured`` (a radar or a current meter), ``compared`` (another trusted
+      source), ``recomputed`` (our analysis against its producer's own
+      forecast) or ``official`` (the SHOM, served as published). ``under`` when
+      the source announces less than what it is held to. ``speed`` and
       ``timing`` are each optional; no block where nothing was compared, nor
       where the current is unknown.
       ``"atlas_version"``: the revision of the atlases, or ``null``.
@@ -606,7 +609,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     max_age = 86400 if marc_loaded else 300
     trust: dict[str, Any]
     if source is not None:
-        trust = _trust(lat, lon, source)
+        trust = _trust(services, lat, lon, source)
     else:
         trust = {"unknown": {k: v for k, v in answer.items() if k != "kind"}}
     return {
