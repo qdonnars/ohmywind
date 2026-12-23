@@ -581,7 +581,7 @@ def _tidal_gap_warnings(
         and _unknown_current_zone(seg.start, seg.end, None) is None
     )
     springs = {p.zone: p.max_spring_kt for p in low if p.zone not in unknown}
-    zones: list[str] = []
+    zones: dict[str, str] = {}
     for seg in segments:
         if seg.current_source == UNKNOWN_CURRENT_SOURCE or seg.current_confidence == "high":
             continue
@@ -589,7 +589,11 @@ def _tidal_gap_warnings(
         lon = (seg.start.lon + seg.end.lon) / 2
         gap = tidal_gap_at(lat, lon)
         if gap is not None and gap.zone not in (*zones, *unknown, *springs):
-            zones.append(gap.zone)
+            # The published current goes with the name: the values served are
+            # too weak there, and the sailor needs the figure to count with.
+            zones[gap.zone] = (
+                gap.zone if gap.max_spring_kt is None else f"{gap.zone} {gap.max_spring_kt:g} kt"
+            )
     out: list[Notice] = []
     if unknown:
         out.append(notice("currents.unknown", zones=_named(unknown), count=len(unknown)))
@@ -606,7 +610,9 @@ def _tidal_gap_warnings(
             )
         )
     if zones:
-        out.append(notice("currents.tidal_gap", zones=_named(zones), count=len(zones)))
+        out.append(
+            notice("currents.tidal_gap", zones=_named(list(zones.values())), count=len(zones))
+        )
     return out
 
 

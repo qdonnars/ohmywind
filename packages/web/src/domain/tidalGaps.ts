@@ -39,6 +39,10 @@ export interface UnderestimatedPass {
   ratio: number;
 }
 
+/** The global model's name in the snapshot. A spot's currents carry no label
+    when they are its own: read as "no source", a pass it serves was withheld. */
+export const GLOBAL_CURRENT_SOURCE = "openmeteo_smoc";
+
 /** A pass influences the flow around it; 15 km matches the server's rule. */
 const PASS_RADIUS_KM = 15;
 /** The blind spot of a fine grid around a channel it does not resolve; the server's rule too. */

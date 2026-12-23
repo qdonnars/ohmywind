@@ -91,7 +91,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   // Nota bajo la tabla de corrientes: la fuente y la cifra que la matiza
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente falsas aquí · {zone} · malla de {size}",
+  "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente demasiado débiles aquí · {zone} · hasta {kt} kn publicados",
   "explore.marineTable.caveat.tidalGapZone": "Corrientes probablemente falsas aquí · malla de {size}",
   "explore.marineTable.caveat.unknownAt": "Corriente desconocida aquí · {zone}",
   "explore.marineTable.unreachable.current": "Nuestros atlas de marea no responden. Corriente del modelo global, a menudo demasiado débil cerca de la costa: vuelva a intentarlo en un minuto.",
@@ -99,7 +99,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Corriente desconocida aquí",
   "explore.marineTable.caveat.method": "Cómo se calculan las corrientes",
   "explore.marineTable.caveat.underestimated": "Corriente subestimada aquí · {zone} · hasta {kt} kn publicados",
-  "explore.marineTable.tidalGap.pass": "Atención: las corrientes indicadas aquí son probablemente falsas. {zone} es una zona de fuerte corriente de marea y el cálculo solo dispone aquí de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
+  "explore.marineTable.tidalGap.pass": "{zone}: la corriente publicada alcanza {kt} kn. Nuestra fuente solo tiene aquí un punto cada {size} y probablemente indica menos. Consulte el derrotero o las tablas de corrientes locales.",
   "explore.marineTable.tidalGap.zone": "Atención: las corrientes indicadas aquí son probablemente falsas. La corriente de marea supera aquí 1,5 kn y el cálculo solo dispone de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
   "explore.marineTable.underestimated": "{zone}: la corriente publicada alcanza {kt} kn en mareas vivas y nuestra fuente solo ve aquí alrededor del {percent}\u00a0%. La corriente real es, por tanto, más fuerte que los valores mostrados. Consulte el derrotero o las tablas de corrientes locales.",
   "explore.marineTable.unknown.managed": "Corriente desconocida aquí ({zone}): una obra regula las corrientes y el nivel, no la marea, y ninguna de nuestras fuentes la describe. En lugar de una cifra falsa, no mostramos nada. Consulte al operador de la obra y el derrotero.",

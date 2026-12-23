@@ -5,7 +5,7 @@ import type {
   MarineHourly,
 } from "../types";
 import { API_BASE } from "./config";
-import { tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
+import { GLOBAL_CURRENT_SOURCE, tidalGapForSource, underestimatedPassAt } from "../domain/tidalGaps";
 import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold } from "../domain/unknownCurrent";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
@@ -602,7 +602,7 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
 async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
   if (data.current_unknown) return data;
   try {
-    const low = await underestimatedPassAt(lat, lon, data.current_source);
+    const low = await underestimatedPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE);
     if (low) return { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } };
     const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
     return gap ? { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } } : data;

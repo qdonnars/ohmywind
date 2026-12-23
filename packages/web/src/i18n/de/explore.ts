@@ -91,7 +91,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   // Hinweis unter der Stromtabelle: die Quelle und die eine Zahl, die sie einordnet
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich falsch · {zone} · Gitter von {size}",
+  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich zu schwach · {zone} · bis {kt} kn veröffentlicht",
   "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch · Gitter von {size}",
   "explore.marineTable.caveat.unknownAt": "Strömung hier unbekannt · {zone}",
   "explore.marineTable.unreachable.current": "Unsere Gezeitenatlanten antworten nicht. Strömung des globalen Modells, in Küstennähe oft zu schwach: Versuchen Sie es in einer Minute erneut.",
@@ -99,7 +99,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.caveat.unknown": "Strömung hier unbekannt",
   "explore.marineTable.caveat.method": "Wie die Strömungen berechnet werden",
   "explore.marineTable.caveat.underestimated": "Strömung hier unterschätzt · {zone} · bis zu {kt} kn veröffentlicht",
-  "explore.marineTable.tidalGap.pass": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. {zone} ist ein Gebiet mit starkem Gezeitenstrom, und die Berechnung verfügt hier nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
+  "explore.marineTable.tidalGap.pass": "{zone}: Die veröffentlichte Strömung erreicht {kt} kn. Unsere Quelle hat hier nur einen Punkt alle {size} und zeigt wahrscheinlich weniger. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
   "explore.marineTable.tidalGap.zone": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. Der Gezeitenstrom übersteigt hier 1,5 kn, und die Berechnung verfügt nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
   "explore.marineTable.underestimated": "{zone}: Die veröffentlichte Strömung erreicht bei Springtide {kt} kn, unsere Quelle erfasst davon hier nur etwa {percent}\u00a0%. Die tatsächliche Strömung ist also stärker als die angezeigten Werte. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
   "explore.marineTable.unknown.managed": "Strömung hier unbekannt ({zone}): Ein Bauwerk regelt hier Strömung und Wasserstand, nicht die Gezeiten, und keine unserer Quellen beschreibt es. Statt einer falschen Zahl zeigen wir nichts an. Wenden Sie sich an den Betreiber des Bauwerks und ziehen Sie das Seehandbuch zu Rate.",
