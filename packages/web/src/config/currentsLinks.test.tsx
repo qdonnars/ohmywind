@@ -6,6 +6,7 @@ import {
   clearExplorerView,
   currentsHref,
   currentsReturnPath,
+  keepReturnView,
   openExplorerOnCurrents,
   parseCurrentsPoint,
   readExplorerView,
@@ -56,6 +57,26 @@ describe("the way back", () => {
       rememberCurrentsReturnPath("/methodologie/courants");
       expect(currentsReturnPath()).toBe("/plan");
     }
+  });
+
+  it("finds the currents of the spot again after a forecast opened from the page", () => {
+    openExplorerOnCurrents();
+    rememberCurrentsReturnPath("/methodologie/courants?lat=1&lon=2");
+    // The page, then a forecast that uses the note up, then the page again.
+    keepReturnView();
+    openExplorerOnCurrents();
+    clearExplorerView();
+    keepReturnView();
+    expect(readExplorerView()).toBe("currents");
+  });
+
+  it("leaves the explorer on the wind for who did not come from the currents", () => {
+    openExplorerOnCurrents();
+    rememberCurrentsReturnPath("/methodologie/courants?lat=1&lon=2");
+    clearExplorerView();
+    rememberCurrentsReturnPath("/methodologie/courants?lat=1&lon=2");
+    keepReturnView();
+    expect(readExplorerView()).toBe("wind");
   });
 
   it("opens the explorer on the currents once", () => {

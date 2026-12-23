@@ -126,6 +126,8 @@ export const SESSION_STORAGE_KEYS = {
   /** Where `/methodologie/courants` returns to: the page of the app that led
       there. See `config/currentsLinks.ts`. */
   currentsReturnPath: "ow_currents_return_to",
+  /** Set when that way back leads to the currents of a spot. */
+  currentsReturnView: "ow_currents_return_view",
   /** `"currents"` when the explorer is to open on its currents rather than
       on the wind. Read once, then dropped. See `config/currentsLinks.ts`. */
   exploreView: "ow_explore_view",

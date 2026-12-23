@@ -1329,3 +1329,17 @@ path.ow-spot-marker:focus-visible {
   -webkit-hyphenate-limit-before: 4;
   -webkit-hyphenate-limit-after: 4;
 }
+/* The departures compared, on a phone: at 360 px a long point of sail
+   (« Downwind ») pushed the figures out of the row. The clock of the duration
+   makes room, its column header says what it is. */
+:root {
+  --ow-slot-duration: 60px;
+}
+@media (max-width: 375px) {
+  :root {
+    --ow-slot-duration: 46px;
+  }
+  .ow-slot-phone .ow-duration-clock {
+    display: none;
+  }
+}
