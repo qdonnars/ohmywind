@@ -4,6 +4,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { checkForAppUpdate, flushPendingUpdate } from "./sw";
 import { backStack, isLayerEntry } from "./hooks/useBackDismiss";
+import { rememberCurrentsReturnPath } from "./config/currentsLinks";
 import { getLocation, navigate, subscribe, type AppLocation } from "./navigation";
 
 /**
@@ -53,6 +54,7 @@ function isInAppNavigation(e: MouseEvent, anchor: HTMLAnchorElement): boolean {
 export function goTo(href: string, options: { replace?: boolean } = {}): void {
   // Re-clicking the current URL should do nothing rather than remount.
   if (href === window.location.pathname + window.location.search) return;
+  rememberCurrentsReturnPath(href);
   // Leaving a page with a panel open: the entry that panel pushed is
   // transient state of the page being left, so the navigation takes its
   // place rather than stacking on top of it. Otherwise a back press would

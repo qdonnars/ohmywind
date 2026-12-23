@@ -133,6 +133,11 @@
   --ow-warn-ink: #fbbf24;
   --ow-warn-soft: rgba(251, 191, 36, 0.12);
   --ow-warn-line: rgba(251, 191, 36, 0.25);
+
+  /* The confidence gauge, in ink, and the hatching of what is not known. */
+  --ow-gauge-on: #b7c5d4;
+  --ow-gauge-off: #39434f;
+  --ow-hatch-line: #98a2ad;
   --ow-ok: #34d399;
   --ow-ok-soft: rgba(52, 211, 153, 0.12);
   --ow-ok-line: rgba(52, 211, 153, 0.25);
@@ -222,6 +227,10 @@
 
   --ow-surface-pop: rgba(255, 255, 255, 0.95);
   --ow-surface-glass: rgba(255, 255, 255, 0.85);
+
+  --ow-gauge-on: #46586d;
+  --ow-gauge-off: #d5dbe3;
+  --ow-hatch-line: #6b747e;
 
   --ow-shadow-1: 0 1px 4px rgba(0, 0, 0, 0.12);
   --ow-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.14);

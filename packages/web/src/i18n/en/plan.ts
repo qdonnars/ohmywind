@@ -162,7 +162,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.passage.model_fallback":
     "model {model} has no data at {fallback_count}/{total} points (probably outside its coverage); automatic fallback to {others}",
   "plan.notice.currents.tidal_gap": "Tidal streams probably strong ({zones}) and poorly seen by our sources: they only have one point every 2 to 8 km, too few for these waters, and the currents shown there are probably too weak. We are working to extend our coverage, but not all the data is open.",
-  "plan.notice.currents.underestimated": "Current underestimated ({zones}): the published stream reaches {spring_range} kt there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",
+  "plan.notice.currents.underestimated": "Current stronger than forecast ({zones}): it reaches {spring_range} kt there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown": "Current unknown ({zones}): none of our sources describes the real stream there, so the arrival time is computed without current at that point. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown_water": "Current unknown on {count} leg(s): the tidal model does not describe this water (a river beyond its domain, a basin, a lock), so the arrival time is computed without current there. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.overpowered":

@@ -89,32 +89,25 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Tide {value} {unit}, falling",
   "explore.marineTable.aria.current": "Current {value} kn",
 
-  // Caption under the currents table: the source and the one number that qualifies it
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Currents probably too weak here · {zone} · up to {kt} kt published",
-  "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here · {size} grid",
+  "explore.marineTable.caveat.tidalGapPass": "Currents probably too weak here · {zone} · up to {kt} kt",
+  "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Current unknown here · {zone} · up to {kt} kt",
   "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
   "explore.marineTable.unreachable.tide": "Our tidal atlases are not answering. This is the global model's height, around mean sea level: try again in a minute.",
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
-  "explore.marineTable.caveat.underestimated": "Current underestimated here · {zone} · up to {kt} kt published",
-  "explore.marineTable.tidalGap.pass": "{zone}: the published current reaches {kt} kt. Our source only has one point every {size} here and probably gives less. Check the sailing directions or local current tables.",
-  "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and the calculation only has a {size} grid, which cannot see it. We are working to extend our coverage, but not all the data is open.",
-  "explore.marineTable.underestimated": "{zone}: the published stream reaches {kt} kt at springs, and our source only sees about {percent}% of it here. The real stream is therefore stronger than the values shown. Check the sailing directions or local tidal stream tables.",
+  "explore.marineTable.caveat.underestimated": "Current stronger than forecast here · {zone} · up to {kt} kt",
+  "explore.marineTable.tidalGap.pass": "{zone}: our source only has one point every {size} here and probably gives a current that is too weak. Check the sailing directions or local current tables.",
+  "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and our source only has one point every {size}, too few to see it. We are working to extend our coverage, but not all the data is open.",
+  "explore.marineTable.underestimated": "{zone}: our source reads this stream too weak. The real stream is stronger than the values shown, above all at springs. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
-  "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that the grid of our sources cannot see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
+  "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that our sources are not fine enough to see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
+  "explore.marineTable.unknown.too_weak": "Current unknown here: {zone} is a strong-stream passage, and our source hardly sees it. Rather than a figure far too low, we show nothing. Check local tidal stream tables or the sailing directions.",
   "explore.marineTable.unknown.non_tidal": "Current unknown here ({zone}): the stream depends on something other than the tide (river flow, wind), which none of our sources describes. Rather than a wrong figure, we show nothing. Check the sailing directions.",
   "explore.marineTable.unknown.model_edge": "Current unknown here: the tidal model does not describe this water (a river beyond its domain, a basin, a lock), and none of our other sources sees it. Rather than a wrong figure, we show nothing. Check the sailing directions or local tidal tables.",
-  "explore.marineTable.sources": "Sources",
-  "explore.marineTable.currentSource.smoc":
-    "Global model, 8 km grid: tide, circulation, wind and waves together, too coarse for the passes.",
-  "explore.marineTable.currentSource.marc": "Tidal stream only, {res} grid: no wind, no general current.",
-  "explore.marineTable.currentSource.shom": "Tidal stream only, computed (SHOM atlas), point {m} m away: no wind, no general current.",
-  "explore.marineTable.currentSource.shomClose": "Tidal stream only, computed right here (SHOM atlas): no wind, no general current.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Tidal stream only, computed at the nearest point (SHOM atlas): no wind, no general current.",
 
   // Tide curve
   "explore.tideChart.curve": "Tide curve",

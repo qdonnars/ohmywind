@@ -25,7 +25,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - If you rule out the night, your assistant's card opens on a daylight departure, and its "least difficult" and "shortest" marks avoid night departures (#704).
 - Every water height your assistant gives comes with a reminder: it is computed and can be wrong inside a harbour, so check the port's tide table (#704).
 - The "Tidal currents" page explains how we choose our sources: each one is scored against radars and instruments at sea, in 27 places, and the scores are published (#709). It also says where each value comes from, directly available or computed, and the short list of what we allow ourselves to adjust (#715).
-- Did you see the current out on the water? The "Your report" page lets you tell us, in two taps, whether it was as announced, weaker, stronger or running the other way. Without a network, the report waits on your device and leaves later. We keep it for twelve months, without your name, and its number lets you have it erased (#XXX).
+- Under a spot's currents, one line says where the value comes from and how far to trust it, for the speed and for the timing. Nothing is said of what we have not assessed (#XXX).
+- The "Currents" page is new: a map where the colour gives the speed, a confidence badge on each assessed pass, and a card for every point you tap, a pass or any point at sea, with how far to trust the speed and the timing, and the source. The sources are below, and the text on our method is still there, folded (#XXX).
 
 ### Fixes
 
@@ -65,6 +66,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The "tidal streams probably strong" warning says more simply what our sources lack, and no longer appears in a plan where their current was compared with the real one and found close to it or stronger, as at the Mull of Kintyre and in the Marsdiep (#XXX).
 - Above the Arzal dam, on the Vilaine, the app no longer announces a tide or a tidal current: the dam has stopped them since 1970 (#XXX).
 - Assistants reading the current within two miles of a pass whose current is unknown are now told so, instead of only getting the value of the point (#XXX).
+- Where our source barely sees the current, as at the Étel bar, the table shows a hatched "Unknown" band rather than an empty row (#XXX).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

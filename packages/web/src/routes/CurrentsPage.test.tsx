@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearMarineCache } from "../api/marine";
+import { CurrentsPage } from "./CurrentsPage";
+
+// The way to a report is off until the server can keep one: on here, so that
+// the card is tested as it will be.
+vi.mock("../config/currentsLinks", async (original) => ({
+  ...(await original<typeof import("../config/currentsLinks")>()),
+  CURRENT_REPORT_ENABLED: true,
+}));
+vi.mock("../utils/currentsChart", () => ({ addCurrentsChart: () => ({ setTheme: () => undefined }) }));
+vi.mock("../utils/speedRasters", () => ({ loadSpeedRasters: async () => [] }));
+
+// Shapes of the contract, with made-up figures.
+const TRUST = { place: "Raz de Sein", basis: "published", speed: { level: "good", error_pct: 20 }, timing: { level: "fair" } };
+const PASSES = {
+  passes: [
+    { name: "Raz de Sein", lat: 48.0345, lon: -4.7722, source: "shom_c2d_560_sein", peak_kt: 5, confidence: TRUST },
+    { name: "Barre d'Étel", lat: 47.6401, lon: -3.2142, source: "marc_sudbzh_250m", unknown: { reason: "too_weak" } },
+  ],
+};
+const SOURCES = {
+  sources: [
+    { id: "marc", labels: ["marc_sudbzh_250m"], area_km2: 9, origin: "computed", counts: { good: 1, fair: 0, poor: 2, unknown: 1 } },
+    { id: "shom", labels: ["shom_c2d_"], area_km2: 5, origin: "computed", counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
+  ],
+};
+
+let explain: (lat: number, lon: number) => object | null;
+let files: boolean;
+
+beforeEach(() => {
+  files = true;
+  sessionStorage.clear();
+  localStorage.clear();
+  clearMarineCache();
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://localhost");
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    // The host answers a missing file with its own page.
+    if (url.pathname.endsWith("passes.json")) return files ? json(PASSES) : new Response("<!doctype html>");
+    if (url.pathname.endsWith("served_sources.json")) return files ? json(SOURCES) : new Response("<!doctype html>");
+    if (url.pathname.endsWith("/explain")) {
+      const body = explain(Number(url.searchParams.get("lat")), Number(url.searchParams.get("lon")));
+      return body ? json(body) : json({}, 503);
+    }
+    return json({}, 404);
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function open(address: string) {
+  window.history.replaceState(null, "", address);
+  const view = render(<CurrentsPage />);
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  return view;
+}
+const sheet = () => document.querySelector(".cur-sheet") as HTMLElement;
+
+describe("the card of a point", () => {
+  it("gives an assessed pass its trust, its source and its two ways out", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "shom_c2d_560_sein" }, confidence: TRUST });
+    await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
+    expect(within(sheet()).getByRole("heading", { name: "Raz de Sein" })).toBeTruthy();
+    expect(sheet().textContent).not.toMatch(/nœud|annonc/);
+    expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Horaires.*moyenne/);
+    expect(sheet().textContent).not.toMatch(/%|\d/);
+    expect(within(sheet()).getByRole("button", { name: /Source\s*SHOM/ })).toBeTruthy();
+    expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" }).getAttribute("href")).toBe("/?center=48.03450,-4.77220&zoom=11");
+    expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ }).getAttribute("href")).toBe("/courants/retour?lat=48.0345&lon=-4.7722&nom=Raz%20de%20Sein");
+  });
+
+  it("says why a pass is unknown, and gives no figure at all", async () => {
+    explain = () => ({ answer: { kind: "unknown", source: "marc_sudbzh_250m" }, unknown: { zone: "Barre d'Étel", reason: "too_weak", fields: ["current"], max_spring_kt: 6 } });
+    await open("/methodologie/courants?lat=47.6401&lon=-3.2142");
+    expect(within(sheet()).getByText("Inconnu")).toBeTruthy();
+    expect(within(sheet()).getByText("Notre source ne voit presque pas ce courant.")).toBeTruthy();
+    expect(sheet().textContent).not.toMatch(/\d/);
+  });
+
+  it("does not contradict the hatching of the map with a server older than the file", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_sudbzh_250m", max_tide_kt: 0.2 } });
+    await open("/methodologie/courants?lat=47.6401&lon=-3.2142");
+    expect(within(sheet()).getByText("Inconnu")).toBeTruthy();
+    expect(sheet().textContent).not.toMatch(/\d/);
+  });
+
+  it("gives a point at sea the card of a pass, by its coordinates, and says what was not assessed without a gauge", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2.14 } });
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    expect(sheet().textContent).not.toMatch(/nœud|annonc/);
+    expect(sheet().textContent).toContain("À quel point s'y fier ?Vitessepas encore évaluéeHorairespas encore évalués");
+    expect(sheet().querySelector(".ow-gauge")).toBeNull();
+    expect(within(sheet()).getByRole("button", { name: /Source\s*Ifremer/ })).toBeTruthy();
+    expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" })).toBeTruthy();
+    expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ })).toBeTruthy();
+    expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);
+  });
+
+  it("warns of a supposed gap in the words of the spot, unless the speed was assessed and not under", async () => {
+    const at = (speed?: object) => ({
+      answer: { kind: "atlas", source: "marc_atlne_2000m", max_tide_kt: 4.9 },
+      plan: { tidal_gap: { zone: "Ramsey Sound", kind: "pass" } },
+      ...(speed ? { confidence: { speed } } : {}),
+    });
+    for (const [speed, warned] of [[undefined, true], [{ level: "fair", under: true }, true], [{ level: "fair" }, false]] as const) {
+      explain = () => at(speed);
+      await open("/methodologie/courants?lat=51.87&lon=-5.33");
+      expect(sheet().textContent!.includes("Courant sans doute trop faible ici")).toBe(warned);
+      cleanup();
+    }
+  });
+
+  it("chooses the centre of the map with Enter", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2 } });
+    await open("/methodologie/courants");
+    fireEvent.keyDown(document.querySelector(".cur-canvas")!, { key: "Enter" });
+    expect(window.location.search).toMatch(/^\?lat=50(\.0\d*)?&lon=-2(\.0\d*)?$/);
+  });
+
+  it("says « on land », with nothing to follow", async () => {
+    explain = () => ({ answer: { kind: "land" } });
+    await open("/methodologie/courants?lat=48.2&lon=-3.5");
+    expect(sheet().textContent).toBe("À terre. Touchez une passe ou un point en mer.");
+  });
+
+  it("says plainly that the server does not answer, and makes nothing up", async () => {
+    explain = () => null;
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    expect(within(sheet()).getByText(/Nous n'arrivons pas à lire le courant ici/)).toBeTruthy();
+    expect(within(sheet()).queryByRole("link", { name: /Vous y étiez/ })).toBeNull();
+    cleanup();
+    // A pass keeps what the file says of it.
+    await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
+    expect(sheet().textContent).toMatch(/Vitesse.*bonne/);
+  });
+});
+
+describe("the page around it", () => {
+  beforeEach(() => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2 } });
+  });
+
+  it("does without its two files", async () => {
+    files = false;
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    expect(sheet().textContent).toContain("À quel point s'y fier ?");
+    expect(document.querySelectorAll(".cur-source-row")).toHaveLength(7);
+    expect(screen.queryByText("Pas encore évaluée")).toBeNull();
+  });
+
+  it("puts every pass on the map as a button that chooses it, and keeps it in the address", async () => {
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    fireEvent.click(document.querySelector('[aria-label="Barre d\'Étel, courant inconnu"]')!);
+    expect(window.location.search).toBe("?lat=47.6401&lon=-3.2142");
+    expect(within(sheet()).getByRole("heading", { name: "Barre d'Étel" })).toBeTruthy();
+  });
+
+  it("turns the chips into plain dots, and nothing else, when the trust is hidden", async () => {
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    expect(document.querySelectorAll(".cur-canvas .cur-chip")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("switch", { name: "Afficher la confiance" }));
+    expect(document.querySelectorAll(".cur-canvas .cur-chip")).toHaveLength(0);
+    expect(document.querySelectorAll(".cur-canvas .cur-dot")).toHaveLength(2);
+  });
+
+  it("unfolds the source of the card, which says it is the one used here", async () => {
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    fireEvent.click(within(sheet()).getByRole("button", { name: /Ifremer/ }));
+    const row = document.getElementById("source-marc")!;
+    expect(row.textContent).toContain("Utilisée ici");
+    expect(row.textContent).toContain("4 lieux évalués");
+    expect(row.textContent).toContain("bonne 1, faible 2, inconnu 1");
+    expect(document.getElementById("source-shom")!.textContent).toContain("Pas encore évaluée");
+  });
+
+  it("goes back where one came from, home after a direct link", async () => {
+    await open("/methodologie/courants");
+    expect(screen.getByRole("link", { name: "Retour" }).getAttribute("href")).toBe("/");
+    expect(sheet().textContent).toBe("Touchez une passe ou un point en mer.");
+    cleanup();
+    sessionStorage.setItem("ow_currents_return_to", "/?lat=48&lon=-5");
+    await open("/methodologie/courants?lat=48&lon=-5");
+    expect(screen.getByRole("link", { name: "Retour" }).getAttribute("href")).toBe("/?lat=48&lon=-5");
+  });
+});

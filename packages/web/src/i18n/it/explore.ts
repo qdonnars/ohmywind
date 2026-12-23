@@ -87,32 +87,25 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Marea {value} {unit}, calante",
   "explore.marineTable.aria.current": "Corrente {value} kn",
 
-  // Nota sotto la tabella delle correnti: la fonte e il numero che la qualifica
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Correnti probabilmente troppo deboli qui · {zone} · fino a {kt} kn pubblicati",
-  "explore.marineTable.caveat.tidalGapZone": "Correnti probabilmente sbagliate qui · maglia di {size}",
+  "explore.marineTable.caveat.tidalGapPass": "Correnti probabilmente troppo deboli qui · {zone} · fino a {kt} kn",
+  "explore.marineTable.caveat.tidalGapZone": "Correnti probabilmente sbagliate qui",
   "explore.marineTable.caveat.unknownAt": "Corrente sconosciuta qui · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Corrente sconosciuta qui · {zone} · fino a {kt} kn",
   "explore.marineTable.unreachable.current": "I nostri atlanti di marea non rispondono. Corrente del modello globale, spesso troppo debole vicino alla costa: riprovi tra un minuto.",
   "explore.marineTable.unreachable.tide": "I nostri atlanti di marea non rispondono. Altezza del modello globale, intorno al livello medio del mare: riprovi tra un minuto.",
   "explore.marineTable.caveat.unknown": "Corrente sconosciuta qui",
   "explore.marineTable.caveat.method": "Come sono calcolate le correnti",
-  "explore.marineTable.caveat.underestimated": "Corrente sottostimata qui · {zone} · fino a {kt} kn pubblicati",
-  "explore.marineTable.tidalGap.pass": "{zone}: la corrente pubblicata raggiunge {kt} kn. La nostra fonte ha qui solo un punto ogni {size} e probabilmente ne indica meno. Consultate il portolano o le tavole di corrente locali.",
-  "explore.marineTable.tidalGap.zone": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. La corrente di marea supera qui 1,5 kn e il calcolo dispone solo di una maglia di {size}, che non la vede. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
-  "explore.marineTable.underestimated": "{zone}: la corrente pubblicata raggiunge {kt} kn nelle sizigie e la nostra fonte ne vede qui solo circa il {percent}\u00a0%. La corrente reale è quindi più forte dei valori mostrati. Consultate il portolano o le tavole di corrente locali.",
+  "explore.marineTable.caveat.underestimated": "Corrente più forte del previsto qui · {zone} · fino a {kt} kn",
+  "explore.marineTable.tidalGap.pass": "{zone}: la nostra fonte ha qui solo un punto ogni {size} e probabilmente indica una corrente troppo debole. Consultate il portolano o le tavole di corrente locali.",
+  "explore.marineTable.tidalGap.zone": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. La corrente di marea supera qui 1,5 kn e la nostra fonte ha solo un punto ogni {size}, troppo poco per vederla. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
+  "explore.marineTable.underestimated": "{zone}: la nostra fonte vede questa corrente troppo debole. La corrente reale è più forte dei valori mostrati, soprattutto nelle sizigie. Consultate il portolano o le tavole di corrente locali.",
   "explore.marineTable.unknown.managed": "Corrente sconosciuta qui ({zone}): un'opera regola le correnti e il livello, non la marea, e nessuna delle nostre fonti la descrive. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il gestore dell'opera e il portolano.",
-  "explore.marineTable.unknown.unresolved": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente che la maglia delle nostre fonti non vede. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
+  "explore.marineTable.unknown.unresolved": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente che le nostre fonti non sono abbastanza fini per vedere. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
+  "explore.marineTable.unknown.too_weak": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente e la nostra fonte quasi non lo vede. Piuttosto che un numero troppo basso, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
   "explore.marineTable.unknown.non_tidal": "Corrente sconosciuta qui ({zone}): la corrente dipende da altro che dalla marea (portata, vento), che nessuna delle nostre fonti descrive. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il portolano.",
   "explore.marineTable.unknown.model_edge": "Corrente sconosciuta qui: il modello di marea non descrive queste acque (fiume oltre il suo dominio, bacino, chiusa) e nessuna delle nostre altre fonti le vede. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il portolano o le tavole locali.",
-  "explore.marineTable.sources": "Fonti",
-  "explore.marineTable.currentSource.smoc":
-    "Modello globale, griglia di 8 km: marea, circolazione, vento e onde insieme, troppo grossolano per i passaggi.",
-  "explore.marineTable.currentSource.marc": "Solo corrente di marea, griglia {res}: né vento né corrente generale.",
-  "explore.marineTable.currentSource.shom": "Solo corrente di marea, calcolata (atlante SHOM), punto a {m} m: né vento né corrente generale.",
-  "explore.marineTable.currentSource.shomClose": "Solo corrente di marea, calcolata proprio qui (atlante SHOM): né vento né corrente generale.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Solo corrente di marea, calcolata al punto più vicino (atlante SHOM): né vento né corrente generale.",
 
   // Tide curve
   "explore.tideChart.curve": "Curva di marea",

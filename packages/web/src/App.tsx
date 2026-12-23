@@ -28,6 +28,7 @@ import { useMapView } from "./hooks/useMapView";
 import { parseMapView, mapViewQuery } from "./utils/mapViewParams";
 import { hasDeclinedGeolocation } from "./config/geolocPreference";
 import { loadLastSpot, saveLastSpot } from "./config/lastSpot";
+import { clearExplorerView, readExplorerView } from "./config/currentsLinks";
 import { useOnline } from "./hooks/useOnline";
 import { loadSpotForecast } from "./offline/spotForecast";
 import { notifyOffline } from "./offline/offlineNotice";
@@ -140,7 +141,8 @@ function App() {
   }, [loadedSpotKey, customSpots]);
   const online = useOnline();
   const [selectedHour, setSelectedHour] = useState<string | null>(null);
-  const [view, setView] = useState<MetricView>("wind");
+  const [view, setView] = useState<MetricView>(readExplorerView);
+  useEffect(clearExplorerView, []);
   // Whether the forecast panel counts as a layer the back button should
   // close. Only a deliberate pick does: a spot restored from the last visit
   // (issue #301) or previewed from the first-visit fix is this session's
@@ -436,6 +438,7 @@ function App() {
                   <MarineTable
                     metric={effectiveView}
                     marine={shownMarine}
+                    point={{ lat: spot.latitude, lon: spot.longitude }}
                     forecasts={forecasts}
                     selectedHour={selectedHour}
                     onSelectHour={setSelectedHour}

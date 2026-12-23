@@ -49,6 +49,8 @@ describe("storage key registry", () => {
     });
     expect(SESSION_STORAGE_KEYS).toEqual({
       aboutReturnPath: "ow_about_return_to",
+      currentsReturnPath: "ow_currents_return_to",
+      exploreView: "ow_explore_view",
       planDraft: "ow_plan_draft_v1",
       storeApp: "ow_store_app",
       restoredLaunch: "ow_restored_launch",

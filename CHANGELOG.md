@@ -25,7 +25,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Si vous refusez la nuit, la carte de votre assistant s'ouvre sur un départ de jour, et ses repères « moins difficile » et « plus court » évitent les départs de nuit (#704).
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 - La page « Courants de marée » explique comment nous choisissons nos sources : chacune est notée face à des radars et des appareils de mesure en mer, en 27 lieux, et les notes sont publiées (#709). Elle dit aussi d'où vient chaque valeur, directement disponible ou calculée, et la courte liste de ce que nous nous autorisons à ajuster (#715).
-- Vous avez vu le courant sur l'eau ? La page « Votre retour » vous laisse nous dire, en deux touches, s'il était comme annoncé, plus faible, plus fort ou dans l'autre sens. Sans réseau, le retour attend sur votre appareil et part plus tard. Nous le gardons douze mois, sans votre nom, et son numéro permet de le faire effacer (#XXX).
+- Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier, pour la vitesse et pour les horaires. Rien n'est dit de ce que nous n'avons pas évalué (#XXX).
+- La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez, passe ou point en mer, avec la confiance dans la vitesse et dans les horaires, et la source. Les sources sont dessous, et le texte de méthode reste accessible, replié (#XXX).
 
 ### Corrections
 
@@ -65,6 +66,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - L'avertissement « courants de marée probablement forts » dit plus simplement ce qui manque à nos sources, et ne s'affiche plus dans un plan là où leur courant a été comparé au courant réel et trouvé proche ou plus fort, comme au Mull of Kintyre et au Marsdiep (#XXX).
 - En amont du barrage d'Arzal, sur la Vilaine, l'application n'annonce plus de marée ni de courant de marée : le barrage les arrête depuis 1970 (#XXX).
 - Les assistants qui lisent les courants à moins de deux milles d'une passe au courant inconnu en sont prévenus, au lieu de ne donner que la valeur du point (#XXX).
+- Là où notre source ne voit presque pas le courant, comme à la barre d'Étel, le tableau affiche une bande hachurée « Inconnu », plutôt qu'une ligne vide (#XXX).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
