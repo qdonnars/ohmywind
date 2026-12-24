@@ -185,7 +185,8 @@ describe("the card of a point", () => {
     expect(window.location.hash).toBe("#les-trois-parts-du-courant");
     act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
     const heading = await screen.findByRole("heading", { name: "Les trois parts du courant" }, { timeout: 5000 });
-    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(heading);
+    // The scroll is an effect: it may come just after the heading itself.
+    await waitFor(() => expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(heading));
   });
 
   it("says that only the tide counts in enclosed water", async () => {
