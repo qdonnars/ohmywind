@@ -48,6 +48,11 @@ ARG ALLOW_MISSING_ATLASES=0
 ARG REQUIRED_ATLASES=""
 ENV ALLOW_MISSING_ATLASES=${ALLOW_MISSING_ATLASES}
 ENV HF_DATASET_ID=Qdonnars/openwind-tidal-atlas
+# The exact version of the dataset this code runs on: a commit of the dataset,
+# never a branch name. This one is what production already served, plus the
+# corrected clock of the SHOM reference ports. It also makes Docker fetch
+# again: without a changed line, the layer below is cached.
+ENV HF_DATASET_REVISION=43a0dd1165a681c82df412e88c069b3e2165c90d
 ENV ATLAS_DATA_DIR=/app/data/atlas
 ENV MARC_ATLAS_DIR=/app/data/atlas
 ENV SHOM_C2D_DIR=/app/data/atlas
