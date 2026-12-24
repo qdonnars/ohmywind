@@ -10,7 +10,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchPointAnswer, loadPasses, loadServedSources, type PointAnswer } from "../api/currentsMap";
+import { fetchPointAnswer, fetchPointHours, loadPasses, loadServedSources, type PointAnswer } from "../api/currentsMap";
 import {
   CURRENTS_METHOD_ANCHOR,
   currentsHref,
@@ -25,6 +25,7 @@ import { answerSource, describePoint, passAnswer, sourceRowId, type SheetAnswer 
 import { PointSheet, PointSummary } from "../currents/PointSheet";
 import { SourceList } from "../currents/SourceList";
 import { passAt, type Pass, type ServedSource } from "../domain/currentPasses";
+import type { CurrentHours } from "../domain/currentHours";
 import type { CurrentSourceId } from "../domain/currentSource";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useT } from "../i18n";
@@ -82,10 +83,12 @@ export function CurrentsPage() {
   }, []);
 
   const [answered, setAnswered] = useState<{ point: CurrentsPoint; answer: PointAnswer } | null>(null);
+  const [read, setRead] = useState<{ point: CurrentsPoint; hours: CurrentHours | null } | null>(null);
   useEffect(() => {
     if (!point) return;
     let gone = false;
     void fetchPointAnswer(point.lat, point.lon).then((answer) => !gone && setAnswered({ point, answer }));
+    void fetchPointHours(point.lat, point.lon).then((hours) => !gone && setRead({ point, hours }));
     return () => {
       gone = true;
     };
@@ -178,7 +181,7 @@ export function CurrentsPage() {
             onSelect={select}
             summary={sheet && <PointSummary sheet={sheet} />}
           />
-          <PointSheet sheet={sheet} onOpenSource={showSource} />
+          <PointSheet sheet={sheet} hours={read?.point === point ? read?.hours : undefined} onOpenSource={showSource} />
         </div>
         <SourceList
           sources={sources}

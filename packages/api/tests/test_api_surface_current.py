@@ -33,6 +33,9 @@ class _Parts:
     def added(self, lat, lon, times):
         return np.zeros(len(times)), np.full(len(times), 0.2)
 
+    def shares(self, lat, lon, times):
+        return np.tile([0.0, 0.5, -0.3, 0.0], (len(times), 1))
+
     def total(self, lat, lon, times):
         north = np.full(len(times), 1.2)
         north[-1] = np.nan
@@ -50,11 +53,11 @@ def client() -> TestClient:
     return TestClient(create_app(settings, services=services))
 
 
-def _marc(client: TestClient, lat: float, lon: float):
+def _marc(client: TestClient, lat: float, lon: float, **more: str):
     start = datetime(2026, 12, 24, tzinfo=UTC).isoformat()
     end = datetime(2026, 12, 24, 3, tzinfo=UTC).isoformat()
     return client.get(
-        "/api/v1/marine/marc", params={"lat": lat, "lon": lon, "start": start, "end": end}
+        "/api/v1/marine/marc", params={"lat": lat, "lon": lon, "start": start, "end": end, **more}
     )
 
 
@@ -70,6 +73,24 @@ def test_open_water_is_answered_by_the_equation(client: TestClient) -> None:
     assert (
         "max-age=3600" in r.headers["cache-control"] or "max-age=300" in r.headers["cache-control"]
     )
+
+
+def test_the_parts_are_given_apart_when_asked_and_add_up(client: TestClient) -> None:
+    assert "parts" not in _marc(client, 47.0, -10.0).json()
+    body = _marc(client, 47.0, -10.0, parts="1").json()
+    parts = body["parts"]
+    assert list(parts) == ["tide", "general", "waves"]
+    assert parts["general"] == {
+        "speed_kn": [0.5, 0.5, 0.5, None],
+        "direction_to_deg": [0.0, 0.0, 0.0, None],
+    }
+    assert parts["waves"]["direction_to_deg"][0] == 270.0
+    east, north = 0.0, 0.0
+    for part in parts.values():
+        to = np.radians(part["direction_to_deg"][0])
+        east += part["speed_kn"][0] * np.sin(to)
+        north += part["speed_kn"][0] * np.cos(to)
+    assert (east, north) == pytest.approx((0.0, 1.2), abs=1e-3)
 
 
 def test_outside_the_area_nothing_changes(client: TestClient) -> None:

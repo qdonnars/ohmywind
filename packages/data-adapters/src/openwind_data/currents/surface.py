@@ -315,8 +315,19 @@ class GlobalParts:
         Hours outside the file come back as zero: the tide then stands alone,
         as it does without a file. ``None`` when the point is not covered.
         """
+        shares = self.shares(lat, lon, times)
+        if shares is None:
+            return None
+        return shares[:, 0] + shares[:, 2], shares[:, 1] + shares[:, 3]
+
+    def shares(self, lat: float, lon: float, times: Sequence[datetime]) -> np.ndarray | None:
+        """The two added parts apart, each already multiplied by its weight.
+
+        One line per time: general circulation east and north, then wave drift
+        east and north, in knots. Same hours and same ``None`` as :meth:`added`.
+        """
         got = self._parts(lat, lon, times)
-        return None if got is None else (got[1][:, 0], got[1][:, 1])
+        return None if got is None else got[1]
 
     def total(
         self, lat: float, lon: float, times: Sequence[datetime]
@@ -330,10 +341,13 @@ class GlobalParts:
         got = self._parts(lat, lon, times, tide=True)
         if got is None:
             return None
-        tide, added = got
+        tide, shares = got
         if tide is None:
             return None
-        return tide[:, 0] + added[:, 0], tide[:, 1] + added[:, 1]
+        return (
+            tide[:, 0] + shares[:, 0] + shares[:, 2],
+            tide[:, 1] + shares[:, 1] + shares[:, 3],
+        )
 
     def _parts(
         self, lat: float, lon: float, times: Sequence[datetime], *, tide: bool = False
@@ -347,18 +361,18 @@ class GlobalParts:
         inside = (t >= f.start) & (t <= f.end)
         wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
         seen = sum(w for _, w in wet)
-        added = np.zeros((len(t), 2))
+        shares = np.zeros((len(t), 4))
         if not wet:
-            return None, added
+            return None, shares
         if inside.any():
             slow = sum(w * f.series(f.slow, f.slow_h, row, t[inside]) for row, w in wet)
             # The land cells are already in the weights: a mean over the sea here.
             slow = np.asarray(slow) / seen
-            added[inside] = weights.general * slow[:, :2] + weights.waves * slow[:, 2:]
+            shares[inside] = slow * np.repeat((weights.general, weights.waves), 2)
         if not tide:
-            return None, added
+            return None, shares
         own = np.full((len(t), 2), np.nan)
         if inside.any():
             sea = sum(w * f.series(f.tide, f.tide_h, row, t[inside]) for row, w in wet)
             own[inside] = np.asarray(sea) / seen
-        return own, added
+        return own, shares

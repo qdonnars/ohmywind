@@ -12,7 +12,7 @@
 
 import type { CurrentConfidence } from "../domain/currentConfidence";
 import { readConfidence } from "../domain/currentConfidence";
-import { readMix, type CurrentMix } from "../domain/currentMix";
+import { readCurrentHours, type CurrentHours } from "../domain/currentHours";
 import { readPasses, readServedSources, type Pass, type ServedSource } from "../domain/currentPasses";
 import { fromOverlay, type OverlayUnknown, type UnknownReason } from "../domain/unknownCurrent";
 import { API_BASE } from "./config";
@@ -47,8 +47,6 @@ export type PointAnswer =
       source?: string;
       place?: string;
       confidence?: CurrentConfidence;
-      /** Absent on a server that serves the tide, or the total, alone. */
-      mix?: CurrentMix;
     };
 
 interface Explain {
@@ -56,7 +54,6 @@ interface Explain {
   plan?: { blind_pass?: { name?: string } };
   unknown?: OverlayUnknown;
   confidence?: unknown;
-  mix?: unknown;
 }
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -91,12 +88,28 @@ export async function fetchPointAnswer(lat: number, lon: number): Promise<PointA
   }
 
   const confidence = readConfidence(e.confidence);
-  const mix = readMix(e.mix);
   return {
     kind: "value",
     source: answer.source,
     ...(confidence?.place ? { place: confidence.place } : {}),
     ...(confidence ? { confidence } : {}),
-    ...(mix ? { mix } : {}),
   };
+}
+
+const HOUR_MS = 3_600_000;
+/** Two days: past them, the forecast of the spot takes over. */
+const HOURS_SHOWN = 48;
+
+/** The current of the coming hours at a point and its parts, from the hour
+    under way; `null` when the server gives none. */
+export async function fetchPointHours(lat: number, lon: number): Promise<CurrentHours | null> {
+  const from = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+  const query = new URLSearchParams({
+    lat: lat.toFixed(5),
+    lon: lon.toFixed(5),
+    start: new Date(from).toISOString(),
+    end: new Date(from + (HOURS_SHOWN - 1) * HOUR_MS).toISOString(),
+    parts: "1",
+  });
+  return readCurrentHours(await getJson<unknown>(`${MARC_URL}?${query}`));
 }

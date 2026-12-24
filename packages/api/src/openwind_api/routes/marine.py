@@ -222,6 +222,7 @@ _CURRENT_KEYS = (
     "current_source",
     "shom_nearest_km",
     "mix",
+    "parts",
 )
 
 
@@ -231,6 +232,8 @@ def overlay_for_point(
     lon: float,
     window: _Window,
     coefficient: _TideCoefficient,
+    *,
+    apart: bool = False,
 ) -> tuple[dict[str, Any], int]:
     """:func:`_atlas_overlay`, with what is known of the current it leads to.
 
@@ -244,7 +247,7 @@ def overlay_for_point(
         return payload, max_age
     if services.parts is not None:
         max_age = min(max_age, PARTS_MAX_AGE)
-        _add_parts(payload, services.parts, lat, lon, window.times)
+        _add_parts(payload, services.parts, lat, lon, window.times, apart=apart)
     source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
     trust = _trust(services, lat, lon, source)
     if "unknown" in trust:
@@ -261,13 +264,21 @@ PARTS_MAX_AGE = 3600
 
 
 def _add_parts(
-    payload: dict[str, Any], parts: GlobalParts, lat: float, lon: float, times: list[datetime]
+    payload: dict[str, Any],
+    parts: GlobalParts,
+    lat: float,
+    lon: float,
+    times: list[datetime],
+    *,
+    apart: bool,
 ) -> None:
     """The whole surface current in the payload, in place of the tide it holds.
 
     ``mix`` says what each part counts for here. Where no atlas gives a
     current, the global model's own tide goes in the sum and the point becomes
     covered: its current no longer comes from the client's own forecast.
+    ``apart`` also gives ``parts``: the tide, the general circulation and the
+    wave drift, each already multiplied by its weight, so that they add up.
     """
     weights = parts.weights_at(lat, lon)
     if weights is None:
@@ -289,15 +300,36 @@ def _add_parts(
         payload.setdefault("z0_hydro_m", None)
         payload.setdefault("times", [t.isoformat() for t in times])
         payload["current_source"] = GLOBAL_SOURCE
+    payload["current_speed_kn"], payload["current_direction_to_deg"] = _speed_and_bearing(
+        east, north
+    )
+    payload["mix"] = weights.as_json()
+    shares = parts.shares(lat, lon, times) if apart else None
+    if shares is None:
+        return
+    tide = east - shares[:, 0] - shares[:, 2], north - shares[:, 1] - shares[:, 3]
+    payload["parts"] = {}
+    for name, flow in (
+        ("tide", tide),
+        ("general", (shares[:, 0], shares[:, 1])),
+        ("waves", (shares[:, 2], shares[:, 3])),
+    ):
+        # An hour without a current has no parts either.
+        gone = ~np.isfinite(east)
+        speed, bearing = _speed_and_bearing(*(np.where(gone, np.nan, c) for c in flow))
+        payload["parts"][name] = {"speed_kn": speed, "direction_to_deg": bearing}
+
+
+def _speed_and_bearing(
+    east: np.ndarray, north: np.ndarray
+) -> tuple[list[float | None], list[float | None]]:
+    """Knots, and degrees true the stream goes to; None at an unknown hour."""
     speeds, dirs = np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360.0
     known = np.isfinite(speeds)
-    payload["current_speed_kn"] = [
-        round(float(v), 4) if k else None for v, k in zip(speeds, known, strict=True)
-    ]
-    payload["current_direction_to_deg"] = [
-        round(float(v), 2) if k else None for v, k in zip(dirs, known, strict=True)
-    ]
-    payload["mix"] = weights.as_json()
+    return (
+        [round(float(v), 4) if k else None for v, k in zip(speeds, known, strict=True)],
+        [round(float(v), 2) if k else None for v, k in zip(dirs, known, strict=True)],
+    )
 
 
 def _atlas_overlay(
@@ -471,6 +503,9 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       ``lat``, ``lon`` -- required floats.
       ``start``, ``end`` -- required ISO-8601 timestamps (UTC assumed).
       ``step_minutes`` -- optional, default 60 (hourly series).
+      ``parts`` -- optional, ``1`` adds ``parts`` beside ``mix``: ``{"tide",
+      "general", "waves"}``, each ``{"speed_kn", "direction_to_deg"}`` over the
+      same times, its weight applied. Their vector sum is the current.
 
     Response shape (always 200 to avoid client-side 404 noise):
       ``{"covered": false}`` when outside MARC coverage, and
@@ -553,7 +588,12 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
         return exc.response()
 
     payload, max_age = overlay_for_point(
-        services, lat, lon, window, _TideCoefficient(services, window.start)
+        services,
+        lat,
+        lon,
+        window,
+        _TideCoefficient(services, window.start),
+        apart=request.query_params.get("parts") == "1",
     )
     return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
 

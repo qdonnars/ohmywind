@@ -291,7 +291,10 @@ dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance
   plusieurs se chevauchent), les sources classées par surface servie. Sans ces fichiers, la
   page se passe des pastilles et des décomptes ;
 - `/api/v1/marine/marc/explain` pour le point touché : la source, la
-  confiance ou la raison d'un courant inconnu, telles que le serveur les donne.
+  confiance ou la raison d'un courant inconnu, telles que le serveur les donne ;
+- `/api/v1/marine/marc?parts=1` pour ses 48 prochaines heures : le courant et,
+  dans `parts`, la marée, le courant général et la dérive des vagues, poids déjà
+  compté, dont la somme vectorielle est le courant.
 
 Les autres couches écrites par `--web-dir` (`gazetteer`, `status`, `objective`,
 `strong_general`, `negligible`, `coverage_built`, `sources`) servaient la carte

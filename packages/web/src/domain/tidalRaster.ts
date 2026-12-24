@@ -62,6 +62,14 @@ export function speedRgb(kt: number, theme: ThemeMode): Rgb {
   return hexToRgb(colors[colors.length - 1]);
 }
 
+/** The ink, dark or light, that reads best on a colour of the ramp. */
+export function speedInk(rgb: Rgb): string {
+  const [r, g, b] = rgb.map((c) => (c <= 10 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Where black and white contrast alike.
+  return luminance > 0.179 ? "#0b1220" : "#ffffff";
+}
+
 /** The sea without a colour, where no current is known. */
 export const SEA: Record<ThemeMode, Rgb> = { light: [203, 213, 218], dark: [19, 38, 52] };
 
