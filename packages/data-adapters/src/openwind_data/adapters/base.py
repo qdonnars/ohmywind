@@ -281,8 +281,12 @@ class StreamPoint(Protocol):
         """Whether a current from ``source`` can be believed at this place."""
         ...
 
-    def at(self, when: datetime) -> tuple[float, float]:
-        """Speed in knots and true direction it sets to, where an atlas answers."""
+    def at(self, when: datetime) -> tuple[float, float] | None:
+        """Speed in knots and true direction it sets to, where ``source`` is set.
+
+        ``None`` at an hour the source does not hold: the current of the
+        weather stands then.
+        """
         ...
 
 

@@ -8,6 +8,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Nouveautés
 
+- Le courant est maintenant complet partout en Europe : à la marée s'ajoutent le courant général de l'océan et la dérive due aux vagues, comme le long de la Norvège, au large de l'Irlande ou en Méditerranée. La part de chacun est réglée sur les mesures de 393 bouées à la dérive. Dans une eau fermée comme la rade de Brest, seule la marée compte (#XXX).
+- Sur la page « Les courants », la fiche d'un point montre le calcul : ce que pèsent la marée, le courant général et les vagues à cet endroit. La page explique comment ces poids ont été réglés, cartes à l'appui (#XXX).
 - La page « Les courants » est refaite : une carte où la couleur donne la vitesse, une pastille de confiance sur chaque passe évaluée, et une fiche pour chaque point que vous touchez en mer, avec sa source et la confiance dans la vitesse et dans les horaires. Le modèle mondial y est en couleur lui aussi, et chaque source montre sur une petite carte où elle répond (#720, #721).
 - Sous les courants d'un spot, une ligne dit d'où vient la valeur et à quel point s'y fier. La confiance est la plus faible des deux, vitesse ou horaires ; la fiche du point donne le détail. Ce que nous n'avons pas évalué n'est pas noté (#720, #726).
 - Nos sources de courant sont choisies sur des mesures : chacune est comparée à des radars et des appareils en mer, en 27 lieux, et les notes sont publiées. La page dit aussi d'où vient chaque valeur, directement disponible ou calculée (#709, #715).

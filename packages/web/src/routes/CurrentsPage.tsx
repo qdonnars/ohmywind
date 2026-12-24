@@ -104,9 +104,9 @@ export function CurrentsPage() {
     if (!point) return;
     const href = currentsHref(point);
     const keep = () => {
-      const { pathname, search } = window.location;
+      const { pathname, search, hash } = window.location;
       const there = new URL(href, window.location.href);
-      if (pathname === there.pathname && search !== there.search) navigate(href, { replace: true, preserveState: true });
+      if (pathname === there.pathname && search !== there.search) navigate(href + hash, { replace: true, preserveState: true });
     };
     window.addEventListener("popstate", keep);
     return () => window.removeEventListener("popstate", keep);
@@ -134,8 +134,10 @@ export function CurrentsPage() {
   const [methodOpen, setMethodOpen] = useState(() => window.location.hash.length > 1);
   const pendingAnchor = useRef(anchorOf(window.location.hash));
   const goToAnchor = useCallback(() => {
-    if (!pendingAnchor.current) return;
-    document.getElementById(pendingAnchor.current)?.scrollIntoView();
+    // Kept until the text is there: the first link to it also loads it.
+    const heading = pendingAnchor.current && document.getElementById(pendingAnchor.current);
+    if (!heading) return;
+    heading.scrollIntoView();
     pendingAnchor.current = "";
   }, []);
   useEffect(() => {

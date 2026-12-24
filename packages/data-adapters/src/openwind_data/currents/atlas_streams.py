@@ -13,7 +13,9 @@ Same cascade as ``CompositeMarineAdapter`` (documented unknown zone, SHOM C2D,
 harmonic atlas, else the global model), same hourly values, same interpolation
 between two hours. Where no atlas answers, :attr:`StreamPoint.source` is
 ``None`` and the caller keeps the current it has: only the global model covers
-that water, and its 8 km cell is no finer half a mile further on.
+that water. With the global model's parts on hand (``currents.surface``), it
+answers here too, and every tide gets the general circulation and the wave
+drift added to it.
 
 What makes it affordable is that the costly part does not depend on the place:
 the astronomy of an hour (:class:`~openwind_data.currents.harmonic.TideClock`)
@@ -30,15 +32,18 @@ from functools import lru_cache
 
 import numpy as np
 
+from openwind_data.adapters.base import GLOBAL_CURRENT_SOURCE
 from openwind_data.currents.confidence import unknown_current_at
 from openwind_data.currents.harmonic import TideClock, Waves
 from openwind_data.currents.marc_atlas import MS_TO_KN, MarcAtlasRegistry
 from openwind_data.currents.marc_atlas import cache_stats as _registry_stats
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE, unknown_zone_at
 
 # East and north, in knots, at each hour of a day, both midnights included.
 _Day = tuple[list[float], list[float]]
+_HOURS = 25
 
 
 @dataclass(slots=True)
@@ -47,8 +52,8 @@ class StreamPoint:
 
     lat: float
     lon: float
-    # The label of the atlas that answers, ``"unknown"`` where the cascade
-    # withholds the current, ``None`` where only the global model covers.
+    # The label of the source of the tide, ``"unknown"`` where the cascade
+    # withholds the current, ``None`` where only the caller's current covers.
     source: str | None
     _streams: AtlasStreams = field(repr=False)
     _shom: int | None = None
@@ -68,11 +73,12 @@ class StreamPoint:
             self._blind[source] = unknown_current_at(self.lat, self.lon, source) is not None
         return not self._blind[source]
 
-    def at(self, when: datetime) -> tuple[float, float]:
+    def at(self, when: datetime) -> tuple[float, float] | None:
         """The stream at ``when``: speed in knots, true direction it sets to.
 
         Read between two hours as a vector, like the engine reads its own
-        series. Only where an atlas answers.
+        series. ``None`` past the last day of the global model's parts, where
+        they alone answer.
         """
         utc = when.astimezone(UTC)
         day = utc.date()
@@ -83,15 +89,23 @@ class StreamPoint:
         w = (utc.minute * 60 + utc.second + utc.microsecond / 1e6) / 3600.0
         e = east[h] + w * (east[h + 1] - east[h])
         n = north[h] + w * (north[h + 1] - north[h])
+        if math.isnan(e) or math.isnan(n):
+            return None
         return math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360.0
 
 
 class AtlasStreams:
     """Every stream one estimate, or one sweep, reads. Built for it, dropped with it."""
 
-    def __init__(self, marc: MarcAtlasRegistry, shom: ShomC2dRegistry | None) -> None:
+    def __init__(
+        self,
+        marc: MarcAtlasRegistry,
+        shom: ShomC2dRegistry | None,
+        parts: GlobalParts | None = None,
+    ) -> None:
         self._marc = marc
         self._shom = shom
+        self._parts = parts
         self._legs: dict[tuple[float, float, float, float, int], tuple[StreamPoint, ...]] = {}
         self._clocks: dict[date, TideClock] = {}
         self._phases: dict[tuple[str, date], tuple[np.ndarray, np.ndarray]] = {}
@@ -123,25 +137,42 @@ class AtlasStreams:
             if idx is not None:
                 return StreamPoint(lat, lon, self._shom.source_label(idx), self, _shom=idx)
         source, waves = _waves_at(self._marc, lat, lon)
+        if source is None and self._parts is not None and self._parts.sees(lat, lon):
+            source = GLOBAL_CURRENT_SOURCE
         return StreamPoint(lat, lon, source, self, _waves=waves)
 
     def day(self, point: StreamPoint, day: date) -> _Day:
         midnight = datetime.combine(day, time(), tzinfo=UTC)
-        hours = [midnight + timedelta(hours=h) for h in range(25)]
+        hours = [midnight + timedelta(hours=h) for h in range(_HOURS)]
+        if point.source == GLOBAL_CURRENT_SOURCE and self._parts is not None:
+            total = self._parts.total(point.lat, point.lon, hours)
+            if total is None:
+                nothing = [math.nan] * _HOURS
+                return nothing, nothing
+            return total[0].tolist(), total[1].tolist()
+        east, north = self._tide(point, day, hours)
+        extra = None if self._parts is None else self._parts.added(point.lat, point.lon, hours)
+        if extra is not None:
+            east, north = east + extra[0], north + extra[1]
+        return east.tolist(), north.tolist()
+
+    def _tide(
+        self, point: StreamPoint, day: date, hours: list[datetime]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """The tide alone, from the atlas of the point."""
         if point._shom is not None:
             assert self._shom is not None
             key = (str(self._shom.ref_port_keys[point._shom]), day)
             if key not in self._phases:
                 self._phases[key] = self._shom.phases(point._shom, hours)
-            u, v = self._shom.stream(point._shom, self._phases[key])
-            return u.tolist(), v.tolist()
+            return self._shom.stream(point._shom, self._phases[key])
         if point._waves is None:
             raise ValueError(f"no atlas answers at ({point.lat:.4f}, {point.lon:.4f})")
         if day not in self._clocks:
             self._clocks[day] = TideClock(hours)
         clock = self._clocks[day]
         u, v = (clock.predict(w) * MS_TO_KN for w in point._waves)
-        return u.tolist(), v.tolist()
+        return u, v
 
 
 @lru_cache(maxsize=8192)

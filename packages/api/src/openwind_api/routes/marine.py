@@ -18,8 +18,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import numpy as np
 from openwind_data.currents.confidence import confidence_at, unknown_current_at
 from openwind_data.currents.narrow_pass import source_confidence
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.tidal_gaps import (
     underestimated_pass_along,
     unknown_pass_along,
@@ -219,6 +221,7 @@ _CURRENT_KEYS = (
     "current_direction_to_deg",
     "current_source",
     "shom_nearest_km",
+    "mix",
 )
 
 
@@ -239,6 +242,9 @@ def overlay_for_point(
     gone = payload.get("unknown", {}).get("fields", [])
     if payload.get("land") or "current" in gone:
         return payload, max_age
+    if services.parts is not None:
+        max_age = min(max_age, PARTS_MAX_AGE)
+        _add_parts(payload, services.parts, lat, lon, window.times)
     source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
     trust = _trust(services, lat, lon, source)
     if "unknown" in trust:
@@ -247,6 +253,51 @@ def overlay_for_point(
         # A height already withheld (every cell around dries out) stays so.
         trust["unknown"]["fields"] = sorted({*gone, "current"})
     return {**payload, **trust}, max_age
+
+
+# The global model's parts are refreshed twice a day: an answer that holds them
+# is not good for a day, as a harmonic prediction is.
+PARTS_MAX_AGE = 3600
+
+
+def _add_parts(
+    payload: dict[str, Any], parts: GlobalParts, lat: float, lon: float, times: list[datetime]
+) -> None:
+    """The whole surface current in the payload, in place of the tide it holds.
+
+    ``mix`` says what each part counts for here. Where no atlas gives a
+    current, the global model's own tide goes in the sum and the point becomes
+    covered: its current no longer comes from the client's own forecast.
+    """
+    weights = parts.weights_at(lat, lon)
+    if weights is None:
+        return
+    if "current_speed_kn" in payload:
+        extra = parts.added(lat, lon, times)
+        if extra is None:
+            return
+        speed = np.asarray(payload["current_speed_kn"])
+        to = np.radians(payload["current_direction_to_deg"])
+        east, north = speed * np.sin(to) + extra[0], speed * np.cos(to) + extra[1]
+    else:
+        total = parts.total(lat, lon, times)
+        if total is None or not np.isfinite(total[0]).any():
+            return
+        east, north = total
+        payload["covered"] = True
+        payload.setdefault("atlas_resolution_m", None)
+        payload.setdefault("z0_hydro_m", None)
+        payload.setdefault("times", [t.isoformat() for t in times])
+        payload["current_source"] = GLOBAL_SOURCE
+    speeds, dirs = np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360.0
+    known = np.isfinite(speeds)
+    payload["current_speed_kn"] = [
+        round(float(v), 4) if k else None for v, k in zip(speeds, known, strict=True)
+    ]
+    payload["current_direction_to_deg"] = [
+        round(float(v), 2) if k else None for v, k in zip(dirs, known, strict=True)
+    ]
+    payload["mix"] = weights.as_json()
 
 
 def _atlas_overlay(
@@ -607,6 +658,12 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
                 "max_spring_kt": blind.max_spring_kt,
             }
     max_age = 86400 if marc_loaded else 300
+    mix: dict[str, Any] = {}
+    if services.parts is not None:
+        max_age = min(max_age, PARTS_MAX_AGE)
+        weights = services.parts.weights_at(lat, lon) if source is not None else None
+        if weights is not None:
+            mix = {"mix": weights.as_json()}
     trust: dict[str, Any]
     if source is not None:
         trust = _trust(services, lat, lon, source)
@@ -619,6 +676,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
         "shom": shom,
         "plan": plan,
         "atlas_version": services.atlas_version,
+        **mix,
         **trust,
     }, max_age
 
@@ -891,12 +949,21 @@ async def api_marc_coverage(request: Request) -> JSONResponse:
         }
         for name, bbox in services.shom.coverage_zones()
     ]
+    bounds = services.parts.bounds if services.parts is not None else None
+    if bounds is not None:
+        # The global model answers here too, from this server rather than from
+        # the client's own forecast.
+        box = _widen_to_quantum(bounds)
+        atlases.append({"name": "SMOC", "source": "smoc", "bbox": box, "cells": [box]})
     atlases.sort(key=lambda entry: (entry["source"], entry["name"]))
     # An empty answer is cached briefly, exactly like the overlay's "no atlas
     # dataset loaded" case: a deployment that boots before the dataset is
     # attached would otherwise tell every client to skip the atlases for a
     # whole day.
     max_age = 86400 if atlases else 300
+    if services.parts is not None and bounds is None:
+        # Just started: the parts are still coming down.
+        max_age = 300
     return JSONResponse(
         {"atlases": atlases},
         headers={"Cache-Control": f"public, max-age={max_age}"},

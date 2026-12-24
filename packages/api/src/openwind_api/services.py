@@ -42,6 +42,7 @@ from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.routing.auto_route.dispatch import RepairPool
 from openwind_data.routing.auto_route.land_tiles import LandTiles, largest_archive
 from openwind_data.routing.auto_route.repair import resolve_grids_dir
@@ -114,6 +115,9 @@ class Services:
     # cleared from it; empty when the dataset lacks it.
     land: LandMask = field(default_factory=LandMask.empty)
     weather: OpenMeteoAdapter | None = None
+    # The global model's current in its parts, added to every tide. The same
+    # object as in ``marine``; None when the deployment keeps none.
+    parts: GlobalParts | None = None
     budget: UpstreamBudget | None = None
     # The worker that repairs a route crossing land, None unless the
     # deployment turned the repair on (off by default, so nothing is built
@@ -153,14 +157,16 @@ class Services:
         # lifespan closes it.
         http = httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT_S, limits=_POOL_LIMITS)
         budget = settings.upstream_budget()
+        parts = GlobalParts(settings.global_parts_dir) if settings.global_parts_dir else None
         weather = OpenMeteoAdapter(http, budget=budget)
         return cls(
             marc=marc,
             shom=shom,
             http=http,
-            marine=compose_marine_adapter(weather, marc, shom),
+            marine=compose_marine_adapter(weather, marc, shom, parts),
             land=land,
             weather=weather,
+            parts=parts,
             budget=budget,
             repair=(
                 RepairPool(settings.route_grids_dir) if settings.route_repair != "off" else None

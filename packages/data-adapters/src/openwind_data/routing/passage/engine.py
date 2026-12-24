@@ -204,14 +204,17 @@ class _SegmentWalker:
         """The current at ``place``: its atlas's, or the global model's where none answers."""
         if place is None:
             return self.current_at(when)
-        if place.source is None:
+        if place.source is not None and not place.known_from(place.source):
+            return None, None
+        met = None if place.source is None else place.at(when)
+        if met is None:
             sea = self.bundle.sea if self.bundle.open_sea is None else self.bundle.open_sea
             speed, to, source = _current_at(sea.points, when)
             # A series that comes with the atlases already in it (the web
             # app's) may hold a race a few miles off: nothing to say of here.
             here = source in (GLOBAL_CURRENT_SOURCE, None) and place.known_from(source)
             return (speed, to) if here else (None, None)
-        return place.at(when) if place.known_from(place.source) else (None, None)
+        return met
 
     def wind_at(self, when: datetime) -> WindPoint:
         """The wind of the hour closest to ``when``.

@@ -17,6 +17,8 @@ dependencies = [
     # bucket_reports.py keeps the sailors' reports in a storage bucket (1.5 is
     # the first version with buckets).
     "huggingface_hub[hf_xet]>=1.5",
+    # fetch_global_parts.py: the global model's current, refreshed twice a day.
+    "copernicusmarine>=2.2,<3",
 ]
 
 [project.optional-dependencies]

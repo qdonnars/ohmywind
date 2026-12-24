@@ -44,6 +44,7 @@ SERVICES = SimpleNamespace(
     atlas_version="d4083d02591b",
     # Nothing to compare with: what atlases say of each other is tested in the engine.
     sources=SimpleNamespace(agreement=lambda lat, lon, source: None),
+    parts=None,
 )
 
 _TIDAL = Path(__file__).parents[2] / "web/public/methodologie/tidal"

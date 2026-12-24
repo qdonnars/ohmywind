@@ -12,13 +12,14 @@ import { SourceMap } from "./SourceMap";
 
 const CONTACT = "contact@ohmywind.fr";
 
-const COMPUTED: Record<Exclude<CurrentSourceId, "smoc">, Key> = {
+const COMPUTED: Record<CurrentSourceId, Key> = {
   shom: "currents.sources.computed.shom",
   marc: "currents.sources.computed.marc",
   bsh: "currents.sources.computed.bsh",
   cmems_nws: "currents.sources.computed.cmems",
   cmems_ibi: "currents.sources.computed.cmems",
   cmems_med: "currents.sources.computed.cmems",
+  smoc: "currents.sources.computed.smoc",
 };
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
@@ -142,7 +143,7 @@ export function SourceList({ sources, passes, open, onToggle, used }: SourceList
                     {used?.id === s.id && <p className="cur-used">{t("currents.sources.usedHere", { place: used.place })}</p>}
                     <dl>
                       <dt>{t("currents.sources.origin")}</dt>
-                      <dd>{s.origin === "direct" || s.id === "smoc" ? t("currents.sources.direct") : t(COMPUTED[s.id])}</dd>
+                      <dd>{t(COMPUTED[s.id])}</dd>
                       {resolution && (
                         <>
                           <dt>{t("currents.resolution.label")}</dt>

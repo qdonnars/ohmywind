@@ -40,8 +40,8 @@ describe("served_sources.json", () => {
   it("keeps the file's order and its counts", () => {
     const sources = readServedSources({
       sources: [
-        { id: "cmems_nws", labels: ["cmems_nws_1500m"], origin: "computed", counts: { good: 3, fair: 2, poor: 1, unknown: 1 } },
-        { id: "smoc", origin: "direct", counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
+        { id: "cmems_nws", labels: ["cmems_nws_1500m"], counts: { good: 3, fair: 2, poor: 1, unknown: 1 } },
+        { id: "smoc", counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
         { id: "marc", labels: ["marc_manga_700m", "marc_atlne_2000m", "marc_finis_250m"], origin: "computed" },
         { id: "a later one" },
       ],

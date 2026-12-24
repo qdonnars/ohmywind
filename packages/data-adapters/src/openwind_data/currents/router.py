@@ -34,6 +34,10 @@ when the zone says so, tide heights come back ``None`` with the source
 current that holds less than a quarter of what a pass within 1 km is known to
 run is withheld too (``tidal_gaps.too_weak_passes_along``); the height stays.
 
+The source found is that of the **tide**. The general circulation and the wave
+drift are then added to it (``currents.surface``), the same way everywhere,
+when the deployment holds the global model's parts.
+
 Provenance is exposed on each ``SeaPoint`` via ``current_source``:
 ``"shom_c2d_<atlas_id>_<zone>"`` inside SHOM, the atlas's own
 ``source_label`` (``"marc_<atlas>_<res>m"`` for MARC, ``"<source>_<zone>_<res>m"``
@@ -48,7 +52,10 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+import numpy as np
+
 from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
     ForecastBundle,
     MarineDataAdapter,
     SeaPoint,
@@ -59,6 +66,7 @@ from openwind_data.adapters.base import (
 from openwind_data.currents.atlas_streams import AtlasStreams
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.sweep_memo import (
     MarcReader,
     ShomReader,
@@ -96,6 +104,7 @@ class CompositeMarineAdapter:
     upstream: MarineDataAdapter
     marc: MarcAtlasRegistry
     shom: ShomC2dRegistry | None = None
+    parts: GlobalParts | None = None
 
     async def prewarm_batch(
         self,
@@ -128,7 +137,7 @@ class CompositeMarineAdapter:
 
     def streams(self) -> AtlasStreams:
         """The atlases alone, at any place of a route, for one passage estimate."""
-        return AtlasStreams(self.marc, self.shom)
+        return AtlasStreams(self.marc, self.shom, self.parts)
 
     def for_sweep(self) -> CompositeMarineAdapter:
         """The same cascade for one sweep, reading each atlas once per point and day.
@@ -136,7 +145,7 @@ class CompositeMarineAdapter:
         Same upstream, same registries, same answers; only the repeated
         predictions go away. Drop it when the sweep ends.
         """
-        return _SweepMarineAdapter(self.upstream, self.marc, self.shom)
+        return _SweepMarineAdapter(self.upstream, self.marc, self.shom, self.parts)
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         """The cascade on a bundle already in hand, with no request.
@@ -167,7 +176,9 @@ class CompositeMarineAdapter:
         if source and too_weak_passes_along(lat, lon, lat, lon, source):
             # A tenth of a knot at the Étel bar is no current to plan on.
             return replace(_withhold(served, frozenset({"current"})), open_sea=bundle.sea)
-        return served
+        if self.parts is None or source == UNKNOWN_CURRENT_SOURCE:
+            return served
+        return _with_parts(served, bundle, lat, lon, source, self.parts)
 
     def _served(
         self,
@@ -331,13 +342,62 @@ class _SweepMarineAdapter(CompositeMarineAdapter):
     def __post_init__(self) -> None:
         self._marc_reader = SweepMarcReader(self.marc)
         self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
-        self._streams = AtlasStreams(self.marc, self.shom)
+        self._streams = AtlasStreams(self.marc, self.shom, self.parts)
 
     def streams(self) -> AtlasStreams:
         return self._streams
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
+
+
+def _with_parts(
+    served: ForecastBundle,
+    upstream: ForecastBundle,
+    lat: float,
+    lon: float,
+    source: str | None,
+    parts: GlobalParts,
+) -> ForecastBundle:
+    """The served tide with the rest of the current on top (``currents.surface``).
+
+    Where no atlas spoke, the tide is the global model's: the whole equation
+    replaces the total the upstream carried, at the hours the parts hold.
+    """
+    points = served.sea.points
+    times = [p.time for p in points]
+    if source in (None, GLOBAL_CURRENT_SOURCE):
+        total = parts.total(lat, lon, times)
+        if total is None:
+            return served
+        east, north = total
+        label = GLOBAL_CURRENT_SOURCE
+    else:
+        extra = parts.added(lat, lon, times)
+        if extra is None:
+            return served
+        speed = np.array([_or_nan(p.current_speed_kn) for p in points])
+        to = np.radians([_or_nan(p.current_direction_to_deg) for p in points])
+        east, north = speed * np.sin(to) + extra[0], speed * np.cos(to) + extra[1]
+        label = source
+    speeds = np.hypot(east, north)
+    dirs = np.degrees(np.arctan2(east, north)) % 360.0
+    mixed = tuple(
+        p
+        if np.isnan(s)
+        else replace(
+            p,
+            current_speed_kn=float(s),
+            current_direction_to_deg=float(d),
+            current_source=label,
+        )
+        for p, s, d in zip(points, speeds, dirs, strict=True)
+    )
+    return replace(served, sea=SeaSeries(points=mixed), open_sea=served.open_sea or upstream.sea)
+
+
+def _or_nan(value: float | None) -> float:
+    return float("nan") if value is None else value
 
 
 def _with_atlas_height(
@@ -427,6 +487,7 @@ def compose_marine_adapter(
     upstream: MarineDataAdapter,
     marc: MarcAtlasRegistry | None,
     shom: ShomC2dRegistry | None,
+    parts: GlobalParts | None = None,
 ) -> MarineDataAdapter:
     """Wrap ``upstream`` in the cascade the shipped datasets can actually feed.
 
@@ -452,4 +513,5 @@ def compose_marine_adapter(
         upstream=upstream,
         marc=marc,
         shom=shom if shom_available else None,
+        parts=parts,
     )

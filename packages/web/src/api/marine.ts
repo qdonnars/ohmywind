@@ -45,8 +45,9 @@ let gridShift = MARINE_GRID_SHIFT_DEG;
 // MARC PREVIMER overlay served by our HF Space wrapper. Returns hourly tide
 // + current resampled from harmonic constants when the spot lies inside one
 // of the 7 published atlases (ATLNE, MANGA, FINIS, MANW, MANE, SUDBZH, AQUI).
-// Outside coverage the response carries ``covered: false`` and we keep the
-// Open-Meteo SMOC values.
+// The current it gives is the whole one: the tide of the best source, plus a
+// share of the general circulation and of the wave drift. Outside coverage the
+// response carries ``covered: false`` and we keep the Open-Meteo SMOC values.
 const MARC_URL = `${API_BASE}/api/v1/marine/marc`;
 
 const cache = new Map<string, { data: MarineHourly; fetchedAt: number }>();
@@ -84,7 +85,7 @@ export interface MarcOverlay {
   // atlas cell found within its 5 km search radius.
   land?: boolean;
   current_source?: string;
-  atlas_resolution_m?: number;
+  atlas_resolution_m?: number | null;
   // Revision of the atlas set. Absent on a server that predates it.
   atlas_version?: string | null;
   z0_hydro_m?: number | null;
@@ -532,7 +533,7 @@ export function mergeMarcOverlay(
     ...(hasCurrent
       ? {
           current_source: overlay.current_source,
-          marc_resolution_m: overlay.atlas_resolution_m,
+          marc_resolution_m: overlay.atlas_resolution_m ?? undefined,
           ...(overlay.atlas_version ? { atlas_version: overlay.atlas_version } : {}),
         }
       : {}),

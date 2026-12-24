@@ -55,7 +55,6 @@ export const COUNT_LEVELS = ["good", "fair", "poor", "unknown"] as const;
 
 export interface ServedSource {
   id: CurrentSourceId;
-  origin: "direct" | "computed";
   /** Places assessed by level; absent when the file does not say. */
   counts?: Record<(typeof COUNT_LEVELS)[number], number>;
   /** Its finest and its coarsest grid, in metres; absent without a grid. */
@@ -74,13 +73,12 @@ export function readServedSources(body: unknown): ServedSource[] {
     return [
       {
         id,
-        origin: s.origin === "direct" ? "direct" : "computed",
         counts: Object.fromEntries(COUNT_LEVELS.map((l) => [l, isNumber(counts[l]) ? counts[l] : 0])) as ServedSource["counts"],
         ...(pitches.length ? { resolutionM: [Math.min(...pitches), Math.max(...pitches)] as [number, number] } : {}),
       },
     ];
   });
-  return read.length ? read : CURRENT_SOURCE_IDS.map((id) => ({ id, origin: id === "smoc" ? "direct" : "computed" }));
+  return read.length ? read : CURRENT_SOURCE_IDS.map((id) => ({ id }));
 }
 
 /** A point this close to a known pass is that pass. */

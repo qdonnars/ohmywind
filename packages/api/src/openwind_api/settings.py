@@ -28,6 +28,8 @@ SHOM_C2D_DIR_ENV = "SHOM_C2D_DIR"
 # The route repair, shared with the MCP server (which reads the same two).
 ROUTE_REPAIR_ENV = "OPENWIND_ROUTE_REPAIR"
 ROUTE_GRIDS_DIR_ENV = "OPENWIND_ROUTE_GRIDS_DIR"
+# The global model's current in its parts, refreshed by the deployment.
+GLOBAL_PARTS_DIR_ENV = "OPENWIND_GLOBAL_PARTS_DIR"
 # Which atlases these are, in the deployment's own terms.
 ATLAS_VERSION_ENV = "OPENWIND_ATLAS_VERSION"
 # Enough of a commit hash to find it again, short enough for a sailor's report.
@@ -47,6 +49,13 @@ class Settings:
             the engine falls back to Open-Meteo SMOC.
         shom_c2d_dir: directory holding the SHOM Atlas C2D artefacts. Same
             lifecycle.
+        global_parts_dir: ``OPENWIND_GLOBAL_PARTS_DIR``, the directory where
+            the deployment keeps the global model's current split into tide,
+            general circulation and wave drift
+            (``openwind_data.currents.surface``). It may appear, or be
+            replaced, while the server runs. Empty, or as long as nothing is
+            there: the tide alone where an atlas answers, Open-Meteo's total
+            elsewhere.
         static_dir: directory holding the landing page's media (the demo
             video's poster). ``None`` serves the landing without them, which
             is what a test or a bare redeployment gets. The landing HTML
@@ -80,6 +89,7 @@ class Settings:
 
     marc_atlas_dir: str = ""
     shom_c2d_dir: str = ""
+    global_parts_dir: str = ""
     static_dir: Path | None = None
     upstream_budget_enabled: bool = True
     upstream_budget_limits: Mapping[str, float] | None = None
@@ -104,6 +114,7 @@ class Settings:
         return cls(
             marc_atlas_dir=env.get(MARC_ATLAS_DIR_ENV, ""),
             shom_c2d_dir=env.get(SHOM_C2D_DIR_ENV, ""),
+            global_parts_dir=env.get(GLOBAL_PARTS_DIR_ENV, ""),
             static_dir=Path(raw_static) if raw_static else None,
             upstream_budget_enabled=budget.enabled,
             upstream_budget_limits=budget.limits(),

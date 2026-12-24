@@ -9,7 +9,7 @@ OhMyWind is an open source sailing passage planner, usable anywhere in the world
 - [The data sources](#the-data-sources)
   - [Wind: multi-model cascade](#wind-multi-model-cascade)
   - [Waves and sea level](#waves-and-sea-level)
-  - [Currents: the global SMOC product](#currents-the-global-smoc-product)
+  - [Currents: the sum of three parts](#currents-the-sum-of-three-parts)
   - [Tidal currents](/methodologie/courants) (page of its own)
 - [How a passage is estimated](#how-a-passage-is-estimated)
   - [1. Choosing the reference boat](#1-choosing-the-reference-boat)
@@ -47,9 +47,9 @@ Speeds always in knots. Directions always in the meteorological **TWD** conventi
 
 Enough for open-water planning and for most of the Mediterranean.
 
-### Currents: the global SMOC product
+### Currents: the sum of three parts
 
-Currents come from the **SMOC product** (Surface Merged Ocean Currents) distributed by the Copernicus Marine Service and exposed through Open-Meteo. SMOC is a physical sum of three components computed at 1/12° resolution (about 8 km):
+The current is the sum of three parts: the tide, the general current and the wave drift. The tide comes from the best source known at each place. The other two come from the **SMOC product** (Surface Merged Ocean Currents) distributed by the Copernicus Marine Service. They count for 0.6 and 0.7, weights set on drifting buoys, and fade out near the coast and in enclosed water. The calculation and its evidence are described on the **[Currents](/methodologie/courants#the-three-parts-of-the-current)** page. SMOC gives its parts at 1/12° resolution (about 8 km):
 
 - The tidal stream predicted by harmonic modelling.
 - The general circulation, wind included (from the global Mercator NEMO model = Nucleus for European Modelling of the Ocean, at 1/12°, assimilating satellite SST (Sea Surface Temperature), altimetry and Argo floats).
@@ -57,11 +57,11 @@ Currents come from the **SMOC product** (Surface Merged Ocean Currents) distribu
 
 Academic reference: **Lellouche, J.-M. et al. (2018)**. *Recent updates to the Copernicus Marine Service global ocean monitoring and forecasting real-time 1/12° high-resolution system*. Ocean Science, 14, 1093 to 1126. [doi.org/10.5194/os-14-1093-2018](https://doi.org/10.5194/os-14-1093-2018)
 
-A limitation we accept: 8 km is enough offshore but stays too coarse for the narrow passes of the French Atlantic coast, where we switch to the tidal atlases described on the [Tidal currents](/methodologie/courants) page.
+A limitation we accept: 8 km is enough offshore but stays too coarse for the narrow passes of the French Atlantic coast, where the tide comes from the atlases described on the [Currents](/methodologie/courants) page.
 
 ### Tidal currents
 
-Near the coast, SMOC at 8 km is not enough: OhMyWind serves tidal currents from a cascade of harmonic atlases (SHOM, MARC, BSH, Copernicus), chosen point by point. The sources, the priority rule, the precision of each, the coverage map and how the current is computed at a point are described on a page of their own: **[Tidal currents](/methodologie/courants)**.
+Near the coast, SMOC at 8 km is not enough: OhMyWind serves tidal currents from a cascade of harmonic atlases (SHOM, MARC, BSH, Copernicus), chosen point by point. The sources, the priority rule, the precision of each, the coverage map and how the current is computed at a point are described on a page of their own: **[Currents](/methodologie/courants)**.
 
 ## How a passage is estimated
 
@@ -248,7 +248,7 @@ By design:
 
 Limitations of the data that we accept:
 
-- **MARC only captures the tide**, neither the wind nor the general current, over the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
+- **MARC only captures the tide**: the general current and the wave drift come from the global model. It serves the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
 - **Open-Meteo SMOC at 8 km** is not sufficient in the narrow passes of the Atlantic coast. This is flagged explicitly in the output.
 - **MARC atlases frozen in 2013.** The harmonic amplitudes are stable over time (millimetre-scale variation over 10 years), but no update is carried out.
 

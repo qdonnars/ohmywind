@@ -1338,7 +1338,6 @@ def served_sources(
                 "id": i,
                 "labels": sorted(labels[i]),
                 "area_km2": round(area[i]),
-                "origin": "direct" if i == "smoc" else "computed",
                 "counts": counts[i],
             }
             for i in sorted(area, key=lambda i: -area[i])
