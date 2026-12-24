@@ -246,6 +246,10 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
   border-radius: 11px;
 }
 .cur-box + .cur-box { margin-top: 8px; }
+.cur-caveat { padding: 0; overflow: hidden; border-color: var(--ow-warn-line); }
+.cur-caveat > div { border-top: 0; }
+.cur-caveat button { min-height: 44px; padding-inline: 13px; font-size: 13.5px; }
+.cur-caveat button + div { padding-inline: 13px; font-size: 13px; }
 .cur-box h3 { padding-top: 9px; font-size: 13.5px; font-weight: 500; color: var(--ow-fg-1); }
 .cur-row { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14.5px; }
 .cur-row > span:first-child { flex: 1; color: var(--ow-fg-1); }
