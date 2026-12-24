@@ -149,7 +149,8 @@ function EmptyForecast({ failed, onRetry }: Pick<WindTableProps, "failed" | "onR
     ? openMeteoQuotaMessage("connection", quota.window, quota.resetAt)
     : t(failed ? "explore.windTable.unavailable" : "explore.windTable.empty");
   return (
-    <div className="text-center py-8 px-4 text-sm" style={{ color: 'var(--ow-fg-1)' }}>
+    // Its own fill, as the table: words over a map read in one theme only.
+    <div className="text-center py-8 px-4 text-sm" style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-1)" }}>
       <p>{text}</p>
       {(failed || quota) && onRetry && (
         <button

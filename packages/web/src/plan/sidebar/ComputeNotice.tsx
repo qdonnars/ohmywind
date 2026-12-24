@@ -59,7 +59,7 @@ function FailureNotice({ message }: { message: string }) {
     <div>
       <div className={FRAME} style={{ background: "var(--ow-err-soft)", color: "var(--ow-err)", border: "1px solid var(--ow-err-line)" }}>
         <p className="font-semibold mb-1">{t("plan.states.error.title")}</p>
-        <p className="leading-relaxed">{message}</p>
+        <p className="leading-relaxed" style={{ color: "var(--ow-fg-0)" }}>{message}</p>
       </div>
       <button type="button" onClick={actions.rerun} className={`${BUTTON} w-full`} style={ACCENT}>
         {t("common.retry")}

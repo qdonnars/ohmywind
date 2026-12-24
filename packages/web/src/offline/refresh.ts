@@ -14,7 +14,7 @@
 const MINUTE_MS = 60_000;
 /** The age from which a forecast is worth asking again. The fetchers keep
     their answers as long, so a shorter one would get the same figures. */
-export const REFRESH_AFTER_MS = 30 * MINUTE_MS;
+const REFRESH_AFTER_MS = 30 * MINUTE_MS;
 /** After a refresh that did not bring anything newer. */
 const RETRY_AFTER_MS = 5 * MINUTE_MS;
 /** While the sea, or the tidal atlases under it, did not answer. */

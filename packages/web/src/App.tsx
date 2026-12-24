@@ -140,14 +140,19 @@ function App() {
   // it has no data for), and the button that asks again.
   const [windFailed, setWindFailed] = useState(false);
   const [retrySeq, setRetrySeq] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const [sea, setSea] = useState<Pick<SpotForecast, "sea" | "seaCachedAt">>({ sea: "ready", seaCachedAt: null });
   // The panel keeps what it shows while it is asked again; an empty one goes
   // back to its skeleton.
-  const retryForecast = useCallback(() => setRetrySeq((n) => n + 1), []);
+  const refreshForecast = useCallback(() => setRetrySeq((n) => n + 1), []);
+  const retryForecast = useCallback(() => {
+    setRetrying(true);
+    refreshForecast();
+  }, [refreshForecast]);
   const retryEmpty = useCallback(() => {
     setLoadedSpotKey(null);
-    retryForecast();
-  }, [retryForecast]);
+    refreshForecast();
+  }, [refreshForecast]);
   // Read in the fetch effect, which must not re-run when the panel loads.
   const loadedSpotKeyRef = useRef<string | null>(null);
   const askedSpotRef = useRef<Spot | null>(null);
@@ -264,6 +269,7 @@ function App() {
       onProgress: refresh ? undefined : show,
       isCurrent: () => askedSpotRef.current === spot,
     }).then((answer) => {
+      setRetrying(false);
       // Asked for without a network (a point tapped, the app opened on its
       // last spot): say once that nothing new could come, whether the
       // device had this point or not. A forecast it had shows with its
@@ -283,8 +289,8 @@ function App() {
   const seaMissing = !onLand && (sea.sea === "failed" || sea.seaCachedAt !== null || marine?.atlas_unreachable === true);
   useEffect(() => {
     if (!activeSpotKey || isLoading || !online || document.visibilityState === "hidden") return;
-    if (isRefreshDue({ now, fetchedAt, askedAt: askedAtRef.current, seaMissing })) retryForecast();
-  }, [now, activeSpotKey, isLoading, online, fetchedAt, seaMissing, retryForecast]);
+    if (isRefreshDue({ now, fetchedAt, askedAt: askedAtRef.current, seaMissing })) refreshForecast();
+  }, [now, activeSpotKey, isLoading, online, fetchedAt, seaMissing, refreshForecast]);
   useEffect(() => {
     if (!spot) return;
     let cancelled = false;
@@ -475,9 +481,24 @@ function App() {
                   convention sortait par le bas quand la table du vent
                   affichait quatre modeles. */}
               <div ref={dataPanelRef} className="flex-1 min-h-0 overflow-hidden flex flex-col">
-                {cachedAt != null && !isLoading && <ForecastStamp key={cachedAt} fetchedAt={cachedAt} />}
+                {cachedAt != null && !isLoading && (
+                  <ForecastStamp
+                    key={cachedAt}
+                    fetchedAt={cachedAt}
+                    onRetry={online ? retryForecast : undefined}
+                    retrying={retrying}
+                  />
+                )}
                 {forecasts.length > 0 && !isLoading && online && !onLand && (
-                  <SeaStatus sea={sea.sea} seaCachedAt={sea.seaCachedAt} onRetry={retryForecast} />
+                  <SeaStatus
+                    sea={sea.sea}
+                    seaCachedAt={sea.seaCachedAt}
+                    onRetry={retryForecast}
+                    retrying={retrying}
+                    // Without the row of pills the locate button comes down
+                    // to this line.
+                    className={showWaves || showTides || showCurrents ? "" : "pr-16 lg:pr-[72px]"}
+                  />
                 )}
                 {effectiveView === "wind" || !shownMarine || !marineNow ? (
                   <WindTable

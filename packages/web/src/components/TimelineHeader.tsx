@@ -194,7 +194,7 @@ export function TimelineHeader({
             }}
           >
             <div
-              className="whitespace-nowrap text-[9.5px] font-bold leading-none"
+              className="whitespace-nowrap pr-2 text-[9.5px] font-bold leading-none"
               style={{ color: "var(--ow-fg-1)", letterSpacing: "0.08em" }}
             >
               {formatDayTag(g.dayIso)}

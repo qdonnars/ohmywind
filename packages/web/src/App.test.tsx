@@ -81,6 +81,22 @@ describe("the explorer left open", () => {
     expect(nowColumn(container)).toContain(new Date(T0 + 3 * HOUR).getHours().toString());
   });
 
+  it("shows a kept forecast under its date, with a button that asks again", async () => {
+    load.mockImplementation(() => Promise.resolve(forecast(T0 - 5 * HOUR, { cachedAt: T0 - 5 * HOUR })));
+    await act(async () => void render(<App />));
+    let answer: (f: SpotForecast) => void = () => {};
+    load.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const asked = load.mock.calls.length;
+    const retry = () => screen.getByRole<HTMLButtonElement>("button", { name: "Réessayer" });
+    await act(async () => retry().click());
+    expect(load).toHaveBeenCalledTimes(asked + 1);
+    // The press is seen, and not taken twice.
+    expect(retry().disabled).toBe(true);
+    await act(async () => answer(forecast(T0)));
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    expect(screen.getAllByText(/Prévisions/)).toHaveLength(1);
+  });
+
   it("leaves a recent one alone, and does not hammer a service that is down", async () => {
     render(<App />);
     await act(async () => {});

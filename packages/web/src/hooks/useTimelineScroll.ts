@@ -168,12 +168,17 @@ export function useTimelineScroll(
     const idx = masterTimeline.findIndex((t) => t.startsWith(anchor.slice(0, 13)));
     const nearestIdx =
       idx >= 0 ? idx : masterTimeline.findIndex((t) => t > anchor.slice(0, 13));
-    if (nearestIdx > 0) {
+    if (nearestIdx >= 0) {
       const offset = hasAnchor ? 0 : 60;
       // Measured: the column's own edge, brought out from under the sticky
       // first column so it is the leftmost one actually in view.
       const left = lefts ? lefts[nearestIdx] - lefts[0] : nearestIdx * cellWidthPx;
+      // In one go: read halfway through a smooth scroll (index.css), the
+      // position would pass for one the reader chose, and a forecast arriving
+      // meanwhile would leave the table there.
+      el.style.scrollBehavior = "auto";
       el.scrollLeft = Math.max(0, left - offset);
+      el.style.scrollBehavior = "";
     }
     // The hour itself or the few before it: where the 60 px, then the snap,
     // may have left the table.
