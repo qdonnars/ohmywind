@@ -90,6 +90,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: null,
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,
@@ -650,6 +651,86 @@ describe("the race (annexe B, C1)", () => {
   });
 });
 
+describe("each result keeps the date of its own forecast", () => {
+  const PLAN_AT = "2026-09-07T06:00:00Z";
+  const SWEEP_AT = "2026-09-09T06:00:00Z";
+  const TRACK_AT = "2026-09-09T18:00:00Z";
+  const detailed = aWindow({ passage: passage(), complexity_full: complexity() });
+  const planned = (over: Partial<InitialSession> = {}) =>
+    start({ passage: passage(), complexity: complexity(), forecastUpdatedAt: PLAN_AT, ...over });
+  const sweep = (requestId: number): PlanAction => ({
+    type: "FETCH_SUCCEEDED",
+    requestId,
+    kind: "sweep",
+    configFingerprint: "fp",
+    windows: [detailed],
+    metaWarnings: [],
+    forecastUpdatedAt: SWEEP_AT,
+  });
+
+  it("does not date the plan from the departures compared after it", () => {
+    const s = run(planned(), { type: "FETCH_STARTED", requestId: 1, kind: "sweep" }, sweep(1));
+    expect(s.forecastUpdatedAt).toBe(PLAN_AT);
+    expect(s.windowsUpdatedAt).toBe(SWEEP_AT);
+    // The plan put back after « Nouvel itinéraire » is written with its own.
+    const restored = planReducer(s, { type: "PLAN_RESTORED", snapshot: s, configFingerprint: "fp" });
+    expect(restored.persist?.cache).toMatchObject({ kind: "single", forecastUpdatedAt: PLAN_AT });
+  });
+
+  it("dates the plan from the sweep when the sweep lends it its passage", () => {
+    const s = run(
+      start({ departure: "2026-09-11T06:00" }),
+      { type: "FETCH_STARTED", requestId: 1, kind: "sweep" },
+      sweep(1),
+    );
+    expect(s.passage).not.toBeNull();
+    expect(s.forecastUpdatedAt).toBe(SWEEP_AT);
+  });
+
+  it("dates a departure picked from the sweep, not from the plan it replaces, nor from a later one", () => {
+    const s = planReducer(planned({ windows: [detailed], windowsUpdatedAt: SWEEP_AT }), {
+      type: "WINDOW_SELECTED",
+      window: detailed,
+      departure: "2026-09-11T06:00",
+      configFingerprint: "fp",
+    });
+    expect(s.forecastUpdatedAt).toBe(SWEEP_AT);
+    expect(s.persist?.cache).toMatchObject({ forecastUpdatedAt: SWEEP_AT });
+    // The plan computed again since: the table does not get younger.
+    const again = run(s, { type: "FETCH_STARTED", requestId: 2, kind: "single" }, {
+      ...succeedSingle(2),
+      forecastUpdatedAt: TRACK_AT,
+    } as PlanAction);
+    expect(again.forecastUpdatedAt).toBe(TRACK_AT);
+    expect(again.windowsUpdatedAt).toBe(SWEEP_AT);
+  });
+
+  it.each(["TRACK_OPENED", "TRACK_SELECTED"] as const)("dates an option from its own computation (%s)", (type) => {
+    const s = run(
+      planned(),
+      { type: "VARIANT_STARTED" },
+      { type: "VARIANT_POINT_ADDED", lat: 43.1, lon: 5.8 },
+      { type: "VARIANT_FINISHED", id: "v1", createdAt: "2026-09-09T12:00" },
+      { type: "TRACK_STARTED", trackId: "v1", requestId: 1 },
+      {
+        type: "TRACK_COMPUTED",
+        trackId: "v1",
+        requestId: 1,
+        configFingerprint: "fp",
+        passage: passage(),
+        complexity: complexity(),
+        forecastUpdatedAt: TRACK_AT,
+      },
+      { type, id: "v1", configFingerprint: "fp" },
+    );
+    expect(s.forecastUpdatedAt).toBe(TRACK_AT);
+    expect(s.persist?.cache).toMatchObject({ forecastUpdatedAt: TRACK_AT });
+    // And back on the plan's own option: its own date again.
+    const back = planReducer(s, { type, id: "plan", configFingerprint: "fp" });
+    expect(back.forecastUpdatedAt).toBe(PLAN_AT);
+  });
+});
+
 describe("window drill-down", () => {
   it("hydrates from the picked window without computing", () => {
     const computed = run(
@@ -796,8 +877,8 @@ describe("the option touched on a phone, before « Retenir »", () => {
   const VARIANT: [number, number][] = [MARSEILLE, [43.15, 5.8], PORQUEROLLES];
   const withOptions = () => {
     const computed = run(start(), { type: "FETCH_STARTED", requestId: 1, kind: "single" }, succeedSingle(1));
-    const plan = { id: "plan", waypoints: computed.waypoints, createdAt: "", passage: computed.passage, complexity: computed.complexity, error: null };
-    const v1 = { id: "v1", waypoints: VARIANT, createdAt: "", passage: passage({ distance_nm: 57 }), complexity: complexity(), error: null };
+    const plan = { id: "plan", waypoints: computed.waypoints, createdAt: "", passage: computed.passage, complexity: computed.complexity, forecastUpdatedAt: null, error: null };
+    const v1 = { id: "v1", waypoints: VARIANT, createdAt: "", passage: passage({ distance_nm: 57 }), complexity: complexity(), forecastUpdatedAt: null, error: null };
     return planReducer({ ...computed, tracks: [plan, v1] }, { type: "COMPARE_OPENED", axis: "tracks" });
   };
 

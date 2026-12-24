@@ -406,8 +406,9 @@ describe("resolveInitialSession: restoring results from the URL (path A)", () =>
     });
     expect(s.windows).toHaveLength(1);
     expect(s.metaWarnings).toEqual([{ code: "", params: {}, message: "modèle dégradé" }]);
-    // The sweep's own stamp is used when no single-mode block was restored.
-    expect(s.forecastUpdatedAt).toBe("2026-09-02T05:00:00Z");
+    // Each result comes back with its own date, and no plan has none.
+    expect(s.windowsUpdatedAt).toBe("2026-09-02T05:00:00Z");
+    expect(s.forecastUpdatedAt).toBeNull();
     expect(s.mount.fetch).toBeNull();
   });
 
@@ -446,6 +447,7 @@ describe("resolveInitialSession: restoring results from the cache (path B)", () 
     expect(s.passage?.distance_nm).toBe(55);
     expect(s.windows).toHaveLength(1);
     expect(s.forecastUpdatedAt).toBe("2026-09-02T06:00:00Z");
+    expect(s.windowsUpdatedAt).toBe("2026-09-02T05:00:00Z");
     expect(s.mount).toEqual({ rewriteUrl: true, fetch: null });
   });
 

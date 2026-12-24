@@ -57,7 +57,7 @@ const track = (id: string, p: PassageReport | null): Track => ({
   createdAt: "",
   passage: p,
   complexity: null,
-  error: null,
+  forecastUpdatedAt: null, error: null,
 });
 
 describe("drawing a variant", () => {

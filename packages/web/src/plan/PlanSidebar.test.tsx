@@ -123,6 +123,7 @@ const baseSession: InitialSession = {
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: null,
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,
@@ -693,8 +694,8 @@ describe("the comparison", () => {
     asDesktop();
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: { ...passage(), warnings: [] }, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: { ...passage(), warnings: [] }, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     const row = screen.getByRole("button", { name: /Choisir l'option 2 pour le plan/ });
@@ -715,9 +716,9 @@ describe("the comparison", () => {
   it("keeps the computing and the failed states of an option on its sub-row, from lg up", async () => {
     asDesktop();
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: null },
-      { id: "v2", waypoints: [MARSEILLE, [43.1, 5.6], PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: "Le serveur météo est indisponible." },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, forecastUpdatedAt: null, error: null },
+      { id: "v2", waypoints: [MARSEILLE, [43.1, 5.6], PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, forecastUpdatedAt: null, error: "Le serveur météo est indisponible." },
     ];
     const value = mount({
       mode: "compare",
@@ -745,8 +746,8 @@ describe("the comparison", () => {
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const later = { ...passage(), arrival_time: "2026-09-10T17:51:00+02:00", distance_nm: 55.5, warnings: [] };
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     // The head says where one is; the way back is the foot's.
@@ -772,8 +773,8 @@ describe("the comparison", () => {
 
   it("on a phone, says the option touched, keeps it from removal, and « Retenir » makes it the plan's, with « Annuler »", async () => {
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "v1" });
     const radios = screen.getAllByRole("radio");
@@ -794,8 +795,8 @@ describe("the comparison", () => {
   it("calls the options of a link by their names, and says which were retraced at sea", async () => {
     const repair = { original: [MARSEILLE, PORQUEROLLES] as [number, number][], changes: [] };
     const tracks = [
-      { id: "plan", name: "Par le nord", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "link1", name: "Par le sud", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null, repair },
+      { id: "plan", name: "Par le nord", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "link1", name: "Par le sud", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null, repair },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "link1" });
     const radios = screen.getAllByRole("radio");
@@ -820,8 +821,8 @@ describe("the comparison", () => {
 
   it("on a phone, says a later arrival in hours past the hour, out of the accent", () => {
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     const later = screen.getByText("2h05 plus tard");

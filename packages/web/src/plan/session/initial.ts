@@ -158,7 +158,10 @@ export interface InitialSession {
   complexity: ComplexityScore | null;
   windows: PassageWindow[] | null;
   metaWarnings: Notice[];
+  /** The forecast the passage was computed on, and the one the windows were:
+      two computations, two dates. */
   forecastUpdatedAt: string | null;
+  windowsUpdatedAt: string | null;
 
   /** "Edited since the last computation". True for a restored draft. */
   isStale: boolean;
@@ -394,6 +397,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
     windows: null,
     metaWarnings: [] as Notice[],
     forecastUpdatedAt: null,
+    windowsUpdatedAt: null,
     isStale: seedDraft != null,
     actionTaken:
       urlHasWaypoints || useCachedRoute || (seedDraft?.waypoints.length ?? 0) >= 2,
@@ -423,6 +427,7 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
       windows: underWay.compare?.windows ?? null,
       metaWarnings: underWay.compare?.metaWarnings ?? [],
       forecastUpdatedAt,
+      windowsUpdatedAt: underWay.compare?.forecastUpdatedAt ?? null,
       mount: { rewriteUrl: !urlHasWaypoints, fetch: null },
     };
   }
@@ -508,7 +513,7 @@ function withComparison(
   const restored = cache ? restoreFrom(cache, { requireDepartureMatch: base.departure }) : null;
   if (compare.axis === "tracks") {
     const createdAt = toNaiveLocal(new Date(now));
-    const drawn = { createdAt, passage: null, complexity: null, error: null };
+    const drawn = { createdAt, passage: null, complexity: null, forecastUpdatedAt: null, error: null };
     return {
       ...base,
       ...restored,
@@ -520,6 +525,7 @@ function withComparison(
           waypoints: base.waypoints,
           passage: restored?.passage ?? null,
           complexity: restored?.complexity ?? null,
+          forecastUpdatedAt: restored?.forecastUpdatedAt ?? null,
         },
         ...compare.alternatives.map((a, i) => ({ ...drawn, ...a, id: `link${i + 1}` })),
       ],
@@ -540,7 +546,7 @@ function withComparison(
   return {
     ...base,
     ...restored,
-    ...(sameSweep ? null : { windows: null, metaWarnings: [] }),
+    ...(sameSweep ? null : { windows: null, windowsUpdatedAt: null, metaWarnings: [] }),
     mount: { rewriteUrl: true, fetch: sameSweep ? null : "sweep" },
   };
 }
@@ -551,7 +557,7 @@ function restoreFrom(
   opts: { requireDepartureMatch?: string },
 ): Pick<
   InitialSession,
-  "passage" | "complexity" | "windows" | "metaWarnings" | "forecastUpdatedAt"
+  "passage" | "complexity" | "windows" | "metaWarnings" | "forecastUpdatedAt" | "windowsUpdatedAt"
 > {
   const single =
     cache.single &&
@@ -564,9 +570,7 @@ function restoreFrom(
     complexity: single?.complexity ?? null,
     windows: cache.compare?.windows ?? null,
     metaWarnings: cache.compare?.metaWarnings ?? [],
-    // The single-mode block owns the freshness stamp when it was restored; the
-    // sweep's own stamp is used only when it was not.
-    forecastUpdatedAt:
-      single?.forecastUpdatedAt ?? cache.compare?.forecastUpdatedAt ?? null,
+    forecastUpdatedAt: single?.forecastUpdatedAt ?? null,
+    windowsUpdatedAt: cache.compare?.forecastUpdatedAt ?? null,
   };
 }

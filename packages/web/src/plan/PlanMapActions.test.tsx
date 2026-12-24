@@ -64,6 +64,7 @@ const session: InitialSession = {
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: "2026-09-09T06:00:00Z",
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,

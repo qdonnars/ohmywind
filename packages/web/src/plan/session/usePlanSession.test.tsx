@@ -138,6 +138,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: null,
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,
