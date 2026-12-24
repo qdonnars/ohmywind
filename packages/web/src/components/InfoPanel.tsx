@@ -230,7 +230,7 @@ export function InfoPanel({ whatsNewUnseen = false }: { whatsNewUnseen?: boolean
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
             style={{
-              background: "var(--ow-accent)",
+              background: "var(--ow-accent-strong)",
               color: "var(--ow-on-accent)",
             }}
           >

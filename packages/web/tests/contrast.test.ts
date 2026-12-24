@@ -40,6 +40,10 @@ describe.each(["dark", "light"] as const)("contrast of the %s theme", (theme) =>
     expect(contrast(token(theme, "--ow-on-accent"), token(theme, "--ow-accent-strong"))).toBeGreaterThanOrEqual(AA);
   });
 
+  it("the title of an error reads on a panel", () => {
+    expect(contrast(token(theme, "--ow-err"), token(theme, "--ow-bg-1"))).toBeGreaterThanOrEqual(AA);
+  });
+
   it.each([0.1, 0.4, 0.8, 1.2, 2, 3])("a sea of %s m reads on its colour", (hs) => {
     const ink = /var\((.+)\)/.exec(waveInk(hs))![1];
     expect(contrast(token(theme, ink), token(theme, `--ow-wave-${waveLevel(hs)}`))).toBeGreaterThanOrEqual(AA);

@@ -158,7 +158,7 @@ function EmptyForecast({ failed, onRetry }: Pick<WindTableProps, "failed" | "onR
           type="button"
           onClick={onRetry}
           className="mt-3 min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold"
-          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+          style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
         >
           {t("common.retry")}
         </button>

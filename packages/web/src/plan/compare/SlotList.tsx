@@ -350,7 +350,7 @@ function RecomputeRow({ children, onClick }: { children: string; onClick: () => 
           type="button"
           onClick={onClick}
           className="w-full rounded-xl px-4 py-2.5 text-sm font-bold"
-          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+          style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
         >
           {t("panel.parts.recompute")}
         </button>

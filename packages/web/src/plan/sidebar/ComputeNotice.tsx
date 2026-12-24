@@ -11,7 +11,7 @@ const SLOW_AFTER_MS = 10_000;
 
 const FRAME = "rounded-xl p-4 text-sm";
 const BUTTON = "mt-3 min-h-11 rounded-xl px-4 py-2.5 text-sm font-bold";
-const ACCENT = { background: "var(--ow-accent)", color: "var(--ow-on-accent)" };
+const ACCENT = { background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" };
 
 /**
  * What a computation has to say, beside the plan when there is one: running,
