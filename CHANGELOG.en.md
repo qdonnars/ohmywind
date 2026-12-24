@@ -47,7 +47,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The plan map no longer shows a depth under your points: the grid was too coarse. For depths, trust your chart (#703).
 - The "Wind against current" warning says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716, #744).
 - On the currents map, the colours follow the source in use right up to the coast, and the water stays uncoloured where the current is unknown (#730, #731, #733).
-- If a calculation fails, the plan on screen stays, with a button to try again. A weather service outage is reported as such (#749).
+- If a calculation fails, the plan on screen stays, with a button to try again. A date beyond the forecast can be changed without clearing the plan (#749, #755).
 - Outside Paris time, the day shown matches the hours, and a shared plan keeps its departure time across time zones (#749).
 - Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
 - Opening the app while the site was being updated could leave a blank page. It now repairs itself in a few seconds (#724, #732).

@@ -47,7 +47,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La carte du plan n'affiche plus de profondeur sous vos points : la grille était trop grossière. Pour les fonds, fiez-vous à votre carte marine (#703).
 - L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#716, #744).
 - Sur la carte des courants, les couleurs suivent la source utilisée jusqu'au bord des côtes, et l'eau reste sans couleur là où le courant est inconnu (#730, #731, #733).
-- Si un calcul n'aboutit pas, le plan affiché reste en place, avec un bouton pour réessayer. Une panne du service météo est annoncée comme telle (#749).
+- Si un calcul n'aboutit pas, le plan affiché reste en place, avec un bouton pour réessayer. Une date trop lointaine pour la prévision se change sans effacer le plan (#749, #755).
 - Hors de l'heure de Paris, le jour affiché correspond aux heures, et un plan partagé garde son heure de départ d'un fuseau à l'autre (#749).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan (#684).
 - Ouvrir l'application pendant une mise à jour du site pouvait laisser une page blanche. Elle se répare maintenant toute seule en quelques secondes (#724, #732).
