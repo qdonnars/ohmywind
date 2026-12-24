@@ -10,7 +10,22 @@
 # Volontairement absent : frame-ancestors / X-Frame-Options. Les hotes MCP
 # Apps peuvent afficher la vue plan dans une iframe, les bloquer casserait
 # cet usage.
+#
+# Content-Security-Policy, en observation seulement (Report-Only) : rien n'est
+# bloque, le navigateur ecrit ses alertes dans la console. Avant de la rendre
+# active, la relire sur les applications Android et iOS, qui ajoutent leurs
+# propres scripts a la page.
+# - script-src : l'empreinte est celle du script file-recovery d'index.html.
+#   tests/securityHeaders.test.ts donne la nouvelle quand il change.
+# - style-src : React, Leaflet et MapLibre posent des styles dans le HTML.
+# - font-src data: : une petite police de KaTeX est incluse dans le CSS (methodologie).
+# - connect-src : les tuiles y sont aussi, MapLibre et le service worker les
+#   demandent par fetch. Le serveur : production, dev, et la valeur par defaut
+#   de src/api/config.ts.
+# - worker-src blob: : MapLibre fabrique le sien.
+# Une ligne de ce fichier est limitee a 2 000 caracteres.
 /*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-8KFTIFo5FlG1hqX+XJlfBkl7rcUo7Y97bP1tQJwirNw='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.openseamap.org https://tile.openstreetmap.org; connect-src 'self' https://mcp.ohmywind.fr https://mcp-dev.ohmywind.fr https://qdonnars-openwind-mcp.hf.space https://api.open-meteo.com https://marine-api.open-meteo.com https://geocoding-api.open-meteo.com https://photon.komoot.io https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://tiles.openseamap.org https://tile.openstreetmap.org; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: geolocation=(self), camera=(), microphone=()
 
