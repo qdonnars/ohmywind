@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { displayedDay } from "../utils/format";
+import type { TimezoneMode } from "./useTimezone";
 
 /**
  * The horizontal-scroll behaviour the three forecast timelines share.
@@ -13,8 +15,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  *
  * Four things happen here:
  *
- * - **Day boundaries.** The first timestamp of each day, so a cell can draw
- *   the separator that makes the table scannable.
+ * - **Day boundaries.** The first timestamp of each day, on the clock the
+ *   hours are written in, so a cell can draw the separator that makes the
+ *   table scannable.
  * - **The day being read.** The leftmost visible column drives the sticky day
  *   label above the table. Which column that is comes from the header cells'
  *   real positions, measured once per timeline (and again on resize), not
@@ -101,6 +104,7 @@ export function useTimelineScroll(
   masterTimeline: string[],
   cellWidthPx: number,
   nowHour: string,
+  timezoneMode: TimezoneMode = "boat",
 ): TimelineScroll {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrolledEnd, setScrolledEnd] = useState(false);
@@ -112,14 +116,14 @@ export function useTimelineScroll(
     const set = new Set<string>();
     let prev = "";
     for (const t of masterTimeline) {
-      const day = t.slice(0, 10);
+      const day = displayedDay(t, timezoneMode);
       if (day !== prev) {
         set.add(t);
         prev = day;
       }
     }
     return set;
-  }, [masterTimeline]);
+  }, [masterTimeline, timezoneMode]);
 
   // Independent from `selectedHour`, which only drives the arrow on the map
   // and the highlighted cell: dragging the slider scrolls the table without
@@ -139,10 +143,10 @@ export function useTimelineScroll(
       : Math.max(0, Math.floor(el.scrollLeft / cellWidthPx));
     const t = masterTimeline[Math.min(leftmostIdx, masterTimeline.length - 1)];
     if (t) {
-      setVisibleDay(t.slice(0, 10));
+      setVisibleDay(displayedDay(t, timezoneMode));
       leftmostHourRef.current = t;
     }
-  }, [masterTimeline, cellWidthPx]);
+  }, [masterTimeline, cellWidthPx, timezoneMode]);
 
   const checkScrollEnd = useCallback(() => {
     const el = scrollRef.current;

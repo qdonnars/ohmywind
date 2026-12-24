@@ -7,7 +7,7 @@
 import type { PassageReport, SegmentReport } from "./types";
 import { beaufortLevel, windSoftVar } from "../domain/thresholds";
 import { fmtSpanSafe, num1 } from "./format";
-import { capitalise, fmtClock, fmtDay, parisDayDelta } from "../domain/datetime";
+import { capitalise, fmtClock, fmtDay, localDayDelta } from "../domain/datetime";
 import { WaterLevel } from "./sidebar/WaterLevel";
 import { useT } from "../i18n";
 import { usePointerWording } from "../hooks/usePointerWording";
@@ -147,7 +147,7 @@ function arrivalSign(passage: PassageReport): string | undefined {
     the passage ends on another Paris day than it starts: alone, « 08:07 »
     read as the morning of the departure. */
 function arrivalDay(passage: PassageReport): string | undefined {
-  return parisDayDelta(passage.departure_time, passage.arrival_time) !== 0
+  return localDayDelta(passage.departure_time, passage.arrival_time) !== 0
     ? capitalise(fmtDay(passage.arrival_time))
     : undefined;
 }

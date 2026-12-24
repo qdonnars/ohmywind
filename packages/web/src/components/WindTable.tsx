@@ -189,6 +189,7 @@ export function WindTable({
     masterTimeline,
     CELL_W,
     nowHour,
+    timezoneMode,
   );
 
   const indexes = useMemo(

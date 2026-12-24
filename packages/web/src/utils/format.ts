@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import type { TimezoneMode } from "../hooks/useTimezone";
-import { parisOffsetMinAt } from "../domain/datetime";
+import { parisIsoToUtcMs, parisOffsetMinAt, toNaiveLocal } from "../domain/datetime";
 
 const DAYS_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -37,6 +37,14 @@ export function formatHour(iso: string, mode: TimezoneMode = "local"): string {
   const offsetMin = parisOffsetMinAt(iso);
   const realUtcMs = new Date(iso + "Z").getTime() - offsetMin * 60000;
   return String(new Date(realUtcMs).getHours());
+}
+
+/** The calendar day a cell belongs to, "YYYY-MM-DD", on the clock its hour is
+    written in: the day label and the hours under it have to agree. */
+export function displayedDay(iso: string, mode: TimezoneMode = "local"): string {
+  if (mode === "boat") return iso.slice(0, 10);
+  const at = new Date(parisIsoToUtcMs(iso));
+  return (mode === "utc" ? at.toISOString() : toNaiveLocal(at)).slice(0, 10);
 }
 
 // One formatter per mode, built on first use. The tide chart formats a

@@ -3,7 +3,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { fmtClock, fmtDayLong, parisDayDelta, toNaiveLocal } from "../../domain/datetime";
+import { fmtClock, fmtDayLong, localDayDelta, toNaiveLocal } from "../../domain/datetime";
 import { useTheme } from "../../design/useTheme";
 import { usePlan } from "../session/planContext";
 import { useT } from "../../i18n";
@@ -87,10 +87,10 @@ export function DepartureSlider({
     timeAnchor === "arrival" ? t("panel.departure.ariaArrival") : t("panel.departure.ariaDeparture");
   const dateLabel = fmtDayLong(valueDate);
   const timeLabel = fmtClock(valueDate);
-  // Calendar days on the Paris clock, not 24 h spans: the spans called
+  // Calendar days, not 24 h spans: the spans called
   // yesterday « Aujourd'hui » and tomorrow morning, seen from the evening,
   // too.
-  const dayDelta = parisDayDelta(anchor, valueDate);
+  const dayDelta = localDayDelta(anchor, valueDate);
   const offsetLabel =
     dayDelta < -1 ? tn("panel.departure.daysAgo", -dayDelta) :
     dayDelta === -1 ? t("panel.departure.yesterday") :

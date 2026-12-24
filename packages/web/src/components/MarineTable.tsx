@@ -482,6 +482,7 @@ export function MarineTable({
     masterTimeline,
     CELL_W,
     nowHour,
+    timezoneMode,
   );
   // Memoised so the identity of `row` does not defeat MarineCell's memo.
   const rows = useMemo(() => rowsForMetric(metric, marine), [metric, marine]);

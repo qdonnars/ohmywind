@@ -4,7 +4,7 @@
 import { getLocale } from "../i18n/store";
 import { useMemo } from "react";
 import { parisIsoToUtcMs } from "../domain/datetime";
-import { formatHour, zoneName } from "../utils/format";
+import { displayedDay, formatHour, zoneName } from "../utils/format";
 import type { ModelForecast } from "../types";
 import type { TimezoneMode } from "../hooks/useTimezone";
 import { useT } from "../i18n";
@@ -122,11 +122,11 @@ interface DayGroup {
   count: number;
 }
 
-function buildDayGroups(times: string[]): DayGroup[] {
+function buildDayGroups(times: string[], timezoneMode: TimezoneMode): DayGroup[] {
   const groups: DayGroup[] = [];
   let curDay = "";
   for (const t of times) {
-    const day = t.slice(0, 10);
+    const day = displayedDay(t, timezoneMode);
     if (day !== curDay) {
       groups.push({ dayIso: day, count: 1 });
       curDay = day;
@@ -158,7 +158,7 @@ export function TimelineHeader({
     () => buildColumns(times, forecasts, timezoneMode),
     [times, forecasts, timezoneMode],
   );
-  const dayGroups = useMemo(() => buildDayGroups(times), [times]);
+  const dayGroups = useMemo(() => buildDayGroups(times, timezoneMode), [times, timezoneMode]);
   const { t } = useT();
   const locale = getLocale();
   const first = times[0];
