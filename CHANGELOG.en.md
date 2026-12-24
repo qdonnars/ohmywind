@@ -32,6 +32,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Country, sea and town names appear in your language (#751).
 - From the keyboard, you can open your spots, step through the hours and remove a waypoint (#751).
 - A shared link shows a picture and a description of the app (#751).
+- Under each plan, a reminder: the app helps you decide, the official forecast and your charts are still to be read before you leave (#753).
 
 ### Fixes
 
@@ -89,6 +90,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The server and the site are checked automatically every half hour (#746).
 - Current directions are checked against the real atlases whenever the calculation changes (#746).
 - A page explains how to report a security flaw privately (#746).
+- The privacy policy describes what an AI assistant sends us, and the server log can no longer be traced back to an address (#753).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 
