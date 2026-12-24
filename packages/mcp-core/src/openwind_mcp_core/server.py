@@ -73,15 +73,17 @@ from openwind_data.adapters.openmeteo import (
 )
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
-from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
-from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
+from openwind_data.currents.narrow_pass import confidence_for_point
+from openwind_data.currents.pass_verdict import UnknownCurrent, passes_at
+from openwind_data.currents.router import (
+    CompositeMarineAdapter,
+    answering_source,
+    compose_marine_adapter,
+)
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
     known_passes_near,
-    too_weak_passes_along,
-    underestimated_pass_along,
-    unknown_pass_along,
 )
 from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
 from openwind_data.currents.tide_facts import TideCurve
@@ -1372,34 +1374,72 @@ def _stream_periods(
     return out
 
 
-def _too_weak_text(p: UnderestimatedPass) -> str:
-    """Why no current is given at a pass, and the one figure there is to give."""
+# Said where no source answers at all: a documented zone, the dead water of an atlas.
+_NO_SOURCE = (
+    "unknown current: no source describes the real stream in this water (behind a dam or a "
+    "lock, or a river beyond the tidal models)"
+)
+
+
+def _unknown_text(u: UnknownCurrent) -> str:
+    """Why no current is given beside a pass, and the one figure there is to give."""
+    nm = u.distance_km / 1.852
+    off = f" ({nm:.1f} nm from this point)" if nm >= 0.1 else ""
+    why = (
+        "The source here holds less than a quarter of the real stream, so its value is withheld"
+        if u.reason == "too_weak"
+        else "No source here sees this pass, so no value is given"
+    )
+    published = (
+        f"the published spring stream reaches {u.max_spring_kt:g} kt"
+        if u.max_spring_kt
+        else "no spring stream is published for it"
+    )
     return (
-        f"{p.zone}: unknown current. The source here holds less than a quarter of the real "
-        f"stream, so its value is withheld; the published spring stream reaches "
-        f"{p.max_spring_kt:g} kt. Send the sailor to local tables or sailing directions"
+        f"{u.zone}{off}: unknown current. {why}; {published}. "
+        "Send the sailor to local tables or sailing directions"
     )
 
 
-def _material_current_and_tide(lat: float, lon: float, points: Any) -> dict[str, Any]:
+def _too_low_text(p: UnderestimatedPass) -> str:
+    """Beside a value served although it is known to be too low."""
+    return (
+        f"{p.zone}: the source here holds about {p.ratio:.0%} of the published spring "
+        f"stream, {p.max_spring_kt:g} kt; the real stream is stronger than these values"
+    )
+
+
+def _material_current_and_tide(
+    adapter: MarineDataAdapter, lat: float, lon: float, points: Any
+) -> dict[str, Any]:
     """The current and the tide at a point, only where they matter.
 
     Same rule as everywhere else in OhMyWind: a current under 0.3 kt or a
     tidal range under 0.5 m is noise, which covers most of the
     Mediterranean. The values are those the composite adapter already put on
     the sea series (an atlas where one covers the point, Open-Meteo Marine
-    otherwise): no extra request. A current withheld at a known pass is said,
-    not left out: its absence would read as slack water.
+    otherwise): no extra request. A current withheld is said, not left out:
+    its absence would read as slack water. So is one known to be too low,
+    however weak it reads.
     """
     out: dict[str, Any] = {}
     currents = [p for p in points if p.current_speed_kn is not None]
-    if not currents and any(p.current_source == UNKNOWN_CURRENT_SOURCE for p in points):
-        weak = too_weak_passes_along(lat, lon, lat, lon, None)
-        if weak:
-            out["current_unknown"] = _too_weak_text(weak[0])
-    if currents and max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN:
+    source = next((p.current_source for p in points if p.current_source), None)
+    withheld = source == UNKNOWN_CURRENT_SOURCE
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon) if withheld else source)
+    low = verdict.underestimated
+    if verdict.unknown is not None:
+        out["current_unknown"] = _unknown_text(verdict.unknown)
+        currents = []
+    elif withheld:
+        out["current_unknown"] = _NO_SOURCE
+    if currents and (
+        low is not None
+        or max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN
+    ):
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
+            **({"warning": _too_low_text(low)} if low is not None else {}),
             "periods": _stream_periods(
                 [p.time for p in currents],
                 [p.current_speed_kn for p in currents],
@@ -1624,17 +1664,15 @@ def _unknown_nearby(adapter: CompositeMarineAdapter, lat: float, lon: float) -> 
     nothing would say that 6 kt may run on the bar.
     """
     for name, at_lat, at_lon in known_passes_near(lat, lon, _NEARBY_NM * 1.852):
-        answering = adapter.streams().point(at_lat, at_lon).source or GLOBAL_CURRENT_SOURCE
-        weak = too_weak_passes_along(at_lat, at_lon, at_lat, at_lon, answering)
-        here = next((p for p in weak if p.zone == name), None)
-        if here is None:
+        here = passes_at(at_lat, at_lon, answering_source(adapter, at_lat, at_lon)).unknown
+        if here is None or here.zone != name:
             continue
         north = at_lat - lat
         east = (at_lon - lon) * math.cos(math.radians(lat))
         way = _compass(math.degrees(math.atan2(east, north)))
         return (
             f"{math.hypot(north, east) * 60:.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}: "
-            f"{_too_weak_text(here)}"
+            f"{_unknown_text(here)}"
         )
     return None
 
@@ -1665,22 +1703,21 @@ def _tidal_stream_view(
     points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
     source = next((p.current_source for p in points if p.current_source), None)
     # What would have answered, the global model included: at Cordemais it holds a
-    # fifth of the stream, and sending the caller to it would be no better.
-    answering = adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
-    if answering != UNKNOWN_CURRENT_SOURCE and (
-        weak := too_weak_passes_along(lat, lon, lat, lon, answering)
-    ):
+    # fifth of the stream, at the Swellies nothing of it, and sending the caller to
+    # it would be no better.
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon))
+    if verdict.unknown is not None:
         heights = [p.tide_height_m for p in points]
         return {
             "covered": False,
-            "reason": _too_weak_text(weak[0]),
+            "reason": _unknown_text(verdict.unknown),
             **(_tide_turns(times, heights) if any(h is not None for h in heights) else {}),
             "openwind_url": link,
         }
     if source == UNKNOWN_CURRENT_SOURCE:
         return {
             "covered": False,
-            "reason": "a documented zone where no source describes the real stream",
+            "reason": _NO_SOURCE,
             "openwind_url": link,
         }
     heights = [p.tide_height_m for p in points]
@@ -1774,23 +1811,8 @@ def _tidal_stream_view(
         out["stream_against_you"] = _runs(
             times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN
         )
-    # Same blind spot as a plan: a coarse source is blind to every pass on
-    # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
-    # 5 kt run), a fine one only to the passes it was measured missing.
-    fine = source_confidence(source) == "high"
-    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
-    low = underestimated_pass_along(lat, lon, lat, lon, source)
-    if low is not None:
-        out["warning"] = (
-            f"{low.zone}: this atlas holds about {low.ratio:.0%} of the published spring "
-            f"stream, {low.max_spring_kt:g} kt; the real stream is stronger than these values"
-        )
-    elif gap is not None:
-        spring = f", published spring stream {gap.max_spring_kt:g} kt" if gap.max_spring_kt else ""
-        out["warning"] = (
-            f"{gap.zone}: the atlas does not resolve this pass{spring}; "
-            "the real stream is stronger than these values"
-        )
+    if verdict.underestimated is not None:
+        out["warning"] = _too_low_text(verdict.underestimated)
     if (
         source.startswith(("shom_c2d", "marc_"))
         and adapter.shom is not None
@@ -2063,11 +2085,15 @@ def build_server(
         Returns hourly ``wind`` per model (speed, direction it comes from,
         gusts, in knots), ``sea`` (wave height, period, direction), and, only
         where they are material, ``current`` (speed in knots, direction it
-        flows to, from a tidal atlas where one covers the point) and ``tide``
+        flows to, from a tidal atlas where one covers the point; a
+        ``warning`` when it is known to be too low there) and ``tide``
         (height around mean sea level: read the range and the times of high
         and low water from it, not a depth over chart datum). Each series is
         a table: ``columns`` names the fields once, each of ``rows`` is one
-        hour. Also ``openwind_url``, the OhMyWind map centred on the point.
+        hour. ``current_unknown`` instead of ``current`` beside a pass whose
+        stream no source here gives: why, and the published figure. Tell the
+        user, it is not slack water. Also ``openwind_url``, the OhMyWind map
+        centred on the point.
 
         No widget comes with this tool. The values are a model forecast,
         not a measurement of what is blowing right now.
@@ -2124,7 +2150,7 @@ def build_server(
                     ],
                 ),
             }
-            | _material_current_and_tide(lat, lon, bundle.sea.points)
+            | _material_current_and_tide(fetch_adapter, lat, lon, bundle.sea.points)
             | {
                 "openwind_url": build_explore_url(lat, lon),
             }
@@ -2187,14 +2213,14 @@ def build_server(
         stops), ``high_waters`` / ``low_waters``, ``stream_with_you`` /
         ``stream_against_you`` when a heading is given, ``tide_coefficient`` (French
         national coefficient, Brest, on French atlases), a ``warning`` when
-        the atlas does not resolve the pass, and ``openwind_url``.
+        the source is known to read the pass too low, and ``openwind_url``.
 
         In the open sea and most of the Mediterranean the whole answer comes
         from the global model (``source: "openmeteo_smoc"``, 8 km). Where it
         does not reach, ``covered`` is false and ``get_marine_forecast`` may
         still give a current. ``covered`` is false too at a
-        pass whose stream the atlas hardly holds: ``reason`` gives the published
-        figure, and the high and low waters still come.
+        pass whose stream no source here sees, or hardly: ``reason`` gives the
+        published figure, and the high and low waters still come.
 
         The heights are the astronomical tide: no surge. The windows
         are facts about the stream, not a recommendation: weigh them against

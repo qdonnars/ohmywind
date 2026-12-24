@@ -27,11 +27,11 @@ from openwind_data.adapters.base import (
     StreamReader,
     WindPoint,
 )
-from openwind_data.currents.narrow_pass import confidence_for_leg, source_confidence
+from openwind_data.currents.narrow_pass import confidence_for_leg
+from openwind_data.currents.pass_verdict import passes_along
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
     too_weak_passes_along,
-    underestimated_pass_along,
     unknown_pass_along,
 )
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE, unknown_zone_along
@@ -376,7 +376,11 @@ class _SegmentWalker:
             sources = [p.source or other for p in self._places]
         else:
             sea = _closest_sea_point(self.bundle.sea.points, halfway)
-            sources = [sea.current_source if sea is not None else None]
+            source = sea.current_source if sea is not None else None
+            if source == UNKNOWN_CURRENT_SOURCE and self.bundle.open_sea is not None:
+                # Withheld upstream beside a pass: what was withheld names it.
+                source = self._open_source(halfway)
+            sources = [source]
         n = len(sources)
 
         def cut(i: int) -> tuple[float, float]:
@@ -389,7 +393,7 @@ class _SegmentWalker:
         if reported.current_source in (None, UNKNOWN_CURRENT_SOURCE):
             return ()
         halfway = reported.start_time + (reported.end_time - reported.start_time) / 2
-        found = [_low_pass(*part, s) for part, s in self._parts(halfway) if s]
+        found = [passes_along(*part, s).low for part, s in self._parts(halfway) if s]
         return tuple(p for p in found if p is not None)
 
     def unknown_places(self, reported: SegmentReport) -> dict[str, str]:
@@ -556,21 +560,13 @@ def _stream_places(
     return places if any(p.source is not None for p in places) else ()
 
 
-@lru_cache(maxsize=8192)
-def _low_pass(
-    lat1: float, lon1: float, lat2: float, lon2: float, source: str
-) -> UnderestimatedPass | None:
-    """Remembered: a sweep asks the same parts of the same route at every departure."""
-    return underestimated_pass_along(lat1, lon1, lat2, lon2, source)
-
-
 def _with_figure(p: UnderestimatedPass) -> str:
     """The value is gone: the published figure is what is left to count with."""
     return f"{p.zone} {p.max_spring_kt:g} kn"
 
 
 # The two below answer by name, with what the notice says of each place. Both
-# are remembered like `_low_pass`: read them, never write in them.
+# are remembered: read them, never write in them.
 
 
 @lru_cache(maxsize=8192)
@@ -578,10 +574,7 @@ def _weak_places(
     lat1: float, lon1: float, lat2: float, lon2: float, source: str | None
 ) -> dict[str, str]:
     """The passes within 1 km whose current ``source`` holds at less than a quarter."""
-    if not source or source == UNKNOWN_CURRENT_SOURCE:
-        return {}
-    weak = too_weak_passes_along(lat1, lon1, lat2, lon2, source)
-    return {p.zone: _with_figure(p) for p in weak}
+    return {p.zone: _with_figure(p) for p in passes_along(lat1, lon1, lat2, lon2, source).weak}
 
 
 @lru_cache(maxsize=8192)
@@ -601,11 +594,7 @@ def _blind_places(
     zone = unknown_zone_along(lat1, lon1, lat2, lon2)
     if zone is not None and "current" in zone.fields:
         return {zone.name: zone.name}
-    if source == UNKNOWN_CURRENT_SOURCE:
-        return {}
-    blind = unknown_pass_along(
-        lat1, lon1, lat2, lon2, source, fine=source_confidence(source) == "high"
-    )
+    blind = passes_along(lat1, lon1, lat2, lon2, source).blind
     return {} if blind is None else {blind.zone: blind.zone}
 
 
