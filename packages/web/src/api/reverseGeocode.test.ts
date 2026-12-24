@@ -47,6 +47,16 @@ describe("reverseGeocode", () => {
     expect(await reverseGeocode(43.1, 5.9)).toBe("Rade de Toulon");
   });
 
+  it("prefers the coordinates to a whole region or country, off the coast", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({ place_rank: 6, display_name: "France métropolitaine, France", address: { country: "France" } }),
+      ),
+    );
+    expect(await reverseGeocode(42.98, 6.1)).toBe(coordinateName(42.98, 6.1));
+  });
+
   it("falls back to the coordinates when the answer names nothing", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
     expect(await reverseGeocode(42.5, 6.25)).toBe(coordinateName(42.5, 6.25));
