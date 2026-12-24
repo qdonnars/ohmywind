@@ -26,6 +26,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - La revue de presse accueille l'article de Peter Gustafsson sur BLUR.SE, qui cite OhMyWind parmi les logiciels de voile nés avec l'intelligence artificielle (#702).
 - Votre plan reste à l'écran une fois en mer, même sans réseau : l'application indique que l'heure de départ est passée (#749).
 - La météo laissée ouverte se met à jour toute seule, « Maint. » suit l'heure et la date de la prévision est toujours lisible (#749).
+- Une route plus longue que la prévision de vent est signalée, avec les milles concernés (#750).
 
 ### Corrections
 
@@ -70,6 +71,9 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Le vent s'affiche sans attendre les vagues et les marées. Sans réponse, l'application montre la dernière prévision gardée, avec sa date (#749).
 - Une panne du service météo est annoncée comme telle, et non plus comme une absence de données (#749).
 - Hors de l'heure de Paris, le jour affiché correspond aux heures, et un plan partagé garde son heure de départ d'un fuseau à l'autre (#749).
+- Assistants IA : là où le courant d'une passe est inconnu ou sous-estimé (Corryvreckan, les Swellies, Falls of Lora…), la réponse le dit partout de la même façon, avec le courant publié (#750).
+- Assistants IA : une comparaison de départs dit combien ont été laissés de côté faute de prévision (#750).
+- Assistants IA : une période trop longue ou hors prévision est refusée avec une explication claire (#750).
 
 ### Coulisses
 

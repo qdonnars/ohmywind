@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+
+# When the questions are asked: ``questions.TODAY``.
+ASKED_AT = datetime(2026, 12, 22, 18, 30, tzinfo=timezone(timedelta(hours=1)))
 
 
 def _weather(lat: float, lon: float) -> tuple[float, ...]:
@@ -67,10 +70,15 @@ def main() -> None:
     from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 
     from openwind_mcp_core import build_server
+    from openwind_mcp_core import server as mcp_server
     from openwind_mcp_core.server import compose_marine_adapter
 
     marc = MarcAtlasRegistry.from_directory(os.environ["MARC_ATLAS_DIR"])
     shom = ShomC2dRegistry.from_directory(os.environ["SHOM_C2D_DIR"])
+    # The questions are asked on a set day; a version that bounds a forecast to
+    # the days ahead has to believe it is that day.
+    if hasattr(mcp_server, "_now"):
+        mcp_server._now = lambda: ASKED_AT
     client = httpx.AsyncClient(transport=httpx.MockTransport(_answer))
     weather = OpenMeteoAdapter(client, http_min_interval_s=0)
     # The general current and the wave drift, kept for the days asked about:

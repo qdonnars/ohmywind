@@ -102,7 +102,8 @@ class PassageReport:
     # actual mid-passage time. Debug/telemetry: 0 when every segment was
     # sailed in the closest hour of the forecast. Beyond an hour, the boat
     # outlasts the wind model and its last hours were kept for the end of the
-    # route.
+    # route; beyond ``STALE_WIND_LIMIT`` the notice ``passage.stale_wind`` says
+    # it.
     max_sampling_drift_h: float | None = None
     # The same warnings as ``warnings``, one for one, with the code and the
     # values a client needs to say them in its own language (#411). Declared

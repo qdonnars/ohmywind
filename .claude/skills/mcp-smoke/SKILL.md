@@ -2,7 +2,6 @@
 name: mcp-smoke
 description: Tester en direct le serveur MCP OhMyWind par un sous-agent, sur le trajet Marseille → Porquerolles avec de vraies données. Argument facultatif, `local` (défaut), `dev`, `prod` ou une URL.
 argument-hint: "[local|dev|prod|URL]"
-disable-model-invocation: true
 ---
 
 # Test en direct du serveur MCP

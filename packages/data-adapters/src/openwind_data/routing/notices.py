@@ -36,6 +36,11 @@ FR_TEMPLATES: dict[str, str] = {
         "limiter les requêtes API."
     ),
     "passage.light_wind": "vent faible : vitesse mini {min_speed_kn} kn, passage très lent",
+    "passage.stale_wind": (
+        "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le "
+        "calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la "
+        "difficulté y sont approximatives. Refaites le calcul plus près du départ."
+    ),
     "passage.model_fallback": (
         "modèle {model} sans données sur {fallback_count}/{total} points "
         "(probable hors zone de couverture) ; fallback automatique sur {others}"

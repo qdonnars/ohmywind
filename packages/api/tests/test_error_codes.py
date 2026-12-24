@@ -150,13 +150,14 @@ class TestEngineFailures:
         # An older client that only knows the text still reads a rate limit.
         assert payload["error"].startswith("upstream weather service rate limit reached")
 
-    async def test_sweep_too_large(self) -> None:
+    @pytest.mark.parametrize("step", [1, 24])
+    async def test_sweep_too_large(self, step) -> None:
         # 14 days of hourly departures is the documented cap; ask for a month.
         resp = await passage_routes.api_passage(
             FakeRequest(
                 _body(
                     latest_departure=(DEPARTURE + timedelta(days=30)).isoformat(),
-                    sweep_interval_hours=1,
+                    sweep_interval_hours=step,
                 )
             )
         )

@@ -31,6 +31,7 @@ from openwind_data.adapters.base import (
 )
 from openwind_data.adapters.openmeteo import OpenMeteoAdapter
 from openwind_data.routing.geometry import Point
+from openwind_data.routing.notices import Notice
 from openwind_data.routing.passage import (
     PassageReport,
     SegmentReport,
@@ -248,6 +249,42 @@ async def test_past_the_end_of_the_wind_the_last_hours_are_kept() -> None:
     assert southbound(raz) == pytest.approx(raz_southbound_kn(mid_time(raz)), abs=0.25)
     # And the report says how old that wind is.
     assert report.max_sampling_drift_h is not None and report.max_sampling_drift_h > 1.0
+
+
+def _stale_wind(report: PassageReport) -> list[Notice]:
+    return [n for n in report.notices if n.code == "passage.stale_wind"]
+
+
+async def _camaret_audierne(wind_until: datetime | None) -> PassageReport:
+    return await estimate_passage(
+        CAMARET_AUDIERNE,
+        DEPARTURE,
+        "cruiser_30ft",
+        adapter=FrozenAdapter(raz_stream, wind_until=wind_until),
+        model=AROME,
+    )
+
+
+async def test_a_wind_kept_for_hours_past_the_forecast_is_said() -> None:
+    """The figures of the last legs look like the others: only a notice tells them apart."""
+    until = DEPARTURE + timedelta(hours=4)
+    report = await _camaret_audierne(until)
+    late = [s for s in report.segments if mid_time(s) - until > timedelta(hours=2)]
+    assert late and len(late) < len(report.segments)
+    [n] = _stale_wind(report)
+    assert n.message in report.warnings
+    assert n.params == {
+        "gap_h": f"{report.max_sampling_drift_h:.0f}",
+        "nm": f"{sum(s.distance_nm for s in late):.0f}",
+    }
+
+
+@pytest.mark.parametrize("hours_short", [None, 0.5, 1.5])
+async def test_a_wind_an_hour_old_is_not_worth_a_notice(hours_short: float | None) -> None:
+    """The forecast itself is no finer than that at the end of its run."""
+    last = mid_time((await _camaret_audierne(None)).segments[-1])
+    until = None if hours_short is None else last - timedelta(hours=hours_short)
+    assert _stale_wind(await _camaret_audierne(until)) == []
 
 
 class _CountingUpstream:

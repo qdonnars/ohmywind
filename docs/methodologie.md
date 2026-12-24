@@ -44,7 +44,9 @@ sous-segment au suivant.
 - Aucune requête de plus : la prévision en mémoire couvre au moins sept jours
   par point, et les atlas de marée sont locaux.
 - Au-delà de la portée du modèle de vent, ses dernières heures sont conservées
-  jusqu'à la fin de la route. `max_sampling_drift_h` donne l'écart restant.
+  jusqu'à la fin de la route. `max_sampling_drift_h` donne l'écart restant, et
+  au-delà de deux heures (`STALE_WIND_LIMIT`) un avertissement dit sur combien de
+  milles la durée et la difficulté sont approximatives.
 - Là où un atlas de marée répond, le courant est aussi suivi **le long de la
   route**, tous les 0,5 mille (`STREAM_SPACING_NM`, espacé au-delà de
   `MAX_STREAM_STATIONS` lectures par route) : un sous-segment fait 10 milles en

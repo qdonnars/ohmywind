@@ -26,6 +26,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - The press page adds Peter Gustafsson's article on BLUR.SE, which names OhMyWind among the sailing software built with artificial intelligence (#702).
 - Your plan stays on screen once you are at sea, even offline: the app says the departure time has passed (#749).
 - A forecast left open updates by itself, "Now" follows the clock and the forecast date is always visible (#749).
+- A route that outlasts the wind forecast is now flagged, with the miles concerned (#750).
 
 ### Fixes
 
@@ -70,6 +71,9 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Wind appears without waiting for waves and tides. With no answer, the app shows the last saved forecast, with its date (#749).
 - A weather service outage is reported as such, no longer as missing data (#749).
 - Outside Paris time, the day shown matches the hours, and a shared plan keeps its departure time across time zones (#749).
+- AI assistants: where the stream in a pass is unknown or underestimated (Corryvreckan, the Swellies, Falls of Lora…), every answer now says so the same way, with the published stream (#750).
+- AI assistants: comparing departures now says how many were left out because the forecast does not reach them (#750).
+- AI assistants: a period that is too long or beyond the forecast is declined with a clear explanation (#750).
 
 ### Behind the scenes
 

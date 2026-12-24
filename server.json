@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "fr.ohmywind/sailing-planner",
   "title": "OhMyWind",
-  "description": "Sailing passage planner for any coast, with high-precision tides on the French Atlantic.",
+  "description": "Plan a sailing passage on European coasts: when to leave, with wind, sea state, tides and currents.",
   "version": "1.16.3",
   "websiteUrl": "https://ohmywind.fr",
   "repository": {

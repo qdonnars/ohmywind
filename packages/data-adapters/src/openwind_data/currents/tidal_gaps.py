@@ -393,24 +393,16 @@ def too_weak_passes_along(
 def known_passes_near(
     lat: float, lon: float, radius_km: float
 ) -> tuple[tuple[str, float, float], ...]:
-    """The passes measured against a published current within ``radius_km``, nearest first.
+    """The passes on file within ``radius_km``, nearest first, each once.
 
     ``(name, lat, lon)``: whether their current is served is a question for
-    the source that answers there, see :func:`too_weak_passes_along`.
+    the source that answers there, see :mod:`~openwind_data.currents.pass_verdict`.
     """
-    measured = _load().measured
-    if not measured:
+    gaps = _load()
+    places = list({p.name: (p.name, p.lat, p.lon) for p in (*gaps.passes, *gaps.measured)}.values())
+    if not places:
         return ()
     d = _leg_distances_km(
-        np.array([m.lat for m in measured]),
-        np.array([m.lon for m in measured]),
-        lat,
-        lon,
-        lat,
-        lon,
+        np.array([p[1] for p in places]), np.array([p[2] for p in places]), lat, lon, lat, lon
     )
-    return tuple(
-        (measured[i].name, measured[i].lat, measured[i].lon)
-        for i in np.argsort(d)
-        if d[i] <= radius_km
-    )
+    return tuple(places[i] for i in np.argsort(d) if d[i] <= radius_km)
