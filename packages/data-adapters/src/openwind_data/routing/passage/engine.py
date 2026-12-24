@@ -815,6 +815,7 @@ async def _estimate_with_model(
     overpowered: list[tuple[SegmentReport, float]] = []
     low: list[tuple[UnderestimatedPass, ...]] = []
     withheld: list[dict[str, str]] = []
+    used = list(sampling.bundles)
     reader = sampling.adapter.streams() if isinstance(sampling.adapter, StreamingAdapter) else None
     route_nm = sum(s.distance_nm for s in sampling.segments)
     for i in order:
@@ -833,6 +834,7 @@ async def _estimate_with_model(
         start_time = anchor - crossing.duration if backward else anchor
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
+        used.append(walker.bundle)
         low.append(walker.underestimated(seg_report))
         withheld.append(walker.unknown_places(seg_report))
         if crossing.overpowered_kn is not None:
@@ -857,6 +859,12 @@ async def _estimate_with_model(
         min_boat_speed_kn=min_boat_speed,
         model=model,
     )
+    outdated_since = min(
+        (b.requested_at for b in used if b.outdated and b.requested_at), default=None
+    )
+    if outdated_since is not None:
+        received = outdated_since.astimezone(UTC).strftime("%H:%M")
+        warnings.append(notice("passage.outdated_forecast", time=received))
     if max_gap > STALE_WIND_LIMIT:
         hours = max_gap.total_seconds() / 3600
         warnings.append(notice("passage.stale_wind", nm=f"{stale_nm:.0f}", gap_h=f"{hours:.0f}"))
@@ -880,5 +888,6 @@ async def _estimate_with_model(
         segments=tuple(reports),
         warnings=tuple(w.message for w in warnings),
         max_sampling_drift_h=round(max_gap.total_seconds() / 3600.0, 2),
+        outdated_since=outdated_since,
         notices=tuple(warnings),
     )

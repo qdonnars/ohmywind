@@ -1178,9 +1178,9 @@ def _in_zone(obj: Any, tz: tzinfo | None) -> Any:
     return obj
 
 
-# A warning about the route rather than the departure: the same line on every
-# window of a sweep. Said once, in ``meta_warnings``.
-_ROUTE_LEVEL_NOTICES = ("passage.long_route",)
+# A warning about the route or the forecast rather than the departure: the same
+# line on every window of a sweep. Said once, in ``meta_warnings``.
+_ROUTE_LEVEL_NOTICES = ("passage.long_route", "passage.outdated_forecast")
 
 
 # "Vent contre courant : ..." is written from the wind. The facts say the same
@@ -1384,6 +1384,12 @@ def _unknown_text(u: UnknownCurrent) -> str:
         f"{u.zone}{off}: unknown current. {why}; {published}. "
         "Send the sailor to local tables or sailing directions"
     )
+
+
+OUTDATED_FORECAST = (
+    "The weather service is not answering: this is the last forecast received, at "
+    "requested_at. Tell the user its time, and that a newer one will come later."
+)
 
 
 def _too_low_text(p: UnderestimatedPass) -> str:
@@ -2121,6 +2127,7 @@ def build_server(
                 "start": bundle.start.isoformat(),
                 "end": bundle.end.isoformat(),
                 "requested_at": bundle.requested_at.isoformat(),
+                **({"warning": OUTDATED_FORECAST} if bundle.outdated else {}),
                 "wind": {
                     model: _table(
                         ["time", "speed_kn", "direction_deg", "gust_kn"],

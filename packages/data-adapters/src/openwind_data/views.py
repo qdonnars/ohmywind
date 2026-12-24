@@ -95,7 +95,9 @@ def repaired_route_view(points: Any, added: Any, notices: Any) -> dict[str, Any]
 
 def passage_view(report: Any) -> dict[str, Any]:
     """The full per-segment timing report: distances, times, wind, sea, motor."""
-    return to_json(report)
+    view = to_json(report)
+    view.pop("outdated_since", None)
+    return view
 
 
 def complexity_view(score: Any) -> dict[str, Any]:

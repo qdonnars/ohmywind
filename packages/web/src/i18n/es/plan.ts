@@ -166,6 +166,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "ruta larga ({route_nm} nm): {points} puntos meteorológicos muestreados (~{spacing_nm} nm entre puntos) en lugar de {requested_nm} nm, para limitar las peticiones a la API.",
   "plan.notice.passage.light_wind":
     "viento flojo: velocidad mínima {min_speed_kn} kn, travesía muy lenta",
+  "plan.notice.passage.outdated_forecast":
+    "el servicio meteorológico no responde: este cálculo usa la última previsión recibida, a las {time} UTC. Repítalo un poco más tarde para tener una más reciente.",
   "plan.notice.passage.stale_wind":
     "la previsión de viento utilizada termina antes que esta ruta: en {nm} nm el cálculo conserva sus últimas horas, con hasta {gap_h} h de antigüedad. La duración y la dificultad allí son aproximadas. Repita el cálculo más cerca de la salida.",
   "plan.notice.passage.model_fallback":

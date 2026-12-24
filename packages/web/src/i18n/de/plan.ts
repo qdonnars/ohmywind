@@ -163,6 +163,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "lange Route ({route_nm} nm): {points} Wetterpunkte abgetastet (~{spacing_nm} nm Abstand) statt alle {requested_nm} nm, um API-Anfragen zu begrenzen.",
   "plan.notice.passage.light_wind":
     "schwacher Wind: Mindestgeschwindigkeit {min_speed_kn} kn, sehr langsame Passage",
+  "plan.notice.passage.outdated_forecast":
+    "der Wetterdienst antwortet nicht: Diese Berechnung nutzt die letzte empfangene Vorhersage, von {time} UTC. Berechnen Sie etwas später neu, um eine aktuellere zu erhalten.",
   "plan.notice.passage.stale_wind":
     "die verwendete Windvorhersage endet vor dieser Route: Auf {nm} nm rechnet die Planung mit ihren letzten Stunden weiter, die bis zu {gap_h} h alt sind. Dauer und Schwierigkeit sind dort nur ungefähr. Berechnen Sie die Route kurz vor der Abfahrt neu.",
   "plan.notice.passage.model_fallback":

@@ -105,6 +105,10 @@ class PassageReport:
     # route; beyond ``STALE_WIND_LIMIT`` the notice ``passage.stale_wind`` says
     # it.
     max_sampling_drift_h: float | None = None
+    # When the oldest forecast in use was received, None unless the weather
+    # service was not answering (``passage.outdated_forecast``). Left out of the
+    # JSON: the REST shell gives it as ``forecast_updated_at``.
+    outdated_since: datetime | None = None
     # The same warnings as ``warnings``, one for one, with the code and the
     # values a client needs to say them in its own language (#411). Declared
     # last so the JSON keeps its recorded order.

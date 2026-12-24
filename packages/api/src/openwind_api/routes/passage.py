@@ -120,6 +120,12 @@ def _tides(
     ]
 
 
+def _forecast_time(reports: list[PassageReport]) -> str:
+    """Now, or when the oldest forecast in use was received if the weather service is down."""
+    since = [r.outdated_since for r in reports if r.outdated_since is not None]
+    return min(since, default=datetime.now(UTC)).isoformat()
+
+
 async def _repair(
     request: Request, parsed: PassageRequest
 ) -> tuple[PassageRequest, dict[str, Any]]:
@@ -238,7 +244,7 @@ async def _by_eta(
         | daylight_view(plan.report, target_arrival.tzinfo or UTC)
         | {
             "eta": {"target_arrival": plan.target_arrival.isoformat()},
-            "forecast_updated_at": datetime.now(UTC).isoformat(),
+            "forecast_updated_at": _forecast_time([plan.report]),
         }
         | _tides(request, parsed, [plan.report])[0]
         | repaired
@@ -273,7 +279,7 @@ async def _single(
     return JSONResponse(
         passage_envelope(passage, complexity)
         | daylight_view(passage, departure.tzinfo or UTC)
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | {"forecast_updated_at": _forecast_time([passage])}
         | _tides(request, parsed, [passage])[0]
         | repaired
     )
@@ -344,6 +350,6 @@ async def _sweep(
             windows=windows,
             meta_notices=meta_notices,
         )
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | {"forecast_updated_at": _forecast_time(reports)}
         | repaired
     )

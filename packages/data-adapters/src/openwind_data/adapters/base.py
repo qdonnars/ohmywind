@@ -207,6 +207,9 @@ class ForecastBundle:
     wind_by_model: dict[str, WindSeries] = field(default_factory=dict)
     sea: SeaSeries = field(default_factory=lambda: SeaSeries(points=()))
     requested_at: datetime | None = None
+    # True when the weather service did not answer and this is its last answer,
+    # got at ``requested_at``. Whoever shows it says so.
+    outdated: bool = False
     # The sea series as the weather service gave it, where a tidal atlas has
     # since replaced its currents: what holds a mile away, once out of the
     # atlas. ``None`` when nothing was replaced.

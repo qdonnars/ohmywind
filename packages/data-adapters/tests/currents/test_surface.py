@@ -338,7 +338,7 @@ async def test_a_sweep_reads_the_whole_current_of_an_hour_once(
             else q
             for q in bundle.sea.points
         )
-        return replace(bundle, sea=SeaSeries(sea))
+        return replace(bundle, sea=SeaSeries(sea), outdated=h % 2 == 0)
 
     windows = [await window(h) for h in range(95)]
     alone = [adapter.apply_atlases(w, lat, lon) for w in windows]
@@ -351,4 +351,5 @@ async def test_a_sweep_reads_the_whole_current_of_an_hour_once(
     for _ in range(3):
         assert [sweep.apply_atlases(w, lat, lon) for w in windows] == alone
     assert len(reads) <= len(windows)
+    assert [w.outdated for w in alone] == [w.outdated for w in windows]
     assert {q.current_source for w in alone for q in w.sea.points} != {None}

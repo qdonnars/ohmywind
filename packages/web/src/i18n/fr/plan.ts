@@ -170,6 +170,8 @@ export const plan = {
     "trajet long ({route_nm} nm) : {points} points météo échantillonnés (~{spacing_nm} nm entre points) au lieu de {requested_nm} nm pour limiter les requêtes API.",
   "plan.notice.passage.light_wind":
     "vent faible : vitesse mini {min_speed_kn} kn, passage très lent",
+  "plan.notice.passage.outdated_forecast":
+    "le service météo ne répond pas : ce calcul utilise la dernière prévision reçue, à {time} UTC. Refaites-le un peu plus tard pour en avoir une plus récente.",
   "plan.notice.passage.stale_wind":
     "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la difficulté y sont approximatives. Refaites le calcul plus près du départ.",
   "plan.notice.passage.model_fallback":

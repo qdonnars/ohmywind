@@ -268,16 +268,7 @@ class CompositeMarineAdapter:
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
-            open_sea=bundle.sea,
-        )
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
 
     def _apply_shom(
         self,
@@ -325,16 +316,7 @@ class CompositeMarineAdapter:
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
-            open_sea=bundle.sea,
-        )
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
 
 
 @dataclass
@@ -446,16 +428,7 @@ def _withhold(bundle: ForecastBundle, fields: frozenset[str]) -> ForecastBundle:
         )
         for p in bundle.sea.points
     )
-    return ForecastBundle(
-        lat=bundle.lat,
-        lon=bundle.lon,
-        start=bundle.start,
-        end=bundle.end,
-        wind_by_model=bundle.wind_by_model,
-        sea=SeaSeries(points=new_points),
-        requested_at=bundle.requested_at,
-        open_sea=bundle.sea,
-    )
+    return replace(bundle, sea=SeaSeries(points=new_points), open_sea=bundle.sea)
 
 
 @dataclass(frozen=True, slots=True)
