@@ -72,13 +72,13 @@ jobs:
           uvx ruff check packages/data-adapters packages/api packages/mcp-core packages/hf-space
           uvx ruff format --check packages/data-adapters packages/api packages/mcp-core packages/hf-space
 
-      # Les scripts des workflows et de l'archive BSH, et les fautes de sécurité
+      # Les scripts des workflows, des hooks de Claude Code et de l'archive BSH, et les fautes de sécurité
       # classiques des workflows eux-mêmes (droits trop larges, texte d'un
       # inconnu injecté dans un shell, action tierce non figée).
       - name: Workflows (tests et sécurité)
         run: |
-          uvx ruff check --line-length 100 .github/scripts scripts/archive_bsh_currents.py
-          uvx --with pytest==8.4.2 pytest -q .github/scripts/tests
+          uvx ruff check --line-length 100 .github/scripts .claude scripts/archive_bsh_currents.py
+          uvx --with pytest==8.4.2 pytest -q .github/scripts/tests .claude
           uvx zizmor@1.33.1 --offline --no-progress .github
 
       # Informatif, jamais bloquant. Ces règles mesurent la taille et le
