@@ -24,7 +24,7 @@ Les règles générales sont dans `CLAUDE.md` (« Règles du moteur »). Ici, ce
 - Le niveau se calcule sur la valeur arrondie telle qu'affichée (`as_printed`) : le chiffre lu et le niveau ne peuvent pas se contredire.
 - `sea_level` et `sea_flag` sont posés sur chaque tronçon par le moteur. Aucun client ne les recalcule.
 - `Mer formée` au niveau 3 est un choix de produit, pas une erreur : les bulletins disent « agitée ».
-- La correction de vagues (`use_wave_correction`) est désactivée en production. L'activer est une décision produit.
+- La correction de vagues (`use_wave_correction`) est active par défaut. La désactiver ou la régler est une décision produit.
 - Un avertissement ajouté = un code dans `notices.py`, plus `plan.notice.<code>` dans les cinq langues (un test de parité le vérifie).
 
 ## Ajouter un archétype

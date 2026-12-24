@@ -1,11 +1,13 @@
 # Unified entry points for a repo where each package has its own toolchain:
-# three uv projects and one npm workspace, previously four different
-# incantations to remember depending on what you had just touched.
+# four uv projects and one npm workspace.
 #
-# These targets run exactly what CI runs, so a green `make check` locally
-# means a green pipeline.
+# `make check` runs the checks of .github/workflows/ci.yml, dead code and types
+# included. What it leaves to the CI: the workflows' own checks (zizmor) and
+# the tests on the private tidal atlases.
 
 PY_PACKAGES := packages/data-adapters packages/api packages/mcp-core packages/hf-space
+# The two packages held at zero type errors.
+TYPED_PACKAGES := packages/data-adapters packages/api
 WEB := packages/web
 
 .DEFAULT_GOAL := help
@@ -33,7 +35,7 @@ test: test-py test-web ## Run every test suite
 
 .PHONY: test-py
 test-py: ## Python suites (data-adapters, api, mcp-core, hf-space)
-	@for p in $(PY_PACKAGES); do echo "→ $$p"; (cd $$p && uv run pytest -q) || exit 1; done
+	@for p in $(PY_PACKAGES); do echo "→ $$p"; (cd $$p && uv run --extra dev pytest -q) || exit 1; done
 
 .PHONY: test-web
 test-web: ## Web suite
@@ -43,13 +45,14 @@ test-web: ## Web suite
 lint: lint-py lint-web ## Lint everything
 
 .PHONY: lint-py
-lint-py: ## ruff check + format check
+lint-py: ## ruff check + format check + types (pyright)
 	uvx ruff check $(PY_PACKAGES)
 	uvx ruff format --check $(PY_PACKAGES)
+	@for p in $(TYPED_PACKAGES); do echo "→ $$p"; (cd $$p && uv run --extra dev pyright) || exit 1; done
 
 .PHONY: lint-web
-lint-web: ## Typecheck + the lint budget CI enforces
-	cd $(WEB) && npm run typecheck && npm run lint:budget
+lint-web: ## Typecheck, lint budget, dead code (knip)
+	cd $(WEB) && npm run typecheck && npm run lint:budget && npm run knip
 
 .PHONY: fmt
 fmt: ## Apply Python formatting
@@ -61,7 +64,7 @@ build: ## Production build of the web app
 	cd $(WEB) && npm run build
 
 .PHONY: check
-check: lint test build ## Everything CI runs, in one command
+check: lint test build ## The checks of the CI, in one command
 
 .PHONY: dev
 dev: ## Vite dev server
