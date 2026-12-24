@@ -174,6 +174,13 @@ async def test_a_spent_quota_still_stops_a_passage_nothing_is_known_of(
         await estimate_passage(ROUTE, START, "cruiser_30ft", adapter=adapter, model=AROME)
 
 
+async def test_a_kept_answer_carries_the_asker_s_own_point(adapter: OpenMeteoAdapter) -> None:
+    """One cell serves everyone in it, and nobody reads where somebody else asked."""
+    await adapter.fetch(47.6512, -3.4478, START, END)
+    mine = await adapter.fetch(47.65, -3.45, START, END)
+    assert (mine.lat, mine.lon) == (47.65, -3.45)
+
+
 async def test_the_cache_drops_the_oldest_answers_first(
     adapter: OpenMeteoAdapter, monkeypatch
 ) -> None:

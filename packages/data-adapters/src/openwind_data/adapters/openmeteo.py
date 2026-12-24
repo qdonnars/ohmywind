@@ -378,11 +378,11 @@ class OpenMeteoAdapter:
             and cached.bundle.end >= end_utc
         ):
             _logger.debug("forecast cache hit: lat=%.2f lon=%.2f", key.lat_round, key.lon_round)
-            return _slice_bundle(cached.bundle, start_utc, end_utc)
+            return _bundle_for(cached.bundle, lat, lon, start_utc, end_utc)
         full = await at_home(
             lambda: self._fetch_shared(key, lat, lon, start_utc, end_utc, models, now)
         )
-        return _slice_bundle(full, start_utc, end_utc)
+        return _bundle_for(full, lat, lon, start_utc, end_utc)
 
     async def _fetch_shared(
         self,
@@ -989,7 +989,9 @@ class _OffCoverageError(RuntimeError):
         super().__init__(f"open-meteo off-coverage for {model!r}: {reason}")
 
 
-def _slice_bundle(bundle: ForecastBundle, start: datetime, end: datetime) -> ForecastBundle:
+def _bundle_for(
+    bundle: ForecastBundle, lat: float, lon: float, start: datetime, end: datetime
+) -> ForecastBundle:
     """Return a view of ``bundle`` restricted to [start, end]."""
     sliced_winds = {
         model: WindSeries(
@@ -999,7 +1001,16 @@ def _slice_bundle(bundle: ForecastBundle, start: datetime, end: datetime) -> For
         for model, series in bundle.wind_by_model.items()
     }
     sliced_sea = SeaSeries(points=tuple(p for p in bundle.sea.points if start <= p.time <= end))
-    return replace(bundle, start=start, end=end, wind_by_model=sliced_winds, sea=sliced_sea)
+    # The point of who asks: the cell was filled by somebody else a mile away.
+    return replace(
+        bundle,
+        lat=lat,
+        lon=lon,
+        start=start,
+        end=end,
+        wind_by_model=sliced_winds,
+        sea=sliced_sea,
+    )
 
 
 _BARE_NAN = re.compile(r"(?<=[:\[,])\s*nan(?=\s*[,\]}])")
