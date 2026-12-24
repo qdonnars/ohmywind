@@ -26,6 +26,7 @@ import time
 import zlib
 from collections import OrderedDict, deque
 from collections.abc import Iterable
+from datetime import UTC, date, datetime
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -228,8 +229,31 @@ def bucket_id(scope: Scope) -> str:
     Only ever reports the caller's own bucket, and never the address itself.
     Unsalted on purpose: a salt would change on every process restart and
     would make two clients' readings incomparable, which is the whole point.
+    Hence never in a log: 32 bits of an IPv4 address are found again by trying
+    them all. The log has :class:`DailyFingerprint`.
     """
     return hashlib.sha256(rate_limit_key(scope).encode()).hexdigest()[:8]
+
+
+class DailyFingerprint:
+    """The caller as the access log names it: the same all day, nobody after.
+
+    Keyed with a secret drawn anew each UTC day, held in memory and never
+    written. Two lines of one day can be told to come from one caller, which is
+    what spotting an abuse takes; neither the address nor the same caller on
+    another day can be found again, by us included.
+    """
+
+    def __init__(self) -> None:
+        self._day: date | None = None
+        self._secret = b""
+
+    def of(self, scope: Scope) -> str:
+        today = datetime.now(UTC).date()
+        if today != self._day:
+            self._day, self._secret = today, os.urandom(16)
+        key = rate_limit_key(scope).encode()
+        return hashlib.blake2b(key, key=self._secret, digest_size=4).hexdigest()
 
 
 # -------------------------------------------------------------- rate limiter

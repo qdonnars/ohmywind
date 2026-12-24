@@ -215,6 +215,9 @@ export function SingleResults({
               {t("panel.results.forecastUpdated", { when: formatForecastWhen(forecastUpdatedAt) })}
             </p>
             <ForecastStaleNote fetchedAt={forecastUpdatedAt} className="mt-1" />
+            <p className={isDesktop ? "text-[10px]" : "text-[11.5px]"} style={{ color: "var(--ow-fg-2)" }}>
+              {t("panel.results.decisionAid")}
+            </p>
           </div>
           {/* The same computation on the same route, for newer forecasts:
               the one way to ask for it on a phone while the route is

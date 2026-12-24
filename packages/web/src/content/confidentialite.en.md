@@ -52,6 +52,18 @@ What leaves your device, and why:
   (boat type or polar), the performance coefficient and the models chosen, and performs
   the calculation in memory.
 
+### With an AI assistant
+
+If you use OhMyWind from an assistant (Claude, ChatGPT, Vibe or another), it is the
+assistant that writes to us, not your device. It sends the OhMyWind backend what it takes
+to answer: the places or waypoints, the dates, the boat (boat type or polar) and the limits
+you gave it, such as the draught, the wave height or sailing at night. We ask for neither
+your name, nor your account, nor your conversation. The calculation is performed in memory,
+as for the application.
+
+The answer goes back to the assistant. What you write to it, and what it keeps, falls under
+its publisher's privacy policy.
+
 ### Your reports on the currents
 
 On the "Your report" page, you can tell us what you saw of the current at a place. Nothing
@@ -80,7 +92,8 @@ application with one. If it could not leave within four weeks, it is dropped.
 The OhMyWind backend writes one line per request: the method, the path without its
 parameters (for example `/api/v1/passage`), the status of the response, its duration,
 its size, and a short fingerprint computed from the caller's address, used only to spot
-abuse. It never writes an IP address, coordinates, search text or a route there. To
+abuse. That fingerprint depends on a key drawn at random every day and never written: it
+cannot be turned back into the address, nor follow a caller from one day to the next. It never writes an IP address, coordinates, search text or a route there. To
 limit the number of requests per minute, the address is kept in memory for the duration of that limit, without
 being written anywhere. For the reports on the currents, limited per day, only a
 fingerprint of the address, of no use elsewhere, is kept in memory for 24 hours.

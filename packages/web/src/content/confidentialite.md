@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-*Dernière mise à jour : 23 décembre 2026*
+*Dernière mise à jour : 24 décembre 2026*
 
 OhMyWind est un planificateur de navigation à la voile open-source, disponible sur
 [ohmywind.fr](https://ohmywind.fr) et sous forme d'application mobile. Le responsable du
@@ -51,6 +51,18 @@ Ce qui quitte votre appareil, et pourquoi :
   ou d'arrivée, le bateau (type de bateau ou polaire), le coefficient de performance et
   les modèles choisis, et fait le calcul en mémoire.
 
+### Avec un assistant IA
+
+Si vous utilisez OhMyWind depuis un assistant (Claude, ChatGPT, Vibe ou un autre), c'est
+l'assistant qui nous écrit, pas votre appareil. Il envoie au backend OhMyWind de quoi
+répondre : les lieux ou les points de passage, les dates, le bateau (type de bateau ou
+polaire) et les limites que vous lui avez données, comme le tirant d'eau, la hauteur des
+vagues ou la navigation de nuit. Nous ne demandons ni votre nom, ni votre compte, ni votre
+conversation. Le calcul se fait en mémoire, comme pour l'application.
+
+La réponse revient à l'assistant. Ce que vous lui écrivez, et ce qu'il en garde, relève de
+la politique de confidentialité de son éditeur.
+
 ### Vos retours sur les courants
 
 Sur la page « Votre retour », vous pouvez nous dire ce que vous avez vu du courant à un
@@ -81,7 +93,9 @@ du réseau. S'il n'a pas pu partir en quatre semaines, il est abandonné.
 Le backend OhMyWind écrit une ligne par requête : la méthode, le chemin sans ses
 paramètres (par exemple `/api/v1/passage`), le statut de la réponse, sa durée, sa
 taille, et une empreinte courte calculée à partir de l'adresse de l'appelant, qui sert
-seulement à repérer un abus. Il n'y écrit jamais d'adresse IP, de coordonnées, de texte
+seulement à repérer un abus. Cette empreinte dépend d'une clé tirée au hasard chaque jour et
+jamais écrite : elle ne permet ni de retrouver l'adresse, ni de suivre un appelant d'un jour
+à l'autre. Il n'y écrit jamais d'adresse IP, de coordonnées, de texte
 de recherche ni de trajet. Pour limiter le nombre de requêtes par minute, l'adresse est
 gardée en mémoire le temps de cette limite, sans être écrite nulle part. Pour les retours
 sur les courants, limités par jour, seule une empreinte de l'adresse, inutilisable
