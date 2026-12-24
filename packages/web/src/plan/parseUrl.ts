@@ -3,7 +3,7 @@
 
 import { t } from "../i18n";
 import { MOTOR_MAX_KN, MOTOR_SPEED_MIN_KN } from "../config/polarConfig";
-import { toNaiveLocal } from "../domain/datetime";
+import { toNaiveLocal, toTzAware } from "../domain/datetime";
 import { waypointsEqual } from "./lastSimulation";
 import { MAX_TRACKS } from "./compare/tracks";
 import type { SweepParams } from "./compare/slots";
@@ -130,6 +130,13 @@ function parseLocalDateTime(raw: string | null): string {
   return Number.isNaN(at.getTime()) ? "" : toNaiveLocal(at);
 }
 
+/** A date-time of this page as an address writes it: with its offset, so the
+    link opened on another clock is the same departure. Links written before
+    carry none and are still read as the reader's own time. */
+function dateTimeParam(local: string): string {
+  return local && encodeURIComponent(toTzAware(local));
+}
+
 /** "lat,lon;lat,lon…", two points or more. Throws the reader's sentence. */
 function parseRoute(raw: string): [number, number][] {
   const parts = raw.split(";").filter(Boolean);
@@ -245,7 +252,7 @@ export function buildPlanUrl(
   archetype: string,
   link: LinkSettings | null = null,
 ): string {
-  return `/plan?wpts=${routeParam(waypoints)}&departure=${encodeURIComponent(departure)}&archetype=${encodeURIComponent(archetype)}${linkSettingsQuery(link)}`;
+  return `/plan?wpts=${routeParam(waypoints)}&departure=${dateTimeParam(departure)}&archetype=${encodeURIComponent(archetype)}${linkSettingsQuery(link)}`;
 }
 
 const COMPARE_PARAMS = ["compare", "from", "to", "step", "alt", "names"];
@@ -265,7 +272,7 @@ export function withCompare(planUrl: string, compare: PlanCompare | null): strin
     kept.push(`compare=${compare.axis}`);
     if (compare.axis === "slots") {
       const { earliest, latest, intervalHours } = compare.sweep;
-      kept.push(`from=${encodeURIComponent(earliest)}`, `to=${encodeURIComponent(latest)}`, `step=${intervalHours}`);
+      kept.push(`from=${dateTimeParam(earliest)}`, `to=${dateTimeParam(latest)}`, `step=${intervalHours}`);
     } else {
       const names = [compare.name, ...compare.alternatives.map((a) => a.name)];
       kept.push(...compare.alternatives.map((a) => `alt=${routeParam(a.waypoints)}`));

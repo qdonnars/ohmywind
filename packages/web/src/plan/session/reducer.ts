@@ -150,7 +150,10 @@ export interface PlanState {
   complexity: ComplexityScore | null;
   windows: PassageWindow[] | null;
   metaWarnings: Notice[];
+  /** The date of the forecast behind `passage`, and of the one behind
+      `windows`: a result keeps its own, whichever was computed last. */
   forecastUpdatedAt: string | null;
+  windowsUpdatedAt: string | null;
 
   // ── ui ────────────────────────────────────────────────────────────────────
   /** Expanded leg in the filled view; also drives the map highlight. */
@@ -355,13 +358,14 @@ export function createInitialState(initial: InitialSession): PlanState {
     windows: initial.windows,
     metaWarnings: initial.metaWarnings,
     forecastUpdatedAt: initial.forecastUpdatedAt,
+    windowsUpdatedAt: initial.windowsUpdatedAt,
     selectedLegIdx: null,
     selectedStepIdx: null,
     actionTaken: initial.actionTaken,
     returnTo: null,
     tracks: initial.tracks,
     variant: null,
-    tracksStale: false,
+    tracksStale: initial.tracksStale,
     openedTrackId: null,
     highlightedTrackId: null,
     pendingTrackId: null,
@@ -620,6 +624,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
                 createdAt: action.createdAt,
                 passage: fresh ? state.passage : null,
                 complexity: fresh ? state.complexity : null,
+                forecastUpdatedAt: fresh ? state.forecastUpdatedAt : null,
                 error: null,
               },
             ];
@@ -629,6 +634,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         createdAt: action.createdAt,
         passage: null,
         complexity: null,
+        forecastUpdatedAt: null,
         error: null,
       };
       return { ...state, tracks: [...base, track], variant: null, highlightedTrackId: action.id };
@@ -665,6 +671,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
                   ...t,
                   passage: action.passage,
                   complexity: action.complexity,
+                  forecastUpdatedAt: action.forecastUpdatedAt,
                   error: null,
                   // The option becomes the route the server planned.
                   ...(action.repairedRoute
@@ -734,6 +741,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           repairDeclined: false,
           passage: track.passage,
           complexity: track.complexity,
+          forecastUpdatedAt: track.forecastUpdatedAt,
           isStale: false,
           selectedLegIdx: null,
           selectedStepIdx: null,
@@ -753,7 +761,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
             departure: resolved,
             passage: track.passage,
             complexity: track.complexity,
-            forecastUpdatedAt: state.forecastUpdatedAt ?? "",
+            forecastUpdatedAt: track.forecastUpdatedAt ?? "",
           },
         },
       );
@@ -773,6 +781,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           repairDeclined: false,
           passage: track.passage,
           complexity: track.complexity,
+          forecastUpdatedAt: track.forecastUpdatedAt,
           isStale: false,
           selectedLegIdx: null,
           selectedStepIdx: null,
@@ -795,7 +804,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
             departure: resolved,
             passage: track.passage,
             complexity: track.complexity,
-            forecastUpdatedAt: state.forecastUpdatedAt ?? "",
+            forecastUpdatedAt: track.forecastUpdatedAt ?? "",
           },
         },
       );
@@ -950,7 +959,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           // New slots: the one touched among the old ones is gone.
           pendingWindowAt: null,
           metaWarnings: action.metaWarnings,
-          forecastUpdatedAt: action.forecastUpdatedAt,
+          windowsUpdatedAt: action.forecastUpdatedAt,
+          forecastUpdatedAt: kept ? state.forecastUpdatedAt : lent ? action.forecastUpdatedAt : null,
         },
         {
           ...(outdatedPlan
@@ -1035,7 +1045,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         // Older deployments answer the sweep without the per-window detail.
         // The shell computes instead; the table goes away so the two views
         // cannot disagree while it does.
-        return { ...base, windows: null };
+        // The plan too: the passage in hand left at another time.
+        return { ...base, windows: null, passage: null, complexity: null, forecastUpdatedAt: null };
       }
       // Windows are kept so toggling back to compare shows the table again
       // with no refetch.
@@ -1049,6 +1060,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           originWaypoints: state.waypoints,
           passage: action.window.passage,
           complexity: action.window.complexity_full,
+          forecastUpdatedAt: state.windowsUpdatedAt,
         },
         {
           url: buildPlanUrl(state.waypoints, action.departure, state.archetype, state.link),
@@ -1060,7 +1072,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
             departure: action.departure,
             passage: action.window.passage,
             complexity: action.window.complexity_full,
-            forecastUpdatedAt: state.forecastUpdatedAt ?? "",
+            forecastUpdatedAt: state.windowsUpdatedAt ?? "",
             inheritFingerprint: true,
           },
         },
@@ -1090,6 +1102,7 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
           windows: null,
           metaWarnings: [],
           forecastUpdatedAt: null,
+          windowsUpdatedAt: null,
           selectedLegIdx: null,
           selectedStepIdx: null,
           actionTaken: false,

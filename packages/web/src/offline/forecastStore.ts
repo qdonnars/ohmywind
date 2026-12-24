@@ -41,6 +41,9 @@ export interface CachedForecast {
   marine: MarineHourly | null;
   /** Epoch ms of the fetch: the date the screens show. */
   fetchedAt: number;
+  /** The date of `marine` when it is older than the wind: the sea did not
+      answer that time, and the one before was kept. */
+  marineFetchedAt?: number;
   /** Set on the last spot looked at, which is never purged for being unsaved. */
   last?: boolean;
 }
@@ -104,6 +107,7 @@ export function parseCachedForecast(raw: unknown): CachedForecast | null {
     models: raw.models,
     marine: raw.marine,
     fetchedAt: raw.fetchedAt,
+    ...(typeof raw.marineFetchedAt === "number" ? { marineFetchedAt: raw.marineFetchedAt } : {}),
     last: raw.last === true,
   };
 }

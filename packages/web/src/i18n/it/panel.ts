@@ -48,6 +48,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.departure.plusTwoWeeks": "+2 sett.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "L'ora di partenza è passata. Ecco il piano così come è stato calcolato.",
   "panel.results.recapDeparture": "Partenza: {day} · {time}",
   "panel.results.recapArrival": "Arrivo: {day} · {time}",
   "panel.results.stale":

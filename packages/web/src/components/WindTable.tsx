@@ -50,6 +50,10 @@ interface WindTableProps {
   isLoading: boolean;
   selectedHour: string | null;
   onSelectHour: (time: string) => void;
+  /** The weather service did not answer: an empty table is not a point
+      without data. */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 function getMasterTimeline(forecasts: ModelForecast[]): string[] {
@@ -125,9 +129,9 @@ function SkeletonTable() {
 /**
  * Aucun modele n'a repondu pour ce point.
  *
- * `fetchAllModels` avale les echecs reseau et rend une liste vide, exactement
- * comme un point hors de toutes les grilles : le tableau ne peut donc pas
- * distinguer les deux cas tout seul. Le navigateur, lui, le sait. Hors ligne,
+ * Trois raisons, trois reponses. `failed` : le service meteo n'a pas repondu
+ * (panne, delai), a dire tel quel avec « Reessayer », car le point a sans
+ * doute sa meteo. Sinon le point est hors de toutes les grilles. Hors ligne,
  * la zone reste vide : le message passager « Hors ligne : mise a jour
  * impossible » l'a dit au moment du toucher (offline/offlineNotice.ts, #607),
  * et « Aucune donnee pour ce point » serait faux, la mer a sa meteo. Au
@@ -136,17 +140,28 @@ function SkeletonTable() {
  * le fetcher, et la phrase dit quel quota et quand il revient (voir
  * `api/openMeteoQuota.ts`).
  */
-function EmptyForecast() {
+function EmptyForecast({ failed, onRetry }: Pick<WindTableProps, "failed" | "onRetry">) {
   const online = useOnline();
   const quota = useOpenMeteoQuota();
   const { t } = useT();
   if (!online) return null;
   const text = quota
     ? openMeteoQuotaMessage("connection", quota.window, quota.resetAt)
-    : t("explore.windTable.empty");
+    : t(failed ? "explore.windTable.unavailable" : "explore.windTable.empty");
   return (
-    <div className="text-center py-8 px-4 text-sm" style={{ color: 'var(--ow-fg-2)' }}>
-      {text}
+    // Its own fill, as the table: words over a map read in one theme only.
+    <div className="text-center py-8 px-4 text-sm" style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-1)" }}>
+      <p>{text}</p>
+      {(failed || quota) && onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold"
+          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+        >
+          {t("common.retry")}
+        </button>
+      )}
     </div>
   );
 }
@@ -156,6 +171,8 @@ export function WindTable({
   isLoading,
   selectedHour,
   onSelectHour,
+  failed,
+  onRetry,
 }: WindTableProps) {
   const { t } = useT();
   const [timezoneMode] = useTimezone();
@@ -173,6 +190,7 @@ export function WindTable({
     masterTimeline,
     CELL_W,
     nowHour,
+    timezoneMode,
   );
 
   const indexes = useMemo(
@@ -192,7 +210,7 @@ export function WindTable({
   }
 
   if (forecasts.length === 0) {
-    return <EmptyForecast />;
+    return <EmptyForecast failed={failed} onRetry={onRetry} />;
   }
 
   const lastCol = masterTimeline.length - 1;

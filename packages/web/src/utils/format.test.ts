@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { describe, expect, it } from "vitest";
-import { formatDayHeader, formatHour, formatHourMinute } from "./format";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { displayedDay, formatDayHeader, formatHour, formatHourMinute } from "./format";
 
 // `parisTzOffsetMin` is module-private; "utc" mode is the only path that
 // exercises it without depending on the machine timezone, so the tests below
@@ -75,5 +75,26 @@ describe("formatDayHeader, boat mode", () => {
   it("reads the day straight off the Paris date part", () => {
     expect(formatDayHeader("2026-07-01T12:00", "boat")).toBe("WED 1");
     expect(formatDayHeader("2026-03-29T02:00", "boat")).toBe("SUN 29");
+  });
+});
+
+describe("displayedDay", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("puts a cell under the day its hour is written in", () => {
+    // Paris midnight is still the evening before in Lisbon and in UTC.
+    vi.stubEnv("TZ", "Europe/Lisbon");
+    const midnight = "2026-07-02T00:00";
+    expect([formatHour(midnight, "local"), displayedDay(midnight, "local")]).toEqual(["23", "2026-07-01"]);
+    expect([formatHour(midnight, "utc"), displayedDay(midnight, "utc")]).toEqual(["22", "2026-07-01"]);
+    expect([formatHour(midnight, "boat"), displayedDay(midnight, "boat")]).toEqual(["0", "2026-07-02"]);
+  });
+
+  it("changes day an hour before Paris in Athens", () => {
+    vi.stubEnv("TZ", "Europe/Athens");
+    expect(displayedDay("2026-07-01T22:00", "local")).toBe("2026-07-01");
+    expect(displayedDay("2026-07-01T23:00", "local")).toBe("2026-07-02");
   });
 });

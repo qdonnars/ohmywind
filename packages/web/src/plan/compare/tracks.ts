@@ -32,6 +32,8 @@ export interface Track {
   createdAt: string;
   passage: PassageReport | null;
   complexity: ComplexityScore | null;
+  /** The forecast this passage was computed on, not the plan's. */
+  forecastUpdatedAt: string | null;
   /** The failure of its last computation, in the reader's language. */
   error: string | null;
   /** The server repaired this track over land: what it was drawn as and
@@ -217,7 +219,7 @@ export function planAsTrack(
   passage: PassageReport | null,
   complexity: ComplexityScore | null,
 ): Track {
-  return { id: PLAN_TRACK_ID, waypoints, createdAt: "", passage, complexity, error: null };
+  return { id: PLAN_TRACK_ID, waypoints, createdAt: "", passage, complexity, forecastUpdatedAt: null, error: null };
 }
 
 export interface OverlayInput {

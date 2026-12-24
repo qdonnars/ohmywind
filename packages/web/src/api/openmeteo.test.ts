@@ -271,6 +271,67 @@ describe("fetchWindCorridor", () => {
   });
 });
 
+// What the service answers when it is the one in trouble. The body says so in
+// JSON, or not at all.
+const OUTAGES: [string, object][] = [
+  ["503, a JSON error", { ok: false, status: 503, json: async () => ({ error: true, reason: "unavailable" }) }],
+  ["502, a page", { ok: false, status: 502, json: async () => { throw new SyntaxError("<html>"); } }],
+  ["404", { ok: false, status: 404, json: async () => ({}) }],
+];
+
+describe("an outage of Open-Meteo is not a point without data", () => {
+  beforeEach(() => {
+    clearOpenMeteoQuota();
+    clearWindCorridorCache();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const body = { hourly: makeHourly([12], [18]) };
+
+  it.each(OUTAGES)("on a spot: said, not kept, no walk down the other models (%s)", async (label, answer) => {
+    const lat = 40 + OUTAGES.findIndex(([l]) => l === label) / 10;
+    const fetchMock = vi.fn().mockResolvedValue(answer);
+    vi.stubGlobal("fetch", fetchMock);
+    const down = await fetchAllModels(lat, 9.1);
+    expect(down).toMatchObject({ models: [], failed: true });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    // Back a minute later: asked again.
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => body });
+    const back = await fetchAllModels(lat, 9.1);
+    expect(back.failed).toBe(false);
+    expect(back.models).toHaveLength(4);
+  });
+
+  it("on a spot outside a model's grid: another model stands in, as before", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes("arome_france_hd")
+        ? { ok: false, status: 400, json: async () => ({ error: true, reason: "No data is available for this location" }) }
+        : { ok: true, status: 200, json: async () => body },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await fetchAllModels(55.7, 12.6);
+    expect(out.failed).toBe(false);
+    expect(out.models.map((m) => m.fellBackFrom).filter(Boolean)).toEqual(["AROME"]);
+  });
+
+  it("dates its answer from the fetch, kept in memory or not", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body }));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    expect((await fetchAllModels(40.9, 9.1)).fetchedAt).toBe(1_000_000);
+    clock.mockReturnValue(1_000_000 + 20 * 60_000);
+    expect((await fetchAllModels(40.9, 9.1)).fetchedAt).toBe(1_000_000);
+  });
+
+  it.each(OUTAGES)("on a corridor: not kept (%s)", async (_label, answer) => {
+    const coords = [{ lat: 43.3, lon: 5.35 }];
+    const fetchMock = vi.fn().mockResolvedValueOnce(answer).mockResolvedValue({ ok: true, status: 200, json: async () => [body] });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await fetchWindCorridor(coords, ["AROME"])).toEqual([[]]);
+    expect((await fetchWindCorridor(coords, ["AROME"]))[0]).toHaveLength(1);
+  });
+});
+
 describe("fetchAllModels under a spent quota", () => {
   // Unit environment, no DOM: `loadModelConfig` catches the missing
   // localStorage and answers the default order, which is what is wanted.
@@ -282,7 +343,7 @@ describe("fetchAllModels under a spent quota", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     // Coordinates nobody has looked at in this run, so nothing is cached.
-    expect(await fetchAllModels(41.1234, 9.4321)).toEqual([]);
+    expect((await fetchAllModels(41.1234, 9.4321)).models).toEqual([]);
 
     // The four active models are asked together; the walk down the other
     // ten would have been ten more refusals in a row.

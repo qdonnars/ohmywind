@@ -96,12 +96,12 @@ export function CompareScreen() {
       {state.compareAxis === "slots" ? <SlotList /> : <TrackList />}
       {/* The departures table reopened from the device carries its date,
           like the single plan (issue #537). */}
-      {state.compareAxis === "slots" && state.windows && state.windows.length > 0 && state.forecastUpdatedAt && (
+      {state.compareAxis === "slots" && state.windows && state.windows.length > 0 && state.windowsUpdatedAt && (
         <div className="px-4 py-2" style={{ borderTop: "1px solid var(--ow-line)" }}>
           <p className="text-[10px]" style={{ color: "var(--ow-fg-2)" }}>
-            {t("panel.results.forecastUpdated", { when: formatForecastWhen(state.forecastUpdatedAt) })}
+            {t("panel.results.forecastUpdated", { when: formatForecastWhen(state.windowsUpdatedAt) })}
           </p>
-          <ForecastStaleNote fetchedAt={state.forecastUpdatedAt} className="mt-1" />
+          <ForecastStaleNote fetchedAt={state.windowsUpdatedAt} className="mt-1" />
         </div>
       )}
       {footed && (state.compareAxis === "tracks" ? <TrackFoot /> : <SlotFoot />)}

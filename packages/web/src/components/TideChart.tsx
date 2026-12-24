@@ -59,6 +59,7 @@ export function TideChart({
     masterTimeline,
     CELL_W,
     nowHour,
+    timezoneMode,
   );
   // Tide curve geometry. Prefer the chart-datum (ZH) series when MARC covers
   // the spot — that's what nautical charts and SHOM annuals display, and it's

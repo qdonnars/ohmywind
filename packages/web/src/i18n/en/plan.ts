@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Tap the map to place a departure and an arrival. You can then compute the passage, then compare other departures or other routes.",
   "plan.states.error.title": "Error",
+  "plan.states.computing.title": "Calculating",
+  "plan.states.computing.slow":
+    "This is taking longer than usual. The server may be waking up, which takes one to two minutes, or your connection is slow.",
   "plan.states.waking.title": "The weather server is waking up",
   "plan.states.waking.body":
     "It was asleep: the computation restarts by itself in {seconds} s (attempt {attempt} of {max}).",

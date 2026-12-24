@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Tocchi la mappa per posizionare una partenza e un arrivo. Potrà poi calcolare il passaggio, quindi confrontare altre partenze o altre rotte.",
   "plan.states.error.title": "Errore",
+  "plan.states.computing.title": "Calcolo in corso",
+  "plan.states.computing.slow":
+    "Ci vuole più del solito. Forse il server si sta riavviando, il che richiede uno o due minuti, oppure la connessione è lenta.",
   "plan.states.waking.title": "Il server meteo si sta riavviando",
   "plan.states.waking.body":
     "Era in pausa: il calcolo riparte da solo tra {seconds} s (tentativo {attempt} di {max}).",
