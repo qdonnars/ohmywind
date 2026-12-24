@@ -65,13 +65,19 @@ interface NominatimAddress {
   county?: string;
 }
 
+/** Nominatim's rank of a region or a country. Off the coast the nearest thing
+    it holds is « France métropolitaine », which names no spot. */
+const REGION_RANK = 8;
+
 interface NominatimReverse {
+  place_rank?: number;
   address?: NominatimAddress;
   display_name?: string;
 }
 
 /** The most specific place name the answer carries, largest-scale first. */
 function pickName(data: NominatimReverse, lat: number, lon: number): string {
+  if (data.place_rank !== undefined && data.place_rank <= REGION_RANK) return coordinateName(lat, lon);
   const addr = data.address ?? {};
   return (
     addr.city ||

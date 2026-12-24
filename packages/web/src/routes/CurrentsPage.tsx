@@ -141,10 +141,13 @@ export function CurrentsPage() {
 
   const [showConfidence, setShowConfidence] = useState(true);
   const [openSource, setOpenSource] = useState<CurrentSourceId | null>(null);
+  const scrollTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(scrollTimer.current), []);
   const showSource = useCallback((id: CurrentSourceId) => {
     setOpenSource(id);
+    window.clearTimeout(scrollTimer.current);
     // Once the row is unfolded: its own height would otherwise move it.
-    window.setTimeout(() => document.getElementById(sourceRowId(id))?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 60);
+    scrollTimer.current = window.setTimeout(() => document.getElementById(sourceRowId(id))?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 60);
   }, []);
   const usedId = sheet ? answerSource(sheet.answer) : null;
 

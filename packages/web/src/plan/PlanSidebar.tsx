@@ -16,7 +16,8 @@
  *    figures land, under a line that says where the computation is. Waiting,
  *    waking up and failing never take a good plan away;
  * 1. computing: a skeleton, so the panel never shows half a plan;
- * 2. failed: the error, with « Réessayer » and the way back still reachable
+ * 2. failed: the error over the form, or in the comparison with « Réessayer »
+ *    and the way back still reachable
  *    (a request that found no network is not a failure: the panel stays
  *    where it was, and a passing toast says why);
  * 3. no route yet: the empty state;
@@ -35,7 +36,7 @@ import { ReadyStep } from "./sidebar/ReadyStep";
 import { SingleResults } from "./sidebar/SingleResults";
 import { boatLabel } from "./sidebar/boatLabel";
 import { CompareHead, CompareScreen } from "./compare/CompareScreen";
-import { ComputeNotice, ComputingNotice } from "./sidebar/ComputeNotice";
+import { ComputeNotice, ComputingNotice, FailureNotice } from "./sidebar/ComputeNotice";
 
 /** Placeholder while a computation runs, so the panel never shows half a plan. */
 function LoadingSkeleton() {
@@ -104,10 +105,23 @@ export function PlanSidebar() {
     );
   }
 
-  // 2. the backend is waking up (the request goes again on its own), or the
-  // computation failed, the network present (without one the panel goes back
-  // to its button, see FETCH_OFFLINE). « Réessayer » runs the same
-  // computation on the plan as it stands.
+  // 2. the computation failed, the network present (without one the panel
+  // goes back to its button, see FETCH_OFFLINE). The form stays under the
+  // reason, for what has to change is often in it: a date past the forecast.
+  if (apiError && !retry && mode === "single" && canCalculate) {
+    return (
+      <>
+        <div className="px-4 pt-4">
+          <FailureNotice message={apiError} />
+        </div>
+        <PlanForm canCalculate />
+      </>
+    );
+  }
+
+  // Or the backend is waking up (the request goes again on its own), or it
+  // failed in the comparison. « Réessayer » runs the same computation on the
+  // plan as it stands.
   if (retry || apiError) {
     return (
       <div className="p-4">

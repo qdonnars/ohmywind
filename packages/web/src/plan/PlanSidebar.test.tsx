@@ -251,12 +251,15 @@ describe("PlanSidebar views", () => {
     }
   });
 
-  it("shows the error, with the trash still reachable and a way to try again", async () => {
-    const value = mount({ apiError: "Trop de calculs lancés coup sur coup." });
-    expect(screen.getByText("Trop de calculs lancés coup sur coup.")).toBeTruthy();
+  it("shows the error over the form, so the date it complains about can be changed", async () => {
+    const value = mount({ apiError: "Choisissez un départ plus proche." });
+    expect(screen.getByRole("alert").textContent).toContain("Choisissez un départ plus proche.");
+    expect(screen.getByRole("slider", { name: /départ/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nouveau plan" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(value.actions.rerun).toHaveBeenCalledTimes(1);
+    // One way to ask again, not two.
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Calculer le passage/ }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
   });
 
   it("shows the error under the comparison head, with the way back, when it failed there", async () => {

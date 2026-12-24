@@ -303,6 +303,18 @@ describe("the page around it", () => {
     expect(document.getElementById("source-shom")!.textContent).toContain("Pas encore évaluée");
   });
 
+  it("scrolls to nothing once the page is left", async () => {
+    await open("/methodologie/courants?lat=48.3&lon=-5.2");
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(within(sheet()).getByRole("button", { name: /Ifremer/ }));
+      cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("goes back where one came from, home after a direct link", async () => {
     await open("/methodologie/courants");
     expect(screen.getByRole("link", { name: "Retour" }).getAttribute("href")).toBe("/");
