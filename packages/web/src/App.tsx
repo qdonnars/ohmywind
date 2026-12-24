@@ -20,6 +20,7 @@ import { MarineTable } from "./components/MarineTable";
 import { MetricPills } from "./components/MetricPills";
 import { TideChart } from "./components/TideChart";
 import { SpotMap } from "./components/SpotMap";
+import { PlanButton } from "./components/PlanButton";
 import { WelcomeCard } from "./components/WelcomeCard";
 import { LocateButton } from "./components/LocateButton";
 import { useSeamarks } from "./hooks/useSeamarks";
@@ -474,7 +475,11 @@ function App() {
               which is transparent over the map: the button straddles the
               pills and keeps the same gap to the panel as on /plan. Out of
               flow, so it does not push the pills around. */}
-          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate} className="-top-4 ow-chrome-right pointer-events-auto" />
+          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate}
+            className="bottom-[calc(100%-32px)] ow-chrome-right pointer-events-none *:pointer-events-auto"
+            // The welcome says it in full: one way to the planner at a time.
+            above={!welcome && <PlanButton mapQuery={mapViewQuery(mapView)} />}
+          />
           {spot ? (
             <>
               {/* The right padding keeps the scrolling row clear of the

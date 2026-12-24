@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { GeolocStatus } from "../hooks/useGeolocation";
 import { geolocMessage } from "../hooks/useGeolocation";
 import { useT } from "../i18n";
@@ -15,6 +15,9 @@ interface LocateButtonProps {
   /** Positioning is left to the host map so each page can dodge its own
       overlays (drawer, data table). */
   className?: string;
+  /** Another control of the column, right above the button and under its
+      message. */
+  above?: ReactNode;
 }
 
 /**
@@ -24,7 +27,7 @@ interface LocateButtonProps {
  * is mid-route, and it must be dismissable, since the user who just said no
  * does not need the consequence spelled out at them until they act again.
  */
-export function LocateButton({ status, attempt, onClick, className = "" }: LocateButtonProps) {
+export function LocateButton({ status, attempt, onClick, className = "", above }: LocateButtonProps) {
   const { t } = useT();
   const [dismissedAttempt, setDismissedAttempt] = useState<number | null>(null);
 
@@ -64,6 +67,8 @@ export function LocateButton({ status, attempt, onClick, className = "" }: Locat
           </svg>
         )}
       </button>
+
+      {above}
 
       {showMessage && (
         <div
