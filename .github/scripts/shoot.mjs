@@ -6,7 +6,9 @@
 // server to start or forget. See .claude/skills/voir-app/SKILL.md.
 //
 //   node .github/scripts/shoot.mjs --name apres-reglages --path /config
-//        [--steps /tmp/steps.mjs]   export default async (page, {device}) => {}
+//        [--steps /tmp/steps.mjs]   export default async (page, {device, touch}) => {}
+//        [--inset 48]               the phone's system bar, in px, at the bottom
+//        [--port 4173]
 //        [--devices phone,desktop] [--schemes light,dark] [--lang fr]
 //        [--dist packages/web/dist] [--out /tmp/agent/shots] [--wait 1500]
 //
@@ -31,6 +33,8 @@ const { values: arg } = parseArgs({
     dist: { type: "string", default: "packages/web/dist" },
     out: { type: "string", default: "/tmp/agent/shots" },
     wait: { type: "string", default: "1500" },
+    inset: { type: "string", default: "0" },
+    port: { type: "string", default: "4173" },
   },
 });
 if (!/^(avant|apres)-[a-z0-9-]{1,40}$/.test(arg.name ?? "")) {
@@ -47,8 +51,8 @@ const DEVICES = {
   },
   desktop: { viewport: { width: 1280, height: 800 } },
 };
-// The one local port the API relays accept (packages/edge-proxy).
-const PORT = 4173;
+const PORT = Number(arg.port);
+const INSET = Number(arg.inset);
 
 const here = dirname(realpathSync(fileURLToPath(import.meta.url)));
 const load = createRequire(import.meta.url);
@@ -86,13 +90,15 @@ try {
         localStorage.setItem("ohmywind:onboarding-v1", "done");
       }, arg.lang);
       const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      if (INSET > 0 && device === "phone") await systemBar(page, cdp);
       page.on("pageerror", (e) => errors.add(`page: ${e.message}`));
       page.on("response", (r) => {
         if (r.status() >= 400) errors.add(`${r.status()} ${new URL(r.url()).host}`);
       });
       await page.goto(`http://localhost:${PORT}${arg.path}`);
       await settled(page);
-      await steps(page, { device, colorScheme });
+      await steps(page, { device, colorScheme, touch: fingers(page, cdp) });
       await settled(page);
       const file = join(arg.out, `${arg.name}-${device}-${colorScheme}.png`);
       await page.screenshot({ path: file });
@@ -109,6 +115,57 @@ try {
 }
 for (const e of errors) console.log(`erreur vue: ${e}`);
 process.exit(failed ? 1 : 0);
+
+/** What Android draws over the page: `env(safe-area-inset-bottom)` answers its
+    height, and a translucent band shows on the picture what it would hide. */
+async function systemBar(page, cdp) {
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: INSET } });
+  await page.addInitScript((height) => {
+    addEventListener("DOMContentLoaded", () => {
+      const band = document.createElement("div");
+      band.style.cssText = `position:fixed;inset:auto 0 0 0;height:${height}px;background:#f0f6;z-index:2147483647;pointer-events:none`;
+      document.documentElement.append(band);
+    });
+  }, INSET);
+}
+
+/** Real fingers, through the browser's own gesture recogniser: Playwright's
+    mouse gives neither the slop of a tap, nor a scroll, nor a pinch. */
+function fingers(page, cdp) {
+  const send = (type, points) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  const move = async (from, to, { hold = 0, ms = 300 } = {}) => {
+    const n = Math.max(2, Math.round(ms / 16));
+    await send("touchStart", from);
+    await page.waitForTimeout(hold);
+    for (let i = 1; i <= n; i++) {
+      await send("touchMove", from.map(([x, y], k) => [
+        x + ((to[k][0] - x) * i) / n,
+        y + ((to[k][1] - y) * i) / n,
+      ]));
+      await page.waitForTimeout(16);
+    }
+    await send("touchEnd", []);
+  };
+  return {
+    tap: async (x, y, hold = 50) => {
+      await send("touchStart", [[x, y]]);
+      await page.waitForTimeout(hold);
+      await send("touchEnd", []);
+    },
+    // hold: how long the finger rests before it moves, ms.
+    drag: (from, to, options) => move([from], [to], options),
+    // scale > 1 opens the fingers (zoom in), < 1 closes them.
+    pinch: ([x, y], scale, options) => {
+      const apart = scale > 1 ? 40 : 40 / scale;
+      const at = (d) => [[x - d, y], [x + d, y]];
+      return move(at(apart), at(apart * scale), options);
+    },
+  };
+}
 
 /** Requests done and no loading placeholder left, or the time is up: a page
     stuck loading is worth a picture too. */

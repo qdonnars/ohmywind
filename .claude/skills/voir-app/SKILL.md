@@ -43,6 +43,26 @@ export default async (page, { device }) => {
 
 Mesurer vaut mieux qu'estimer : `page.evaluate` donne tailles, positions et styles calculés. Écrire les mesures dans la preuve.
 
+## Barre système et doigts
+
+- **Surface ancrée en bas** (tiroir, barre, bouton) : la photographier aussi avec `--inset 48`, la barre Android à trois boutons. La bande rose est la barre : rien d'utile ne doit s'y trouver. Sur ordinateur, l'option ne fait rien.
+- **Gestes** : la souris de Playwright ne déclenche ni le défilement au doigt ni le pincement. Les étapes reçoivent `touch`, de vrais appuis :
+
+```js
+export default async (page, { device, touch }) => {
+  if (device !== "phone") return;
+  await touch.tap(195, 400, 250); // le dernier nombre : durée de l'appui, en ms
+  await touch.drag([195, 700], [195, 300], { hold: 0, ms: 300 });
+  await touch.pinch([195, 400], 2);
+};
+```
+
+## Pièges
+
+- **L'ancien build qui revient** : le site installe un service worker, qui garde l'ancienne version par adresse. `shoot.mjs` ouvre un navigateur neuf et le bloque. Dans un navigateur qui reste ouvert, servir chaque build sur un port jamais utilisé.
+- **Port occupé** : `--port 4391`, ou tout autre port libre. N'arrêter que ce qu'on a lancé.
+- **Pas de Chrome installé** : `PLAYWRIGHT_CORE` désigne le dossier d'un `playwright-core` déjà présent avec son navigateur.
+
 ## Limites
 
-Chromium seulement : ni Safari, ni vrai téléphone, ni clavier virtuel, ni barres système. Le dire dans « non vérifié » quand le défaut en dépend.
+Chromium seulement : ni Safari, ni vrai téléphone, ni clavier virtuel. La barre système est simulée. Le dire dans « non vérifié » quand le défaut en dépend.
