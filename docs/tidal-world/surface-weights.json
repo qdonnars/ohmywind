@@ -1,30 +1,30 @@
 {
  "all": {
-  "buoys": 364,
-  "hours": 136873,
+  "buoys": 287,
+  "hours": 104136,
   "tide alone": {
-   "error_kt": 0.419,
-   "wrong_way_pct": 33.6,
-   "peaks_pct": 8,
-   "vs_one_weight_pct": 16.6,
+   "error_kt": 0.425,
+   "wrong_way_pct": 31.4,
+   "peaks_pct": 12,
+   "vs_one_weight_pct": 25.8,
    "vs_one_weight_95": [
-    14.0,
-    19.2
+    22.5,
+    29.7
    ]
   },
   "global model": {
-   "error_kt": 0.412,
-   "wrong_way_pct": 9.7,
-   "peaks_pct": 94,
-   "vs_one_weight_pct": 14.4,
+   "error_kt": 0.387,
+   "wrong_way_pct": 7.1,
+   "peaks_pct": 91,
+   "vs_one_weight_pct": 14.6,
    "vs_one_weight_95": [
-    12.7,
-    16.4
+    12.4,
+    17.0
    ]
   },
-  "one weight everywhere": {
-   "error_kt": 0.36,
-   "wrong_way_pct": 8.5,
+  "one weight for each sea": {
+   "error_kt": 0.338,
+   "wrong_way_pct": 5.3,
    "peaks_pct": 64,
    "vs_one_weight_pct": 0.0,
    "vs_one_weight_95": [
@@ -33,23 +33,23 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.355,
-   "wrong_way_pct": 8.4,
-   "peaks_pct": 59,
-   "vs_one_weight_pct": -1.4,
+   "error_kt": 0.337,
+   "wrong_way_pct": 5.2,
+   "peaks_pct": 65,
+   "vs_one_weight_pct": -0.3,
    "vs_one_weight_95": [
-    -1.9,
-    -0.9
+    -0.6,
+    -0.1
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.356,
-   "wrong_way_pct": 8.4,
-   "peaks_pct": 61,
-   "vs_one_weight_pct": -1.0,
+   "error_kt": 0.337,
+   "wrong_way_pct": 5.2,
+   "peaks_pct": 65,
+   "vs_one_weight_pct": -0.1,
    "vs_one_weight_95": [
-    -1.3,
-    -0.6
+    -0.3,
+    0.1
    ]
   }
  },
@@ -62,8 +62,8 @@
    "peaks_pct": 38,
    "vs_one_weight_pct": 21.6,
    "vs_one_weight_95": [
-    16.9,
-    26.2
+    17.2,
+    27.0
    ]
   },
   "global model": {
@@ -72,11 +72,11 @@
    "peaks_pct": 93,
    "vs_one_weight_pct": 18.2,
    "vs_one_weight_95": [
-    14.1,
-    21.9
+    14.2,
+    22.0
    ]
   },
-  "one weight everywhere": {
+  "one weight for each sea": {
    "error_kt": 0.368,
    "wrong_way_pct": 4.5,
    "peaks_pct": 77,
@@ -97,13 +97,13 @@
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.366,
-   "wrong_way_pct": 4.3,
+   "error_kt": 0.368,
+   "wrong_way_pct": 4.4,
    "peaks_pct": 79,
-   "vs_one_weight_pct": -0.5,
+   "vs_one_weight_pct": -0.2,
    "vs_one_weight_95": [
-    -0.9,
-    -0.2
+    -0.4,
+    0.1
    ]
   }
  },
@@ -116,8 +116,8 @@
    "peaks_pct": 11,
    "vs_one_weight_pct": 24.0,
    "vs_one_weight_95": [
-    18.4,
-    29.9
+    18.5,
+    29.8
    ]
   },
   "global model": {
@@ -126,11 +126,11 @@
    "peaks_pct": 86,
    "vs_one_weight_pct": 10.2,
    "vs_one_weight_95": [
-    7.3,
-    13.3
+    6.8,
+    13.4
    ]
   },
-  "one weight everywhere": {
+  "one weight for each sea": {
    "error_kt": 0.299,
    "wrong_way_pct": 6.4,
    "peaks_pct": 56,
@@ -142,17 +142,17 @@
   },
   "maps, buoys left aside": {
    "error_kt": 0.299,
-   "wrong_way_pct": 6.1,
-   "peaks_pct": 55,
-   "vs_one_weight_pct": -0.2,
+   "wrong_way_pct": 6.2,
+   "peaks_pct": 56,
+   "vs_one_weight_pct": -0.0,
    "vs_one_weight_95": [
-    -0.4,
-    -0.0
+    -0.2,
+    0.2
    ]
   },
   "maps, areas left aside": {
    "error_kt": 0.299,
-   "wrong_way_pct": 6.2,
+   "wrong_way_pct": 6.3,
    "peaks_pct": 56,
    "vs_one_weight_pct": -0.2,
    "vs_one_weight_95": [
@@ -170,8 +170,8 @@
    "peaks_pct": 13,
    "vs_one_weight_pct": 33.2,
    "vs_one_weight_95": [
-    22.4,
-    42.6
+    22.2,
+    43.8
    ]
   },
   "global model": {
@@ -180,11 +180,11 @@
    "peaks_pct": 86,
    "vs_one_weight_pct": 3.5,
    "vs_one_weight_95": [
-    -1.2,
-    8.9
+    -1.4,
+    8.7
    ]
   },
-  "one weight everywhere": {
+  "one weight for each sea": {
    "error_kt": 0.404,
    "wrong_way_pct": 5.1,
    "peaks_pct": 58,
@@ -195,52 +195,52 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.402,
-   "wrong_way_pct": 5.0,
+   "error_kt": 0.403,
+   "wrong_way_pct": 4.9,
    "peaks_pct": 59,
-   "vs_one_weight_pct": -0.6,
+   "vs_one_weight_pct": -0.4,
    "vs_one_weight_95": [
-    -1.4,
-    0.2
+    -1.3,
+    0.7
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.402,
+   "error_kt": 0.403,
    "wrong_way_pct": 5.0,
    "peaks_pct": 60,
-   "vs_one_weight_pct": -0.6,
+   "vs_one_weight_pct": -0.3,
    "vs_one_weight_95": [
-    -1.4,
-    0.2
+    -1.0,
+    0.4
    ]
   }
  },
  "mediterranee_est": {
-  "buoys": 46,
-  "hours": 22338,
+  "buoys": 24,
+  "hours": 13456,
   "tide alone": {
-   "error_kt": 0.427,
-   "wrong_way_pct": 42.8,
+   "error_kt": 0.382,
+   "wrong_way_pct": 43.4,
    "peaks_pct": 1,
-   "vs_one_weight_pct": 7.9,
+   "vs_one_weight_pct": 27.0,
    "vs_one_weight_95": [
-    3.8,
-    12.2
+    18.8,
+    35.4
    ]
   },
   "global model": {
-   "error_kt": 0.448,
-   "wrong_way_pct": 17.8,
-   "peaks_pct": 96,
-   "vs_one_weight_pct": 13.2,
+   "error_kt": 0.366,
+   "wrong_way_pct": 8.8,
+   "peaks_pct": 99,
+   "vs_one_weight_pct": 21.8,
    "vs_one_weight_95": [
-    10.2,
-    16.5
+    14.8,
+    27.7
    ]
   },
-  "one weight everywhere": {
-   "error_kt": 0.395,
-   "wrong_way_pct": 18.1,
+  "one weight for each sea": {
+   "error_kt": 0.3,
+   "wrong_way_pct": 7.2,
    "peaks_pct": 60,
    "vs_one_weight_pct": 0.0,
    "vs_one_weight_95": [
@@ -249,53 +249,53 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.391,
-   "wrong_way_pct": 18.3,
-   "peaks_pct": 51,
-   "vs_one_weight_pct": -1.1,
+   "error_kt": 0.301,
+   "wrong_way_pct": 7.2,
+   "peaks_pct": 61,
+   "vs_one_weight_pct": 0.3,
    "vs_one_weight_95": [
-    -1.9,
-    -0.4
+    -0.2,
+    0.7
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.391,
-   "wrong_way_pct": 18.2,
-   "peaks_pct": 54,
-   "vs_one_weight_pct": -1.1,
+   "error_kt": 0.301,
+   "wrong_way_pct": 7.2,
+   "peaks_pct": 62,
+   "vs_one_weight_pct": 0.2,
    "vs_one_weight_95": [
-    -2.0,
-    -0.5
+    -0.1,
+    0.6
    ]
   }
  },
  "mediterranee_ouest": {
-  "buoys": 75,
-  "hours": 31754,
+  "buoys": 16,
+  "hours": 7899,
   "tide alone": {
-   "error_kt": 0.392,
-   "wrong_way_pct": 42.3,
+   "error_kt": 0.465,
+   "wrong_way_pct": 44.9,
    "peaks_pct": 1,
-   "vs_one_weight_pct": 5.0,
+   "vs_one_weight_pct": 43.0,
    "vs_one_weight_95": [
-    0.4,
-    9.9
+    25.3,
+    64.9
    ]
   },
   "global model": {
-   "error_kt": 0.442,
-   "wrong_way_pct": 14.6,
-   "peaks_pct": 106,
-   "vs_one_weight_pct": 18.3,
+   "error_kt": 0.385,
+   "wrong_way_pct": 4.4,
+   "peaks_pct": 98,
+   "vs_one_weight_pct": 18.4,
    "vs_one_weight_95": [
-    14.2,
-    22.7
+    7.1,
+    29.8
    ]
   },
-  "one weight everywhere": {
-   "error_kt": 0.374,
-   "wrong_way_pct": 14.9,
-   "peaks_pct": 65,
+  "one weight for each sea": {
+   "error_kt": 0.325,
+   "wrong_way_pct": 3.2,
+   "peaks_pct": 63,
    "vs_one_weight_pct": 0.0,
    "vs_one_weight_95": [
     0.0,
@@ -303,23 +303,23 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.36,
-   "wrong_way_pct": 14.9,
-   "peaks_pct": 49,
-   "vs_one_weight_pct": -3.6,
+   "error_kt": 0.327,
+   "wrong_way_pct": 3.2,
+   "peaks_pct": 64,
+   "vs_one_weight_pct": 0.5,
    "vs_one_weight_95": [
-    -5.3,
-    -1.8
+    -0.8,
+    1.5
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.365,
-   "wrong_way_pct": 14.9,
-   "peaks_pct": 51,
-   "vs_one_weight_pct": -2.2,
+   "error_kt": 0.328,
+   "wrong_way_pct": 3.2,
+   "peaks_pct": 64,
+   "vs_one_weight_pct": 0.6,
    "vs_one_weight_95": [
-    -3.6,
-    -0.9
+    -0.1,
+    1.6
    ]
   }
  }

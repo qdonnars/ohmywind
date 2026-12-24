@@ -334,6 +334,7 @@ def save(fig, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--buoys", type=Path, required=True)
+    ap.add_argument("--served", type=Path, required=True, help="what add_regional_current.py wrote")
     ap.add_argument("--ocean", type=Path, required=True, help="Natural Earth 10 m ocean, GeoJSON")
     ap.add_argument("--parts", type=Path, required=True, help="what fetch_global_parts.py wrote")
     ap.add_argument("--out", type=Path, required=True)
@@ -341,7 +342,8 @@ def main() -> None:
     plt.rcParams["font.family"] = "DejaVu Sans"
     d = pl.read_parquet(args.buoys).filter(pl.col("drogue") == 0)
     world(d, args.ocean, args.out)
-    europe(args.parts, d, args.ocean, args.out)
+    used = pl.read_parquet(args.served).filter(pl.col("drogue") == 0)
+    europe(args.parts, used, args.ocean, args.out)
     served(args.parts, args.out)
 
 

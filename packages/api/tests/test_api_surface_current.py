@@ -39,6 +39,9 @@ class _Parts:
         return np.where(np.isnan(north), np.nan, 0.0), north
 
 
+MIX = {"tide": 1.0, "general": 0.3, "waves": 0.5, "general_source": "smoc"}
+
+
 @pytest.fixture
 def client() -> TestClient:
     settings = Settings()
@@ -62,7 +65,7 @@ def test_open_water_is_answered_by_the_equation(client: TestClient) -> None:
     assert body["current_source"] == "openmeteo_smoc"
     assert body["current_speed_kn"] == [1.2, 1.2, 1.2, None]
     assert body["current_direction_to_deg"] == [0.0, 0.0, 0.0, None]
-    assert body["mix"] == {"tide": 1.0, "general": 0.3, "waves": 0.5}
+    assert body["mix"] == MIX
     # A forecast, not a harmonic prediction: not good for a day.
     assert (
         "max-age=3600" in r.headers["cache-control"] or "max-age=300" in r.headers["cache-control"]
@@ -76,7 +79,7 @@ def test_outside_the_area_nothing_changes(client: TestClient) -> None:
 
 def test_explain_says_what_each_part_counts_for(client: TestClient) -> None:
     body = client.get("/api/v1/marine/marc/explain", params={"lat": 47.0, "lon": -10.0}).json()
-    assert body["mix"] == {"tide": 1.0, "general": 0.3, "waves": 0.5}
+    assert body["mix"] == MIX
 
 
 def test_the_coverage_tells_the_client_to_ask_here(client: TestClient) -> None:

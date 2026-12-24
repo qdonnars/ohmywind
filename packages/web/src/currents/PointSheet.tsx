@@ -66,7 +66,7 @@ function Calculation({ mix, source }: { mix: CurrentMix; source: CurrentSourceId
   const id = useId();
   const parts = [
     { part: "tide", weight: mix.tide, from: CURRENT_SOURCE_NAME[source] },
-    { part: "general", weight: mix.general, from: CURRENT_SOURCE_NAME.smoc },
+    { part: "general", weight: mix.general, from: CURRENT_SOURCE_NAME[mix.generalSource] },
     { part: "waves", weight: mix.waves, from: CURRENT_SOURCE_NAME.smoc },
   ] as const;
   return (

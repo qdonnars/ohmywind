@@ -5,7 +5,7 @@
 
 A tidal atlas holds the tide alone. The rest of the current (the Norwegian
 Coastal Current, the eddies of the Bay of Biscay, the drift the waves carry)
-is in the global model only. One equation puts them together, everywhere::
+is in the ocean models only. One equation puts them together, everywhere::
 
     current = tide + a x general circulation + c x wave drift
 
@@ -14,7 +14,9 @@ atlas, else the global model's own. ``a`` and ``c`` change from place to place:
 two smooth maps, ``weights.npz``, fitted on drifting buoys
 (``scripts/build_weight_grid.py``, ``docs/tidal-world/surface-current.md``).
 They are under 1 because the model often puts an eddy in the wrong place. Far
-from any buoy they come back to ``GENERAL_WEIGHT`` and ``WAVES_WEIGHT``.
+from any buoy they come back to ``GENERAL_WEIGHT`` and ``WAVES_WEIGHT``. The
+general circulation is that of the global model, or of a regional one where the
+buoys prefer it (the Mediterranean): the writer of the file decides, cell by cell.
 
 Near the shore the two added parts fade out, continuously:
 
@@ -63,6 +65,7 @@ SHORE_FILE = Path(__file__).with_name("shore.npz")
 WEIGHTS_FILE = Path(__file__).with_name("weights.npz")
 
 META_NAME = "meta.json"
+GLOBAL_MODEL = "smoc"
 FORMAT_VERSION = 1
 KT_PER_UNIT = 0.001
 # How often the file on disk is looked at for a newer one.
@@ -76,12 +79,15 @@ class Weights:
     general: float
     waves: float
     tide: float = 1.0
+    # Whose general circulation: "smoc", or a regional model the buoys prefer.
+    general_source: str = GLOBAL_MODEL
 
-    def as_json(self) -> dict[str, float]:
+    def as_json(self) -> dict[str, float | str]:
         return {
             "tide": self.tide,
             "general": round(self.general, 2),
             "waves": round(self.waves, 2),
+            "general_source": self.general_source,
         }
 
 
@@ -178,6 +184,17 @@ class _File:
         self.tide = np.load(root / "tide.npy", mmap_mode="r")
         self.slow = np.load(root / "slow.npy", mmap_mode="r")
         self.end = self.start + 3600 * float(meta["last_h"])
+        # Whose general circulation each cell holds: 0 the global model, else a
+        # place in this list. A file from before the regional models has neither.
+        self.models = (GLOBAL_MODEL, *(str(r) for r in meta.get("regional", ())))
+        self.source = np.load(root / "source.npy", mmap_mode="r") if len(self.models) > 1 else None
+
+    def general_source(self, corners: list[tuple[int, float]]) -> str:
+        """The model of the nearest sea cell."""
+        wet = [(w, row) for row, w in corners if row >= 0]
+        if self.source is None or not wet:
+            return GLOBAL_MODEL
+        return self.models[self.source[max(wet)[1]]]
 
     def corners(self, lat: float, lon: float) -> list[tuple[int, float]] | None:
         """The four cells around a point with their bilinear weights, None outside.
@@ -268,13 +285,17 @@ class GlobalParts:
     def _weights_uncached(self, lat: float, lon: float) -> Weights | None:
         f = self._file
         corners = f.corners(lat, lon) if f is not None else None
-        if corners is None:
+        if f is None or corners is None:
             return None
         seen = sum(w for row, w in corners if row >= 0)
         km, openness = (self._shore or shipped_shore()).at(lat, lon)
         reach = seen * min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
         general, waves = shipped_weights().at(lat, lon)
-        return Weights(general=general * reach * min(km / COAST_KM, 1.0), waves=waves * reach)
+        return Weights(
+            general=general * reach * min(km / COAST_KM, 1.0),
+            waves=waves * reach,
+            general_source=f.general_source(corners),
+        )
 
     def sees(self, lat: float, lon: float) -> bool:
         """Whether the global model has a sea cell around the point."""
