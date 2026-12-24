@@ -24,7 +24,7 @@ Partout, OhMyWind fait la même addition :
 
 **La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent des modèles de Copernicus : le modèle régional pour le courant général en Méditerranée, le modèle mondial partout ailleurs. Leurs poids, A et B, **changent d'un endroit à l'autre** : au large, de 0,5 à 0,8 environ pour le courant général, de 0 à 0,8 pour les vagues. Ils restent inférieurs à 1 parce que ces modèles placent souvent un tourbillon au mauvais endroit : les compter en entier ajoute plus d'erreurs que cela n'en enlève.
 
-**Près des côtes**, ces deux parts s'effacent. La maille du modèle mondial fait 8 km : elle ne voit ni une rade ni un goulet. Le courant général descend donc à zéro sur les trois derniers kilomètres. Dans une eau fermée, comme la rade de Brest ou le golfe du Morbihan, seule la marée compte.
+**Près des côtes**, ces deux parts s'effacent. La maille du modèle mondial fait 8 km : elle ne voit ni une rade ni un goulet. Le courant général descend donc à zéro sur les trois derniers kilomètres. Dans une eau fermée, comme la rade de Brest ou le golfe du Morbihan, seule la marée compte. Là où aucun atlas ne répond, comme dans l'Øresund ou les Dardanelles, nous gardons au contraire le courant entier du modèle : la marée n'y est presque rien.
 
 ![Carte de la Bretagne. Le courant général compte pour un peu plus de la moitié au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
 

@@ -280,16 +280,19 @@ def _add_parts(
     ``apart`` also gives ``parts``: the tide, the general circulation and the
     wave drift, each already multiplied by its weight, so that they add up.
     """
-    weights = parts.weights_at(lat, lon)
+    atlas = "current_speed_kn" in payload
+    weights = parts.weights_at(lat, lon, atlas=atlas)
     if weights is None:
         return
-    if "current_speed_kn" in payload:
-        extra = parts.added(lat, lon, times)
-        if extra is None:
-            return
+    flow_of_atlas = None
+    if atlas:
         speed = np.asarray(payload["current_speed_kn"])
         to = np.radians(payload["current_direction_to_deg"])
-        east, north = speed * np.sin(to) + extra[0], speed * np.cos(to) + extra[1]
+        flow_of_atlas = speed * np.sin(to), speed * np.cos(to)
+        extra = parts.added(lat, lon, times, flow_of_atlas)
+        if extra is None:
+            return
+        east, north = flow_of_atlas[0] + extra[0], flow_of_atlas[1] + extra[1]
     else:
         total = parts.total(lat, lon, times)
         if total is None or not np.isfinite(total[0]).any():
@@ -304,7 +307,7 @@ def _add_parts(
         east, north
     )
     payload["mix"] = weights.as_json()
-    shares = parts.shares(lat, lon, times) if apart else None
+    shares = parts.shares(lat, lon, times, flow_of_atlas) if apart else None
     if shares is None:
         return
     tide = east - shares[:, 0] - shares[:, 2], north - shares[:, 1] - shares[:, 3]
@@ -701,7 +704,11 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     mix: dict[str, Any] = {}
     if services.parts is not None:
         max_age = min(max_age, PARTS_MAX_AGE)
-        weights = services.parts.weights_at(lat, lon) if source is not None else None
+        weights = (
+            services.parts.weights_at(lat, lon, atlas=answer["kind"] != "global")
+            if source is not None
+            else None
+        )
         if weights is not None:
             mix = {"mix": weights.as_json()}
     trust: dict[str, Any]

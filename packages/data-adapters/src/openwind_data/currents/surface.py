@@ -18,12 +18,18 @@ from any buoy they come back to ``GENERAL_WEIGHT`` and ``WAVES_WEIGHT``. The
 general circulation is that of the global model, or of a regional one where the
 buoys prefer it (the Mediterranean): the writer of the file decides, cell by cell.
 
-Near the shore the two added parts fade out, continuously:
+Near the shore the two parts added to an atlas fade out, continuously:
 
 - a cell of the global model is about 8 km wide. Its land cells count for
   zero in the interpolation, so what it does not see it does not add;
 - ``a`` falls to zero at the shore over ``COAST_KM``;
 - both vanish in enclosed water: in the Rade de Brest the tide is all there is.
+
+Where no atlas speaks, nothing fades: the tide is the model's too, and what is
+left of it alone is wrong. The Oresund and the Dardanelles hardly have a tide,
+their current is all general circulation. The narrower the water, the closer
+both weights come to 1, the model's own total: between two shores a current has
+no eddy to put in the wrong place, and no buoy says otherwise.
 
 Distance to the shore and openness of the water come from ``shore.npz``, built
 from the OpenStreetMap coastline (``scripts/build_shore_grid.py``).
@@ -70,6 +76,10 @@ FORMAT_VERSION = 1
 KT_PER_UNIT = 0.001
 # How often the file on disk is looked at for a newer one.
 _RECHECK_S = 60.0
+# The parts added to an atlas fade out over the last hours of the file.
+_FADE_S = 24 * 3600.0
+
+Vector = tuple[np.ndarray, np.ndarray]
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,7 +256,9 @@ class GlobalParts:
         if self._root is None or now - self._checked < _RECHECK_S:
             return self._file
         with self._lock:
-            self._checked = now
+            # Those who waited for the first reading come out with the file.
+            if now <= self._checked:
+                return self._file
             try:
                 # A link is replaced as a whole: read through it once.
                 root = self._root.resolve(strict=True)
@@ -258,6 +270,7 @@ class GlobalParts:
             except (OSError, ValueError, KeyError):
                 # No file, or one half written: keep what is in hand.
                 pass
+            self._checked = time.monotonic()
         return self._file
 
     @property
@@ -282,20 +295,21 @@ class GlobalParts:
         north, east = f.lat0 + (n_lat - 1) * f.step, f.lon0 + (n_lon - 1) * f.step
         return f.lat0, f.lon0, north, east
 
-    def _weights_uncached(self, lat: float, lon: float) -> Weights | None:
+    def _weights_uncached(self, lat: float, lon: float, atlas: bool) -> Weights | None:
         f = self._file
         corners = f.corners(lat, lon) if f is not None else None
         if f is None or corners is None:
             return None
         seen = sum(w for row, w in corners if row >= 0)
         km, openness = (self._shore or shipped_shore()).at(lat, lon)
-        reach = seen * min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
+        is_open = min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
         general, waves = shipped_weights().at(lat, lon)
-        return Weights(
-            general=general * reach * min(km / COAST_KM, 1.0),
-            waves=waves * reach,
-            general_source=f.general_source(corners),
-        )
+        if atlas:
+            general *= seen * is_open * min(km / COAST_KM, 1.0)
+            waves *= seen * is_open
+        else:
+            general, waves = (1 - is_open * (1 - w) for w in (general, waves))
+        return Weights(general=general, waves=waves, general_source=f.general_source(corners))
 
     def sees(self, lat: float, lon: float) -> bool:
         """Whether the global model has a sea cell around the point."""
@@ -303,42 +317,47 @@ class GlobalParts:
         corners = f.corners(lat, lon) if f is not None else None
         return corners is not None and any(row >= 0 and w > 0 for row, w in corners)
 
-    def weights_at(self, lat: float, lon: float) -> Weights | None:
-        """What each part counts for at a point, None where nothing is added."""
-        return None if self._current() is None else self._weights(lat, lon)
+    def weights_at(self, lat: float, lon: float, *, atlas: bool) -> Weights | None:
+        """What each part counts for at a point, None where nothing is added.
+
+        ``atlas``: whether the tide there is an atlas's, or the model's own.
+        """
+        return None if self._current() is None else self._weights(lat, lon, atlas)
 
     def added(
-        self, lat: float, lon: float, times: Sequence[datetime]
-    ) -> tuple[np.ndarray, np.ndarray] | None:
-        """What to add to a tide, east and north in knots, at each of ``times``.
+        self, lat: float, lon: float, times: Sequence[datetime], tide: Vector
+    ) -> Vector | None:
+        """What to add to the ``tide`` of an atlas, east and north in knots.
 
-        Hours outside the file come back as zero: the tide then stands alone,
-        as it does without a file. ``None`` when the point is not covered.
+        Hours outside the file come back as zero, after a day of fading: the
+        tide then stands alone, as it does without a file. ``None`` when the
+        point is not covered.
         """
-        shares = self.shares(lat, lon, times)
+        shares = self.shares(lat, lon, times, tide)
         if shares is None:
             return None
         return shares[:, 0] + shares[:, 2], shares[:, 1] + shares[:, 3]
 
-    def shares(self, lat: float, lon: float, times: Sequence[datetime]) -> np.ndarray | None:
+    def shares(
+        self, lat: float, lon: float, times: Sequence[datetime], tide: Vector | None
+    ) -> np.ndarray | None:
         """The two added parts apart, each already multiplied by its weight.
 
         One line per time: general circulation east and north, then wave drift
-        east and north, in knots. Same hours and same ``None`` as :meth:`added`.
+        east and north, in knots: those of :meth:`added` to the ``tide`` of an
+        atlas, those within :meth:`total` with None.
         """
-        got = self._parts(lat, lon, times)
+        got = self._parts(lat, lon, times, tide)
         return None if got is None else got[1]
 
-    def total(
-        self, lat: float, lon: float, times: Sequence[datetime]
-    ) -> tuple[np.ndarray, np.ndarray] | None:
+    def total(self, lat: float, lon: float, times: Sequence[datetime]) -> Vector | None:
         """The whole equation on the global model's own tide, in knots.
 
         For the water no atlas speaks for. ``None`` where the model has no sea
         cell around the point; NaN at the hours outside the file: the caller
         keeps the total it already has.
         """
-        got = self._parts(lat, lon, times, tide=True)
+        got = self._parts(lat, lon, times, None)
         if got is None:
             return None
         tide, shares = got
@@ -350,10 +369,11 @@ class GlobalParts:
         )
 
     def _parts(
-        self, lat: float, lon: float, times: Sequence[datetime], *, tide: bool = False
+        self, lat: float, lon: float, times: Sequence[datetime], atlas: Vector | None
     ) -> tuple[np.ndarray | None, np.ndarray] | None:
+        """The model's own tide, and the two other parts under their weights."""
         f = self._current()
-        weights = self.weights_at(lat, lon)
+        weights = self.weights_at(lat, lon, atlas=atlas is not None)
         corners = f.corners(lat, lon) if f is not None else None
         if f is None or weights is None or corners is None or not times:
             return None
@@ -364,15 +384,24 @@ class GlobalParts:
         shares = np.zeros((len(t), 4))
         if not wet:
             return None, shares
-        if inside.any():
-            slow = sum(w * f.series(f.slow, f.slow_h, row, t[inside]) for row, w in wet)
-            # The land cells are already in the weights: a mean over the sea here.
-            slow = np.asarray(slow) / seen
-            shares[inside] = slow * np.repeat((weights.general, weights.waves), 2)
-        if not tide:
-            return None, shares
         own = np.full((len(t), 2), np.nan)
-        if inside.any():
-            sea = sum(w * f.series(f.tide, f.tide_h, row, t[inside]) for row, w in wet)
-            own[inside] = np.asarray(sea) / seen
+        if not inside.any():
+            return own, shares
+
+        def mean(array: np.ndarray, step_h: float) -> np.ndarray:
+            """Over the sea around: the land cells are already in the weights."""
+            return np.asarray(sum(w * f.series(array, step_h, r, t[inside]) for r, w in wet)) / seen
+
+        slow = mean(f.slow, f.slow_h)
+        regional = weights.general_source != GLOBAL_MODEL
+        if atlas is None or regional:
+            own[inside] = mean(f.tide, f.tide_h)
+        if atlas is not None and regional:
+            # The file took the global tide off the regional model, to give it
+            # back in ``total``. On top of an atlas, it is the atlas's to take
+            # off: the difference between the two would count as a current.
+            slow[:, :2] += own[inside] - np.stack(atlas, 1)[inside]
+        shares[inside] = slow * np.repeat((weights.general, weights.waves), 2)
+        if atlas is not None:
+            shares *= np.clip((f.end - t) / _FADE_S, 0, 1)[:, None]
         return own, shares

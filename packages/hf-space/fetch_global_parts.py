@@ -225,6 +225,7 @@ def fetch(root: Path, since: datetime | None = None, days: int | None = None) ->
         maximum_longitude=east,
     )
     ds = ds.isel(depth=0) if "depth" in ds.dims else ds
+    since_now = since is None
     if since is None:
         today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         since = today - timedelta(days=1)
@@ -301,6 +302,15 @@ def fetch(root: Path, since: datetime | None = None, days: int | None = None) ->
         good = there.index(False) if False in there else n
         if good < 48:
             raise RuntimeError(f"only {good} complete hours")
+        # The last hour the reader may use: whole steps of the slow parts.
+        last_h = (good - 1) // SLOW_STEP_H * SLOW_STEP_H
+        in_place = root / CURRENT_LINK / "meta.json"
+        if since_now and in_place.exists():
+            # A delivery cut short must not replace nine days with one. The run
+            # in place ages: in the end the shorter one is the longer.
+            old = json.loads(in_place.read_text())
+            if hours[0] + 3600 * last_h < old["start_unix"] + 3600 * old["last_h"]:
+                raise RuntimeError(f"only {good} complete hours, less than the run in place")
         tide.flush()
         slow.flush()
         np.save(part / "rows.npy", rows)
@@ -321,8 +331,7 @@ def fetch(root: Path, since: datetime | None = None, days: int | None = None) ->
             "start_unix": int(hours[0]),
             "tide_step_h": 1,
             "slow_step_h": SLOW_STEP_H,
-            # The last hour the reader may use: whole steps of the slow parts.
-            "last_h": (good - 1) // SLOW_STEP_H * SLOW_STEP_H,
+            "last_h": last_h,
             "regional": [f.model.ident for f in regional],
         }
         (part / "meta.json").write_text(json.dumps(meta))

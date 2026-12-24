@@ -71,9 +71,7 @@ HERE = Path(__file__).resolve().parent
 
 def _mask_module():
     """``max_speed_of_tile`` and friends from the mask builder, one source of truth."""
-    spec = importlib.util.spec_from_file_location(
-        "tidal_mask", HERE / "build_tidal_world_mask.py"
-    )
+    spec = importlib.util.spec_from_file_location("tidal_mask", HERE / "build_tidal_world_mask.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -90,32 +88,40 @@ START = datetime(2026, 3, 1, tzinfo=UTC)
 
 
 def added_to_tide(
-    parts, lat: np.ndarray, lon: np.ndarray, times: list[datetime]
+    parts, lat: np.ndarray, lon: np.ndarray, times: list[datetime], tide: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """``GlobalParts.added`` for many points at once: an hour a line, a point a
-    column, in knots; zero where nothing is added."""
+    column, in knots; zero where nothing is added. ``tide``: the atlas's own,
+    (hour, point, 2)."""
+    from openwind_data.currents.surface import KT_PER_UNIT
+
     f = parts._current()
     t = np.array([x.timestamp() for x in times])
     at = (t - f.start) / (3600 * f.slow_h)
     k = np.clip(np.floor(at).astype(int), 0, f.slow.shape[1] - 2)
     part = (at - k)[:, None, None]
     slow = np.zeros((len(lat), f.slow.shape[1], 4))
+    # What a regional model's circulation holds of a tide that is not the atlas's.
+    apart = np.zeros((len(times), len(lat), 2))
+    hour = np.rint((t - f.start) / (3600 * f.tide_h)).astype(int)
     share = np.zeros((len(lat), 2))
     for i, (a, b) in enumerate(zip(lat.tolist(), lon.tolist(), strict=True)):
-        weights, corners = parts.weights_at(a, b), f.corners(a, b)
+        weights, corners = parts.weights_at(a, b, atlas=True), f.corners(a, b)
         if weights is None or corners is None or not (weights.general or weights.waves):
             continue
         wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
         for row, w in wet:
             slow[i] += w * f.slow[row]
-        slow[i] /= sum(w for _, w in wet)
+        seen = sum(w for _, w in wet)
+        slow[i] /= seen
+        if weights.general_source != "smoc":
+            own = sum(w * f.tide[row, hour].astype(float) for row, w in wet) / seen
+            apart[:, i] = weights.general * (own * KT_PER_UNIT - tide[:, i])
         share[i] = weights.general, weights.waves
-    from openwind_data.currents.surface import KT_PER_UNIT
-
     slow *= KT_PER_UNIT
     flow = share[:, 0, None, None] * slow[..., :2] + share[:, 1, None, None] * slow[..., 2:]
     flow = flow.transpose(1, 0, 2)
-    flow = flow[k] * (1 - part) + flow[k + 1] * part
+    flow = flow[k] * (1 - part) + flow[k + 1] * part + apart
     return flow[..., 0], flow[..., 1]
 
 
@@ -147,7 +153,9 @@ def _strongest(job: tuple[Path, Path, int]) -> tuple[np.ndarray, ...] | None:
     speaks = np.flatnonzero(tide >= weak_tide_kt(meta["atlas"]) if open_sea else tide > 0)
     whole = tide.copy()
     for some in np.array_split(speaks, len(speaks) // 2000 + 1):
-        east, north = added_to_tide(parts, lat[some], lon[some], times)
+        east, north = added_to_tide(
+            parts, lat[some], lon[some], times, np.stack([u[:, some], v[:, some]], -1)
+        )
         whole[some] = np.hypot(u[:, some] + east, v[:, some] + north).max(axis=0)
     return lat, lon, tide, whole
 
@@ -293,9 +301,7 @@ def _apply_serving_policy(
     elif rank >= COASTAL_MIN_RANK:
         # Dead water: an M2 current under 1 cm/s, about 0.02 kt at most.
         out[~(out >= DEAD_CURRENT_M2_MS * MS_TO_KN)] = np.nan
-    for lat_min, lon_min, lat_max, lon_max in EXCLUDED_BOXES.get(
-        meta.get("atlas", ""), ()
-    ):
+    for lat_min, lon_min, lat_max, lon_max in EXCLUDED_BOXES.get(meta.get("atlas", ""), ()):
         lat_in = (rows >= lat_min) & (rows <= lat_max)
         lon_in = (cols >= lon_min) & (cols <= lon_max)
         out[lat_in[:, None] & lon_in[None, :]] = np.nan
@@ -402,9 +408,7 @@ def blank_under_finer(
     return out
 
 
-def to_mercator_rows(
-    rows: np.ndarray, arr: np.ndarray
-) -> tuple[np.ndarray, float, float]:
+def to_mercator_rows(rows: np.ndarray, arr: np.ndarray) -> tuple[np.ndarray, float, float]:
     """Resample the latitude axis to equal steps of Web Mercator y.
 
     Leaflet stretches an image overlay linearly between its projected
@@ -467,9 +471,7 @@ def main(argv: list[str] | None = None) -> int:
 
     grids = []
     for atlas_dir in args.atlas_dir:
-        meta, rows, cols, arr, silent = atlas_grid(
-            atlas_dir, args.days, args.parts
-        )
+        meta, rows, cols, arr, silent = atlas_grid(atlas_dir, args.days, args.parts)
         grids.append((meta, rows, cols, fill_pinholes(arr), silent))
         print(
             f"[{meta['atlas']}] {arr.shape[1]}x{arr.shape[0]} px, {int(np.isfinite(arr).sum())} cells, "
@@ -532,12 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                 dlon = float(c_cols[1] - c_cols[0])
                 iy = np.rint((lat_c - c_rows[0]) / dlat).astype(int)
                 ix = np.rint((lon_c - c_cols[0]) / dlon).astype(int)
-                inside = (
-                    (iy >= 0)
-                    & (iy < c_arr.shape[0])
-                    & (ix >= 0)
-                    & (ix < c_arr.shape[1])
-                )
+                inside = (iy >= 0) & (iy < c_arr.shape[0]) & (ix >= 0) & (ix < c_arr.shape[1])
                 hit = np.zeros(arr.shape, dtype=bool)
                 hit[inside] = np.isfinite(c_arr[iy[inside], ix[inside]])
                 still_under |= hit
@@ -553,9 +550,7 @@ def main(argv: list[str] | None = None) -> int:
         img, south, north = to_mercator_rows(rows, np.where(silent, 0.0, arr))
         dlon = float(cols[1] - cols[0])
         name = meta["atlas"].lower()
-        Image.fromarray(encode(img), mode="L").save(
-            args.out_dir / f"{name}.png", optimize=True
-        )
+        Image.fromarray(encode(img), mode="L").save(args.out_dir / f"{name}.png", optimize=True)
         manifest.append(
             {
                 "atlas": meta["atlas"],

@@ -87,8 +87,9 @@ class StreamPoint:
         east, north = self._days[day]
         h = utc.hour
         w = (utc.minute * 60 + utc.second + utc.microsecond / 1e6) / 3600.0
-        e = east[h] + w * (east[h + 1] - east[h])
-        n = north[h] + w * (north[h + 1] - north[h])
+        # On the hour the next one does not count: it may lie past the last day.
+        e = east[h] + w * (east[h + 1] - east[h]) if w else east[h]
+        n = north[h] + w * (north[h + 1] - north[h]) if w else north[h]
         if math.isnan(e) or math.isnan(n):
             return None
         return math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360.0
@@ -151,7 +152,11 @@ class AtlasStreams:
                 return nothing, nothing
             return total[0].tolist(), total[1].tolist()
         east, north = self._tide(point, day, hours)
-        extra = None if self._parts is None else self._parts.added(point.lat, point.lon, hours)
+        extra = (
+            None
+            if self._parts is None
+            else self._parts.added(point.lat, point.lon, hours, (east, north))
+        )
         if extra is not None:
             east, north = east + extra[0], north + extra[1]
         return east.tolist(), north.tolist()

@@ -231,7 +231,7 @@ def europe(parts_dir: Path, d: pl.DataFrame, ocean: Path, out: Path) -> None:
     south, north, west, east = EUROPE
     step, fine = 0.1, 0.05
     lat, lon = np.arange(south, north, step), np.arange(west, east, step)
-    rows = [[parts.weights_at(float(a), float(b)) for b in lon] for a in lat]
+    rows = [[parts.weights_at(float(a), float(b), atlas=True) for b in lon] for a in lat]
     fields = [np.array([[getattr(w, k) for w in r] for r in rows]) for k in ("general", "waves")]
     sea = rasterize(
         geopandas.read_file(ocean).geometry,
@@ -279,7 +279,7 @@ def served(parts_dir: Path, out: Path) -> None:
     parts = GlobalParts(parts_dir)
     south, north, west, east = ZOOM
     lat, lon = np.arange(south, north, 0.01), np.arange(west, east, 0.01)
-    rows = [[parts.weights_at(float(a), float(b)) for b in lon] for a in lat]
+    rows = [[parts.weights_at(float(a), float(b), atlas=True) for b in lon] for a in lat]
     field = np.array([[w.general if w else 0 for w in r] for r in rows])
     tiles = lt.LandTiles(BUNDLED_GRIDS_DIR / "france.owlt")
     fine_lat, fine_lon = np.linspace(south, north, 1300), np.linspace(west, east, 1600)
