@@ -31,9 +31,9 @@ import { hasDeclinedGeolocation } from "./config/geolocPreference";
 import { loadLastSpot, saveLastSpot } from "./config/lastSpot";
 import { clearExplorerView, readExplorerView } from "./config/currentsLinks";
 import { useOnline } from "./hooks/useOnline";
-import { loadSpotForecast } from "./offline/spotForecast";
+import { loadSpotForecast, type SpotForecast } from "./offline/spotForecast";
 import { notifyOffline } from "./offline/offlineNotice";
-import { ForecastStamp } from "./components/ForecastStamp";
+import { ForecastStamp, SeaStatus } from "./components/ForecastStamp";
 import { usePointerWording } from "./hooks/usePointerWording";
 import { useAppliedModelOrder } from "./settings/useAppliedModelOrder";
 
@@ -136,10 +136,14 @@ function App() {
   // it has no data for), and the button that asks again.
   const [windFailed, setWindFailed] = useState(false);
   const [retrySeq, setRetrySeq] = useState(0);
-  const retryForecast = useCallback(() => {
+  const [sea, setSea] = useState<Pick<SpotForecast, "sea" | "seaCachedAt">>({ sea: "ready", seaCachedAt: null });
+  // The panel keeps what it shows while it is asked again; an empty one goes
+  // back to its skeleton.
+  const retryForecast = useCallback(() => setRetrySeq((n) => n + 1), []);
+  const retryEmpty = useCallback(() => {
     setLoadedSpotKey(null);
-    setRetrySeq((n) => n + 1);
-  }, []);
+    retryForecast();
+  }, [retryForecast]);
   // Read in the fetch effect, which must not re-run when the panel loads.
   const loadedSpotKeyRef = useRef<string | null>(null);
   const askedSpotRef = useRef<Spot | null>(null);
@@ -206,19 +210,14 @@ function App() {
       return;
     }
     let cancelled = false;
-    loadSpotForecast(spot, { online, savedSpots: savedSpotsRef.current }).then(({ models: data, marine: marineData, cachedAt: at, failed }) => {
+    // Already on screen: a refresh, which only shows once it is complete.
+    const refresh = loadedSpotKeyRef.current === key;
+    const show = ({ models: data, marine: marineData, cachedAt: at, sea, seaCachedAt, failed }: SpotForecast) => {
       if (!cancelled) {
-        // Asked for without a network (a point tapped, the app opened on its
-        // last spot): say once that nothing new could come, whether the
-        // device had this point or not. A forecast it had shows with its
-        // date (ForecastStamp); without one the panel stays empty.
-        if (!online) notifyOffline();
-        // A refresh that got nothing back must not empty a panel that the
-        // device had filled: keep what is shown, with its date.
-        if (data.length === 0 && loadedSpotKeyRef.current === key) return;
         setForecasts(data);
         setMarine(marineData);
         setCachedAt(at);
+        setSea({ sea, seaCachedAt });
         setWindFailed(failed);
         setLoadedSpotKey(key);
         // Preserve the previously-selected hour across spot changes so users
@@ -240,6 +239,22 @@ function App() {
           );
         });
       }
+    };
+    loadSpotForecast(spot, {
+      online,
+      savedSpots: savedSpotsRef.current,
+      onProgress: refresh ? undefined : show,
+      isCurrent: () => askedSpotRef.current === spot,
+    }).then((answer) => {
+      // Asked for without a network (a point tapped, the app opened on its
+      // last spot): say once that nothing new could come, whether the
+      // device had this point or not. A forecast it had shows with its
+      // date (ForecastStamp); without one the panel stays empty.
+      if (!cancelled && !online) notifyOffline();
+      // A refresh that got nothing back must not empty a panel that the
+      // device had filled: keep what is shown, with its date.
+      if (refresh && answer.models.length === 0) return;
+      show(answer);
     });
     return () => {
       cancelled = true;
@@ -436,6 +451,9 @@ function App() {
                   affichait quatre modeles. */}
               <div ref={dataPanelRef} className="flex-1 min-h-0 overflow-hidden flex flex-col">
                 {cachedAt != null && !isLoading && <ForecastStamp key={cachedAt} fetchedAt={cachedAt} />}
+                {forecasts.length > 0 && !isLoading && online && !onLand && (
+                  <SeaStatus sea={sea.sea} seaCachedAt={sea.seaCachedAt} onRetry={retryForecast} />
+                )}
                 {effectiveView === "wind" || !shownMarine || !marineNow ? (
                   <WindTable
                     forecasts={forecasts}
@@ -443,7 +461,7 @@ function App() {
                     selectedHour={selectedHour}
                     onSelectHour={setSelectedHour}
                     failed={windFailed}
-                    onRetry={retryForecast}
+                    onRetry={retryEmpty}
                   />
                 ) : effectiveView === "tides" ? (
                   <TideChart

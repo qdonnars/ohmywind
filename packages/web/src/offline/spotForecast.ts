@@ -15,6 +15,11 @@ export interface SpotForecast {
   /** Epoch ms of the fetch when the forecast comes from the device, null
       when it was just fetched. The screens date the former. */
   cachedAt: number | null;
+  /** The same for the sea alone, when it did not answer and the wind did:
+      each of the two keeps its own date. */
+  seaCachedAt: number | null;
+  /** Where the sea stands: here, on its way, or without an answer. */
+  sea: "ready" | "pending" | "failed";
   /** Nothing to show because the weather service did not answer, as opposed
       to a point it has no data for. */
   failed: boolean;
@@ -36,6 +41,25 @@ const defaultDeps: SpotForecastDeps = {
   now: Date.now,
 };
 
+/** How long the wind may take before the forecast kept on the device is shown
+    in the meantime. */
+export const KEPT_AFTER_MS = 4000;
+/** How long the wind waits for the sea, so that the two land together on an
+    ordinary network. */
+export const SEA_GRACE_MS = 500;
+/** Beyond this the sea has no answer, whatever it is waiting for. */
+export const SEA_LIMIT_MS = 30_000;
+
+const LATE = Symbol("late");
+
+/** `promise`, or `LATE` once `ms` have gone by. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(LATE), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 /**
  * The explorer's forecast for a spot: from the network when it answers, from
  * the device otherwise.
@@ -46,31 +70,88 @@ const defaultDeps: SpotForecastDeps = {
  *   next time it cannot answer; an empty one (every model failed, quota
  *   spent, captive portal) falls back to the device.
  *
+ * `onProgress`, when given, hears what can already be shown while the rest is
+ * on its way: the forecast kept on the device when the wind is slow to
+ * answer, then the wind without the sea when the sea is. The promise carries
+ * the last word.
+ *
  * The forecast read back loses the hours already behind us
  * (`trimPastHours`); one with nothing left is no forecast.
  */
 export async function loadSpotForecast(
   spot: Spot,
-  options: { online: boolean; savedSpots: readonly Spot[] },
+  options: {
+    online: boolean;
+    savedSpots: readonly Spot[];
+    onProgress?: (partial: SpotForecast) => void;
+    /** False once another spot is on screen: this one, answering late, must
+        not take its place as the last spot kept on the device. */
+    isCurrent?: () => boolean;
+  },
   deps: SpotForecastDeps = defaultDeps,
 ): Promise<SpotForecast> {
   const { latitude: lat, longitude: lon } = spot;
-  let fetchedMarine: MarineHourly | null = null;
-  let failed = false;
-  if (options.online) {
-    const [{ models, failed: windFailed }, marine] = await Promise.all([deps.fetchModels(lat, lon), deps.fetchSea(lat, lon)]);
-    if (models.length > 0) {
-      const savedKeys = new Set(options.savedSpots.map((s) => spotKey(s.latitude, s.longitude)));
-      void deps.store
-        .save({ spot, models, marine, fetchedAt: deps.now() }, savedKeys)
-        .then(() => requestPersistentStorage());
-      return { models, marine, cachedAt: null, failed: false };
-    }
-    fetchedMarine = marine;
-    failed = windFailed;
+  const { onProgress } = options;
+
+  const readKept = async (): Promise<SpotForecast | null> => {
+    const cached = await deps.store.load(lat, lon, deps.now());
+    const trimmed = cached ? trimPastHours(cached.models, cached.marine, deps.nowHour()) : null;
+    if (!cached || !trimmed) return null;
+    return {
+      ...trimmed,
+      cachedAt: cached.fetchedAt,
+      seaCachedAt: trimmed.marine ? (cached.marineFetchedAt ?? null) : null,
+      sea: trimmed.marine ? "ready" : "failed",
+      failed: false,
+    };
+  };
+
+  if (!options.online) {
+    return (
+      (await readKept()) ??
+      { models: [], marine: null, cachedAt: null, seaCachedAt: null, sea: "failed", failed: false }
+    );
   }
-  const cached = await deps.store.load(lat, lon, deps.now());
-  const trimmed = cached ? trimPastHours(cached.models, cached.marine, deps.nowHour()) : null;
-  if (cached && trimmed) return { ...trimmed, cachedAt: cached.fetchedAt, failed: false };
-  return { models: [], marine: fetchedMarine, cachedAt: null, failed };
+
+  const seaAnswer = within(deps.fetchSea(lat, lon), SEA_LIMIT_MS)
+    .then((sea) => (sea === LATE ? null : sea))
+    .catch(() => null);
+  const windAnswer = deps.fetchModels(lat, lon);
+
+  if (onProgress && (await within(windAnswer, KEPT_AFTER_MS)) === LATE) {
+    const kept = await readKept();
+    if (kept) onProgress({ ...kept, sea: kept.marine ? "ready" : "pending" });
+  }
+  const { models, failed } = await windAnswer;
+
+  if (models.length === 0) {
+    const kept = await readKept();
+    if (kept) return kept;
+    const marine = await seaAnswer;
+    return { models, marine, cachedAt: null, seaCachedAt: null, sea: marine ? "ready" : "failed", failed };
+  }
+
+  const fresh = { models, cachedAt: null, seaCachedAt: null, failed: false } as const;
+  if (onProgress && (await within(seaAnswer, SEA_GRACE_MS)) === LATE) {
+    onProgress({ ...fresh, marine: null, sea: "pending" });
+  }
+  let marine = await seaAnswer;
+  let seaCachedAt: number | null = null;
+  if (!marine) {
+    // No answer for the sea: the last one the device has, under its own date
+    // rather than the wind's.
+    const kept = await readKept();
+    marine = kept?.marine ?? null;
+    if (kept?.marine) seaCachedAt = kept.seaCachedAt ?? kept.cachedAt;
+  }
+  const answer: SpotForecast = { ...fresh, marine, seaCachedAt, sea: marine ? "ready" : "failed" };
+  if (options.isCurrent?.() === false) return answer;
+  const savedKeys = new Set(options.savedSpots.map((s) => spotKey(s.latitude, s.longitude)));
+  void deps.store
+    .save(
+      { spot, models, marine, fetchedAt: deps.now(), ...(seaCachedAt !== null ? { marineFetchedAt: seaCachedAt } : {}) },
+      savedKeys,
+    )
+    .then(() => requestPersistentStorage());
+  return answer;
 }

@@ -57,6 +57,9 @@ export const explore = {
   // Table du vent
   "explore.windTable.empty": "Aucune donnée disponible pour ce point.",
   "explore.windTable.unavailable": "Le service météo ne répond pas. Vérifiez votre connexion, puis réessayez.",
+  "explore.sea.pending": "Vagues, marées et courants en cours de chargement.",
+  "explore.sea.failed": "Vagues, marées et courants : pas de réponse.",
+  "explore.sea.from": "Vagues, marées et courants du {when}",
   "explore.windTable.fallbackTitle":
     "{description} (affiché à la place de {model}, qui ne couvre pas ce point).",
   "explore.windTable.fallbackBadge": "fallback depuis {model}",

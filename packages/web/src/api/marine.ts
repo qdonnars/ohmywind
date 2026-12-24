@@ -8,6 +8,7 @@ import { API_BASE } from "./config";
 import { GLOBAL_CURRENT_SOURCE, underestimatedPassAt } from "../domain/tidalGaps";
 import { readConfidence } from "../domain/currentConfidence";
 import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold, type OverlayUnknown, type UnknownCurrent } from "../domain/unknownCurrent";
+import { ATLAS_CORRIDOR_TIMEOUT_MS, CORRIDOR_TIMEOUT_MS, SPOT_TIMEOUT_MS } from "./deadline";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
@@ -121,7 +122,7 @@ async function fetchMarcOverlay(
   lon: number,
   startUtcIso: string,
   endUtcIso: string,
-  signal?: AbortSignal,
+  timeoutMs: number = SPOT_TIMEOUT_MS,
 ): Promise<MarcOverlay> {
   const url =
     `${MARC_URL}?lat=${lat}&lon=${lon}` +
@@ -129,7 +130,7 @@ async function fetchMarcOverlay(
     `&end=${encodeURIComponent(endUtcIso)}` +
     `&step_minutes=60`;
   try {
-    const resp = await (signal ? fetch(url, { signal }) : fetch(url));
+    const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!resp.ok) return UNREACHABLE;
     return (await resp.json()) as MarcOverlay;
   } catch {
@@ -272,6 +273,9 @@ function storeCoverage(atlases: MarcAtlasBox[]): void {
   }
 }
 
+/** Short: without the boxes every point is simply asked about. */
+const COVERAGE_TIMEOUT_MS = 8000;
+
 let coverageInFlight: Promise<MarcAtlasBox[] | null> | undefined;
 
 /**
@@ -288,13 +292,15 @@ function fetchMarcCoverage(): Promise<MarcAtlasBox[] | null> {
     const stored = readStoredCoverage(Date.now());
     if (stored) return stored;
     try {
-      const resp = await fetch(COVERAGE_URL);
+      const resp = await fetch(COVERAGE_URL, { signal: AbortSignal.timeout(COVERAGE_TIMEOUT_MS) });
       if (!resp.ok) return null;
       const atlases = parseMarcCoverage(await resp.json());
       if (!atlases) return null;
       storeCoverage(atlases);
       return atlases;
     } catch {
+      // No answer at all says nothing about the route: asked again next time.
+      coverageInFlight = undefined;
       return null;
     }
   })();
@@ -322,7 +328,7 @@ async function fetchSpotOverlay(
   atlases: MarcAtlasBox[] | null,
 ): Promise<MarcOverlay | null> {
   if (marcMayCover(lat, lon, atlases)) return fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso);
-  const answer = await fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso, AbortSignal.timeout(UNCOVERED_TIMEOUT_MS));
+  const answer = await fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso, UNCOVERED_TIMEOUT_MS);
   return answer.unreachable ? null : answer;
 }
 
@@ -379,6 +385,7 @@ async function fetchMarcOverlayBatch(
         end: endUtcIso,
         step_minutes: 60,
       }),
+      signal: AbortSignal.timeout(ATLAS_CORRIDOR_TIMEOUT_MS),
     });
   } catch {
     // Transport failure. Not a verdict on the route: the next corridor may
@@ -446,7 +453,7 @@ async function fetchMarcOverlays(
   }
 
   const perPoint = await Promise.all(
-    covered.map((i) => fetchMarcOverlay(points[i].lat, points[i].lon, startUtcIso, endUtcIso)),
+    covered.map((i) => fetchMarcOverlay(points[i].lat, points[i].lon, startUtcIso, endUtcIso, ATLAS_CORRIDOR_TIMEOUT_MS)),
   );
   covered.forEach((i, k) => {
     out[i] = perPoint[k];
@@ -615,7 +622,10 @@ function shifted(deg: number, by: number): number {
  * only when the answer shows that the grid is not the one it was written for.
  * May reject, like `fetch`.
  */
-async function askMarine(points: { lat: number; lon: number }[]): Promise<(RawPoint | null)[] | null> {
+async function askMarine(
+  points: { lat: number; lon: number }[],
+  timeoutMs: number,
+): Promise<(RawPoint | null)[] | null> {
   let answer: (RawPoint | null)[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const shift = gridShift;
@@ -623,7 +633,9 @@ async function askMarine(points: { lat: number; lon: number }[]): Promise<(RawPo
     const lons = points
       .map((p) => shifted(p.lon, p.lon + shift > 180 ? shift - 360 : shift))
       .join(",");
-    const resp = await fetch(`${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`);
+    const resp = await fetch(`${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     // A 429 is recorded for the screens to name the quota; it is not a
     // forecast, so it answers null like any other failure.
     if (await noteIfRefused(resp)) return null;
@@ -654,7 +666,7 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
     // chains off it, so the only cost of asking is on a cold session: after
     // that the answer comes from memory or from localStorage.
     const [answer, marcOverlay] = await Promise.all([
-      askMarine([{ lat, lon }]),
+      askMarine([{ lat, lon }], SPOT_TIMEOUT_MS),
       fetchMarcCoverage().then((atlases) =>
         fetchSpotOverlay(lat, lon, startIso, endIso, atlases),
       ),
@@ -807,7 +819,7 @@ export async function fetchMarineCorridor(
 
   let byMissingIndex: (RawPoint | null)[];
   try {
-    const answer = await askMarine(missingPoints);
+    const answer = await askMarine(missingPoints, CORRIDOR_TIMEOUT_MS);
     if (!answer) return out;
     byMissingIndex = answer;
   } catch {

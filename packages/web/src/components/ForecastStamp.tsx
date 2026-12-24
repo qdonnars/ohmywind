@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useT } from "../i18n";
+import type { SpotForecast } from "../offline/spotForecast";
 import {
   FORECAST_STALE_WARNING_HOURS,
   formatForecastWhen,
@@ -33,6 +34,49 @@ export function ForecastStaleNote({ fetchedAt, className = "" }: { fetchedAt: nu
     >
       {t("common.forecast.stale", { hours: FORECAST_STALE_WARNING_HOURS })}
     </p>
+  );
+}
+
+/**
+ * Where the sea stands when it is not simply there with the wind: on its way,
+ * without an answer, or the last one kept, under its own date. Said on every
+ * view, since the wind table alone would read as « nothing at sea here ».
+ */
+export function SeaStatus({
+  sea,
+  seaCachedAt,
+  onRetry,
+}: {
+  sea: SpotForecast["sea"];
+  seaCachedAt: number | null;
+  onRetry: () => void;
+}) {
+  const { t } = useT();
+  if (sea === "ready" && seaCachedAt === null) return null;
+  const text =
+    sea === "pending"
+      ? t("explore.sea.pending")
+      : seaCachedAt !== null
+        ? t("explore.sea.from", { when: formatForecastWhen(seaCachedAt) })
+        : t("explore.sea.failed");
+  return (
+    <div
+      role="status"
+      className="shrink-0 flex items-center gap-2 pl-2.5 pr-1 min-h-7 text-[11.5px] leading-snug"
+      style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-1)", borderBottom: "1px solid var(--ow-line)" }}
+    >
+      <span className="py-1">{text}</span>
+      {sea !== "pending" && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="shrink-0 min-h-11 -my-2 px-2 font-bold"
+          style={{ color: "var(--ow-accent)" }}
+        >
+          {t("common.retry")}
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -55,6 +55,9 @@ export const explore: Record<keyof typeof frExplore, string> = {
   // Wind table
   "explore.windTable.empty": "Nessun dato disponibile per questo punto.",
   "explore.windTable.unavailable": "Il servizio meteo non risponde. Verifichi la connessione, poi riprovi.",
+  "explore.sea.pending": "Caricamento di onde, maree e correnti.",
+  "explore.sea.failed": "Onde, maree e correnti: nessuna risposta.",
+  "explore.sea.from": "Onde, maree e correnti del {when}",
   "explore.windTable.fallbackTitle":
     "{description} (visualizzato al posto di {model}, che non copre questo punto).",
   "explore.windTable.fallbackBadge": "fallback da {model}",

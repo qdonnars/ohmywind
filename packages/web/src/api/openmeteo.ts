@@ -8,6 +8,7 @@ import {
   loadModelConfig,
   type ModelName,
 } from "../config/modelConfig";
+import { CORRIDOR_TIMEOUT_MS, SPOT_TIMEOUT_MS } from "./deadline";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
 
@@ -138,7 +139,9 @@ async function fetchOneModel(
 ): Promise<{ forecast: ModelForecast | null; refused: boolean; failed?: boolean }> {
   const endpoint = MODEL_ENDPOINTS[name];
   try {
-    const resp = await fetch(`${endpoint.endpoint}${base}${endpoint.extraParams || ""}`);
+    const resp = await fetch(`${endpoint.endpoint}${base}${endpoint.extraParams || ""}`, {
+      signal: AbortSignal.timeout(SPOT_TIMEOUT_MS),
+    });
     if (await noteIfRefused(resp)) return { forecast: null, refused: true };
     if (isOutage(resp)) return { forecast: null, refused: false, failed: true };
     const data = await resp.json();
@@ -310,7 +313,9 @@ export async function fetchWindCorridor(
     models.map(async (name) => {
       const endpoint = MODEL_ENDPOINTS[name];
       try {
-        const resp = await fetch(`${endpoint.endpoint}${base}${endpoint.extraParams || ""}`);
+        const resp = await fetch(`${endpoint.endpoint}${base}${endpoint.extraParams || ""}`, {
+          signal: AbortSignal.timeout(CORRIDOR_TIMEOUT_MS),
+        });
         // A refusal used to parse as a body without `hourly`, i.e. as a
         // corridor outside every grid, and was cached as such for half an
         // hour. It is a failed batch: served empty, never stored.
