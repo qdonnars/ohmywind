@@ -3,7 +3,7 @@
   "name": "fr.ohmywind/sailing-planner",
   "title": "OhMyWind",
   "description": "Plan a sailing passage on European coasts: when to leave, with wind, sea state, tides and currents.",
-  "version": "1.16.3",
+  "version": "1.17.0",
   "websiteUrl": "https://ohmywind.fr",
   "repository": {
     "url": "https://github.com/qdonnars/ohmywind",
