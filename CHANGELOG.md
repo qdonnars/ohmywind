@@ -27,6 +27,11 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Votre plan reste à l'écran une fois en mer, même sans réseau : l'application indique que l'heure de départ est passée (#749).
 - La météo laissée ouverte se met à jour toute seule, « Maint. » suit l'heure et la date de la prévision est toujours lisible (#749).
 - Une route plus longue que la prévision de vent est signalée, avec les milles concernés (#750).
+- À la première ouverture, un encart dit ce que fait l'application et propose de planifier un trajet ou de voir la météo d'un lieu (#751).
+- Le bouton « Planifier » est toujours visible sur la carte (#751).
+- Les noms de pays, de mers et de villes s'affichent dans votre langue (#751).
+- Au clavier, vous pouvez ouvrir vos spots, parcourir les heures et supprimer un point de route (#751).
+- Un lien partagé montre une image et une description de l'application (#751).
 
 ### Corrections
 
@@ -74,6 +79,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Assistants IA : là où le courant d'une passe est inconnu ou sous-estimé (Corryvreckan, les Swellies, Falls of Lora…), la réponse le dit partout de la même façon, avec le courant publié (#750).
 - Assistants IA : une comparaison de départs dit combien ont été laissés de côté faute de prévision (#750).
 - Assistants IA : une période trop longue ou hors prévision est refusée avec une explication claire (#750).
+- En mode sombre, les textes secondaires, les boutons et les tableaux se lisent mieux (#751).
 
 ### Coulisses
 
