@@ -93,6 +93,14 @@ function styleFor(active: boolean, numbered: boolean) {
   };
 }
 
+/** The tooltip of a marker, its text held in an element: Leaflet reads a
+    string as HTML, and a spot may be called anything. */
+function tooltipContent(text: string): HTMLElement {
+  const el = document.createElement("span");
+  el.textContent = text;
+  return el;
+}
+
 interface SyncSpotMarkersArgs {
   map: L.Map;
   /** Live markers, keyed by `spotKey`. Mutated in place. */
@@ -145,7 +153,7 @@ export function syncSpotMarkers({
       // Unticking the third favourite must not renumber the fourth, but a
       // favourite deleted or added does shift the ranks below it, so the
       // digit is rewritten on every sync rather than bound once.
-      existing.setTooltipContent(number != null ? String(number) : spot.name);
+      existing.setTooltipContent(tooltipContent(number != null ? String(number) : spot.name));
       // A rename keeps the point, so it keeps the marker, and the marker
       // used to keep the object it was built from: tooltip, long-press
       // lookup and click all handed back the old name until a reload
@@ -180,7 +188,7 @@ export function syncSpotMarkers({
       className: SPOT_MARKER_CLASS,
     })
       .bindTooltip(
-        number != null ? String(number) : spot.name,
+        tooltipContent(number != null ? String(number) : spot.name),
         number != null
           ? { permanent: true, direction: "center", offset: [0, 0], className: "spot-number" }
           : { direction: "top", offset: [0, -10], className: "spot-tooltip" },

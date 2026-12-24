@@ -9,6 +9,12 @@ import type { Spot } from "../types";
 
 const AT = { latitude: 43.2965, longitude: 5.37 };
 
+/** What the tooltip of a marker says once it is on the map. */
+function tooltipText(marker: L.CircleMarker): string | null {
+  const content = marker.getTooltip()?.getContent();
+  return content instanceof HTMLElement ? content.textContent : null;
+}
+
 describe("syncSpotMarkers", () => {
   let container: HTMLDivElement;
   let map: L.Map;
@@ -32,18 +38,31 @@ describe("syncSpotMarkers", () => {
     const before: Spot = { ...AT, name: "Vieux-Port" };
     sync([before], state);
     const marker = state.markers.get(spotKey(before))!;
-    expect(marker.getTooltip()?.getContent()).toBe("Vieux-Port");
+    expect(tooltipText(marker)).toBe("Vieux-Port");
 
     // Same point, new name: the marker is reused, and everything it says or
     // hands back about the spot follows the rename without a reload (#412).
     const after: Spot = { ...AT, name: "Frioul" };
     const onSelect = sync([after], state);
     expect(state.markers.get(spotKey(after))).toBe(marker);
-    expect(marker.getTooltip()?.getContent()).toBe("Frioul");
+    expect(tooltipText(marker)).toBe("Frioul");
     expect([...state.elementToSpot.values()]).toEqual([after]);
     marker.fire("click");
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith(after);
+  });
+
+  it("writes the name of a spot as text, first drawn and renamed", () => {
+    const state = { markers: new Map<string, L.CircleMarker>(), elementToSpot: new Map<Element, Spot>() };
+    for (const name of ["Anse <b>nord</b> & <i>sud</i>", "Port <em>vieux</em>"]) {
+      const spot: Spot = { ...AT, name };
+      sync([spot], state);
+      const marker = state.markers.get(spotKey(spot))!;
+      marker.openTooltip();
+      const shown = container.querySelector(".spot-tooltip")!;
+      expect(shown.textContent).toBe(name);
+      expect(shown.querySelector("b, i, em")).toBeNull();
+    }
   });
 
   it("widens a marker's target under a finger, without drawing it bigger (#422)", () => {
@@ -114,10 +133,10 @@ describe("syncSpotMarkers", () => {
     const numbers = new Map([[spotKey(spot), 2]]);
     syncSpotMarkers({ map, ...state, spots: [spot], current: null, onSelect: vi.fn(), numbers });
     const marker = state.markers.get(spotKey(spot))!;
-    expect(marker.getTooltip()?.getContent()).toBe("2");
+    expect(tooltipText(marker)).toBe("2");
     const renamed: Spot = { ...AT, name: "Frioul" };
     syncSpotMarkers({ map, ...state, spots: [renamed], current: null, onSelect: vi.fn(), numbers });
-    expect(marker.getTooltip()?.getContent()).toBe("2");
+    expect(tooltipText(marker)).toBe("2");
     const [el] = state.elementToSpot.keys();
     expect(el.getAttribute("aria-label")).toBe("Frioul");
   });
