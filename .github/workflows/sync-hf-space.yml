@@ -78,17 +78,15 @@ jobs:
           # Strip artefacts that don't belong on the Space.
           find "$BUILD_DIR/vendor" -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name tests \) -prune -exec rm -rf {} +
           find "$BUILD_DIR/vendor" -type f -name "*.pyc" -delete
-          # The vendored packages build from their own pyproject, so their
-          # lockfiles and venvs are dead weight on the Space.
+          # The image installs from the wrapper's lockfile alone: those of the
+          # vendored packages, and any venv, are dead weight on the Space.
           find "$BUILD_DIR/vendor" -maxdepth 2 -name uv.lock -delete
           find "$BUILD_DIR/vendor" -maxdepth 2 -type d -name .venv -prune -exec rm -rf {} +
           rm -f "$BUILD_DIR/.gitignore"
-          # Dev-only artefacts of the wrapper itself. The Space builds from the
-          # Dockerfile, so its pyproject, lockfile, venv, lint config and test
-          # suite are dead weight there — and the tests would be the only files
-          # on the Space importing pytest.
-          rm -rf "$BUILD_DIR/tests" "$BUILD_DIR/.venv" "$BUILD_DIR/.pytest_cache"
-          rm -f "$BUILD_DIR/pyproject.toml" "$BUILD_DIR/uv.lock" "$BUILD_DIR/.ruff.toml"
+          # Dev-only artefacts of the wrapper itself. Its pyproject and its
+          # lockfile stay: the image installs from them.
+          rm -rf "$BUILD_DIR/tests" "$BUILD_DIR/.venv" "$BUILD_DIR/.pytest_cache" "$BUILD_DIR/.ruff_cache"
+          rm -f "$BUILD_DIR/.ruff.toml"
           ls -la "$BUILD_DIR"
           ls -la "$BUILD_DIR/vendor"
 

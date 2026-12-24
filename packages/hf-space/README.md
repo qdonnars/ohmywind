@@ -211,6 +211,18 @@ Re-deploying on Fly, Modal or a VPS is a different file of about this size,
 calling the same `create_app()` and `build_server()`. Freezing the MCP surface
 is dropping one argument.
 
+## Versions of the libraries
+
+The image installs exactly what `uv.lock` says, the file the CI tests with. A
+library therefore moves only by a pull request:
+
+```
+cd packages/hf-space && uv lock --upgrade
+```
+
+Run `uv lock` here as well after changing the dependencies of `openwind-api`,
+`openwind-mcp-core` or `openwind-data`; the CI refuses a lockfile left behind.
+
 ## Tidal atlases at build time
 
 The image pulls the tidal atlases (MARC PREVIMER, SHOM Atlas C2D, the land
@@ -239,7 +251,9 @@ An image without them would plan the Raz de Sein on Open-Meteo's 8 km global
 current and look healthy from outside, which is why it no longer ships.
 
 For a local build, a fork without access to the dataset or a CI smoke, pass
-the escape hatch explicitly:
+the escape hatch explicitly, from a folder laid out by the "Assemble Space
+build context" step of `sync-hf-space.yml` (the packages are copied under
+`vendor/`):
 
 ```
 docker build --build-arg ALLOW_MISSING_ATLASES=1 .
