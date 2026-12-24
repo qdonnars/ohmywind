@@ -14,9 +14,12 @@ short_description: Sailing passage planner for any coast, via MCP.
 
 > **Talk to your LLM. Cast off with confidence.**
 >
-> Turns any MCP-capable assistant into a sailing planner, anywhere in the
-> world. Extra precision on the French Atlantic coast, where SHOM and MARC
-> tidal atlases replace the global model. Free, keyless, open source.
+> Turns any MCP-capable assistant into a sailing planner for the coasts of
+> Europe: when to leave, how long, with the wind, the sea, the tides and the
+> currents. No subscription, no key, open source.
+>
+> An aid to decision, not a navigation instrument: the official forecast, the
+> charts and the skipper come first.
 
 ![OhMyWind passage plan rendered in the web app](https://raw.githubusercontent.com/qdonnars/ohmywind/main/docs/screenshots/plan.png)
 
@@ -41,11 +44,10 @@ https://mcp.ohmywind.fr/mcp
 
 **3.** Your assistant calls the OhMyWind tools and answers in plain language.
 On hosts that support the [MCP Apps spec](https://modelcontextprotocol.io/extensions/client-matrix)
-(Claude, Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman, MCPJam) you
-also get the live [ohmywind.fr](https://ohmywind.fr) plan view rendered
-inline. On hosts that don't (Cursor, Vibe, terminal), the assistant hands
-you the same plan as a deep-link instead. No account. No API key. No credit
-card.
+(Claude, ChatGPT, VS Code Copilot, Goose...) you also get a card with the
+departures, the route and the totals. On hosts that don't (Cursor, Vibe,
+terminal), the assistant hands you a link that opens the same plan on
+[ohmywind.fr](https://ohmywind.fr). No account, no API key.
 
 > **First time with MCP?** Pick your client on
 > [modelcontextprotocol.io/clients](https://modelcontextprotocol.io/clients),
@@ -75,22 +77,22 @@ asks you for credentials is guessing rather than reading the server.
 
 ## Why OhMyWind
 
-- **Free and keyless.** Wind + sea data via [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
-- **Mediterranean-tuned.** AROME 1.3 km by default, catches thermals and mistral. ICON-EU → ECMWF → GFS for longer reach.
-- **Boat-aware.** 9 archetypes from a 16 ft sail-and-oar dinghy to 50 ft cruisers and an IMOCA 60, real polars, an `efficiency` parameter for trim and crew level.
-- **Window-aware.** One call sweeps up to 14 days of hourly departures so the LLM can pick the calmest slot.
-- **Client-agnostic.** One HTTP MCP endpoint, no vendor lock-in. Rich [MCP Apps](https://modelcontextprotocol.io/extensions/client-matrix) widget on supporting hosts; clean deep-link fallback on the rest.
-- **Open source, AGPL.** Self-host on Fly, Modal, or your own VPS in minutes, under your own name and icons.
+- **No subscription, no key.** Wind and sea via [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- **The right model for the date.** AROME first (1.3 km, up to two days), then ICON-EU, ECMWF and GFS.
+- **Tides and currents.** The best source known at each place, named in the answer; the global model where no atlas answers.
+- **Boat-aware.** From a sail-and-oar dinghy to a 50 ft cruiser, with real polars and an `efficiency` parameter for trim and crew.
+- **Every departure, with its facts.** One call computes them all over a range of days. The server never picks one: that is for you and your assistant.
+- **Open source, AGPL.** Host it elsewhere under your own name and icons.
 
 ## Six tools
 
 | Tool                      | What it does                                                              |
 |---------------------------|---------------------------------------------------------------------------|
-| `list_boat_archetypes`    | Eight descriptive archetypes; the LLM maps "Sun Odyssey 36" → `cruiser_30ft`. |
+| `list_boat_archetypes`    | Descriptive archetypes; the assistant maps a commercial model to one of them. |
 | `get_marine_forecast`     | Wind + sea around a point/window, multi-model; AROME first, then the model that reaches the date; current and tide where they matter. |
 | `get_tidal_stream`        | Tidal stream and tide at a point (a pass, a harbour entrance), straight from the tidal atlases: slack water, high and low water, the windows where the stream carries you. No weather request. |
 | `check_passage`           | Before planning a trip: high and low water at both harbours, daylight, a rough duration, and what is worth looking up (a sill, a gate) or asking (draught, night). No weather request. |
-| `plan_passage`            | End-to-end: per-leg timing + 1–5 complexity + ohmywind.fr deep-link, in one call. Each departure comes with its facts: water missing at a sill, a gate closed on arrival, gusts, night. Pass `latest_departure` and it walks every hourly window up to 14 days out so the LLM can compare side-by-side. Declares an MCP Apps UI resource; supporting hosts auto-render the live plan in a sandboxed iframe. |
+| `plan_passage`            | End-to-end: per-leg timing + 1–5 complexity + ohmywind.fr deep-link, in one call. Each departure comes with its facts: water missing at a sill, a gate closed on arrival, gusts, night. Pass `latest_departure` and it computes every departure up to 14 days out, for the assistant to compare. Declares an MCP Apps UI resource: hosts that support it show the plan as a card. |
 | `read_me`                 | Returns OhMyWind's calculation methodology. Call it when the user asks how things are computed. |
 
 ## REST API
@@ -100,7 +102,7 @@ JSON, no key and no account required.
 
 | Route | Method | Notes |
 |---|---|---|
-| `/api/v1/archetypes` | GET | The eight boat archetypes. `Cache-Control: public, max-age=86400`. |
+| `/api/v1/archetypes` | GET | The boat archetypes. `Cache-Control: public, max-age=86400`. |
 | `/api/v1/passage` | POST | Passage plan from a departure time. Sweeps departures when `latest_departure` is set. |
 | `/api/v1/passage-by-eta` | POST | Passage plan from a target arrival. |
 | `/api/v1/marine/marc` | GET | SHOM and MARC tidal atlas overlay for one point. Always 200, `covered` tells you whether there was anything to give. |
@@ -199,7 +201,7 @@ commit directly to the Space repo; your changes will be overwritten at the
 next push. The workflow stays red until this Space runs the pushed commit and
 answers `/healthz`, the landing page and an MCP `initialize`.
 
-The wrapper is about a hundred lines: it reads the environment, allows the
+The entry point, `app.py`, is short: it reads the environment, allows the
 Space's own hostnames through the MCP SDK's DNS-rebinding guard, and runs uvicorn
 with the proxy flags HF's TLS edge requires. Everything else lives upstream in
 three packages that know nothing about Hugging Face: `openwind-api` (the HTTP
@@ -267,8 +269,10 @@ changes.
 
 ## Cold-start
 
-Free CPU-basic hardware sleeps after 48 h of inactivity. First request after
-sleep takes ~5 s to wake. Acceptable for V1.
+Free CPU-basic hardware sleeps after 48 h without a visit, and the first
+request after that waits for a cold container. On production the probe of
+`.github/workflows/probe.yml` is a visit every 30 minutes; the dev Space does
+sleep.
 
 ## License and trademark
 

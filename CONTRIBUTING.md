@@ -6,12 +6,37 @@ corrections et la documentation.
 
 ## Avant de commencer
 
-- Les issues et les PR se passent sur GitHub, en français ou en anglais.
-- Le dépôt suit les conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
-- Les tests doivent passer avant tout commit : `uv run pytest` côté Python
-  (`packages/data-adapters`, `packages/mcp-core`, `packages/hf-space`),
-  `npm run test` côté web.
-- Lint : `uv run ruff check .` côté Python, `npm run lint` côté web.
+- Les issues et les PR se passent sur GitHub, en français ou en anglais. Une
+  faille de sécurité se signale en privé : voir [SECURITY.md](SECURITY.md).
+- Il faut [uv](https://docs.astral.sh/uv/), Node 22 et `make`. `make install`
+  installe les dépendances et le hook de signature (voir plus bas).
+- Qui fait quoi dans le dépôt : [docs/architecture.md](docs/architecture.md).
+
+## Proposer un changement
+
+1. Partez de `dev` et ouvrez la PR **vers `dev`**. `main` est la production :
+   seul le mainteneur y promeut `dev`.
+2. Commits conventionnels (`feat:`, `fix:`, `refacto:`, `docs:`, `chore:`,
+   `test:`), une PR par sujet.
+3. Un correctif commence par un test qui échoue, ou une capture du défaut.
+4. `make check` doit passer. Il lance ce que la CI vérifie :
+
+   | Où | Quoi |
+   |---|---|
+   | `packages/data-adapters`, `api`, `mcp-core`, `hf-space` | `uvx ruff check`, `uvx ruff format --check`, `uv run pytest` |
+   | `packages/data-adapters`, `packages/api` | `uv run pyright` |
+   | `packages/web` | `npm run typecheck`, `npm run lint:budget`, `npm run knip`, `npm run test`, `npm run build` |
+
+   Les tests marqués `real_atlas` ont besoin des atlas de marée, qui sont
+   privés : ils sont sautés chez vous, c'est normal.
+5. Une dépendance Python ajoutée à `data-adapters`, `api` ou `mcp-core` demande
+   aussi `uv lock` dans `packages/hf-space` : le serveur s'installe depuis ce
+   lockfile.
+6. Un changement visible se montre par une capture, sur téléphone et sur
+   ordinateur. Un texte ajouté l'est dans les cinq langues.
+
+L'évaluation du serveur MCP et les tests sur les atlas privés ne tournent pas
+sur une PR de fork, mais plus tard, une fois le changement dans le dépôt.
 
 ## Signer vos commits (DCO)
 
