@@ -22,12 +22,25 @@ courant = marée + A × courant général + B × dérive des vagues
 - **Le courant général** vient du modèle que les bouées préfèrent dans chaque mer :
   le modèle régional de Copernicus en Méditerranée, SMOC (`uo`/`vo`) ailleurs
   (voir plus bas). Le calcul ne change pas, seule la source change.
-- **Près des côtes** : une maille du modèle à terre compte pour zéro ; le courant
+- **Près des côtes, sous un atlas** : une maille du modèle à terre compte pour zéro ; le courant
   général descend à zéro sur les trois derniers kilomètres ; les deux parts
   s'annulent en eau fermée, c'est-à-dire quand moins de 10 % des directions ont
   20 km d'eau libre (effet complet à partir de 30 %). Rade de Brest : 0. Goulet :
   0,13. Gibraltar : 0,41. Côte droite : 0,5. La grille `currents/shore.npz` vient
   du trait de côte OpenStreetMap (`scripts/build_shore_grid.py`).
+- **Là où aucun atlas ne répond, rien ne s'efface.** La marée est alors celle du
+  modèle, et seule elle trompe : dans l'Øresund ou les Dardanelles, le courant est
+  presque tout entier du courant général. Plus l'eau est resserrée, plus les deux
+  poids remontent vers 1, le total du modèle. Avant cette règle (24 décembre 2026),
+  122 cellules côtières d'Europe allaient au moins une heure à contresens du
+  modèle, 39 heures sur 96 devant Helsingborg ; il en reste 18, trois heures sur
+  192 au pire. Le prix, sur 35 bouées à moins de 10 km d'une côte : 0,284 → 0,306 nd,
+  contre 0,370 pour le modèle entier, sans plus de mauvais sens.
+- **Un modèle régional sous un atlas** : son courant général est son courant moins
+  la marée *de l'atlas*. Lui retirer celle de SMOC laissait l'écart entre les deux
+  marées dans la somme (golfe de Gabès : 1,35 nd servi pour 0,84 au modèle).
+- **À la fin du fichier**, les parts ajoutées à un atlas s'effacent sur 24 heures. Un
+  téléchargement plus court que le fichier en place est refusé, puis retenté.
 
 ## Le choix du courant général
 

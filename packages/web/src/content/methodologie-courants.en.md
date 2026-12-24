@@ -26,7 +26,7 @@ OhMyWind makes the same sum everywhere:
 
 **The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus models: the regional one for the general current in the Mediterranean, the global one everywhere else. Their weights, A and B, **change from place to place**: offshore, from about 0.5 to 0.8 for the general current, from 0 to 0.8 for the waves. They stay under 1 because these models often put an eddy in the wrong place: counting them in full adds more errors than it removes.
 
-**Near the coast**, these two parts fade out. The global model has an 8 km grid: it sees neither a roadstead nor a narrow entrance. The general current therefore falls to zero over the last three kilometres. In enclosed water, such as the Rade de Brest or the Golfe du Morbihan, only the tide counts.
+**Near the coast**, these two parts fade out. The global model has an 8 km grid: it sees neither a roadstead nor a narrow entrance. The general current therefore falls to zero over the last three kilometres. In enclosed water, such as the Rade de Brest or the Golfe du Morbihan, only the tide counts. Where no atlas answers, as in the Øresund or the Dardanelles, we keep the model's whole current instead: the tide is next to nothing there.
 
 ![Map of Brittany. The general current counts for a little over half offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
 

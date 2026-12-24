@@ -80,6 +80,10 @@ def bare(lat: float, lon: float, times: list[datetime] = HOURS) -> ForecastBundl
     return ForecastBundle(lat, lon, times[0], times[-1], sea=SeaSeries(points))
 
 
+# The tide of an atlas under which the parts are added.
+ATLAS = np.full(len(HOURS), 1.5), np.zeros(len(HOURS))
+
+
 def vector(p: SeaPoint) -> tuple[float, float]:
     assert p.current_speed_kn is not None and p.current_direction_to_deg is not None
     to = math.radians(p.current_direction_to_deg)
@@ -105,7 +109,7 @@ def marc() -> MarcAtlasRegistry:
 
 
 def test_offshore_every_part_has_its_weight(parts: GlobalParts) -> None:
-    weights = parts.weights_at(50.1, -8.1)
+    weights = parts.weights_at(50.1, -8.1, atlas=True)
     assert weights is not None
     assert (weights.tide, weights.general, weights.waves) == (1.0, GENERAL_WEIGHT, WAVES_WEIGHT)
     total = parts.total(50.1, -8.1, HOURS)
@@ -134,7 +138,7 @@ def test_the_weights_change_from_place_to_place_without_a_step(parts: GlobalPart
     assert grid.at(43.0, 34.0) == pytest.approx((GENERAL_WEIGHT, WAVES_WEIGHT), abs=0.05)
     assert grid.at(10.0, 60.0) == (GENERAL_WEIGHT, WAVES_WEIGHT)
     # The tide is whole wherever the map goes, and the point serves its weights.
-    served = parts.weights_at(52.0, -12.0)
+    served = parts.weights_at(52.0, -12.0, atlas=True)
     assert served is not None
     assert (served.tide, served.general, served.waves) == pytest.approx((1.0, *west_of_ireland))
 
@@ -145,7 +149,7 @@ def test_the_general_current_fades_out_towards_an_open_coast(tmp_path: Path) -> 
     grid = np.tile(np.rint(km * 10), (100, 1)).astype(np.uint8)
     shore = ShoreGrid(grid, np.full_like(grid, 50), 47.0, -6.0, 0.02)
     parts = GlobalParts(write_parts(tmp_path / "p"), shore)
-    seen = [parts.weights_at(48.0, -4.0 - d / 74) for d in (0, 1.5, 3, 20)]
+    seen = [parts.weights_at(48.0, -4.0 - d / 74, atlas=True) for d in (0, 1.5, 3, 20)]
     general = [w.general for w in seen if w is not None]
     assert general == pytest.approx([0, 0.3, 0.6, 0.6], abs=0.05)
     # The waves carry the surface up to an open beach.
@@ -154,22 +158,40 @@ def test_the_general_current_fades_out_towards_an_open_coast(tmp_path: Path) -> 
 
 def test_in_enclosed_water_only_the_tide_counts(parts: GlobalParts) -> None:
     for lat, lon in ((48.335, -4.45), (47.58, -2.85), (50.75, -1.4)):  # Brest, Morbihan, Solent
-        weights = parts.weights_at(lat, lon)
+        weights = parts.weights_at(lat, lon, atlas=True)
         assert weights is not None
         assert (weights.general, weights.waves) == (0.0, 0.0)
-    goulet, iroise = parts.weights_at(48.337, -4.56), parts.weights_at(48.3, -4.95)
+    goulet, iroise = (
+        parts.weights_at(48.337, -4.56, atlas=True),
+        parts.weights_at(48.3, -4.95, atlas=True),
+    )
     assert goulet is not None and iroise is not None
     assert goulet.general < 0.05 and iroise.waves == WAVES_WEIGHT
+
+
+def test_where_only_the_model_speaks_a_strait_keeps_its_current(parts: GlobalParts) -> None:
+    """The Oresund: hardly a tide. Left alone, it set the wrong way half the time."""
+    lat, lon = 48.335, -4.45  # as narrow, within the test file
+    weights = parts.weights_at(lat, lon, atlas=False)
+    assert weights is not None and (weights.general, weights.waves) == (1.0, 1.0)
+    total = parts.total(lat, lon, HOURS)
+    assert total is not None
+    assert (total[0][0], total[1][0]) == pytest.approx(
+        [sum(c) for c in zip(TIDE, GENERAL, WAVES, strict=True)], abs=2e-3
+    )
+    # Open water keeps the weights of the buoys, up to the shore.
+    offshore = parts.weights_at(50.1, -8.1, atlas=False)
+    assert offshore == parts.weights_at(50.1, -8.1, atlas=True)
 
 
 def test_the_land_cells_of_the_model_count_for_nothing(tmp_path: Path) -> None:
     everywhere_open = ShoreGrid(np.zeros((2, 2)), np.zeros((2, 2)), 0.0, 0.0, 0.02)
     parts = GlobalParts(write_parts(tmp_path / "p", land=(45.0, 0.0)), everywhere_open)
     # Halfway between a wet and a dry column: half the weight, no invented cell.
-    weights = parts.weights_at(43.0, 0.125)
+    weights = parts.weights_at(43.0, 0.125, atlas=True)
     assert weights is not None
     assert weights.general == pytest.approx(GENERAL_WEIGHT / 2)
-    added = parts.added(43.0, 0.125, HOURS)
+    added = parts.added(43.0, 0.125, HOURS, ATLAS)
     assert added is not None
     assert np.allclose(added[1], GENERAL_WEIGHT / 2 * GENERAL[1], atol=2e-3)
     # The tide is not diluted with the land around it.
@@ -181,17 +203,19 @@ def test_the_land_cells_of_the_model_count_for_nothing(tmp_path: Path) -> None:
 
 
 def test_outside_its_area_or_its_days_nothing_is_added(parts: GlobalParts) -> None:
-    assert parts.weights_at(20.0, -30.0) is None
-    late = [START + timedelta(days=DAYS, hours=h) for h in (-1, 0, 1)]
-    added, total = parts.added(50.0, -8.0, late), parts.total(50.0, -8.0, late)
+    assert parts.weights_at(20.0, -30.0, atlas=True) is None
+    late = [START + timedelta(days=DAYS, hours=h) for h in (-24, -12, 1)]
+    still = np.zeros(len(late)), np.zeros(len(late))
+    added, total = parts.added(50.0, -8.0, late, still), parts.total(50.0, -8.0, late)
     assert added is not None and total is not None
-    assert added[1][1] > 0 and added[1][2] == 0
+    # The last day fades: no hour at which a knot of current vanishes.
+    assert added[1][1] == pytest.approx(added[1][0] / 2) and added[1][2] == 0
     assert list(np.isnan(total[0])) == [False, False, True]
 
 
 def test_the_model_of_the_general_current_is_named_cell_by_cell(tmp_path: Path) -> None:
     root = write_parts(tmp_path / "parts")
-    assert GlobalParts(root).weights_at(50.1, -8.1).general_source == "smoc"
+    assert GlobalParts(root).weights_at(50.1, -8.1, atlas=True).general_source == "smoc"
     rows = np.load(root / "rows.npy")
     source = np.zeros(rows.max() + 1, np.uint8)
     source[rows[:, 40:]] = 1  # east of 5 W
@@ -199,22 +223,28 @@ def test_the_model_of_the_general_current_is_named_cell_by_cell(tmp_path: Path) 
     meta = json.loads((root / "meta.json").read_text()) | {"regional": ["cmems_med"]}
     (root / "meta.json").write_text(json.dumps(meta))
     parts = GlobalParts(root)
-    assert parts.weights_at(50.1, -8.1).general_source == "smoc"
-    assert parts.weights_at(50.1, 2.1).general_source == "cmems_med"
-    assert parts.weights_at(50.1, 2.1).as_json()["general_source"] == "cmems_med"
+    assert parts.weights_at(50.1, -8.1, atlas=True).general_source == "smoc"
+    assert parts.weights_at(50.1, 2.1, atlas=True).general_source == "cmems_med"
+    assert parts.weights_at(50.1, 2.1, atlas=True).as_json()["general_source"] == "cmems_med"
+    # The regional current is whole less the global tide (1 kt). Under an atlas
+    # that says 1.5, the half knot between them is a tide, not a circulation.
+    atlantic, north_sea = (parts.shares(*p, HOURS, ATLAS) for p in ((50.1, -8.1), (55.5, 4.0)))
+    assert atlantic is not None and north_sea is not None
+    assert atlantic[0, 0] == 0
+    assert north_sea[0, 0] == pytest.approx(-0.5 * GENERAL_WEIGHT, abs=2e-3)
 
 
 def test_a_refreshed_file_is_picked_up(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(surface, "_RECHECK_S", 0.0)
     link = tmp_path / "current"
     parts = GlobalParts(link)
-    assert parts.status == {"loaded": False} and parts.weights_at(50.0, -8.0) is None
+    assert parts.status == {"loaded": False} and parts.weights_at(50.0, -8.0, atlas=True) is None
     for scale in (1.0, 2.0):
         write_parts(tmp_path / f"run-{scale:g}", scale=scale)
         fresh = tmp_path / "fresh"
         fresh.symlink_to(f"run-{scale:g}")
         fresh.replace(link)
-        got = parts.added(50.0, -8.0, HOURS)
+        got = parts.added(50.0, -8.0, HOURS, ATLAS)
         assert got is not None
         assert got[1][0] == pytest.approx(scale * GENERAL_WEIGHT * GENERAL[1], abs=2e-3)
         assert parts.status["run"] == f"scale {scale:g}"
@@ -230,7 +260,7 @@ def test_the_cascade_adds_the_rest_to_an_atlas_and_keeps_its_name(
     whole = CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts).apply_atlases(
         bare(p.lat, p.lon), p.lat, p.lon
     )
-    extra = parts.added(p.lat, p.lon, HOURS)
+    extra = parts.added(p.lat, p.lon, HOURS, ATLAS)
     assert extra is not None and np.hypot(extra[0][0], extra[1][0]) > 0.05
     for i, (a, b) in enumerate(zip(tide.sea.points, whole.sea.points, strict=True)):
         assert a.current_source == b.current_source != GLOBAL_CURRENT_SOURCE

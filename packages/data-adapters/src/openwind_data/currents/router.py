@@ -373,12 +373,13 @@ def _with_parts(
         east, north = total
         label = GLOBAL_CURRENT_SOURCE
     else:
-        extra = parts.added(lat, lon, times)
-        if extra is None:
-            return served
         speed = np.array([_or_nan(p.current_speed_kn) for p in points])
         to = np.radians([_or_nan(p.current_direction_to_deg) for p in points])
-        east, north = speed * np.sin(to) + extra[0], speed * np.cos(to) + extra[1]
+        east, north = speed * np.sin(to), speed * np.cos(to)
+        extra = parts.added(lat, lon, times, (east, north))
+        if extra is None:
+            return served
+        east, north = east + extra[0], north + extra[1]
         label = source
     speeds = np.hypot(east, north)
     dirs = np.degrees(np.arctan2(east, north)) % 360.0

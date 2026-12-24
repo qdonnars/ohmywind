@@ -27,13 +27,13 @@ class _Parts:
     def sees(self, lat: float, lon: float) -> bool:
         return True
 
-    def weights_at(self, lat: float, lon: float) -> Weights | None:
+    def weights_at(self, lat: float, lon: float, *, atlas: bool) -> Weights | None:
         return Weights(general=0.3, waves=0.5) if lat > 40 else None
 
-    def added(self, lat, lon, times):
+    def added(self, lat, lon, times, tide):
         return np.zeros(len(times)), np.full(len(times), 0.2)
 
-    def shares(self, lat, lon, times):
+    def shares(self, lat, lon, times, tide):
         return np.tile([0.0, 0.5, -0.3, 0.0], (len(times), 1))
 
     def total(self, lat, lon, times):

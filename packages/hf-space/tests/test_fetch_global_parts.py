@@ -175,6 +175,15 @@ def test_a_failure_keeps_the_run_in_place(tmp_path, served) -> None:
     assert not list(tmp_path.glob(".run-*"))
 
 
+def test_a_delivery_cut_short_does_not_replace_a_longer_one(tmp_path, served) -> None:
+    served(model())
+    run = fgp.fetch(tmp_path)
+    served(model(empty_from=60))
+    with pytest.raises(RuntimeError, match="less than the run in place"):
+        fgp.fetch(tmp_path)
+    assert (tmp_path / fgp.CURRENT_LINK).resolve() == run
+
+
 def test_what_a_stopped_run_left_is_cleared(tmp_path, served) -> None:
     (tmp_path / ".run-20260101T000000").mkdir()
     served(model())

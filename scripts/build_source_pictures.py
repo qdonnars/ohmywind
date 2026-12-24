@@ -89,7 +89,7 @@ def shom_grid(data_dir: Path, raster, parts):
         if port not in phases:
             phases[port] = shom.phases(i, times)
         u, v = shom.stream(i, phases[port])
-        rest = parts.added(float(shom.lats[i]), float(shom.lons[i]), times) or (0, 0)
+        rest = parts.added(float(shom.lats[i]), float(shom.lons[i]), times, (u, v)) or (0, 0)
         top[i] = float(np.hypot(u + rest[0], v + rest[1]).max())
     lats, lons = np.asarray(shom.lats, float), np.asarray(shom.lons, float)
     dlat = SHOM_STEP_KM / 111.195
@@ -115,9 +115,7 @@ def shom_grid(data_dir: Path, raster, parts):
     return rows, cols, kt
 
 
-def answered(
-    lat: np.ndarray, lon: np.ndarray, picture: Path, entry: dict
-) -> np.ndarray:
+def answered(lat: np.ndarray, lon: np.ndarray, picture: Path, entry: dict) -> np.ndarray:
     """Whether a source ahead of the global model answers at each point."""
     from PIL import Image
 
@@ -128,9 +126,7 @@ def answered(
         return np.arcsinh(np.tan(np.radians(v)))
 
     with np.errstate(invalid="ignore"):
-        r = np.floor(
-            (merc(north) - merc(lat)) / (merc(north) - merc(south)) * pixels.shape[0]
-        )
+        r = np.floor((merc(north) - merc(lat)) / (merc(north) - merc(south)) * pixels.shape[0])
     c = np.floor((lon - west) / (east - west) * pixels.shape[1])
     inside = (r >= 0) & (r < pixels.shape[0]) & (c >= 0) & (c < pixels.shape[1])
     hit = np.zeros(lat.shape, dtype=bool)
@@ -204,9 +200,7 @@ def beside_the_coast(kt: np.ndarray) -> np.ndarray:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--global-max", type=Path, required=True)
-    p.add_argument(
-        "--parts", type=Path, required=True, help="as build_tidal_world_raster.py"
-    )
+    p.add_argument("--parts", type=Path, required=True, help="as build_tidal_world_raster.py")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out-dir", type=Path, default=OUT)
     a = p.parse_args()
@@ -255,9 +249,7 @@ def main() -> int:
         rows = (lat >= south) & (lat <= north)
         cols = (lon >= west) & (lon < east)
         write(name, lat[rows], lon[cols], kt[np.ix_(rows, cols)], world, scale)
-    (a.out_dir / "sources.json").write_text(
-        json.dumps({"rasters": entries, "world": world}) + "\n"
-    )
+    (a.out_dir / "sources.json").write_text(json.dumps({"rasters": entries, "world": world}) + "\n")
     return 0
 
 
