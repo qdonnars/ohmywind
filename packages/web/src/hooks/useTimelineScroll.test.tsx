@@ -120,6 +120,25 @@ describe("useTimelineScroll", () => {
     expect(el.scrollLeft).toBe(30 * CELL_W);
   });
 
+  it("follows « Maint. » as the hours pass, until the reader scrolls away", () => {
+    const times = hours(72);
+    const { getByTestId, rerender } = render(<Harness times={times} nowHour="2026-09-02T10" />);
+    const el = getByTestId("scroller") as HTMLDivElement;
+    sizeScroller(el);
+    rerender(<Harness times={times} nowHour="2026-09-02T15" />);
+    expect(el.scrollLeft).toBe(15 * CELL_W - 60);
+    // Tomorrow morning, on a new forecast.
+    rerender(<Harness times={hours(72, 3)} nowHour="2026-09-03T08" />);
+    expect(el.scrollLeft).toBe(8 * CELL_W - 60);
+
+    el.scrollLeft = 30 * CELL_W;
+    act(() => {
+      el.dispatchEvent(new Event("scroll"));
+    });
+    rerender(<Harness times={hours(72, 3)} nowHour="2026-09-03T09" />);
+    expect(el.scrollLeft).toBe(30 * CELL_W);
+  });
+
   describe("with a laid-out table", () => {
     // The real cells are content-sized (32 px on a phone under a 56 px sticky
     // column), so the hook measures them instead of trusting `cellWidthPx`.

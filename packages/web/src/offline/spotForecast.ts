@@ -12,8 +12,11 @@ import { requestPersistentStorage } from "./persistentStorage";
 export interface SpotForecast {
   models: ModelForecast[];
   marine: MarineHourly | null;
-  /** Epoch ms of the fetch when the forecast comes from the device, null
-      when it was just fetched. The screens date the former. */
+  /** Epoch ms of the fetch of `models`, wherever they were read from. Null
+      with nothing to show. */
+  fetchedAt: number | null;
+  /** The same date when the forecast comes from the device, null when the
+      network gave it: the screens put it forward in the first case. */
   cachedAt: number | null;
   /** The same for the sea alone, when it did not answer and the wind did:
       each of the two keeps its own date. */
@@ -99,6 +102,7 @@ export async function loadSpotForecast(
     if (!cached || !trimmed) return null;
     return {
       ...trimmed,
+      fetchedAt: cached.fetchedAt,
       cachedAt: cached.fetchedAt,
       seaCachedAt: trimmed.marine ? (cached.marineFetchedAt ?? null) : null,
       sea: trimmed.marine ? "ready" : "failed",
@@ -109,7 +113,7 @@ export async function loadSpotForecast(
   if (!options.online) {
     return (
       (await readKept()) ??
-      { models: [], marine: null, cachedAt: null, seaCachedAt: null, sea: "failed", failed: false }
+      { models: [], marine: null, fetchedAt: null, cachedAt: null, seaCachedAt: null, sea: "failed", failed: false }
     );
   }
 
@@ -122,16 +126,16 @@ export async function loadSpotForecast(
     const kept = await readKept();
     if (kept) onProgress({ ...kept, sea: kept.marine ? "ready" : "pending" });
   }
-  const { models, failed } = await windAnswer;
+  const { models, fetchedAt, failed } = await windAnswer;
 
   if (models.length === 0) {
     const kept = await readKept();
     if (kept) return kept;
     const marine = await seaAnswer;
-    return { models, marine, cachedAt: null, seaCachedAt: null, sea: marine ? "ready" : "failed", failed };
+    return { models, marine, fetchedAt: null, cachedAt: null, seaCachedAt: null, sea: marine ? "ready" : "failed", failed };
   }
 
-  const fresh = { models, cachedAt: null, seaCachedAt: null, failed: false } as const;
+  const fresh = { models, fetchedAt, cachedAt: null, seaCachedAt: null, failed: false } as const;
   if (onProgress && (await within(seaAnswer, SEA_GRACE_MS)) === LATE) {
     onProgress({ ...fresh, marine: null, sea: "pending" });
   }
@@ -149,7 +153,7 @@ export async function loadSpotForecast(
   const savedKeys = new Set(options.savedSpots.map((s) => spotKey(s.latitude, s.longitude)));
   void deps.store
     .save(
-      { spot, models, marine, fetchedAt: deps.now(), ...(seaCachedAt !== null ? { marineFetchedAt: seaCachedAt } : {}) },
+      { spot, models, marine, fetchedAt, ...(seaCachedAt !== null ? { marineFetchedAt: seaCachedAt } : {}) },
       savedKeys,
     )
     .then(() => requestPersistentStorage());

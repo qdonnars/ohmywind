@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useState } from "react";
+import { useNow } from "../hooks/useNow";
 import { useT } from "../i18n";
 import type { SpotForecast } from "../offline/spotForecast";
 import {
@@ -14,12 +14,11 @@ import {
  * The warning a forecast past `FORECAST_STALE_WARNING_HOURS` carries, on the
  * warning tokens (both themes). Nothing below the threshold.
  *
- * "Now" is read once, when the note mounts: a forecast does not cross the
- * threshold while someone reads it, and a fresh fetch remounts the panel.
+ * On the running clock: an app left open lets its forecast age.
  */
 export function ForecastStaleNote({ fetchedAt, className = "" }: { fetchedAt: number | string; className?: string }) {
   const { t } = useT();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const at = typeof fetchedAt === "number" ? fetchedAt : new Date(fetchedAt).getTime();
   if (!Number.isFinite(at) || !isForecastStale(at, now)) return null;
   return (

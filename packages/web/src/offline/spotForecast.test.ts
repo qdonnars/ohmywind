@@ -64,6 +64,7 @@ describe("loadSpotForecast", () => {
     const d = deps();
     const out = await loadSpotForecast(spot, { online: true, savedSpots: [] }, d);
     expect(out.cachedAt).toBeNull();
+    expect(out.fetchedAt).toBe(NOW);
     expect(out.models).toHaveLength(1);
     expect(d.store.save).toHaveBeenCalledTimes(1);
   });

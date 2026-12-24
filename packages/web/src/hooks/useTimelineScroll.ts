@@ -33,6 +33,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  *   cell of the past stays visible. That offset is *not* applied when
  *   restoring: the anchor hour already is the leftmost cell wanted, and
  *   subtracting 60 again would drift the table a few pixels every switch.
+ *   A table left on the current hour has no anchor either: it follows the
+ *   hour as it passes, on an app left open or reopened the next morning.
  */
 
 /** Left edge, in the scroller's content, of every hour column. */
@@ -123,6 +125,8 @@ export function useTimelineScroll(
   // and the highlighted cell: dragging the slider scrolls the table without
   // selecting an hour, and the same window is expected back on the next spot.
   const leftmostHourRef = useRef<string | null>(null);
+  // The current hour the table last landed on, and that landing's columns.
+  const landedOnRef = useRef<string[]>([]);
 
   const updateVisibleDay = useCallback(() => {
     const el = scrollRef.current;
@@ -154,8 +158,9 @@ export function useTimelineScroll(
     const lefts = measureColumns(el, masterTimeline.length);
     columnLeftsRef.current = lefts;
     padForStickyColumn(el, lefts);
-    const hasAnchor = leftmostHourRef.current != null;
-    const anchor = leftmostHourRef.current ?? nowHour;
+    const leftmost = leftmostHourRef.current;
+    const hasAnchor = leftmost != null && !landedOnRef.current.includes(leftmost);
+    const anchor = hasAnchor ? leftmost : nowHour;
     const idx = masterTimeline.findIndex((t) => t.startsWith(anchor.slice(0, 13)));
     const nearestIdx =
       idx >= 0 ? idx : masterTimeline.findIndex((t) => t > anchor.slice(0, 13));
@@ -166,6 +171,10 @@ export function useTimelineScroll(
       const left = lefts ? lefts[nearestIdx] - lefts[0] : nearestIdx * cellWidthPx;
       el.scrollLeft = Math.max(0, left - offset);
     }
+    // The hour itself or the few before it: where the 60 px, then the snap,
+    // may have left the table.
+    landedOnRef.current =
+      hasAnchor || nearestIdx < 0 ? [] : masterTimeline.slice(Math.max(0, nearestIdx - 3), nearestIdx + 1);
     checkScrollEnd();
   }, [masterTimeline, nowHour, checkScrollEnd, cellWidthPx]);
 
