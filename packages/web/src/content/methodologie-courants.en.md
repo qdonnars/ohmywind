@@ -22,36 +22,42 @@ What carries a boat at the surface is the sum of three currents:
 
 OhMyWind makes the same sum everywhere:
 
-> current = tide + 0.6 × general current + 0.7 × wave drift
+> current = tide + A × general current + B × wave drift
 
-**The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus global model. Their weights are under 1 because this model often puts an eddy in the wrong place: counting it in full adds more errors than it removes.
+**The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus global model. Their weights, A and B, **change smoothly from place to place**: from about 0.3 to 0.8 for the general current, from 0.3 to 0.9 for the waves. They stay under 1 because this model often puts an eddy in the wrong place: counting it in full adds more errors than it removes.
 
 **Near the coast**, these two parts fade out. The global model has an 8 km grid: it sees neither a roadstead nor a narrow entrance. The general current therefore falls to zero over the last three kilometres. In enclosed water, such as the Rade de Brest or the Golfe du Morbihan, only the tide counts.
 
-![Map of Brittany. The general current counts for 0.6 offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
+![Map of Brittany. The general current counts for a little over half offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
 
 On the map at the top of this page, tap a point at sea: the "Calculation" line gives the weight of each part there.
 
 ### How these weights were set
 
-Buoys drift on every sea and measure the current that carries them. We gathered 945,000 hours of their measurements, from 2021 to 2026, in sixteen coastal regions and offshore, then looked for the weights that come closest to what they went through. Every fitted weight is judged on a region that was not used to fit it.
+Buoys drift on every sea and measure the current that carries them. We gathered 945,000 hours of their measurements, from 2021 to 2026, in sixteen coastal regions and offshore, then looked for the weights that come closest to what they went through. The result is always judged on buoys that were not used for the setting.
 
-- **In Europe**, 393 buoys floating at the surface give 0.60 for the general current (between 0.55 and 0.64) and 0.73 for the waves (between 0.64 and 0.82). The weight of the general current does not depend on its strength.
-- **Worldwide**, 1,402 buoys give 0.75 for both.
+The setting looks for two maps, A and B, that meet two demands at once:
 
-We also let these weights change smoothly from one sea to the next. The maps below show the result. They vary little, and this local setting improves the calculation by only 1% over a single weight everywhere. So we keep one rule, with the values of Europe, where the app is used.
+- **stick to the measurements**: the gap between the computed current and that of the buoys must be as small as possible;
+- **stay continuous**: two neighbouring points at sea must have close weights. A place without a buoy thus takes the value of its neighbours.
+
+Far from any buoy, as in the Black Sea, the weights come back to the mean of Europe: 0.6 for the general current and 0.7 for the waves. The tide keeps a weight of 1 everywhere. Buoys almost never go through the passes: we do not let them weaken the atlases where those are the reference.
+
+![Two maps of Europe. The general current counts for less in the Mediterranean than in the Atlantic, the wave drift counts most west of Ireland and in the Bay of Biscay. The orange dots are the buoys.](/methodologie/tidal/coefficients-europe.en.webp)
+
+We did the same work with the 1,402 surface buoys of the whole world, for the day the app goes further than Europe. Elsewhere both weights are a little higher, around 0.75.
 
 ![Two maps of the world. The most accurate weight of the general current mostly runs from 0.6 to 0.85, that of the wave drift from 0.6 to 1. The orange dots are the buoys.](/methodologie/tidal/coefficients-monde.en.webp)
 
-**What it changes**, on 187 surface buoys between the Bay of Biscay and Norway:
+**What it changes**, on 180 surface buoys between the Bay of Biscay and Norway:
 
 | Calculation | Mean error | Wrong way when the current is strong |
 |---|---|---|
 | The tide alone | 0.45 knots | 21% |
 | The global model alone | 0.43 knots | 8% |
-| The sum | 0.37 knots | 5% |
+| The sum | 0.37 knots | 4% |
 
-**Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and a little over half in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).
+**Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and about half in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).
 
 Buoy measurements: "Generated using E.U. Copernicus Marine Service Information", [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
 

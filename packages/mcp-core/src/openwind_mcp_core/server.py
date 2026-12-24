@@ -590,9 +590,10 @@ uses unless overridden by tool parameters.
   below, the global model's own tide is enough. Coastal and pass atlases
   keep every cell.
 - The rest of the current is added to that tide, the same way everywhere:
-  current = tide + 0.6 x general current + 0.7 x wave drift, both from
-  SMOC. The weights were fitted on 393 surface drifting buoys in European
-  waters; the tide is never altered. The two parts fade out near the shore
+  current = tide + A x general current + B x wave drift, both from
+  SMOC. A and B change smoothly from place to place (about 0.3 to 0.9),
+  fitted on 364 surface drifting buoys in European waters, 0.6 and 0.7
+  far from any buoy; the tide is never altered. The two parts fade out near the shore
   and are zero in enclosed water (Rade de Brest, Golfe du Morbihan), which
   the 8 km grid does not see. They cover European waters, nine days ahead:
   beyond, the tide alone where an atlas answers, and SMOC's total read

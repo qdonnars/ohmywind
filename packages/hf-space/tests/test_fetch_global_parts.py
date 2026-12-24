@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime, timedelta
 
 import copernicusmarine
@@ -92,3 +93,11 @@ def test_without_an_account_nothing_is_fetched(tmp_path, monkeypatch, caplog) ->
     monkeypatch.delenv(fgp.PASSWORD_ENV, raising=False)
     assert fgp.GlobalPartsRefresher.from_env(tmp_path) is None
     assert "no Copernicus Marine account" in caplog.text
+
+
+def test_an_account_pasted_with_its_quotes_still_works(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv(fgp.USERNAME_ENV, " sailor ")
+    monkeypatch.setenv(fgp.PASSWORD_ENV, '"a\'b"')
+    assert fgp.GlobalPartsRefresher.from_env(tmp_path) is not None
+    assert os.environ[fgp.USERNAME_ENV] == "sailor"
+    assert os.environ[fgp.PASSWORD_ENV] == "a'b"

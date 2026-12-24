@@ -18,7 +18,7 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.calc.tide": "Marea",
   "currents.calc.general": "Corrente generale",
   "currents.calc.waves": "Deriva delle onde",
-  "currents.calc.sum": "La corrente è la somma di queste tre parti. Il loro peso è regolato su boe alla deriva.",
+  "currents.calc.sum": "La corrente è la somma di queste tre parti. Il loro peso cambia da un luogo all'altro, in base a boe alla deriva.",
   "currents.calc.enclosed": "Qui l'acqua è chiusa: conta solo la marea.",
   "currents.calc.more": "Capire il calcolo",
   "currents.confidence.label": "Affidabilità",

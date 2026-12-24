@@ -22,7 +22,14 @@ from openwind_data.adapters.base import (
 from openwind_data.currents import surface
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import CompositeMarineAdapter
-from openwind_data.currents.surface import GENERAL_WEIGHT, WAVES_WEIGHT, GlobalParts, ShoreGrid
+from openwind_data.currents.surface import (
+    GENERAL_WEIGHT,
+    WAVES_WEIGHT,
+    GlobalParts,
+    ShoreGrid,
+    WeightGrid,
+    shipped_weights,
+)
 from tests.currents.test_sweep_memo import _HourlyUpstream
 from tests.currents.tidal_truth import OPEN_FIXTURE_DIR, OPEN_FIXTURE_PASSES
 
@@ -79,6 +86,14 @@ def vector(p: SeaPoint) -> tuple[float, float]:
     return p.current_speed_kn * math.sin(to), p.current_speed_kn * math.cos(to)
 
 
+@pytest.fixture(autouse=True)
+def the_same_weights_everywhere(request, monkeypatch) -> None:
+    """The sum is tested on round figures; the map it uses, on its own."""
+    if "shipped" not in request.keywords:
+        flat = WeightGrid(np.empty((1, 1)), np.empty((1, 1)), 0.0, 0.0, 1.0)
+        monkeypatch.setattr(surface, "shipped_weights", lambda: flat)
+
+
 @pytest.fixture
 def parts(tmp_path: Path) -> GlobalParts:
     return GlobalParts(write_parts(tmp_path / "parts"))
@@ -97,6 +112,25 @@ def test_offshore_every_part_has_its_weight(parts: GlobalParts) -> None:
     assert total is not None
     assert np.allclose(total[0], TIDE[0] + WAVES_WEIGHT * WAVES[0], atol=2e-3)
     assert np.allclose(total[1], GENERAL_WEIGHT * GENERAL[1], atol=2e-3)
+
+
+@pytest.mark.shipped
+def test_the_weights_change_from_place_to_place_without_a_step(parts: GlobalParts) -> None:
+    west_of_ireland, balearic = (shipped_weights().at(*p) for p in ((52.0, -12.0), (39.5, 2.0)))
+    assert west_of_ireland[0] > balearic[0] + 0.1 and west_of_ireland[1] > balearic[1] + 0.2
+    # Two points 5 km apart anywhere: no jump a sailor would see on the map.
+    grid = shipped_weights()
+    for lat in np.arange(27.0, 65.9, 0.5):
+        line = np.array([grid.at(float(lat), float(lon)) for lon in np.arange(-32, 42, 0.05)])
+        assert line.min() >= 0 and line.max() <= 1
+        assert np.abs(np.diff(line, axis=0)).max() < 0.02
+    # Far from every buoy, and off the map: the default.
+    assert grid.at(43.0, 34.0) == pytest.approx((GENERAL_WEIGHT, WAVES_WEIGHT), abs=0.05)
+    assert grid.at(10.0, 60.0) == (GENERAL_WEIGHT, WAVES_WEIGHT)
+    # The tide is whole wherever the map goes, and the point serves its weights.
+    served = parts.weights_at(52.0, -12.0)
+    assert served is not None
+    assert (served.tide, served.general, served.waves) == pytest.approx((1.0, *west_of_ireland))
 
 
 def test_the_general_current_fades_out_towards_an_open_coast(tmp_path: Path) -> None:

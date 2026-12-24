@@ -20,36 +20,42 @@ Ce qui déplace un bateau en surface, c'est la somme de trois courants :
 
 Partout, OhMyWind fait la même addition :
 
-> courant = marée + 0,6 × courant général + 0,7 × dérive des vagues
+> courant = marée + A × courant général + B × dérive des vagues
 
-**La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent du modèle mondial de Copernicus. Leur poids est inférieur à 1 parce que ce modèle place souvent un tourbillon au mauvais endroit : le compter en entier ajoute plus d'erreurs qu'il n'en enlève.
+**La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent du modèle mondial de Copernicus. Leurs poids, A et B, **changent d'un endroit à l'autre**, en douceur : de 0,3 à 0,8 environ pour le courant général, de 0,3 à 0,9 pour les vagues. Ils restent inférieurs à 1 parce que ce modèle place souvent un tourbillon au mauvais endroit : le compter en entier ajoute plus d'erreurs qu'il n'en enlève.
 
 **Près des côtes**, ces deux parts s'effacent. La maille du modèle mondial fait 8 km : elle ne voit ni une rade ni un goulet. Le courant général descend donc à zéro sur les trois derniers kilomètres. Dans une eau fermée, comme la rade de Brest ou le golfe du Morbihan, seule la marée compte.
 
-![Carte de la Bretagne. Le courant général compte pour 0,6 au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
+![Carte de la Bretagne. Le courant général compte pour un peu plus de la moitié au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
 
 Sur la carte en haut de cette page, touchez un point en mer : la ligne « Calcul » donne le poids de chaque part à cet endroit.
 
 ### Comment ces poids ont été réglés
 
-Des bouées dérivent sur toutes les mers et mesurent le courant qui les emporte. Nous en avons réuni 945 000 heures de mesures, de 2021 à 2026, dans seize régions côtières et au large, puis cherché les poids qui tombent le plus près de ce qu'elles ont vécu. Chaque poids calculé est jugé sur une région qui n'a pas servi à le calculer.
+Des bouées dérivent sur toutes les mers et mesurent le courant qui les emporte. Nous en avons réuni 945 000 heures de mesures, de 2021 à 2026, dans seize régions côtières et au large, puis cherché les poids qui tombent le plus près de ce qu'elles ont vécu. Le résultat est toujours jugé sur des bouées qui n'ont pas servi au réglage.
 
-- **En Europe**, 393 bouées flottant en surface donnent 0,60 pour le courant général (entre 0,55 et 0,64) et 0,73 pour les vagues (entre 0,64 et 0,82). Le poids du courant général ne dépend pas de sa force.
-- **Dans le monde**, 1 402 bouées donnent 0,75 pour les deux.
+Le réglage cherche deux cartes, A et B, qui satisfont en même temps deux demandes :
 
-Nous avons aussi laissé ces poids changer d'une mer à l'autre, en douceur. Les cartes ci-dessous montrent le résultat. Ils varient peu, et ce réglage local n'améliore le calcul que de 1 % par rapport à un seul poids partout. Nous gardons donc une règle unique, avec les valeurs de l'Europe, où l'application est utilisée.
+- **coller aux mesures** : l'écart entre le courant calculé et celui des bouées doit être le plus petit possible ;
+- **rester continues** : deux points voisins en mer doivent avoir des poids proches. Un endroit sans bouée prend ainsi la valeur de ses voisins.
+
+Loin de toute bouée, comme en mer Noire, les poids reviennent à la moyenne de l'Europe : 0,6 pour le courant général et 0,7 pour les vagues. La marée, elle, garde partout un poids de 1. Les bouées ne vont presque jamais dans les passes : nous ne les laissons pas affaiblir les atlas là où ceux-ci font référence.
+
+![Deux cartes de l'Europe. Le courant général compte moins en Méditerranée qu'en Atlantique, la dérive des vagues compte le plus à l'ouest de l'Irlande et dans le golfe de Gascogne. Les points orange sont les bouées.](/methodologie/tidal/coefficients-europe.webp)
+
+Nous avons fait le même travail avec les 1 402 bouées de surface du monde entier, pour le jour où l'application ira plus loin que l'Europe. Ailleurs, les deux poids sont un peu plus forts, autour de 0,75.
 
 ![Deux cartes du monde. Le poids le plus juste du courant général va le plus souvent de 0,6 à 0,85, celui de la dérive des vagues de 0,6 à 1. Les points orange sont les bouées.](/methodologie/tidal/coefficients-monde.webp)
 
-**Ce que cela change**, sur 187 bouées de surface entre le golfe de Gascogne et la Norvège :
+**Ce que cela change**, sur 180 bouées de surface entre le golfe de Gascogne et la Norvège :
 
 | Calcul | Erreur moyenne | Mauvais sens quand le courant est fort |
 |---|---|---|
 | La marée seule | 0,45 nœud | 21 % |
 | Le modèle mondial seul | 0,43 nœud | 8 % |
-| L'addition | 0,37 nœud | 5 % |
+| L'addition | 0,37 nœud | 4 % |
 
-**Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et un peu plus de la moitié en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).
+**Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et environ la moitié en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).
 
 Mesures des bouées : « Generated using E.U. Copernicus Marine Service Information », [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
 
