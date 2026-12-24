@@ -72,8 +72,19 @@ def main() -> None:
     marc = MarcAtlasRegistry.from_directory(os.environ["MARC_ATLAS_DIR"])
     shom = ShomC2dRegistry.from_directory(os.environ["SHOM_C2D_DIR"])
     client = httpx.AsyncClient(transport=httpx.MockTransport(_answer))
+    weather = OpenMeteoAdapter(client, http_min_interval_s=0)
+    # The general current and the wave drift, kept for the days asked about:
+    # the version under test has them, the reference may not know of them.
+    parts = {}
+    if folder := os.environ.get("OPENWIND_GLOBAL_PARTS_DIR"):
+        try:
+            from openwind_data.currents.surface import GlobalParts
+
+            parts = {"parts": GlobalParts(folder)}
+        except ImportError:
+            pass
     server = build_server(
-        adapter=compose_marine_adapter(OpenMeteoAdapter(client, http_min_interval_s=0), marc, shom),
+        adapter=compose_marine_adapter(weather, marc, shom, **parts),
         land_mask=load_land_mask(
             os.environ.get("LAND_MASK_DIR") or os.environ["MARC_ATLAS_DIR"], marc=marc, shom=shom
         ),

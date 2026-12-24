@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+"""Tide + general circulation + wave drift, wherever a current is served."""
+
+from __future__ import annotations
+
+import json
+import math
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
+    ForecastBundle,
+    SeaPoint,
+    SeaSeries,
+)
+from openwind_data.currents import surface
+from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.router import CompositeMarineAdapter
+from openwind_data.currents.surface import GENERAL_WEIGHT, WAVES_WEIGHT, GlobalParts, ShoreGrid
+from tests.currents.test_sweep_memo import _HourlyUpstream
+from tests.currents.tidal_truth import OPEN_FIXTURE_DIR, OPEN_FIXTURE_PASSES
+
+START = datetime(2026, 12, 23, 0, tzinfo=UTC)
+DAYS = 3
+HOURS = [START + timedelta(hours=h) for h in range(24)]
+# The parts every cell of the test file holds, in knots: east, north.
+TIDE, GENERAL, WAVES = (1.0, 0.0), (0.0, 0.5), (0.2, 0.0)
+
+
+def write_parts(root: Path, *, land: tuple[float, float] | None = None, scale: float = 1.0) -> Path:
+    """A file over 40-62 N, 15 W-10 E, the same water everywhere.
+
+    ``land``: every cell east of that longitude, south of that latitude, is dry.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    lats, lons = np.arange(40, 62.01, 0.25), np.arange(-15, 10.01, 0.25)
+    wet = np.ones((len(lats), len(lons)), bool)
+    if land is not None:
+        wet[np.ix_(lats < land[0], lons > land[1])] = False
+    rows = np.full(wet.shape, -1, np.int32)
+    rows[wet] = np.arange(wet.sum())
+    hours = DAYS * 24 + 1
+    units = scale / surface.KT_PER_UNIT
+    tide = np.empty((wet.sum(), hours, 2), np.int16)
+    tide[:] = np.rint(np.array(TIDE) * units)
+    slow = np.empty((wet.sum(), DAYS * 8 + 1, 4), np.int16)
+    slow[:] = np.rint(np.array([*GENERAL, *WAVES]) * units)
+    for name, array in (("rows", rows), ("tide", tide), ("slow", slow)):
+        np.save(root / f"{name}.npy", array)
+    meta = {
+        "version": 1,
+        "run": f"scale {scale:g}",
+        "lat0": 40.0,
+        "lon0": -15.0,
+        "step_deg": 0.25,
+        "start_unix": int(START.timestamp()),
+        "tide_step_h": 1,
+        "slow_step_h": 3,
+        "last_h": DAYS * 24,
+    }
+    (root / "meta.json").write_text(json.dumps(meta))
+    return root
+
+
+def bare(lat: float, lon: float, times: list[datetime] = HOURS) -> ForecastBundle:
+    points = tuple(SeaPoint(t, None, None, None, None, None) for t in times)
+    return ForecastBundle(lat, lon, times[0], times[-1], sea=SeaSeries(points))
+
+
+def vector(p: SeaPoint) -> tuple[float, float]:
+    assert p.current_speed_kn is not None and p.current_direction_to_deg is not None
+    to = math.radians(p.current_direction_to_deg)
+    return p.current_speed_kn * math.sin(to), p.current_speed_kn * math.cos(to)
+
+
+@pytest.fixture
+def parts(tmp_path: Path) -> GlobalParts:
+    return GlobalParts(write_parts(tmp_path / "parts"))
+
+
+@pytest.fixture
+def marc() -> MarcAtlasRegistry:
+    return MarcAtlasRegistry.from_directory(OPEN_FIXTURE_DIR, withheld=frozenset())
+
+
+def test_offshore_every_part_has_its_weight(parts: GlobalParts) -> None:
+    weights = parts.weights_at(50.1, -8.1)
+    assert weights is not None
+    assert (weights.tide, weights.general, weights.waves) == (1.0, GENERAL_WEIGHT, WAVES_WEIGHT)
+    total = parts.total(50.1, -8.1, HOURS)
+    assert total is not None
+    assert np.allclose(total[0], TIDE[0] + WAVES_WEIGHT * WAVES[0], atol=2e-3)
+    assert np.allclose(total[1], GENERAL_WEIGHT * GENERAL[1], atol=2e-3)
+
+
+def test_the_general_current_fades_out_towards_an_open_coast(tmp_path: Path) -> None:
+    """A straight north-south shore at 4 W: the distance grows westward."""
+    km = np.clip((-4.0 - np.arange(-6, -2, 0.02)) * 74, 0, 10)
+    grid = np.tile(np.rint(km * 10), (100, 1)).astype(np.uint8)
+    shore = ShoreGrid(grid, np.full_like(grid, 50), 47.0, -6.0, 0.02)
+    parts = GlobalParts(write_parts(tmp_path / "p"), shore)
+    seen = [parts.weights_at(48.0, -4.0 - d / 74) for d in (0, 1.5, 3, 20)]
+    general = [w.general for w in seen if w is not None]
+    assert general == pytest.approx([0, 0.3, 0.6, 0.6], abs=0.05)
+    # The waves carry the surface up to an open beach.
+    assert all(w is not None and w.waves == WAVES_WEIGHT for w in seen)
+
+
+def test_in_enclosed_water_only_the_tide_counts(parts: GlobalParts) -> None:
+    for lat, lon in ((48.335, -4.45), (47.58, -2.85), (50.75, -1.4)):  # Brest, Morbihan, Solent
+        weights = parts.weights_at(lat, lon)
+        assert weights is not None
+        assert (weights.general, weights.waves) == (0.0, 0.0)
+    goulet, iroise = parts.weights_at(48.337, -4.56), parts.weights_at(48.3, -4.95)
+    assert goulet is not None and iroise is not None
+    assert goulet.general < 0.05 and iroise.waves == WAVES_WEIGHT
+
+
+def test_the_land_cells_of_the_model_count_for_nothing(tmp_path: Path) -> None:
+    everywhere_open = ShoreGrid(np.zeros((2, 2)), np.zeros((2, 2)), 0.0, 0.0, 0.02)
+    parts = GlobalParts(write_parts(tmp_path / "p", land=(45.0, 0.0)), everywhere_open)
+    # Halfway between a wet and a dry column: half the weight, no invented cell.
+    weights = parts.weights_at(43.0, 0.125)
+    assert weights is not None
+    assert weights.general == pytest.approx(GENERAL_WEIGHT / 2)
+    added = parts.added(43.0, 0.125, HOURS)
+    assert added is not None
+    assert np.allclose(added[1], GENERAL_WEIGHT / 2 * GENERAL[1], atol=2e-3)
+    # The tide is not diluted with the land around it.
+    total = parts.total(43.0, 0.125, HOURS)
+    assert total is not None and total[0][0] > TIDE[0]
+    # Inland the model sees no water at all: nothing to say.
+    assert not parts.sees(43.0, 5.1)
+    assert parts.total(43.0, 5.1, HOURS) is None
+
+
+def test_outside_its_area_or_its_days_nothing_is_added(parts: GlobalParts) -> None:
+    assert parts.weights_at(20.0, -30.0) is None
+    late = [START + timedelta(days=DAYS, hours=h) for h in (-1, 0, 1)]
+    added, total = parts.added(50.0, -8.0, late), parts.total(50.0, -8.0, late)
+    assert added is not None and total is not None
+    assert added[1][1] > 0 and added[1][2] == 0
+    assert list(np.isnan(total[0])) == [False, False, True]
+
+
+def test_a_refreshed_file_is_picked_up(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(surface, "_RECHECK_S", 0.0)
+    link = tmp_path / "current"
+    parts = GlobalParts(link)
+    assert parts.status == {"loaded": False} and parts.weights_at(50.0, -8.0) is None
+    for scale in (1.0, 2.0):
+        write_parts(tmp_path / f"run-{scale:g}", scale=scale)
+        fresh = tmp_path / "fresh"
+        fresh.symlink_to(f"run-{scale:g}")
+        fresh.replace(link)
+        got = parts.added(50.0, -8.0, HOURS)
+        assert got is not None
+        assert got[1][0] == pytest.approx(scale * GENERAL_WEIGHT * GENERAL[1], abs=2e-3)
+        assert parts.status["run"] == f"scale {scale:g}"
+
+
+def test_the_cascade_adds_the_rest_to_an_atlas_and_keeps_its_name(
+    marc: MarcAtlasRegistry, parts: GlobalParts
+) -> None:
+    p = OPEN_FIXTURE_PASSES[0]
+    tide = CompositeMarineAdapter(_HourlyUpstream(), marc).apply_atlases(
+        bare(p.lat, p.lon), p.lat, p.lon
+    )
+    whole = CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts).apply_atlases(
+        bare(p.lat, p.lon), p.lat, p.lon
+    )
+    extra = parts.added(p.lat, p.lon, HOURS)
+    assert extra is not None and np.hypot(extra[0][0], extra[1][0]) > 0.05
+    for i, (a, b) in enumerate(zip(tide.sea.points, whole.sea.points, strict=True)):
+        assert a.current_source == b.current_source != GLOBAL_CURRENT_SOURCE
+        assert a.tide_height_m == b.tide_height_m
+        (ae, an), (be, bn) = vector(a), vector(b)
+        assert (be - ae, bn - an) == pytest.approx((extra[0][i], extra[1][i]), abs=1e-6)
+
+
+def test_where_no_atlas_speaks_the_equation_replaces_the_model_total(
+    marc: MarcAtlasRegistry, parts: GlobalParts
+) -> None:
+    adapter = CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts)
+    sea = adapter.apply_atlases(bare(45.0, -10.0), 45.0, -10.0).sea.points
+    assert {p.current_source for p in sea} == {GLOBAL_CURRENT_SOURCE}
+    assert vector(sea[0]) == pytest.approx(
+        (TIDE[0] + WAVES_WEIGHT * WAVES[0], GENERAL_WEIGHT * GENERAL[1]), abs=2e-3
+    )
+
+
+def test_an_unknown_current_stays_unknown(marc: MarcAtlasRegistry, parts: GlobalParts) -> None:
+    adapter = CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts)
+    sea = adapter.apply_atlases(bare(48.58, -1.98), 48.58, -1.98).sea.points
+    assert all(p.current_speed_kn is None for p in sea)
+
+
+def test_along_a_route_the_current_is_the_one_of_the_cascade(
+    marc: MarcAtlasRegistry, parts: GlobalParts
+) -> None:
+    adapter = CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts)
+    places = [(p.lat, p.lon) for p in OPEN_FIXTURE_PASSES] + [(45.0, -10.0)]
+    for lat, lon in places:
+        place = adapter.streams().point(lat, lon)
+        for p in adapter.apply_atlases(bare(lat, lon), lat, lon).sea.points[::7]:
+            assert place.source == p.current_source
+            met = place.at(p.time)
+            assert met is not None and p.current_speed_kn is not None
+            assert met[0] == pytest.approx(p.current_speed_kn, abs=1e-3)
+
+
+def test_past_the_last_day_the_open_sea_is_left_to_the_weather(
+    marc: MarcAtlasRegistry, parts: GlobalParts
+) -> None:
+    place = (
+        CompositeMarineAdapter(_HourlyUpstream(), marc, None, parts).streams().point(45.0, -10.0)
+    )
+    assert place.at(START + timedelta(hours=5)) is not None
+    assert place.at(START + timedelta(days=DAYS, hours=5)) is None

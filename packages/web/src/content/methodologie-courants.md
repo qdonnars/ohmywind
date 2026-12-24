@@ -1,20 +1,64 @@
-# Courants de marée
+# Les courants
 
-Cette page complète la [méthodologie](/methodologie) d'OhMyWind. Elle décrit d'où viennent les courants de marée utilisés pour estimer un passage, comment la source est choisie à chaque point de la route, ce que chaque source sait voir, et où la couverture s'arrête.
+Cette page complète la [méthodologie](/methodologie) d'OhMyWind. Elle décrit de quoi est fait le courant utilisé pour estimer un passage, d'où viennent les courants de marée, comment la source est choisie à chaque point de la route, ce que chaque source sait voir, et où la couverture s'arrête.
 
 ## Sommaire
 
+- [Les trois parts du courant](#les-trois-parts-du-courant)
 - [Comment nous choisissons une source](#comment-nous-choisissons-une-source)
 - [Sources, priorité et couverture](#sources-priorité-et-couverture)
 - [D'où vient la valeur affichée](#doù-vient-la-valeur-affichée)
 - [Comment on déduit le courant en un point d'atlas](#comment-on-déduit-le-courant-en-un-point-datlas)
 
+## Les trois parts du courant
+
+Ce qui déplace un bateau en surface, c'est la somme de trois courants :
+
+- **la marée**, qui tourne avec la lune ;
+- **le courant général**, qui suit les grands mouvements de l'océan et le vent des derniers jours, comme le long de la Norvège ou à l'entrée de Gibraltar ;
+- **la dérive des vagues**, qui pousse la surface dans le sens de la houle.
+
+Partout, OhMyWind fait la même addition :
+
+> courant = marée + 0,6 × courant général + 0,7 × dérive des vagues
+
+**La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent du modèle mondial de Copernicus. Leur poids est inférieur à 1 parce que ce modèle place souvent un tourbillon au mauvais endroit : le compter en entier ajoute plus d'erreurs qu'il n'en enlève.
+
+**Près des côtes**, ces deux parts s'effacent. La maille du modèle mondial fait 8 km : elle ne voit ni une rade ni un goulet. Le courant général descend donc à zéro sur les trois derniers kilomètres. Dans une eau fermée, comme la rade de Brest ou le golfe du Morbihan, seule la marée compte.
+
+![Carte de la Bretagne. Le courant général compte pour 0,6 au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
+
+Sur la carte en haut de cette page, touchez un point en mer : la ligne « Calcul » donne le poids de chaque part à cet endroit.
+
+### Comment ces poids ont été réglés
+
+Des bouées dérivent sur toutes les mers et mesurent le courant qui les emporte. Nous en avons réuni 945 000 heures de mesures, de 2021 à 2026, dans seize régions côtières et au large, puis cherché les poids qui tombent le plus près de ce qu'elles ont vécu. Chaque poids calculé est jugé sur une région qui n'a pas servi à le calculer.
+
+- **En Europe**, 393 bouées flottant en surface donnent 0,60 pour le courant général (entre 0,55 et 0,64) et 0,73 pour les vagues (entre 0,64 et 0,82). Le poids du courant général ne dépend pas de sa force.
+- **Dans le monde**, 1 402 bouées donnent 0,75 pour les deux.
+
+Nous avons aussi laissé ces poids changer d'une mer à l'autre, en douceur. Les cartes ci-dessous montrent le résultat. Ils varient peu, et ce réglage local n'améliore le calcul que de 1 % par rapport à un seul poids partout. Nous gardons donc une règle unique, avec les valeurs de l'Europe, où l'application est utilisée.
+
+![Deux cartes du monde. Le poids le plus juste du courant général va le plus souvent de 0,6 à 0,85, celui de la dérive des vagues de 0,6 à 1. Les points orange sont les bouées.](/methodologie/tidal/coefficients-monde.webp)
+
+**Ce que cela change**, sur 187 bouées de surface entre le golfe de Gascogne et la Norvège :
+
+| Calcul | Erreur moyenne | Mauvais sens quand le courant est fort |
+|---|---|---|
+| La marée seule | 0,45 nœud | 21 % |
+| Le modèle mondial seul | 0,43 nœud | 8 % |
+| L'addition | 0,37 nœud | 5 % |
+
+**Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et un peu plus de la moitié en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).
+
+Mesures des bouées : « Generated using E.U. Copernicus Marine Service Information », [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
+
 ## Comment nous choisissons une source
 
-Il existe souvent plusieurs calculs du courant pour un même endroit, et ils ne disent pas la même chose. Nous les départageons partout avec les mêmes questions, posées dans cet ordre.
+Il existe souvent plusieurs calculs de la marée pour un même endroit, et ils ne disent pas la même chose. Nous les départageons partout avec les mêmes questions, posées dans cet ordre.
 
 1. **Avons-nous le droit de nous en servir ?** Nous lisons la licence chez le producteur et nous notons la date. Si elle ne permet pas de publier des valeurs tirées de la source, celle-ci peut nous servir à vérifier, jamais à vous répondre.
-2. **Voit-elle cette eau-là ?** Dans une passe étroite, il faut un point de calcul tous les 500 m ou mieux. Le long d'une côte, quelques kilomètres suffisent. Au large, quand la marée est faible, le courant général et le vent comptent plus qu'elle : le modèle mondial répond.
+2. **Voit-elle cette eau-là ?** Dans une passe étroite, il faut un point de calcul tous les 500 m ou mieux. Le long d'une côte, quelques kilomètres suffisent. Au large, quand la marée est faible, celle du modèle mondial suffit.
 3. **Que peut-on vérifier ?** Une source vaut ce que valent les preuves que nous avons sur place (voir ci-dessous).
 4. **Est-elle juste sur ce qui compte en mer ?** D'abord le sens quand le courant est fort, puis la force des pointes, puis leur heure, et seulement ensuite l'erreur moyenne. Une erreur moyenne seule trompe : une source qui n'annonce presque rien paraît bonne et rate toutes les pointes.
 
@@ -56,38 +100,38 @@ Pour les passes critiques, OhMyWind ne se contente pas du SMOC à 8 km. Les cour
 
 **4. Copernicus Marine, trois modèles régionaux.** Le plateau nord-ouest européen à 1,5 km (NWS), la façade ibérique, Gascogne et Irlande à 3 km (IBI), la Méditerranée à 4,2 km (MED). Nous analysons un an de courants horaires de surface et n'en gardons que la marée. Mention : « Generated using E.U. Copernicus Marine Service Information », [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), données modifiées.
 
-**5. Le modèle global SMOC, en repli.** Maille de 8 km, partout où aucun atlas ne répond. C'est la seule source qui réunit la marée (issue de FES2014), la circulation générale, le vent et les vagues. Lu en direct par [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Mention : « Generated using E.U. Copernicus Marine Service Information », [modèle global, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
+**5. Le modèle mondial SMOC.** Maille de 8 km. Il donne séparément la marée (issue de FES2014), le courant général, vent compris, et la dérive des vagues. Nous lisons ces trois parts deux fois par jour, pour neuf jours. Sa marée sert là où aucun atlas ne répond, ses deux autres parts s'ajoutent partout. Au-delà de ces neuf jours, ou hors d'Europe, nous prenons son courant total, lu par [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Mention : « Generated using E.U. Copernicus Marine Service Information », [modèle global, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
 
 Toutes les licences sont réunies dans le tableau « Sources et licences » de la [méthodologie](/methodologie).
 
-**La règle de priorité.** À chaque point de route, le moteur choisit ainsi :
+**La règle de priorité.** À chaque point de route, le moteur choisit ainsi la source de la marée :
 
 ```
 si un point SHOM C2D est à 500 m ou moins           →  SHOM
 sinon, parmi les atlas dont la zone de validité      →  l'atlas de rang le plus élevé,
        contient le point                                puis le plus fin (250 m, 700 m, 2 km)
-sinon                                                →  Open-Meteo SMOC (repli global, 8 km)
+sinon                                                →  la marée du modèle mondial (8 km)
 ```
 
 Le rang est une décision écrite dans les métadonnées de l'atlas, pas une déduction : 3 estuaire ou passe, 2 côtier, 1 plateau, 0 bassin. À rang égal, la résolution la plus fine gagne. La **zone de validité** permet de confiner un atlas aux eaux où son producteur l'a validé : ATLNE couvre techniquement jusqu'à la mer du Nord, mais PREVIMER ne l'a validé que sur les côtes françaises, et une comparaison à trois ans de radar HF en baie allemande l'a mesuré 21 à 39 % sous les courants observés, avec 8 à 37° de retard de phase. Il est donc confiné au golfe de Gascogne, à la Manche et à la mer Celtique ; ailleurs, le repli global, dont la marée vient d'un modèle mondial validé, est la réponse honnête.
 
 Pourquoi 500 m pour le SHOM et pas « partout où il a un point » : un bench sur 750 points du plateau, 16 passes et 1 500 points tirés au hasard (docs/bench/currents_resolution_2026-09-12_1347.md) a montré que SHOM et MARC s'accordent au large quelle que soit la distance (écart médian 0,15 kt), que MARC retrouve les pics des raz larges et colle mieux aux radars HF du Fromveur, et que SHOM ne garde l'avantage que là où son modèle descendait à 50 ou 150 m, c'est-à-dire les cartouches à pas sub-kilométrique. Le seuil de 500 m couvre ces cartouches presque en entier. Ailleurs, il ne retient que les abords immédiats de chaque point : environ deux points sur trois appartiennent à des cartouches au pas de 1,3 km ou plus.
 
-**Ce que la cascade ne sert pas.** Nos atlas ne portent que la marée : là où ils répondent, ils remplacent le courant total du repli global, circulation comprise. Ce remplacement gagne là où la marée domine, et perd là où elle ne domine pas. D'où une règle et quelques exceptions. La règle : un atlas de large (bassin ou plateau : ATLNE, MANGA, BSH à 926 m, Copernicus) ne répond que là où son courant de marée de vives-eaux est assez fort : 1 kt pour les modèles d'océan (ATLNE, Copernicus Ibérie et Méditerranée), 0,2 kt pour ceux du plateau (MANGA, BSH, Copernicus mer du Nord) ; en dessous, c'est le courant général qui compte, et le modèle global répond, sans détail de marée mais avec la circulation et le vent. Les atlas côtiers et de passe gardent toutes leurs cellules : près de la côte, la maille de 8 km ne voit pas la géométrie. Le détroit de Gibraltar est retiré des atlas Copernicus : la marée seule y efface l'entrée de l'eau atlantique. Face au radar du détroit, l'atlas ne rend que 39 % des pointes de courant et se trompe de sens 34 % du temps quand le courant est fort, contre 82 % et 8 % pour le modèle global. Même lui reste en dessous au plus fort du détroit, où le courant publié atteint 4 kt et plus : l'application vous le rappelle. Le nord de la Cornouaille répond aussi du modèle global, qui y rend 88 % des pointes contre 74 % pour le meilleur atlas. La Norvège de l'Ouest, de Haugesund au cap Stad, aussi : la marée seule n'y rendait que 22 % des pointes et se trompait de sens 40 % du temps, contre 68 % et 16 % pour le modèle global. Plus au nord, la Norvège, ainsi que l'Islande, répondent du global : des atlas existent, mais ils sortent de notre périmètre, la façade française et ses voisins, et l'atlas norvégien effaçait le courant côtier sans faire mieux que le global.
+**Où un atlas ne répond pas.** Un atlas de large (bassin ou plateau : ATLNE, MANGA, BSH à 926 m, Copernicus) ne donne la marée que là où elle est assez forte en vives-eaux : 1 kt pour les modèles d'océan (ATLNE, Copernicus Ibérie et Méditerranée), 0,2 kt pour ceux du plateau (MANGA, BSH, Copernicus mer du Nord). En dessous, la marée du modèle mondial suffit. Les atlas côtiers et de passe gardent toutes leurs cellules : près de la côte, la maille de 8 km ne voit pas la géométrie. Les comparaisons qui suivent ont été faites avec la marée seule, avant que nous y ajoutions les deux autres parts. Le détroit de Gibraltar est retiré des atlas Copernicus : la marée seule y efface l'entrée de l'eau atlantique. Face au radar du détroit, l'atlas ne rend que 39 % des pointes de courant et se trompe de sens 34 % du temps quand le courant est fort, contre 82 % et 8 % pour le modèle global. Même lui reste en dessous au plus fort du détroit, où le courant publié atteint 4 kt et plus : l'application vous le rappelle. Le nord de la Cornouaille répond aussi du modèle global, qui y rend 88 % des pointes contre 74 % pour le meilleur atlas. La Norvège de l'Ouest, de Haugesund au cap Stad, aussi : la marée seule n'y rendait que 22 % des pointes et se trompait de sens 40 % du temps, contre 68 % et 16 % pour le modèle global. Plus au nord, la Norvège, ainsi que l'Islande, répondent du global : des atlas existent, mais ils sortent de notre périmètre, la façade française et ses voisins, et l'atlas norvégien effaçait le courant côtier sans faire mieux que le global.
 
 **Précision.** La maille d'un atlas dit ce qu'il peut voir : à 500 m ou mieux, une passe ; jusqu'à 1 km, un estuaire ; à 2 km, seulement « il y a de la marée ici » ; à 8 km, le large. Sous le tableau des courants d'un spot, une ligne nomme la source et, là où nous l'avons évaluée, la confiance dans la vitesse et dans les horaires.
 
-**Ce qui est couvert, ce qui manque.** La carte en haut de cette page montre le courant de marée au plus fort, depuis l'atlas que l'application sert à chaque endroit. La couleur dit la vitesse ; sans couleur, c'est le modèle mondial qui répond, et nous n'avons pas d'image de ses courants. Les passes et raz connus y sont posés un par un, avec la confiance que nous leur donnons. Une passe demande une grille à 1 km ou plus fine, parce qu'une maille de 3 km ne voit pas un détroit de 3 km de large : elle peut donc être inconnue au milieu d'une zone colorée. Toucher la mer interroge le serveur et donne la source qu'il choisit à cet endroit. La liste des sources, sous la carte, est classée par surface servie et se termine par une adresse pour nous en proposer une : toutes ne sont pas en libre accès, et c'est ce qui rythme l'extension de la couverture.
+**Ce qui est couvert, ce qui manque.** La carte en haut de cette page montre le courant de marée au plus fort, depuis l'atlas que l'application sert à chaque endroit. La couleur dit la vitesse ; sans couleur, c'est la marée du modèle mondial qui répond, et nous n'en avons pas d'image. Les passes et raz connus y sont posés un par un, avec la confiance que nous leur donnons. Une passe demande une grille à 1 km ou plus fine, parce qu'une maille de 3 km ne voit pas un détroit de 3 km de large : elle peut donc être inconnue au milieu d'une zone colorée. Toucher la mer interroge le serveur et donne la source qu'il choisit à cet endroit. La liste des sources, sous la carte, est classée par surface servie et se termine par une adresse pour nous en proposer une : toutes ne sont pas en libre accès, et c'est ce qui rythme l'extension de la couverture.
 
 **Là où nous savons que nous ne savons pas.** Un chiffre faux présenté comme sûr est pire qu'une absence de chiffre. Deux cas retirent donc le courant au lieu de l'afficher. D'abord, une liste de zones documentées, où aucune de nos sources ne décrit le courant réel : la première est la Rance en amont de l'usine marémotrice, dont le niveau et les courants suivent les consignes d'exploitation d'EDF, pas la marée (un atlas y lit une eau morte, l'autre une marée libre, aucun des deux n'est vrai). Chaque zone porte sa raison et sa source, et n'en corrige aucune valeur : elle la retire. Ensuite, à moins de 3 km d'une passe connue que la source ne voit pas : une grille fine dont la carte a mesuré qu'elle rate le courant publié, ou toute grille grossière là où aucune source fine ne sert. Il y a une exception : quand la source tourne à moins d'une heure de l'heure publiée ou, faute d'heure publiée, quand rien n'indique qu'elle se trompe de sens, sa valeur est gardée même trop faible. Sous 60 % du courant publié, l'application vous prévient et donne ce courant (Pentland Firth, Lundy). Une valeur trop faible dans le bon sens vaut mieux que rien, une valeur dans le mauvais sens est dangereuse. Troisième cas, sans nom : l'eau morte d'un atlas côtier, une rivière au-delà du modèle de marée (la Seine en amont de Tancarville), un bassin, une écluse, où l'atlas tient un courant nul. Dans tous ces cas, le tronçon est calculé sans courant, la fiche affiche « inconnu », et un avertissement nomme l'endroit. Une zone à ajouter (écluse, barrage, estuaire dominé par le débit, chenal étroit) se propose par une issue sur le dépôt, avec la source qui la justifie.
 
 ## D'où vient la valeur affichée
 
-Une valeur est soit **directement disponible**, soit **calculée à partir** d'autre chose. Directement disponible : c'est le chiffre publié par la source pour cette heure et cette maille, seule l'unité change. Calculée : la source ne donne pas de valeur pour cette heure, et c'est OhMyWind qui l'obtient.
+Ce tableau parle de la marée, à laquelle s'ajoutent [les deux autres parts](#les-trois-parts-du-courant). Une valeur est soit **directement disponible**, soit **calculée à partir** d'autre chose. Directement disponible : c'est le chiffre publié par la source pour cette heure et cette maille, seule l'unité change. Calculée : la source ne donne pas de valeur pour cette heure, et c'est OhMyWind qui l'obtient.
 
 | Source | Origine de la valeur horaire |
 |---|---|
-| Modèle mondial (Copernicus, lu par Open-Meteo) | Directement disponible |
+| Modèle mondial (Copernicus) | Calculée : ses trois parts, avec leurs poids. Au-delà de neuf jours ou hors d'Europe, son total est directement disponible |
 | SHOM | Calculée à partir des tables du SHOM : entre les deux séries de vive-eau et de morte-eau, selon le coefficient du jour, et dans leur prolongement au-delà |
 | MARC | Calculée à partir des constantes de marée publiées par l'Ifremer |
 | BSH | Calculée à partir de deux mois de prévisions du BSH |
@@ -110,7 +154,7 @@ et symétriquement pour $V(t)$, avec :
 - $V_{0,i}(t_0)$ : argument astronomique d'équilibre au début du jour de prédiction, calculé à partir des longitudes astronomiques de Cartwright (1985) ;
 - $f_i(t),\ u_i(t)$ : corrections nodales (variation lente sur 18,6 ans liées aux mouvements de la lune).
 
-Le résultat est la marée seule. Les atlas MARC publient aussi un courant moyen, hors marée : il n'est pas ajouté.
+Le résultat est la marée seule, première part du [courant affiché](#les-trois-parts-du-courant). Les atlas MARC publient aussi un courant moyen, hors marée : il n'est pas ajouté, le courant général du jour le remplace.
 
 OhMyWind reconstruit ainsi $U$ et $V$ pour chaque sondage, puis en déduit la **vitesse** et la **direction** du courant de marée :
 
@@ -134,7 +178,7 @@ Le BSH et Copernicus publient des courants heure par heure, sans les constantes 
 
 ### Ce que nous nous autorisons à ajuster
 
-Nous ne modifions jamais une vitesse ou une direction pour la rapprocher d'un courant publié. Quand une source est trop faible, l'écart se montre, il ne se cache pas. La liste des ajustements permis est fermée.
+Nous ne modifions jamais la vitesse ou la direction d'une marée pour la rapprocher d'un courant publié. Quand une source est trop faible, l'écart se montre, il ne se cache pas. La liste des ajustements permis est fermée.
 
 - **L'unité** (partout). Des mètres par seconde ou des kilomètres par heure vers les nœuds.
 - **Le zéro des hauteurs d'eau** (France, atlas MARC). L'atlas ne donne pas le zéro des cartes : nous le recalons sur les niveaux publiés par le SHOM. La hauteur seulement, jamais le courant.

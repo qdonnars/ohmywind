@@ -1,0 +1,306 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+"""The surface current a boat meets: the tide, the general circulation, the waves.
+
+A tidal atlas holds the tide alone. The rest of the current (the Norwegian
+Coastal Current, the eddies of the Bay of Biscay, the drift the waves carry)
+is in the global model only. One equation puts them together, everywhere::
+
+    current = tide + a x general circulation + c x wave drift
+
+The tide is the one of the best source at the place, untouched: SHOM, a tidal
+atlas, else the global model's own. ``a`` and ``c`` are measured on drifting
+buoys (``scripts/fit_current_weights.py``, ``docs/tidal-world/surface-current.md``):
+they are under 1 because the model often puts an eddy in the wrong place.
+
+Near the shore the two added parts fade out, continuously:
+
+- a cell of the global model is about 8 km wide. Its land cells count for
+  zero in the interpolation, so what it does not see it does not add;
+- ``a`` falls to zero at the shore over ``COAST_KM``;
+- both vanish in enclosed water: in the Rade de Brest the tide is all there is.
+
+Distance to the shore and openness of the water come from ``shore.npz``, built
+from the OpenStreetMap coastline (``scripts/build_shore_grid.py``).
+
+The parts come from a file refreshed daily (:class:`GlobalParts`), written by
+the deployment. Without it, or outside its days or its area, nothing is added
+and the cascade answers as it did before: the tide where an atlas speaks, the
+global model's total elsewhere.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import threading
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+GENERAL_WEIGHT = 0.6
+WAVES_WEIGHT = 0.7
+# Over this distance from the shore the general circulation comes in.
+COAST_KM = 3.0
+# Share of the directions along which 20 km of water lie free: a straight coast
+# has a half, the Strait of Gibraltar 0.4, the Goulet de Brest 0.13, the Rade
+# none. Up to the first figure the water is enclosed, from the second it is open.
+ENCLOSED, OPEN = 0.10, 0.30
+
+# What a distance of 100 stands for in the file.
+_FAR_KM = 10.0
+SHORE_FILE = Path(__file__).with_name("shore.npz")
+
+META_NAME = "meta.json"
+FORMAT_VERSION = 1
+KT_PER_UNIT = 0.001
+# How often the file on disk is looked at for a newer one.
+_RECHECK_S = 60.0
+
+
+@dataclass(frozen=True, slots=True)
+class Weights:
+    """What each part counts for at a place."""
+
+    general: float
+    waves: float
+    tide: float = 1.0
+
+    def as_json(self) -> dict[str, float]:
+        return {
+            "tide": self.tide,
+            "general": round(self.general, 2),
+            "waves": round(self.waves, 2),
+        }
+
+
+class ShoreGrid:
+    """How far the shore and how open the water, bilinear between nodes."""
+
+    def __init__(
+        self, distance_km: np.ndarray, openness: np.ndarray, lat0: float, lon0: float, step: float
+    ) -> None:
+        self._distance, self._openness = distance_km, openness
+        self._lat0, self._lon0, self._step = lat0, lon0, step
+
+    @classmethod
+    def load(cls, path: Path = SHORE_FILE) -> ShoreGrid:
+        with np.load(path) as z:
+            meta = json.loads(str(z["meta"]))
+            # A byte a node: hundredths of the range.
+            grids = z["distance"], z["openness"]
+        return cls(*grids, float(meta["lat0"]), float(meta["lon0"]), float(meta["step_deg"]))
+
+    def at(self, lat: float, lon: float) -> tuple[float, float]:
+        """Kilometres to the shore, at most ``_FAR_KM``, and openness, 0 to 1.
+
+        Outside the grid the sea is taken as open.
+        """
+        y, x = (lat - self._lat0) / self._step, (lon - self._lon0) / self._step
+        n_lat, n_lon = self._distance.shape
+        j, i = math.floor(y), math.floor(x)
+        if not (0 <= j < n_lat - 1 and 0 <= i < n_lon - 1):
+            return _FAR_KM, 1.0
+        fy, fx = y - j, x - i
+        w = np.outer((1 - fy, fy), (1 - fx, fx)) / 100
+        here = slice(j, j + 2), slice(i, i + 2)
+        return (
+            _FAR_KM * float((self._distance[here] * w).sum()),
+            float((self._openness[here] * w).sum()),
+        )
+
+
+@lru_cache(maxsize=1)
+def shipped_shore() -> ShoreGrid:
+    return ShoreGrid.load()
+
+
+class _File:
+    """One written directory, memory-mapped: a point reads a few kilobytes."""
+
+    def __init__(self, root: Path) -> None:
+        meta = json.loads((root / META_NAME).read_text())
+        if meta.get("version") != FORMAT_VERSION:
+            raise ValueError(f"unsupported version {meta.get('version')!r}")
+        self.run: str = str(meta.get("run", ""))
+        self.lat0, self.lon0 = float(meta["lat0"]), float(meta["lon0"])
+        self.step = float(meta["step_deg"])
+        self.start = float(meta["start_unix"])
+        self.tide_h, self.slow_h = float(meta["tide_step_h"]), float(meta["slow_step_h"])
+        # Row of each cell in the arrays below, -1 on land.
+        self.rows = np.load(root / "rows.npy", mmap_mode="r")
+        # (cell, hour, 2) and (cell, hour, 4), in thousandths of a knot.
+        self.tide = np.load(root / "tide.npy", mmap_mode="r")
+        self.slow = np.load(root / "slow.npy", mmap_mode="r")
+        self.end = self.start + 3600 * float(meta["last_h"])
+
+    def corners(self, lat: float, lon: float) -> list[tuple[int, float]] | None:
+        """The four cells around a point with their bilinear weights, None outside.
+
+        A cell on land has the row -1 and keeps its weight.
+        """
+        y, x = (lat - self.lat0) / self.step, (lon - self.lon0) / self.step
+        n_lat, n_lon = self.rows.shape
+        j, i = math.floor(y), math.floor(x)
+        if not (0 <= j < n_lat - 1 and 0 <= i < n_lon - 1):
+            return None
+        fy, fx = y - j, x - i
+        return [
+            (int(self.rows[j + dj, i + di]), wy * wx)
+            for dj, wy in ((0, 1 - fy), (1, fy))
+            for di, wx in ((0, 1 - fx), (1, fx))
+        ]
+
+    def series(self, array: np.ndarray, step_h: float, row: int, t: np.ndarray) -> np.ndarray:
+        """One cell at the times ``t`` (unix), linear between its steps, in knots."""
+        at = (t - self.start) / (3600 * step_h)
+        k = np.clip(np.floor(at).astype(np.int64), 0, array.shape[1] - 2)
+        w = (at - k)[:, None]
+        lo, hi = int(k.min()), int(k.max()) + 2
+        cell = np.asarray(array[row, lo:hi], dtype=np.float64) * KT_PER_UNIT
+        return cell[k - lo] * (1 - w) + cell[k - lo + 1] * w
+
+
+class GlobalParts:
+    """The global model's current in its parts, wherever the file covers.
+
+    Built on a directory that may not exist yet, or may be replaced while the
+    server runs: the writer puts a new directory in place with one rename, and
+    this looks for it once a minute. Always callable; answers ``None`` when it
+    has nothing.
+    """
+
+    def __init__(self, root: Path | str | None, shore: ShoreGrid | None = None) -> None:
+        self._root = Path(root) if root else None
+        self._shore = shore
+        self._file: _File | None = None
+        self._stamp: tuple[int, int] | None = None
+        self._checked = -math.inf
+        self._lock = threading.Lock()
+        self._weights = lru_cache(maxsize=8192)(self._weights_uncached)
+
+    def _current(self) -> _File | None:
+        now = time.monotonic()
+        if self._root is None or now - self._checked < _RECHECK_S:
+            return self._file
+        with self._lock:
+            self._checked = now
+            try:
+                # A link is replaced as a whole: read through it once.
+                root = self._root.resolve(strict=True)
+                stat = os.stat(root / META_NAME)
+                stamp = (stat.st_ino, stat.st_mtime_ns)
+                if stamp != self._stamp:
+                    self._file, self._stamp = _File(root), stamp
+                    self._weights.cache_clear()
+            except (OSError, ValueError, KeyError):
+                # No file, or one half written: keep what is in hand.
+                pass
+        return self._file
+
+    @property
+    def status(self) -> dict[str, object]:
+        """For the health route."""
+        f = self._current()
+        if f is None:
+            return {"loaded": False}
+        return {
+            "loaded": True,
+            "run": f.run,
+            "until": datetime.fromtimestamp(f.end, UTC).isoformat(),
+        }
+
+    @property
+    def bounds(self) -> tuple[float, float, float, float] | None:
+        """South, west, north, east of the area covered, None without a file."""
+        f = self._current()
+        if f is None:
+            return None
+        n_lat, n_lon = f.rows.shape
+        north, east = f.lat0 + (n_lat - 1) * f.step, f.lon0 + (n_lon - 1) * f.step
+        return f.lat0, f.lon0, north, east
+
+    def _weights_uncached(self, lat: float, lon: float) -> Weights | None:
+        f = self._file
+        corners = f.corners(lat, lon) if f is not None else None
+        if corners is None:
+            return None
+        seen = sum(w for row, w in corners if row >= 0)
+        km, openness = (self._shore or shipped_shore()).at(lat, lon)
+        reach = seen * min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
+        return Weights(
+            general=GENERAL_WEIGHT * reach * min(km / COAST_KM, 1.0), waves=WAVES_WEIGHT * reach
+        )
+
+    def sees(self, lat: float, lon: float) -> bool:
+        """Whether the global model has a sea cell around the point."""
+        f = self._current()
+        corners = f.corners(lat, lon) if f is not None else None
+        return corners is not None and any(row >= 0 and w > 0 for row, w in corners)
+
+    def weights_at(self, lat: float, lon: float) -> Weights | None:
+        """What each part counts for at a point, None where nothing is added."""
+        return None if self._current() is None else self._weights(lat, lon)
+
+    def added(
+        self, lat: float, lon: float, times: Sequence[datetime]
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        """What to add to a tide, east and north in knots, at each of ``times``.
+
+        Hours outside the file come back as zero: the tide then stands alone,
+        as it does without a file. ``None`` when the point is not covered.
+        """
+        got = self._parts(lat, lon, times)
+        return None if got is None else (got[1][:, 0], got[1][:, 1])
+
+    def total(
+        self, lat: float, lon: float, times: Sequence[datetime]
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        """The whole equation on the global model's own tide, in knots.
+
+        For the water no atlas speaks for. ``None`` where the model has no sea
+        cell around the point; NaN at the hours outside the file: the caller
+        keeps the total it already has.
+        """
+        got = self._parts(lat, lon, times, tide=True)
+        if got is None:
+            return None
+        tide, added = got
+        if tide is None:
+            return None
+        return tide[:, 0] + added[:, 0], tide[:, 1] + added[:, 1]
+
+    def _parts(
+        self, lat: float, lon: float, times: Sequence[datetime], *, tide: bool = False
+    ) -> tuple[np.ndarray | None, np.ndarray] | None:
+        f = self._current()
+        weights = self.weights_at(lat, lon)
+        corners = f.corners(lat, lon) if f is not None else None
+        if f is None or weights is None or corners is None or not times:
+            return None
+        t = np.array([x.timestamp() for x in times], dtype=np.float64)
+        inside = (t >= f.start) & (t <= f.end)
+        wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
+        seen = sum(w for _, w in wet)
+        added = np.zeros((len(t), 2))
+        if not wet:
+            return None, added
+        if inside.any():
+            slow = sum(w * f.series(f.slow, f.slow_h, row, t[inside]) for row, w in wet)
+            # The land cells are already in the weights: a mean over the sea here.
+            slow = np.asarray(slow) / seen
+            added[inside] = weights.general * slow[:, :2] + weights.waves * slow[:, 2:]
+        if not tide:
+            return None, added
+        own = np.full((len(t), 2), np.nan)
+        if inside.any():
+            sea = sum(w * f.series(f.tide, f.tide_h, row, t[inside]) for row, w in wet)
+            own[inside] = np.asarray(sea) / seen
+        return own, added

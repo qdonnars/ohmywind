@@ -18,7 +18,7 @@ COPY vendor/mcp-core /app/mcp-core
 COPY vendor/web/package.json /app/web/package.json
 
 RUN pip install /app/data-adapters /app/api /app/mcp-core "uvicorn[standard]>=0.30" \
-    "huggingface_hub[hf_xet]>=1.5"
+    "huggingface_hub[hf_xet]>=1.5" "copernicusmarine>=2.2,<3"
 
 # Pull the tidal atlas dataset at build time (MARC PREVIMER + SHOM Atlas C2D).
 # The dataset is private so we need an HF token with read access.
@@ -66,7 +66,7 @@ RUN --mount=type=secret,id=HF_TOKEN,required=false \
 
 # The entry point, and the one thing that is about this host: where sailors'
 # reports are kept. Everything else lives in the two packages installed above.
-COPY app.py bucket_reports.py /app/
+COPY app.py bucket_reports.py fetch_global_parts.py /app/
 
 # Landing assets (the demo video's poster, the Inter font). Served from this origin by the
 # /static route, so that a visit loads nothing from YouTube until play.

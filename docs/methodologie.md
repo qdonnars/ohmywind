@@ -24,8 +24,8 @@ Ce que chacune touche dans le dépôt :
 | Preuve par le courant publié | [`gazetteer.geojson`](tidal-world/map/gazetteer.geojson), [`zones-inconnues.md`](tidal-world/zones-inconnues.md) |
 | Durée, dates et composantes d'une analyse | `analysis` dans les métadonnées de l'atlas (`inferred_u` et `inferred_v` : les composantes déduites) |
 
-Une vitesse ou une direction n'est jamais corrigée pour rejoindre un courant
-publié. La liste des ajustements permis, sur la page, est fermée : en ajouter
+La vitesse ou la direction d'une marée n'est jamais corrigée pour rejoindre un
+courant publié : son poids dans la somme est toujours 1. La liste des ajustements permis, sur la page, est fermée : en ajouter
 un, c'est modifier la page. Un atlas demande au moins 30 jours de série ; aucun
 script ne le vérifie.
 
@@ -51,8 +51,10 @@ sous-segment au suivant.
   général, un raz un seul (`currents/atlas_streams.py`). Même cascade et mêmes
   valeurs horaires qu'au milieu du sous-segment, sans requête. La météo envoyée
   par l'application passe par la même lecture.
-- Hors de tout atlas, le courant reste celui du modèle global au milieu du
-  sous-segment : sa maille de 8 km ne dit rien de plus un demi-mille plus loin.
+- Le courant général et la dérive des vagues s'ajoutent à la marée aux mêmes
+  stations (`currents/surface.py`). Hors de tout atlas, la marée du modèle global
+  prend sa place. Sans ces parts (au-delà de neuf jours, hors d'Europe), le
+  courant reste le total du modèle global au milieu du sous-segment.
 - `sog_kn` est la moyenne du sous-segment, `current_speed_kn` le courant au
   milieu du passage, `current_max_kn` le plus fort rencontré, avec
   `current_max_direction_to_deg`. Le drapeau « vent contre courant » est cherché

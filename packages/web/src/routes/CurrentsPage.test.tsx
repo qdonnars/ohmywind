@@ -25,8 +25,8 @@ const PASSES = {
 };
 const SOURCES = {
   sources: [
-    { id: "marc", labels: ["marc_sudbzh_250m"], area_km2: 9, origin: "computed", counts: { good: 1, fair: 0, poor: 2, unknown: 1 } },
-    { id: "shom", labels: ["shom_c2d_"], area_km2: 5, origin: "computed", counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
+    { id: "marc", labels: ["marc_sudbzh_250m"], area_km2: 9, counts: { good: 1, fair: 0, poor: 2, unknown: 1 } },
+    { id: "shom", labels: ["shom_c2d_"], area_km2: 5, counts: { good: 0, fair: 0, poor: 0, unknown: 0 } },
   ],
 };
 
@@ -109,6 +109,40 @@ describe("the card of a point", () => {
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ })).toBeTruthy();
     expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);
+  });
+
+  it("folds the calculation: each part, its source and its weight, as the server says them", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" }, mix: { tide: 1, general: 0.6, waves: 0.7 } });
+    await open("/methodologie/courants?lat=47.5&lon=-5&zoom=9");
+    const button = within(sheet()).getByRole("button", { name: "Calcul" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const parts = within(sheet()).getAllByRole("listitem").map((li) => li.textContent);
+    expect(parts).toEqual(["Marée×\u00a01Ifremer", "Courant général×\u00a00,6Mercator", "Dérive des vagues×\u00a00,7Mercator"]);
+    expect(within(sheet()).getByRole("link", { name: "Comprendre le calcul" }).getAttribute("href")).toBe("#les-trois-parts-du-courant");
+  });
+
+  it("keeps the anchor of a link of the text, on an address it did not write itself", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" } });
+    await open("/methodologie/courants?lat=47.5&lon=-5&zoom=9");
+    window.history.pushState(null, "", `${window.location.search}#les-trois-parts-du-courant`);
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(window.location.hash).toBe("#les-trois-parts-du-courant");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    const heading = await screen.findByRole("heading", { name: "Les trois parts du courant" }, { timeout: 5000 });
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(heading);
+  });
+
+  it("says that only the tide counts in enclosed water, and nothing of a calculation the server does not explain", async () => {
+    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" }, mix: { tide: 1, general: 0, waves: 0 } });
+    await open("/methodologie/courants?lat=48.335&lon=-4.45&zoom=11");
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Calcul" }));
+    expect(sheet().textContent).toContain("seule la marée compte");
+    cleanup();
+    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" } });
+    await open("/methodologie/courants?lat=48.336&lon=-4.45&zoom=11");
+    expect(within(sheet()).queryByRole("button", { name: "Calcul" })).toBeNull();
   });
 
   it("trusts the source where nothing was compared, whatever an older server supposes", async () => {

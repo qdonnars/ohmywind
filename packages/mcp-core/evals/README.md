@@ -34,6 +34,7 @@ export MARC_ATLAS_DIR=… SHOM_C2D_DIR=… LAND_MASK_DIR=…
 ../.venv/bin/python run.py --ref ../../../../reference --new ../../.. --out /tmp/eval --again 3
 ```
 
+- `OPENWIND_GLOBAL_PARTS_DIR=…` ajoute le courant général et la dérive des vagues, comme en production. Il faut un fichier de `packages/hf-space/fetch_global_parts.py` qui couvre la date des questions.
 - `--only fromveur,four` : quelques questions seulement. `--passes` : passages par question (2 par défaut).
 - `--names dev,branche` : les noms des deux versions dans le rapport.
 - `--again 3` : repose trois fois de plus, aux deux versions, toute question où un contrôle a baissé.

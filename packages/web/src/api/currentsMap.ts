@@ -12,6 +12,7 @@
 
 import type { CurrentConfidence } from "../domain/currentConfidence";
 import { readConfidence } from "../domain/currentConfidence";
+import { readMix, type CurrentMix } from "../domain/currentMix";
 import { readPasses, readServedSources, type Pass, type ServedSource } from "../domain/currentPasses";
 import { fromOverlay, type OverlayUnknown, type UnknownReason } from "../domain/unknownCurrent";
 import { API_BASE } from "./config";
@@ -46,6 +47,8 @@ export type PointAnswer =
       source?: string;
       place?: string;
       confidence?: CurrentConfidence;
+      /** Absent on a server that serves the tide, or the total, alone. */
+      mix?: CurrentMix;
     };
 
 interface Explain {
@@ -53,6 +56,7 @@ interface Explain {
   plan?: { blind_pass?: { name?: string } };
   unknown?: OverlayUnknown;
   confidence?: unknown;
+  mix?: unknown;
 }
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -87,10 +91,12 @@ export async function fetchPointAnswer(lat: number, lon: number): Promise<PointA
   }
 
   const confidence = readConfidence(e.confidence);
+  const mix = readMix(e.mix);
   return {
     kind: "value",
     source: answer.source,
     ...(confidence?.place ? { place: confidence.place } : {}),
     ...(confidence ? { confidence } : {}),
+    ...(mix ? { mix } : {}),
   };
 }

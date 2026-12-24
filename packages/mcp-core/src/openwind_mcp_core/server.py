@@ -14,7 +14,7 @@ Tools exposed (V1):
 2. ``get_marine_forecast`` — wind+sea around a point/window for one or more models,
    with current and tide where they matter.
 3. ``get_tidal_stream`` — tidal stream and tide at a point, from the tidal
-   atlases alone: no weather request.
+   atlases and the global model held here: no weather request.
 4. ``plan_passage`` — single-shot end-to-end: timing along the polyline,
    1-5 complexity score, rendered MCP App widget, and ohmywind.fr deep-link.
 
@@ -576,9 +576,9 @@ uses unless overridden by tool parameters.
   Canaries, MED 4.2 km for the Mediterranean straits, confined to the
   Mediterranean, and never in
   the Strait of Gibraltar and its eastern approach, where the
-  tide alone would erase the Atlantic inflow) when the waypoint falls
-  inside a covered emprise; otherwise Open-Meteo Marine (SMOC, 8 km
-  global, tide plus general circulation, tides from FES2014). Norway and
+  tide alone would miss the Atlantic inflow) when the waypoint falls
+  inside a covered emprise; otherwise the tide of the global model
+  (Copernicus SMOC, 8 km, tides from FES2014). Norway and
   Iceland answer from SMOC: atlases exist for both, but they are out of
   the French-coast scope and the Norwegian one erased the coastal current.
   Priority between atlases is explicit in their metadata (rank, then
@@ -587,14 +587,20 @@ uses unless overridden by tool parameters.
   Copernicus) answers only where its spring tidal current reaches 0.2 kt,
   1 kt for those that face the ocean or the Mediterranean (ATLNE, IBI,
   MED), scored against coastal radars:
-  below, the general current matters more than the tide, and the global
-  model, which holds it, answers. Coastal and pass atlases keep every cell.
+  below, the global model's own tide is enough. Coastal and pass atlases
+  keep every cell.
+- The rest of the current is added to that tide, the same way everywhere:
+  current = tide + 0.6 x general current + 0.7 x wave drift, both from
+  SMOC. The weights were fitted on 393 surface drifting buoys in European
+  waters; the tide is never altered. The two parts fade out near the shore
+  and are zero in enclosed water (Rade de Brest, Golfe du Morbihan), which
+  the 8 km grid does not see. They cover European waters, nine days ahead:
+  beyond, the tide alone where an atlas answers, and SMOC's total read
+  through Open-Meteo elsewhere.
   Each leg surfaces a ``current_source`` field so the caller knows which
   product applied (e.g. ``marc_finis_250m``, ``bsh_db_926m``,
   ``cmems_nws_1500m``, ``openmeteo_smoc``, ``unknown``).
-  MARC delivers harmonic prediction (tidal + 2008-2009 mean residual)
-  and excludes short-term wind-driven surge, which Open-Meteo SMOC
-  captures globally. Even the MARC atlases do not replace a SHOM tide
+  It names the source of the tide. Even the MARC atlases do not replace a SHOM tide
   atlas or paper chart for fine navigation in a narrow pass.
 
 - Current confidence (``current_confidence`` per leg): qualitative tag
@@ -726,8 +732,10 @@ but the underlying complexity is unchanged.
   E.U. Copernicus Marine Service Information,
   https://doi.org/10.48670/moi-00054, https://doi.org/10.48670/moi-00027
   and https://doi.org/10.48670/mds-00359.
-- The tidal streams are modified by OhMyWind: tide only, no wind, no
-  general current.
+- The tidal streams are modified by OhMyWind: our own tidal analysis, to
+  which a share of the global model's general current and wave drift is
+  added (Generated using E.U. Copernicus Marine Service Information,
+  https://doi.org/10.48670/moi-00016).
 - Shoreline of the route repair: © OpenStreetMap contributors, ODbL 1.0
   (https://www.openstreetmap.org/copyright).
 
@@ -1626,9 +1634,10 @@ def _tidal_stream_view(
     """The atlas prediction at a point, without a single weather request.
 
     Runs the cascade ``plan_passage`` applies leg by leg (unknown zones, SHOM
-    up close, then the harmonic atlases) on a bare series of times, so a pass
-    reads here exactly as it does in a plan. Outside every atlas the answer
-    is "not covered", not the global model: that one costs a request, and
+    up close, then the harmonic atlases, with the rest of the current added)
+    on a bare series of times, so a pass reads here exactly as it does in a
+    plan. Where neither an atlas nor the global model's parts answer it is
+    "not covered": Open-Meteo's total costs a request, and
     ``get_marine_forecast`` already returns it where it matters.
     """
     link = build_explore_url(lat, lon)
@@ -1718,6 +1727,7 @@ def _tidal_stream_view(
         rows.append(row)
     stronger = _stronger_nearby(adapter, lat, lon, times[0])
     unknown_near = _unknown_nearby(adapter, lat, lon)
+    strongest = max((s for s in speeds if s is not None), default=0.0)
     out: dict[str, Any] = {
         "lat": lat,
         "lon": lon,
@@ -1737,7 +1747,9 @@ def _tidal_stream_view(
         "slack": [
             {"time": t.isoformat(), "speed_kn": round(v, 2)}
             for t, v in _turning_points(times, speeds, highest=False)
-            if v <= max(0.5, 0.25 * max((s for s in speeds if s is not None), default=0.0))
+            if v <= max(0.5, 0.25 * strongest)
+            # A current of the open sea never turns: its dips are no slack.
+            and (source != GLOBAL_CURRENT_SOURCE or strongest > 1.0)
         ],
     }
     if any(h is not None for h in heights):
@@ -2121,14 +2133,15 @@ def build_server(
         heading_deg: float | None = None,
         step_minutes: int = 30,
     ) -> Annotated[CallToolResult, dict[str, Any]]:
-        """The tidal stream and the tide at one point, from the tidal atlases alone.
+        """The stream and the tide at one point, with no weather request.
 
         For the questions about a pass or a harbour entrance: when to be at
         the Raz de Sein to carry the stream, when the Fromveur turns, how
         hard it runs at Port-Navalo tomorrow, when high water is at Chausey.
-        Costs no weather request: harmonic predictions from the atlases this
-        server ships (SHOM, MARC and others), the same ones ``plan_passage``
-        applies leg by leg.
+        The stream is the tide of the best atlas at that place (SHOM, MARC and
+        others), plus the share of the general current and of the wave drift
+        forecast for that hour (European waters, nine days ahead; the tide
+        alone beyond): the same values ``plan_passage`` applies leg by leg.
 
         Args:
             lat: latitude in degrees, at sea, in the pass itself.
@@ -2160,13 +2173,14 @@ def build_server(
         national coefficient, Brest, on French atlases), a ``warning`` when
         the atlas does not resolve the pass, and ``openwind_url``.
 
-        Outside every atlas (most of the Mediterranean, the open sea)
-        ``covered`` is false; ``get_marine_forecast`` returns the global
-        model's current there, where it matters. ``covered`` is false too at a
+        In the open sea and most of the Mediterranean the whole answer comes
+        from the global model (``source: "openmeteo_smoc"``, 8 km). Where it
+        does not reach, ``covered`` is false and ``get_marine_forecast`` may
+        still give a current. ``covered`` is false too at a
         pass whose stream the atlas hardly holds: ``reason`` gives the published
         figure, and the high and low waters still come.
 
-        Astronomical tide only: no surge, no wind-driven current. The windows
+        The heights are the astronomical tide: no surge. The windows
         are facts about the stream, not a recommendation: weigh them against
         the wind (``get_marine_forecast``) and the whole passage
         (``plan_passage``). No widget comes with this tool.

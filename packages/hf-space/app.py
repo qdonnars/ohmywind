@@ -38,6 +38,7 @@ from openwind_mcp_core import build_server
 from openwind_mcp_core.skill import skill_zip_bytes
 
 from bucket_reports import report_store_from_env
+from fetch_global_parts import CURRENT_LINK, GlobalPartsRefresher
 
 PORT = 7860
 
@@ -63,6 +64,9 @@ ALLOWED_HOSTS = [
 # It stays with the deployment rather than inside the API package: binary
 # belongs to what ships, not to what is imported.
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# Where the global model's current is kept between two refreshes. Not in the
+# image: it is a forecast, a new one every day.
+GLOBAL_PARTS_ROOT = Path(os.environ.get("GLOBAL_PARTS_ROOT", "/tmp/global-parts"))
 
 
 def settings_from_env() -> Settings:
@@ -72,7 +76,11 @@ def settings_from_env() -> Settings:
     at this image's copy: the atlas directories and the Open-Meteo budget are
     read the same way here as anywhere else.
     """
-    return replace(Settings.from_env(), static_dir=STATIC_DIR)
+    return replace(
+        Settings.from_env(),
+        static_dir=STATIC_DIR,
+        global_parts_dir=str(GLOBAL_PARTS_ROOT / CURRENT_LINK),
+    )
 
 
 def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) -> Any:
@@ -205,6 +213,9 @@ def configure_logging() -> None:
 def main() -> None:
     configure_logging()
     warn_if_edge_secret_missing()
+    refresher = GlobalPartsRefresher.from_env(GLOBAL_PARTS_ROOT)
+    if refresher is not None:
+        refresher.start()
     app = build_app()
     # Run uvicorn explicitly (rather than ``server.run(transport=...)``) so we
     # can enable ``proxy_headers``/``forwarded_allow_ips``. HF terminates TLS

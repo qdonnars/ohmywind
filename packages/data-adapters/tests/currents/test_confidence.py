@@ -214,7 +214,6 @@ def test_the_served_sources_are_sorted_by_the_water_they_serve() -> None:
     sources = json.loads((TIDAL / "served_sources.json").read_text())["sources"]
     areas = [s["area_km2"] for s in sources]
     assert areas == sorted(areas, reverse=True) and min(areas) > 0
-    assert {s["id"] for s in sources if s["origin"] == "direct"} == {"smoc"}
     labels = [label for s in sources for label in s["labels"]]
     # Every source that answers at a pass has its line, and only one.
     for source in {p["source"] for p in _passes() if p["source"]}:

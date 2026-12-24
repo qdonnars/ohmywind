@@ -7,7 +7,7 @@ OhMyWind est un planificateur de navigation à la voile open source, utilisable 
 - [Les sources de données](#les-sources-de-données)
   - [Vent : cascade multi-modèles](#vent--cascade-multi-modèles)
   - [Vagues et niveau de la mer](#vagues-et-niveau-de-la-mer)
-  - [Courants : produit SMOC global](#courants--produit-smoc-global)
+  - [Courants : trois parts additionnées](#courants--trois-parts-additionnées)
   - [Courants de marée](/methodologie/courants) (page dédiée)
 - [Comment on estime un passage](#comment-on-estime-un-passage)
   - [1. Choix du voilier-type](#1-choix-du-voilier-type)
@@ -45,9 +45,9 @@ Vitesses toujours en nœuds. Directions toujours en convention météo **TWD** (
 
 Suffisant pour la planification en eau libre et pour l'essentiel de la Méditerranée.
 
-### Courants : produit SMOC global
+### Courants : trois parts additionnées
 
-Les courants proviennent du **produit SMOC** (Surface Merged Ocean Currents, courants de surface fusionnés) distribué par le Copernicus Marine Service, exposé via Open-Meteo. SMOC est une somme physique de trois composantes calculées à 1/12° de résolution (environ 8 km) :
+Le courant est la somme de trois parts : la marée, le courant général et la dérive des vagues. La marée vient de la meilleure source connue à chaque endroit. Les deux autres viennent du **produit SMOC** (Surface Merged Ocean Currents, courants de surface fusionnés) distribué par le Copernicus Marine Service. Elles comptent pour 0,6 et 0,7, des poids réglés sur des bouées à la dérive, et s'effacent près des côtes et dans les eaux fermées. Le calcul et ses preuves sont décrits dans la page **[Les courants](/methodologie/courants#les-trois-parts-du-courant)**. SMOC donne ses parts à 1/12° de résolution (environ 8 km) :
 
 - Le courant de marée prédit par modélisation harmonique.
 - La circulation générale, vent compris (issue du modèle global Mercator NEMO = Nucleus for European Modelling of the Ocean, à 1/12°, assimilé sur SST satellite (Sea Surface Temperature, température de surface de la mer), altimétrie et profileurs Argo).
@@ -55,11 +55,11 @@ Les courants proviennent du **produit SMOC** (Surface Merged Ocean Currents, cou
 
 Référence académique : **Lellouche, J.-M. et al. (2018)**. *Recent updates to the Copernicus Marine Service global ocean monitoring and forecasting real-time 1/12° high-resolution system*. Ocean Science, 14, 1093 à 1126. [doi.org/10.5194/os-14-1093-2018](https://doi.org/10.5194/os-14-1093-2018)
 
-Limite assumée : 8 km est suffisant au large mais reste trop grossier pour les passes étroites de l'Atlantique français, où l'on bascule sur les atlas de marée décrits dans la page [Courants de marée](/methodologie/courants).
+Limite assumée : 8 km est suffisant au large mais reste trop grossier pour les passes étroites de l'Atlantique français, où la marée vient des atlas décrits dans la page [Les courants](/methodologie/courants).
 
 ### Courants de marée
 
-Près des côtes, le SMOC à 8 km ne suffit pas : OhMyWind sert les courants de marée depuis une cascade d'atlas harmoniques (SHOM, MARC, BSH, Copernicus), choisie point par point. Les sources, la règle de priorité, la précision de chacune, la carte de couverture et le calcul du courant en un point sont décrits dans une page dédiée : **[Courants de marée](/methodologie/courants)**.
+Près des côtes, le SMOC à 8 km ne suffit pas : OhMyWind sert les courants de marée depuis une cascade d'atlas harmoniques (SHOM, MARC, BSH, Copernicus), choisie point par point. Les sources, la règle de priorité, la précision de chacune, la carte de couverture et le calcul du courant en un point sont décrits dans une page dédiée : **[Les courants](/methodologie/courants)**.
 
 ## Comment on estime un passage
 
@@ -246,7 +246,7 @@ Par choix de conception :
 
 Limites assumées des données :
 
-- **MARC ne capture que la marée**, ni le vent ni le courant général, sur les passes critiques de l'Atlantique français (Manche, Finistère, Sud Bretagne, Aquitaine) où les marnages dépassent souvent 5 m et les courants peuvent excéder 5 nœuds dans les passes étroites. C'est cette donnée de marée haute précision qui justifie la cascade MARC → SMOC. Une surcote de tempête (composante atmosphérique non périodique) ne sera pas modélisée.
+- **MARC ne capture que la marée** : le courant général et la dérive des vagues viennent du modèle mondial. Il sert sur les passes critiques de l'Atlantique français (Manche, Finistère, Sud Bretagne, Aquitaine) où les marnages dépassent souvent 5 m et les courants peuvent excéder 5 nœuds dans les passes étroites. C'est cette donnée de marée haute précision qui justifie la cascade MARC → SMOC. Une surcote de tempête (composante atmosphérique non périodique) ne sera pas modélisée.
 - **Open-Meteo SMOC à 8 km** est insuffisant dans les passes étroites de l'Atlantique. C'est explicitement signalé en sortie.
 - **Atlas MARC figés en 2013**. Les amplitudes harmoniques sont stables dans le temps (variation millimétrique sur 10 ans), mais aucune actualisation n'est faite.
 

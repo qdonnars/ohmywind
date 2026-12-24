@@ -81,6 +81,9 @@ def health_view(services: Services) -> dict[str, Any]:
             "shom_c2d": {"atlases": shom_atlases, "points": shom_points},
         },
         "land_mask": services.land.loaded,
+        # The rest of the current, added to every tide: absent, not a problem in
+        # itself, the tide then stands alone.
+        "global_parts": services.parts.status if services.parts else {"loaded": False},
         # Whether a sailor's report on a current has somewhere to go.
         "current_reports": services.reports is not None,
         "memory": process_memory(),

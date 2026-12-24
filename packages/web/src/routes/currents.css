@@ -257,6 +257,17 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-source { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; font-size: 14.5px; text-align: left; }
 .cur-source > span { flex: 1; color: var(--ow-fg-1); }
 .cur-source > b, .cur-source > svg { font-weight: 600; color: var(--ow-accent); }
+.cur-source.is-next { width: calc(100% + 26px); min-height: 42px; margin: 0 -13px; padding: 0 13px; border-top: 1px solid var(--ow-line-2); }
+.cur-calc { padding-bottom: 12px; font-size: 13.5px; }
+.cur-calc li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; }
+.cur-calc li + li { border-top: 1px solid var(--ow-line-2); }
+.cur-calc li > span { font-size: 14.5px; }
+.cur-calc li > b { font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cur-calc li > small { grid-column: 1 / -1; font-size: 13px; color: var(--ow-fg-1); }
+.cur-calc li.is-zero { color: var(--ow-fg-1); }
+.cur-calc li.is-zero > b { font-weight: 400; }
+.cur-calc p { margin: 6px 0 !important; color: var(--ow-fg-1); }
+.cur-calc a { display: inline-block; padding: 6px 0; color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
 .cur-go {
   display: grid;
   place-items: center;

@@ -1,22 +1,66 @@
-# Tidal currents
+# Currents
 
 *This page is an English translation of the French original ([courants de marée](/methodologie/courants)), which remains the reference version.*
 
-This page complements the OhMyWind [methodology](/methodologie). It describes where the tidal currents used to estimate a passage come from, how the source is chosen at each point of the route, what each source can see, and where the coverage stops.
+This page complements the OhMyWind [methodology](/methodologie). It describes what the current used to estimate a passage is made of, where the tidal currents come from, how the source is chosen at each point of the route, what each source can see, and where the coverage stops.
 
 ## Contents
 
+- [The three parts of the current](#the-three-parts-of-the-current)
 - [How we choose a source](#how-we-choose-a-source)
 - [Sources, priority and coverage](#sources-priority-and-coverage)
 - [Where the displayed value comes from](#where-the-displayed-value-comes-from)
 - [How the current is derived at an atlas point](#how-the-current-is-derived-at-an-atlas-point)
 
+## The three parts of the current
+
+What carries a boat at the surface is the sum of three currents:
+
+- **the tide**, which turns with the moon;
+- **the general current**, which follows the large movements of the ocean and the wind of the last few days, as along Norway or at the entrance to Gibraltar;
+- **the wave drift**, which pushes the surface the way the swell goes.
+
+OhMyWind makes the same sum everywhere:
+
+> current = tide + 0.6 × general current + 0.7 × wave drift
+
+**The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus global model. Their weights are under 1 because this model often puts an eddy in the wrong place: counting it in full adds more errors than it removes.
+
+**Near the coast**, these two parts fade out. The global model has an 8 km grid: it sees neither a roadstead nor a narrow entrance. The general current therefore falls to zero over the last three kilometres. In enclosed water, such as the Rade de Brest or the Golfe du Morbihan, only the tide counts.
+
+![Map of Brittany. The general current counts for 0.6 offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
+
+On the map at the top of this page, tap a point at sea: the "Calculation" line gives the weight of each part there.
+
+### How these weights were set
+
+Buoys drift on every sea and measure the current that carries them. We gathered 945,000 hours of their measurements, from 2021 to 2026, in sixteen coastal regions and offshore, then looked for the weights that come closest to what they went through. Every fitted weight is judged on a region that was not used to fit it.
+
+- **In Europe**, 393 buoys floating at the surface give 0.60 for the general current (between 0.55 and 0.64) and 0.73 for the waves (between 0.64 and 0.82). The weight of the general current does not depend on its strength.
+- **Worldwide**, 1,402 buoys give 0.75 for both.
+
+We also let these weights change smoothly from one sea to the next. The maps below show the result. They vary little, and this local setting improves the calculation by only 1% over a single weight everywhere. So we keep one rule, with the values of Europe, where the app is used.
+
+![Two maps of the world. The most accurate weight of the general current mostly runs from 0.6 to 0.85, that of the wave drift from 0.6 to 1. The orange dots are the buoys.](/methodologie/tidal/coefficients-monde.en.webp)
+
+**What it changes**, on 187 surface buoys between the Bay of Biscay and Norway:
+
+| Calculation | Mean error | Wrong way when the current is strong |
+|---|---|---|
+| The tide alone | 0.45 knots | 21% |
+| The global model alone | 0.43 knots | 8% |
+| The sum | 0.37 knots | 5% |
+
+**Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and a little over half in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).
+
+Buoy measurements: "Generated using E.U. Copernicus Marine Service Information", [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
+
 ## How we choose a source
 
-There are often several computations of the current for the same place, and they disagree. We decide between them with the same questions everywhere, asked in this order.
+There are often several computations of the tide for the same place, and they disagree. We decide between them with the same questions everywhere, asked in this order.
 
 1. **Are we allowed to use it?** We read the licence at the producer's and note the date. If it does not let us publish values derived from the source, we may use it to check, never to answer you.
-2. **Can it see this water?** In a narrow pass, it takes a grid point every 500 m or better. Along a coast, a few kilometres will do. Offshore, when the tide is weak, the general current and the wind matter more than it does: the global model answers.
+2. **Can it see this water?** In a narrow pass, it takes a grid point every 500 m or better. Along a coast, a few kilometres will do. Offshore, when the tide is weak, the global model's own is enough.
 3. **What can be checked?** A source is worth the evidence we have on the spot (see below).
 4. **Is it right on what matters at sea?** First the direction when the current is strong, then the strength of the peaks, then their hour, and only then the mean error. A mean error alone misleads: a source that announces next to nothing looks good and misses every peak.
 
@@ -58,24 +102,24 @@ For the critical passes, OhMyWind does not settle for SMOC at 8 km. Tidal curren
 
 **4. Copernicus Marine, three regional models.** The North-West European Shelf at 1.5 km (NWS), Iberia, Biscay and Ireland at 3 km (IBI), the Mediterranean at 4.2 km (MED). We analyse one year of hourly surface currents and keep only the tide. Credit: "Generated using E.U. Copernicus Marine Service Information", [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), data modified.
 
-**5. The global SMOC model, as the fallback.** An 8 km grid, wherever no atlas answers. It is the only source that brings together the tide (from FES2014), the general circulation, the wind and the waves. Read live through [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Credit: "Generated using E.U. Copernicus Marine Service Information", [global model, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
+**5. The global SMOC model.** An 8 km grid. It gives the tide (from FES2014), the general current, wind included, and the wave drift separately. We read these three parts twice a day, for nine days. Its tide serves where no atlas answers, its other two parts are added everywhere. Beyond those nine days, or outside Europe, we take its total current, read through [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Credit: "Generated using E.U. Copernicus Marine Service Information", [global model, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
 
 All the licences are gathered in the "Sources and licences" table of the [methodology](/methodologie).
 
-**The priority rule.** At every route point, the engine picks as follows:
+**The priority rule.** At every route point, the engine picks the source of the tide as follows:
 
 ```
 if a SHOM C2D point lies within 500 m                →  SHOM
 else, among the atlases whose validity area           →  the atlas with the highest rank,
       contains the point                                 then the finest (250 m, 700 m, 2 km)
-else                                                  →  Open-Meteo SMOC (global fallback, 8 km)
+else                                                  →  the tide of the global model (8 km)
 ```
 
 The rank is a decision written in the atlas metadata, not a deduction: 3 estuary or pass, 2 coastal, 1 shelf, 0 basin. At equal rank the finest resolution wins. The **validity area** confines an atlas to the waters its producer validated it in: ATLNE technically reaches the North Sea, but PREVIMER only validated it on the French coasts, and a comparison against three years of HF radar in the German Bight measured it 21 to 39 % under the observed currents, with 8 to 37° of phase lag. It is therefore confined to the Bay of Biscay, the Channel and the Celtic Sea; elsewhere the global fallback, whose tide comes from a globally validated model, is the honest answer.
 
 Why 500 m for SHOM rather than "wherever it has a point": a bench over 750 shelf points, 16 passes and 1,500 random points (docs/bench/currents_resolution_2026-09-12_1347.md) showed that SHOM and MARC agree offshore whatever the distance (median gap 0.15 kt), that MARC recovers the peaks of the wide races and matches the Fromveur HF radars better, and that SHOM keeps the edge only where its model went down to 50 or 150 m, that is the sub-kilometre insets. The 500 m threshold covers those insets almost entirely. Elsewhere it only keeps the immediate surroundings of each point: about two points in three belong to insets with a pitch of 1.3 km or more.
 
-**What the cascade does not serve.** Our atlases hold the tide alone: where they answer, they replace the total current of the global fallback, circulation included. The swap wins where the tide dominates and loses where it does not. Hence one rule and a few exceptions. The rule: an open-sea atlas (basin or shelf: ATLNE, MANGA, BSH at 926 m, Copernicus) answers only where its spring tidal current is strong enough: 1 kt for the ocean models (ATLNE, Copernicus Iberia and Mediterranean), 0.2 kt for the shelf ones (MANGA, BSH, Copernicus North Sea); below, the general current is what matters, and the global model answers, with no tidal detail but with circulation and wind. Coastal and pass atlases keep every cell: near the coast, the 8 km grid does not see the geometry. The Strait of Gibraltar is cut out of the Copernicus atlases: the tide alone erases the inflow of Atlantic water there. Against the strait's radar, the atlas gives only 39% of the current peaks and points the wrong way 34% of the time when the current is strong, against 82% and 8% for the global model. Even that one falls short in the strongest part of the strait, where the published current reaches 4 kt and more: the app reminds you of it. The north of Cornwall also answers from the global model, which gives 88% of the peaks there against 74% for the best atlas. So does western Norway, from Haugesund to Stad: the tide alone gave only 22% of the peaks there and pointed the wrong way 40% of the time, against 68% and 16% for the global model. Norway further north, and Iceland, answer from the global model: atlases exist, but they are outside our scope, the French coast and its neighbours, and the Norwegian one erased the coastal current without beating the global model.
+**Where an atlas does not answer.** An open-sea atlas (basin or shelf: ATLNE, MANGA, BSH at 926 m, Copernicus) gives the tide only where it is strong enough at springs: 1 kt for the ocean models (ATLNE, Copernicus Iberia and Mediterranean), 0.2 kt for the shelf ones (MANGA, BSH, Copernicus North Sea). Below that, the tide of the global model is enough. Coastal and pass atlases keep every cell: near the coast, the 8 km grid does not see the geometry. The comparisons that follow were made with the tide alone, before we added the other two parts. The Strait of Gibraltar is cut out of the Copernicus atlases: the tide alone erases the inflow of Atlantic water there. Against the strait's radar, the atlas gives only 39% of the current peaks and points the wrong way 34% of the time when the current is strong, against 82% and 8% for the global model. Even that one falls short in the strongest part of the strait, where the published current reaches 4 kt and more: the app reminds you of it. The north of Cornwall also answers from the global model, which gives 88% of the peaks there against 74% for the best atlas. So does western Norway, from Haugesund to Stad: the tide alone gave only 22% of the peaks there and pointed the wrong way 40% of the time, against 68% and 16% for the global model. Norway further north, and Iceland, answer from the global model: atlases exist, but they are outside our scope, the French coast and its neighbours, and the Norwegian one erased the coastal current without beating the global model.
 
 **Precision.** The grid size of an atlas says what it can see: at 500 m or better, a pass; up to 1 km, an estuary; at 2 km, only "there is tide here"; at 8 km, the open sea. Under a spot's currents table, one line names the source and, where we have assessed it, how far to trust the speed and the timing.
 
@@ -85,11 +129,11 @@ Why 500 m for SHOM rather than "wherever it has a point": a bench over 750 shelf
 
 ## Where the displayed value comes from
 
-A value is either **directly available** or **computed from** something else. Directly available: it is the figure the source publishes for that hour and that grid cell, only the unit changes. Computed: the source gives no value for that hour, and OhMyWind works it out.
+This table is about the tide, to which [the other two parts](#the-three-parts-of-the-current) are added. A value is either **directly available** or **computed from** something else. Directly available: it is the figure the source publishes for that hour and that grid cell, only the unit changes. Computed: the source gives no value for that hour, and OhMyWind works it out.
 
 | Source | Origin of the hourly value |
 |---|---|
-| Global model (Copernicus, read through Open-Meteo) | Directly available |
+| Global model (Copernicus) | Calculated: its three parts, with their weights. Beyond nine days or outside Europe, its total is directly available |
 | SHOM | Computed from SHOM's tables: between the spring and neap series, following the tidal coefficient of the day, and extended beyond them |
 | MARC | Computed from the tidal constants published by Ifremer |
 | BSH | Computed from two months of BSH forecasts |
@@ -112,7 +156,7 @@ and symmetrically for $V(t)$, where:
 - $V_{0,i}(t_0)$: equilibrium astronomical argument at the start of the day of prediction, computed from the astronomical longitudes of Cartwright (1985);
 - $f_i(t),\ u_i(t)$: nodal corrections (a slow variation over 18.6 years, tied to the motions of the moon).
 
-The result is the tide alone. The MARC atlases also publish a mean, non-tidal current: it is not added.
+The result is the tide alone, the first part of [the current displayed](#the-three-parts-of-the-current). The MARC atlases also publish a mean, non-tidal current: it is not added, the general current of the day takes its place.
 
 OhMyWind reconstructs $U$ and $V$ this way for each sample, then derives the **speed** and the **direction** of the tidal current:
 

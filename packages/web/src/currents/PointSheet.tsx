@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
+import { useId, useState } from "react";
+
 import { ConfidenceGauge } from "../components/ConfidenceGauge";
 import { CURRENT_REPORT_ENABLED, openExplorerOnCurrents, reportHref } from "../config/currentsLinks";
 import { saveLastSpot } from "../config/lastSpot";
 import type { ConfidenceLevel, CurrentConfidence } from "../domain/currentConfidence";
+import type { CurrentMix } from "../domain/currentMix";
 import { CURRENT_SOURCE_NAME, type CurrentSourceId } from "../domain/currentSource";
 import { t, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
+import { numFixed } from "../plan/format";
 import { mapViewQuery } from "../utils/mapViewParams";
 import { answerSource, resolutionAt, type SheetAnswer, type SheetPoint } from "./describe";
 
@@ -40,6 +44,50 @@ function Level({ level }: { level: ConfidenceLevel }) {
     <>
       <ConfidenceGauge level={level} size="sheet" />
       <b>{t(`currents.level.${level}`)}</b>
+    </>
+  );
+}
+
+/** Where the text explains the three parts (a heading of the French and of the
+    English text, each with its own anchor). */
+const CALCULATION_ANCHOR = { fr: "les-trois-parts-du-courant", other: "the-three-parts-of-the-current" };
+
+/** « 0,6 », « 0,37 », « 1 »: no zero that says nothing. */
+function inFigures(weight: number): string {
+  const hundredths = Math.round(weight * 100);
+  return numFixed(hundredths / 100, hundredths % 100 === 0 ? 0 : hundredths % 10 === 0 ? 1 : 2);
+}
+
+/** How the current of the point is put together: folded, as most sailors only
+    want the figure. */
+function Calculation({ mix, source }: { mix: CurrentMix; source: CurrentSourceId }) {
+  const [open, setOpen] = useState(false);
+  const lang = useLang();
+  const id = useId();
+  const parts = [
+    { part: "tide", weight: mix.tide, from: CURRENT_SOURCE_NAME[source] },
+    { part: "general", weight: mix.general, from: CURRENT_SOURCE_NAME.smoc },
+    { part: "waves", weight: mix.waves, from: CURRENT_SOURCE_NAME.smoc },
+  ] as const;
+  return (
+    <>
+      <button type="button" className="cur-source is-next" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+        <span>{t("currents.calc.label")}</span>
+        <ChevronIcon direction={open ? "down" : "right"} size={13} />
+      </button>
+      <div id={id} className="cur-calc" hidden={!open}>
+        <ul>
+          {parts.map(({ part, weight, from }) => (
+            <li key={part} className={weight ? undefined : "is-zero"}>
+              <span>{t(`currents.calc.${part}`)}</span>
+              <b>{`×\u00a0${inFigures(weight)}`}</b>
+              <small>{from}</small>
+            </li>
+          ))}
+        </ul>
+        <p>{t(mix.general || mix.waves ? "currents.calc.sum" : "currents.calc.enclosed")}</p>
+        <a href={`#${lang === "fr" ? CALCULATION_ANCHOR.fr : CALCULATION_ANCHOR.other}`}>{t("currents.calc.more")}</a>
+      </div>
     </>
   );
 }
@@ -125,6 +173,9 @@ export function PointSheet({ sheet, onOpenSource }: PointSheetProps) {
               <span>{t("currents.resolution.label")}</span>
               <b>{resolution}</b>
             </p>
+          )}
+          {answer.kind === "value" && answer.mix && (
+            <Calculation key={`${point.lat},${point.lon}`} mix={answer.mix} source={source} />
           )}
         </div>
       )}
