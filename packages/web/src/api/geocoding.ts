@@ -4,6 +4,7 @@
 import type { PlaceResult } from "./places";
 import { dedupePlaces, withDistances } from "./places";
 import { getLang, t, type Key } from "../i18n";
+import type { Lang } from "../i18n/types";
 
 /**
  * Place search for a sailing planner.
@@ -117,16 +118,23 @@ function mapOpenMeteoResults(results: OpenMeteoResult[]): PlaceResult[] {
   }));
 }
 
+/** What Photon answers in. Anything else is a 400; "default" gives each place
+    its local name, which is what a sailor reads on the chart there. */
+const PHOTON_LANGS: readonly Lang[] = ["fr", "en", "de"];
+
+function photonLang(): string {
+  const lang = getLang();
+  return PHOTON_LANGS.includes(lang) ? lang : "default";
+}
+
 function buildPhotonUrl(
   query: string,
   near: { lat: number; lon: number } | null | undefined,
 ): string {
-  // Photon answers in the language it is asked for, so the reader's language
-  // decides which exonym comes back.
   const params = new URLSearchParams({
     q: query,
     limit: String(FETCH_LIMIT),
-    lang: getLang(),
+    lang: photonLang(),
   });
   for (const tag of OSM_TAGS) params.append("osm_tag", tag);
   if (near) {

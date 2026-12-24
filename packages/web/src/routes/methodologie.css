@@ -173,6 +173,8 @@
 .prose-methodo details[open] summary {
   margin-bottom: 0.75rem;
 }
+/* A file path has no space to break at, and widened the page on a phone. */
+.prose-methodo a code { overflow-wrap: anywhere; }
 /* Center display math; KaTeX block defaults to text-align center but
    rehype-raw can swallow that, so we force it. */
 .prose-methodo .katex-display {
