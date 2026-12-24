@@ -6,19 +6,31 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Vendored copies of the two local packages, populated by the sync workflow
-# before push (see .github/workflows/sync-hf-space.yml). On HF, these are the
-# code shipped to the Space repo — there is no monorepo context.
-COPY vendor/data-adapters /app/data-adapters
-COPY vendor/api /app/api
-COPY vendor/mcp-core /app/mcp-core
+# The three local packages, copied next to this one by the sync workflow before
+# push (see .github/workflows/sync-hf-space.yml): on HF there is no monorepo
+# context. Same neighbours as in the repository, because uv.lock names them by
+# relative path (../api).
+COPY vendor/data-adapters /build/data-adapters
+COPY vendor/api /build/api
+COPY vendor/mcp-core /build/mcp-core
 # OhMyWind's version, which openwind-mcp-core takes at build time from
 # ../web/package.json (see its pyproject): the only file of the web package
 # the Space needs.
-COPY vendor/web/package.json /app/web/package.json
+COPY vendor/web/package.json /build/web/package.json
+COPY pyproject.toml uv.lock /build/hf-space/
 
-RUN pip install /app/data-adapters /app/api /app/mcp-core "uvicorn[standard]>=0.30" \
-    "huggingface_hub[hf_xet]>=1.5" "copernicusmarine>=2.2,<3"
+# Every version comes from uv.lock, the file the CI installs from: two builds
+# of one commit run the same code, and it is the code that was tested.
+# --no-editable installs the local packages for good, so /build is not needed
+# afterwards. Bytecode is compiled here because the Space runs as a user who
+# cannot write it later.
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    PATH=/app/.venv/bin:$PATH
+RUN pip install uv==0.13.15 && \
+    uv sync --project /build/hf-space --frozen --no-dev --no-editable --no-cache && \
+    rm -rf /build
 
 # Pull the tidal atlas dataset at build time (MARC PREVIMER + SHOM Atlas C2D).
 # The dataset is private so we need an HF token with read access.
@@ -65,7 +77,7 @@ RUN --mount=type=secret,id=HF_TOKEN,required=false \
            python /tmp/fetch_atlases.py'
 
 # The entry point, and the one thing that is about this host: where sailors'
-# reports are kept. Everything else lives in the two packages installed above.
+# reports are kept. Everything else lives in the packages installed above.
 COPY app.py bucket_reports.py fetch_global_parts.py /app/
 
 # Landing assets (the demo video's poster, the Inter font). Served from this origin by the

@@ -69,6 +69,10 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 - Comparing a week of departures is about five times faster, and the server uses far less memory (#673, #713).
 - For programs connected to our server for assistants: `favourable` and `adverse` become `stream_with_you` and `stream_against_you` in `get_tidal_stream` (#716).
+- The server installs exactly the versions the tests checked, one deployment at a time (#746).
+- The server and the site are checked automatically every half hour (#746).
+- Current directions are checked against the real atlases whenever the calculation changes (#746).
+- A page explains how to report a security flaw privately (#746).
 
 ## 1.16.3 · 2026-12-22 · The association's page
 

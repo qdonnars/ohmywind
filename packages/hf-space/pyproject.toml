@@ -7,8 +7,9 @@ requires-python = ">=3.12"
 
 # Two libraries and a runner. Everything else moved out in lot 2: the REST
 # surface is openwind-api, the MCP tools are openwind-mcp-core, and neither
-# knows about Hugging Face. Keep in sync with the Dockerfile, which is the
-# real deployment contract (test_dependency_parity.py enforces it).
+# knows about Hugging Face. The image installs from this package's uv.lock
+# (test_dependency_parity.py holds the chain): after a change here or in the
+# dependencies of a local package, run `uv lock`.
 dependencies = [
     "openwind-api",
     "openwind-mcp-core",
@@ -34,6 +35,9 @@ dev = [
 # to build something that was never meant to be built.
 [tool.uv]
 package = false
+# What builds the wheels of the local packages. A lockfile says nothing about
+# build tools, so the version is fixed here.
+build-constraint-dependencies = ["hatchling==1.33.0"]
 
 [tool.uv.sources]
 openwind-api = { path = "../api", editable = true }

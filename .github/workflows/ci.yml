@@ -47,23 +47,25 @@ jobs:
 
       # Each package is its own uv project with its own lockfile, so they are
       # synced and run separately rather than from a workspace root.
-      # `--frozen` makes a stale lockfile a failure instead of a silent
-      # resolution, which is the whole point of committing them.
+      # `--locked` makes a stale lockfile a failure (`--frozen` would install
+      # it without a word). The Space's image installs from the one of
+      # hf-space: a dependency added to a local package without `uv lock`
+      # there would be missing in production.
       - name: Sync data-adapters
         working-directory: packages/data-adapters
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync api
         working-directory: packages/api
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync mcp-core
         working-directory: packages/mcp-core
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync hf-space
         working-directory: packages/hf-space
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Lint
         run: |

@@ -1,0 +1,77 @@
+# The direction of the tidal stream, checked on the atlases that are served.
+#
+# The tests marked `real_atlas` (packages/data-adapters) read the private
+# dataset: SHOM C2D and MARC PREVIMER at the French passes, flood and ebb the
+# right way round. Without it they skip, so ci.yml has never run them. A stream
+# announced backwards is the one dangerous mistake: they run here on every push
+# to dev and every pull request to main that touches the engine or the atlases.
+#
+# The dataset may not be redistributed. As in mcp-eval.yml: a pull request from
+# a fork never starts this job, and the files are downloaded for the run, never
+# cached (a fork can read the caches of a public repository) nor kept as
+# artifacts. The token is given to the download step alone.
+
+name: Currents on the served atlases
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/data-adapters/**"
+      - "packages/hf-space/Dockerfile"
+      - "packages/hf-space/fetch_atlases.py"
+      - ".github/workflows/real-atlas.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "packages/data-adapters/**"
+      - "packages/hf-space/Dockerfile"
+      - "packages/hf-space/fetch_atlases.py"
+      - ".github/workflows/real-atlas.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-atlas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  direction:
+    name: Currents on the served atlases
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
+
+      - name: Install data-adapters
+        working-directory: packages/data-adapters
+        run: uv sync --extra dev --locked
+
+      - name: Download the tidal atlases
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ATLAS_DATA_DIR: ${{ runner.temp }}/atlas
+        run: |
+          # The dataset and the revision this commit's own image pins.
+          eval "$(sed -n 's/^ENV \(HF_DATASET_[A-Z]*=[A-Za-z0-9/_.-]*\)$/export \1/p' packages/hf-space/Dockerfile)"
+          uv run --no-project --with huggingface_hub==2.7.0 packages/hf-space/fetch_atlases.py
+
+      # OPENWIND_REAL_ATLAS_REQUIRED turns a skip into a failure: here, an
+      # atlas that is missing is a broken download.
+      - name: Test on the served atlases
+        working-directory: packages/data-adapters
+        env:
+          MARC_ATLAS_DIR: ${{ runner.temp }}/atlas
+          SHOM_C2D_DIR: ${{ runner.temp }}/atlas
+          OPENWIND_REAL_ATLAS_REQUIRED: "1"
+        run: uv run --no-sync pytest -m real_atlas -q -rs
