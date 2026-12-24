@@ -99,6 +99,9 @@ class Maps:
         far = distance_transform_edt(
             np.pad(water, 1), sampling=(a_cell, a_cell * np.cos(np.radians((south + north) / 2)))
         )[1:-1, 1:-1]
+        self.shore_km = far[
+            np.round(y * fine).astype(int) + fine // 2, np.round(x * fine).astype(int) + fine // 2
+        ]
         middle = fine // 2
         self.loose = far[middle::fine, middle::fine] < LOOSE_KM
         self.everywhere = self._continuity(

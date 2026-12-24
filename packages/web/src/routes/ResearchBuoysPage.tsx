@@ -3,6 +3,7 @@
 
 import type { ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 
 import textEn from "../content/recherche/courant-sans-bouee.en.md?raw";
@@ -16,21 +17,23 @@ import { LibramerLayout } from "./LibramerLayout";
 // read, as for the methodology: its words are here, not in the dictionaries.
 const WORDS = {
   fr: {
-    title: "Prévoir le courant là où personne ne le mesure",
+    title: "Calculer le courant là où aucune bouée n'est passée",
     knots: "nd",
     removed: {
-      title: "Erreur moyenne, selon les bouées retirées du réglage",
+      title: "Erreur moyenne en nœuds, selon les bouées retirées du réglage (l'axe ne part pas de zéro)",
       ours: "notre méthode",
-      model: "modèle d'océan seul",
+      scaled: "modèle adouci",
+      model: "modèle d'océan",
       tide: "marée seule",
       alone: "La bouée seule",
       within: (km: number) => `Toutes à moins de ${km} km`,
     },
     plugged: {
-      title: "Erreur moyenne avant et après le branchement d'une marée locale",
+      title: "Erreur moyenne avant et après le branchement d'une marée locale (l'axe ne part pas de zéro)",
       before: "marée du modèle mondial",
       after: "marée locale, même réglage",
-      rows: { strong: "Marée de plus d'un demi-nœud", bsh: "Atlas du BSH", marc: "Atlas de l'Ifremer", cmems_nws: "Copernicus nord-ouest" },
+      rows: { strong: "Marée de plus d'un demi-nœud", bsh: "BSH", marc: "Ifremer", cmems_nws: "Copernicus nord-ouest" },
+      buoys: (n: number) => `${n} bouées`,
     },
     oceans: {
       title: "Écart d'erreur avec le modèle mondial, sur des mers absentes du réglage",
@@ -45,21 +48,23 @@ const WORDS = {
     },
   },
   en: {
-    title: "Predicting the current where nobody measures it",
+    title: "Working out the current where no buoy has been",
     knots: "kn",
     removed: {
-      title: "Mean error, by buoys removed from the tuning",
+      title: "Mean error in knots, by buoys removed from the tuning (the axis does not start at zero)",
       ours: "our method",
-      model: "ocean model alone",
+      scaled: "toned down model",
+      model: "ocean model",
       tide: "tide alone",
       alone: "The buoy alone",
       within: (km: number) => `All those within ${km} km`,
     },
     plugged: {
-      title: "Mean error before and after plugging in a local tide",
+      title: "Mean error before and after plugging in a local tide (the axis does not start at zero)",
       before: "tide of the global model",
       after: "local tide, same tuning",
-      rows: { strong: "Tide above half a knot", bsh: "BSH atlases", marc: "Ifremer atlases", cmems_nws: "Copernicus north-west" },
+      rows: { strong: "Tide above half a knot", bsh: "BSH", marc: "Ifremer", cmems_nws: "Copernicus north-west" },
+      buoys: (n: number) => `${n} buoys`,
     },
     oceans: {
       title: "Difference in error with the global model, on seas left out of the tuning",
@@ -81,6 +86,7 @@ const figures = (lang: Edition) => {
   const w = WORDS[lang];
   const number = (v: number, digits: number) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const percent = (v: number) => `${v > 0 ? "+" : "−"}${number(Math.abs(v), 1)}${lang === "fr" ? "\u00a0" : ""}%`;
+  const named = (name: string, v: number) => `${name}, ${number(v, 3)}`;
   const { removed, plugged, oceans } = found;
   return {
     "#figure-retirees": (alt: string) => (
@@ -89,8 +95,9 @@ const figures = (lang: Edition) => {
         title={w.removed.title}
         domain={[0.3, 0.44]}
         marks={[
-          { at: removed.global_model.error, name: w.removed.model },
-          { at: removed.tide_alone.error, name: w.removed.tide },
+          { at: removed.rows[0].scaled_model.error, name: named(w.removed.scaled, removed.rows[0].scaled_model.error) },
+          { at: removed.global_model.error, name: named(w.removed.model, removed.global_model.error) },
+          { at: removed.tide_alone.error, name: named(w.removed.tide, removed.tide_alone.error) },
         ]}
         legend={{ value: w.removed.ours }}
         rows={removed.rows.map(({ km, error }) => ({
@@ -107,7 +114,7 @@ const figures = (lang: Edition) => {
         domain={[0.2, 0.65]}
         legend={{ before: w.plugged.before, value: w.plugged.after }}
         rows={(["strong", "bsh", "marc", "cmems_nws"] as const).map((k) => ({
-          label: w.plugged.rows[k],
+          label: `${w.plugged.rows[k]}, ${w.plugged.buoys(plugged[k].buoys)}`,
           before: plugged[k].before.error,
           value: plugged[k].after.error,
           text: percent(plugged[k].after.change),
@@ -144,7 +151,7 @@ export function ResearchBuoysPage() {
   return (
     <LibramerLayout title={`${WORDS[edition].title} · Libramer`} back={{ href: "/libramer/recherche", name: t("config.docs.research") }} label="Libramer">
       <div lang={edition}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]} components={components}>
           {edition === "fr" ? textFr : textEn}
         </ReactMarkdown>
       </div>

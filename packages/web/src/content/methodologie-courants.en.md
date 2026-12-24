@@ -54,16 +54,16 @@ Far from any buoy, as in the Black Sea, the weights come back to the mean of Eur
 
 ![Two maps of Europe. The general current counts for a little more in the Mediterranean than in the Atlantic. The wave drift counts most west of Ireland and in the Bay of Biscay, and for zero in the Mediterranean. The orange dots are the buoys.](/methodologie/tidal/coefficients-europe.en.webp)
 
-We did the same work with the 1,402 surface buoys of the whole world, for the day the app goes further than Europe. Elsewhere both weights are a little higher, around 0.75.
+We did the same work with the 1,402 surface buoys of the whole world, for the day the app goes further than Europe. Outside Europe both weights are a little higher, around 0.75. In the Mediterranean, the maps show the weights the app uses, those of the regional model: the waves count for zero here too.
 
-![Two maps of the world. The most accurate weight of the general current mostly runs from 0.6 to 0.85, that of the wave drift from 0.6 to 1. The orange dots are the buoys.](/methodologie/tidal/coefficients-monde.en.webp)
+![Two maps of the world. The most accurate weight of the general current mostly runs from 0.6 to 0.85, that of the wave drift from 0.6 to 1, except in the Mediterranean where it is zero. The orange dots are the buoys, the hatching the seas with no buoy nearby.](/methodologie/tidal/coefficients-monde.en.webp)
 
-**What it changes**, on 180 surface buoys between the Bay of Biscay and Norway:
+**What it changes**, on 182 surface buoys between the Bay of Biscay and Norway:
 
 | Calculation | Mean error | Wrong way when the current is strong |
 |---|---|---|
-| The tide alone | 0.45 knots | 21% |
-| The global model alone | 0.43 knots | 8% |
+| The tide alone | 0.46 knots | 22% |
+| The global model alone | 0.44 knots | 8% |
 | The sum | 0.37 knots | 4% |
 
 **Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and a little over 60% in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).

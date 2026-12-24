@@ -119,7 +119,7 @@ const RESEARCH_BUOYS = {
   chunk: "ResearchBuoysPage",
   label: "Libramer",
   back: { href: "/libramer/recherche", name: "Recherche" },
-  title: "Prévoir le courant là où personne ne le mesure · Libramer",
+  title: "Calculer le courant là où aucune bouée n'est passée · Libramer",
   description:
     "Nous avons retiré des bouées à la dérive, une par une puis par centaines de kilomètres, " +
     "pour savoir si notre calcul du courant aurait été bon sans elles.",
