@@ -136,7 +136,9 @@ current = (tide + A * general
 
 The notebook goes through the tuning, the removed buoys, the toned down model, the plugging in of a tide and the other oceans, with the code and the results side by side. It runs again in under a minute on an ordinary computer, and one section awaits your own source of tide.
 
-The notebook reads a 10 MB file: the 1,402 surface buoys, with the three parts of the model at each hour. It cannot be downloaded freely yet: ask for it at [contact@ohmywind.fr](mailto:contact@ohmywind.fr). The Ifremer atlases are not in it, as we may not hand them on, nor are those of SHOM. Its figures are therefore close to those of this article, not identical.
+Nothing to install: you can also [run it online](https://colab.research.google.com/github/qdonnars/ohmywind/blob/dev/docs/recherche/courant-sans-bouee.en.ipynb), with a Google account.
+
+It reads [the set of buoys](https://huggingface.co/datasets/Qdonnars/ohmywind-buoys), free to download: 1,402 surface buoys, with the three parts of the model at each hour. The Ifremer atlases are not in it, as we may not hand them on, nor are those of SHOM. Its figures are therefore close to those of this article, not identical.
 
 To redo everything from the original data:
 
@@ -149,4 +151,4 @@ The page [Currents](/methodologie/courants) shows the result at every point.
 
 **The words used.** "Error": the mean length of the gap between the computed arrow and the measured one. "Clear": which withstands a random draw of the buoys, in 95% of cases. "Wrong direction": more than 90° apart, counted on the quarter of the hours when the current is strongest.
 
-**Sources.** Drifting buoys (INSITU_GLO_PHY_UV_DISCRETE_NRT_013_048), global model ([10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), regional models of the Mediterranean and of the north-west shelf: Generated using E.U. Copernicus Marine Service Information. Tidal atlases: Ifremer (MARC, PREVIMER); SHOM, Licence Ouverte 2.0; BSH, CC BY 4.0, analysed and modified by us. None of these bodies has reviewed this work.
+**Sources.** Drifting buoys ([10.48670/moi-00041](https://doi.org/10.48670/moi-00041)), global model ([10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), regional models of the Mediterranean ([10.48670/mds-00359](https://doi.org/10.48670/mds-00359)) and of the north-west shelf ([10.48670/moi-00054](https://doi.org/10.48670/moi-00054)): Generated using E.U. Copernicus Marine Service Information. Tidal atlases: Ifremer (MARC, PREVIMER); SHOM, Licence Ouverte 2.0; BSH, CC BY 4.0, analysed and modified by us. None of these bodies has reviewed this work.

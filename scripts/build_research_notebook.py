@@ -4,9 +4,9 @@
 
 """Write and run the notebooks that go with the article on the buoys.
 
-    python scripts/build_research_notebook.py build/bouees/buoys-public.parquet \\
-        --out docs/recherche
+    python scripts/build_research_notebook.py --out docs/recherche
 
+It reads the public set of buoys, the file ``build_public_buoys.py`` writes.
 One set of cells, two languages. The outputs saved in the files are those of
 this run: a cell that fails stops the script.
 """
@@ -14,8 +14,8 @@ this run: a cell that fails stops the script.
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import nbformat
 from nbclient import NotebookClient
@@ -53,7 +53,7 @@ Une ligne par heure et par bouée. `u` va vers l'est, `v` vers le nord, en nœud
 | `u_regional` | courant général du modèle régional | Copernicus, Méditerranée depuis novembre 2024 |
 | `u_local`, `local_source` | marée d'un atlas local | BSH et Copernicus nord-ouest, notre analyse |
 
-Le fichier (10 Mo) n'est pas encore en téléchargement libre : demandez-le à [contact@ohmywind.fr](mailto:contact@ohmywind.fr), et posez-le à côté du carnet.""",
+Le fichier (10 Mo) vient de [Hugging Face](https://huggingface.co/datasets/Qdonnars/ohmywind-buoys), où ses colonnes et ses licences sont décrites. Le carnet le télécharge tout seul.""",
         """## 1. The data
 
 One row per hour and per buoy. `u` points east, `v` north, in knots.
@@ -65,18 +65,21 @@ One row per hour and per buoy. `u` points east, `v` north, in knots.
 | `u_regional` | general circulation of the regional model | Copernicus, Mediterranean since November 2024 |
 | `u_local`, `local_source` | tide of a local atlas | BSH and Copernicus north-west, our analysis |
 
-The file (10 MB) cannot be downloaded freely yet: ask for it at [contact@ohmywind.fr](mailto:contact@ohmywind.fr), and put it next to the notebook.""",
+The file (10 MB) comes from [Hugging Face](https://huggingface.co/datasets/Qdonnars/ohmywind-buoys), where its columns and licences are described. The notebook downloads it by itself.""",
     ),
     """# pip install numpy polars scipy matplotlib
-import os
+from pathlib import Path
+from urllib.request import urlretrieve
 
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
 from scipy.spatial import cKDTree
 
-DATA = os.environ.get("BUOYS", "buoys-public.parquet")
-world = pl.read_parquet(DATA)
+URL = "https://huggingface.co/datasets/Qdonnars/ohmywind-buoys/resolve/main/buoys.parquet"
+if not Path("buoys.parquet").exists():
+    urlretrieve(URL, "buoys.parquet")
+world = pl.read_parquet("buoys.parquet")
 print(f"{len(world):,} hours, {world['platform'].n_unique()} buoys, {world['region'].n_unique()} regions")
 world.head(3)""",
     (
@@ -332,7 +335,7 @@ for r, touched in sorted(hours_in.items()):
 
 Un résultat différent du nôtre nous intéresse, surtout s'il est moins bon : [contact@ohmywind.fr](mailto:contact@ohmywind.fr), ou une [issue]({REPO}/issues).
 
-**Sources.** Bouées dérivantes (INSITU_GLO_PHY_UV_DISCRETE_NRT_013_048), modèle mondial SMOC (GLOBAL_ANALYSISFORECAST_PHY_001_024, [10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), modèles régionaux de la Méditerranée et du plateau nord-ouest : Generated using E.U. Copernicus Marine Service Information. Marées de la baie allemande : BSH, CC BY 4.0, analysées et modifiées par nos soins. Aucun de ces organismes n'a relu ce travail. Code : AGPL-3.0.""",
+**Sources.** Bouées dérivantes ([10.48670/moi-00041](https://doi.org/10.48670/moi-00041)), modèle mondial SMOC (GLOBAL_ANALYSISFORECAST_PHY_001_024, [10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), modèles régionaux de la Méditerranée ([10.48670/mds-00359](https://doi.org/10.48670/mds-00359)) et du plateau nord-ouest ([10.48670/moi-00054](https://doi.org/10.48670/moi-00054)) : Generated using E.U. Copernicus Marine Service Information. Marées de la baie allemande : BSH, CC BY 4.0, analysées et modifiées par nos soins. Aucun de ces organismes n'a relu ce travail. Code : AGPL-3.0.""",
         f"""## Your turn
 
 - Another tide source? Section 6, replace `local`.
@@ -341,17 +344,15 @@ Un résultat différent du nôtre nous intéresse, surtout s'il est moins bon : 
 
 A result that differs from ours is of interest, above all if it is worse: [contact@ohmywind.fr](mailto:contact@ohmywind.fr), or an [issue]({REPO}/issues).
 
-**Sources.** Drifting buoys (INSITU_GLO_PHY_UV_DISCRETE_NRT_013_048), global model SMOC (GLOBAL_ANALYSISFORECAST_PHY_001_024, [10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), regional models of the Mediterranean and of the north-west shelf: Generated using E.U. Copernicus Marine Service Information. Tides of the German Bight: BSH, CC BY 4.0, analysed and modified by us. None of these bodies has reviewed this work. Code: AGPL-3.0.""",
+**Sources.** Drifting buoys ([10.48670/moi-00041](https://doi.org/10.48670/moi-00041)), global model SMOC (GLOBAL_ANALYSISFORECAST_PHY_001_024, [10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), regional models of the Mediterranean ([10.48670/mds-00359](https://doi.org/10.48670/mds-00359)) and of the north-west shelf ([10.48670/moi-00054](https://doi.org/10.48670/moi-00054)): Generated using E.U. Copernicus Marine Service Information. Tides of the German Bight: BSH, CC BY 4.0, analysed and modified by us. None of these bodies has reviewed this work. Code: AGPL-3.0.""",
     ),
 ]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("buoys", type=Path, help="what build_public_buoys.py wrote")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    os.environ["BUOYS"] = str(args.buoys.resolve())
     v4 = nbformat.v4
     args.out.mkdir(parents=True, exist_ok=True)
     done = None
@@ -368,7 +369,9 @@ def main() -> None:
             },
         )
         if done is None:
-            NotebookClient(nb, timeout=900, record_timing=False).execute()
+            with TemporaryDirectory() as empty:
+                resources = {"metadata": {"path": empty}}
+                NotebookClient(nb, timeout=900, record_timing=False, resources=resources).execute()
             nb.metadata.pop("language_info", None)
             done = nb
         for cell, run in zip(nb.cells, done.cells, strict=True):
