@@ -44,6 +44,8 @@ The web app is static (Cloudflare Pages). It asks Open-Meteo for the forecast ta
 
 `create_app()` and `build_server()` receive the same objects, so one process holds one connection pool, one forecast cache and one copy of the atlases. Both serialise a passage through `openwind_data.views`: the same plan read in the app and through an assistant is the same document.
 
+They also compute in the same place, `openwind_data.compute.ComputeGate`: a thread off the event loop, one comparison of departures and one short calculation at a time, so that `/healthz` and the other callers keep being answered. The network stays on the server's loop. Past eight comparisons waiting, or thirty seconds in line, the caller is told to come back (429 `rate_limited` over REST, an error the model can read over MCP); a caller gone or past its deadline stops its calculation at the next departure.
+
 ## The tools
 
 | Tool | What it answers | Weather request |

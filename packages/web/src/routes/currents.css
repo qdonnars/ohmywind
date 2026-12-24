@@ -310,6 +310,7 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
   color: var(--ow-accent);
 }
 .cur-calc { padding: 0 13px 8px; font-size: 13.5px; }
+.cur-calc.is-note { padding-top: 8px; }
 .cur-calc p { color: var(--ow-fg-1); }
 .cur-calc a { display: inline-block; padding: 6px 0; color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
 .cur-go {

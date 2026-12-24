@@ -810,6 +810,54 @@ class TestSkippedDepartures:
         assert not any("ignorée" in w for w in out["meta_warnings"])
 
 
+class _WeatherServiceDown(StubAdapter):
+    """The weather service does not answer: its last forecast, three hours old."""
+
+    async def fetch(self, *args, **kwargs) -> ForecastBundle:
+        return replace(
+            await super().fetch(*args, **kwargs),
+            outdated=True,
+            requested_at=datetime(2026, 5, 1, 2, 40, tzinfo=UTC),
+        )
+
+
+class TestOutdatedForecast:
+    """The figures look like any others: the model has to be told their age."""
+
+    SAID = "la dernière prévision reçue, à 02:40 UTC"
+
+    async def test_a_sweep_says_it_once(self) -> None:
+        latest = datetime(2026, 5, 1, 12, 0, tzinfo=UTC).isoformat()
+        out = await _call(
+            build_server(adapter=_WeatherServiceDown()),
+            "plan_passage",
+            _BASE_PLAN_ARGS | {"latest_departure": latest},
+        )
+        assert sum(self.SAID in w for w in out["meta_warnings"]) == 1
+        assert not any(self.SAID in x for w in out["windows"] for x in w["warnings"])
+
+    async def test_one_passage(self) -> None:
+        server = build_server(adapter=_WeatherServiceDown())
+        out = await _call(server, "plan_passage", _BASE_PLAN_ARGS)
+        assert any(self.SAID in w for w in out["passage"]["warnings"])
+
+    @pytest.mark.parametrize("down", [True, False])
+    async def test_the_forecast_at_a_point(self, down: bool) -> None:
+        out = await _call(
+            build_server(adapter=_WeatherServiceDown() if down else StubAdapter()),
+            "get_marine_forecast",
+            {
+                "lat": 43.3,
+                "lon": 5.35,
+                "start": "2026-05-01T08:00:00+02:00",
+                "end": "2026-05-01T12:00:00+02:00",
+            },
+        )
+        assert ("last forecast received" in out.get("warning", "")) is down
+        if down:
+            assert out["requested_at"] == "2026-05-01T04:40+02:00"
+
+
 class _LightWindAdapter(_ShortForecastAdapter):
     """3 kn of wind, for a boat far slower than the hours were laid out for."""
 

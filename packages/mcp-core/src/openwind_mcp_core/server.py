@@ -38,7 +38,6 @@ by design (see PR #74 for the full reasoning).
 
 from __future__ import annotations
 
-import asyncio
 import functools
 import itertools
 import json
@@ -71,6 +70,7 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
+from openwind_data.compute import ComputeGate
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point
@@ -79,6 +79,7 @@ from openwind_data.currents.router import (
     CompositeMarineAdapter,
     answering_source,
     compose_marine_adapter,
+    is_tide_only,
 )
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
@@ -1178,9 +1179,9 @@ def _in_zone(obj: Any, tz: tzinfo | None) -> Any:
     return obj
 
 
-# A warning about the route rather than the departure: the same line on every
-# window of a sweep. Said once, in ``meta_warnings``.
-_ROUTE_LEVEL_NOTICES = ("passage.long_route",)
+# A warning about the route or the forecast rather than the departure: the same
+# line on every window of a sweep. Said once, in ``meta_warnings``.
+_ROUTE_LEVEL_NOTICES = ("passage.long_route", "passage.outdated_forecast")
 
 
 # "Vent contre courant : ..." is written from the wind. The facts say the same
@@ -1245,6 +1246,22 @@ def _model_windows(
     a small model the calendar sum that announced a Monday departure as a
     Saturday one.
     """
+    # As a rule the same on every departure, but a late one can be alone past the
+    # end of the general current's forecast.
+    everywhere = (
+        set.intersection(
+            *(
+                {
+                    n["message"]
+                    for n in w.get("notices") or []
+                    if n.get("code") == "currents.tide_only"
+                }
+                for w in windows
+            )
+        )
+        if windows
+        else set()
+    )
     out = []
     for w in windows:
         w = dict(w)
@@ -1256,7 +1273,7 @@ def _model_windows(
                 code = str(n.get("code"))
                 if code == _TOLD_FROM_THE_WIND:
                     continue
-                if code in _ROUTE_LEVEL_NOTICES:
+                if code in _ROUTE_LEVEL_NOTICES or n["message"] in everywhere:
                     if n["message"] not in route_notes:
                         route_notes.append(n["message"])
                 elif code.startswith("complexity."):
@@ -1386,6 +1403,16 @@ def _unknown_text(u: UnknownCurrent) -> str:
     )
 
 
+TIDE_ONLY = (
+    "The tide alone: the general current and the wave drift, a few tenths of a knot, are not "
+    "available at the moment."
+)
+OUTDATED_FORECAST = (
+    "The weather service is not answering: this is the last forecast received, at "
+    "requested_at. Tell the user its time, and that a newer one will come later."
+)
+
+
 def _too_low_text(p: UnderestimatedPass) -> str:
     """Beside a value served although it is known to be too low."""
     return (
@@ -1425,6 +1452,7 @@ def _material_current_and_tide(
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
             **({"warning": _too_low_text(low)} if low is not None else {}),
+            **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, points[0].time) else {}),
             "periods": _stream_periods(
                 [p.time for p in currents],
                 [p.current_speed_kn for p in currents],
@@ -1776,6 +1804,7 @@ def _tidal_stream_view(
         **({"unknown_nearby": unknown_near} if unknown_near else {}),
         "periods": _stream_periods(times, speeds, dirs),
         **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
+        **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, times[0]) else {}),
         "points": _table(columns, rows),
         # Slack: the dips where the stream nearly stops. A pass with a
         # double-humped flood also dips to 2 kt mid-tide, which is no slack:
@@ -1836,6 +1865,7 @@ def build_server(
     land_mask: LandMask | None = None,
     tool_timeout_s: float | None = None,
     repair_pool: RepairPool | None = None,
+    compute: ComputeGate | None = None,
 ) -> MCPServer:
     """Build an MCP server with all OhMyWind tools registered.
 
@@ -1872,6 +1902,10 @@ def build_server(
             ``openwind_data``. A deployment that serves both shells passes
             the API's, so the web app and the connector repair a route with
             one code path, one set of grids and one worker.
+        compute: where the tools compute, off the event loop and a few at a
+            time (``openwind_data.compute``). Its own by default; a deployment
+            that serves both shells passes the API's, or they would compete
+            for the processor without knowing of each other.
     """
     # The transport is chosen where the server is mounted, not here: over HTTP
     # it has to be stateless and answer in JSON (see hf-space/app.py).
@@ -1906,7 +1940,11 @@ def build_server(
         if land_mask is not None
         else load_land_mask(marc_dir or shom_dir, marc=marc, shom=shom)
     )
-    timeout_s = tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env()
+    guard = functools.partial(
+        guarded,
+        timeout_s=tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env(),
+        gate=compute or ComputeGate(),
+    )
     # Route repair: off by default; ``compute`` or ``suggest`` from
     # OPENWIND_ROUTE_REPAIR, on the shoreline grids bundled with
     # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, the
@@ -2037,7 +2075,7 @@ def build_server(
             openWorldHint=True,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_marine_forecast(
         lat: float,
         lon: float,
@@ -2112,6 +2150,7 @@ def build_server(
                 "start": bundle.start.isoformat(),
                 "end": bundle.end.isoformat(),
                 "requested_at": bundle.requested_at.isoformat(),
+                **({"warning": OUTDATED_FORECAST} if bundle.outdated else {}),
                 "wind": {
                     model: _table(
                         ["time", "speed_kn", "direction_deg", "gust_kn"],
@@ -2151,7 +2190,7 @@ def build_server(
             openWorldHint=False,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_tidal_stream(
         lat: float,
         lon: float,
@@ -2238,7 +2277,7 @@ def build_server(
             openWorldHint=False,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def check_passage(
         waypoints: list[dict[str, float]],
         departure: str,
@@ -2730,8 +2769,7 @@ def build_server(
                 await repair_pool.repair(p) if repair_pool and repairing else None
                 for _, p in routes
             ]
-            # Off the event loop: an end ashore costs a search of its harbour.
-            faults = [await asyncio.to_thread(land_faults, p) for _, p in routes]
+            faults = [land_faults(p) for _, p in routes]
             detours = [
                 await _detour(repair_pool, p, f)
                 if f and rep is None and repair_pool and land_check == "detour"
@@ -2978,7 +3016,7 @@ def build_server(
             openWorldHint=True,
         ),
         meta={"ui": {"resourceUri": PLAN_UI_RESOURCE_URI}},
-    )(guarded(plan_passage, timeout_s=timeout_s))
+    )(guard(plan_passage))
     _inline_schema_refs(server, "plan_passage")
 
     return server

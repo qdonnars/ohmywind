@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 
 import numpy as np
 
@@ -366,6 +367,25 @@ def _nodal_corrections(p: np.ndarray, en: np.ndarray) -> tuple[np.ndarray, np.nd
     return u, f
 
 
+@lru_cache(maxsize=512)
+def _day_terms(mjdn: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What a UT day sets for the 60 constituents: V0, u and f.
+
+    Most of the cost of a prediction, and the same for every place and every
+    hour of the day: a comparison of departures asks for it hundreds of times.
+    """
+    s, h, p, en, p1 = _astronomical_longitudes(np.array([mjdn]))
+    u, f = _nodal_corrections(p, en)
+    return _equilibrium_argument(s, h, p, p1)[0], u[0], f[0]
+
+
+def _terms(mjdn: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """:func:`_day_terms` for each time, one row per time."""
+    days, row = np.unique(mjdn, return_inverse=True)
+    v, u, f = zip(*(_day_terms(int(d)) for d in days), strict=True)
+    return np.array(v)[row], np.array(u)[row], np.array(f)[row]
+
+
 def predict(
     times_utc: list[datetime],
     constants: dict[str, tuple[float, float]],
@@ -393,9 +413,7 @@ def predict(
     mjdn = np.floor(mjd).astype(int)
     hrs = 24.0 * (mjd - mjdn)
 
-    s, h, p, en, p1 = _astronomical_longitudes(mjdn)
-    v_arr = _equilibrium_argument(s, h, p, p1)
-    u_arr, f_arr = _nodal_corrections(p, en)
+    v_arr, u_arr, f_arr = _terms(mjdn)
 
     pred = np.full(len(times_utc), z0, dtype=float)
     rad = np.pi / 180.0
@@ -423,9 +441,7 @@ class TideClock:
         mjd = np.array([_utc_to_mjd(t) for t in times_utc])
         mjdn = np.floor(mjd).astype(int)
         hrs = 24.0 * (mjd - mjdn)
-        s, h, p, en, p1 = _astronomical_longitudes(mjdn)
-        u, f = _nodal_corrections(p, en)
-        v = _equilibrium_argument(s, h, p, p1)
+        v, u, f = _terms(mjdn)
         arg = np.deg2rad(np.outer(hrs, np.array(FREQS_DEG_PER_H)) + v + u)
         self._cos = f * np.cos(arg)
         self._sin = f * np.sin(arg)

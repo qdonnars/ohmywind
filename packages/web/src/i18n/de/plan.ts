@@ -163,10 +163,14 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "lange Route ({route_nm} nm): {points} Wetterpunkte abgetastet (~{spacing_nm} nm Abstand) statt alle {requested_nm} nm, um API-Anfragen zu begrenzen.",
   "plan.notice.passage.light_wind":
     "schwacher Wind: Mindestgeschwindigkeit {min_speed_kn} kn, sehr langsame Passage",
+  "plan.notice.passage.outdated_forecast":
+    "der Wetterdienst antwortet nicht: Diese Berechnung nutzt die letzte empfangene Vorhersage, von {time} UTC. Berechnen Sie etwas später neu, um eine aktuellere zu erhalten.",
   "plan.notice.passage.stale_wind":
     "die verwendete Windvorhersage endet vor dieser Route: Auf {nm} nm rechnet die Planung mit ihren letzten Stunden weiter, die bis zu {gap_h} h alt sind. Dauer und Schwierigkeit sind dort nur ungefähr. Berechnen Sie die Route kurz vor der Abfahrt neu.",
   "plan.notice.passage.model_fallback":
     "Modell {model} ohne Daten an {fallback_count}/{total} Punkten (vermutlich außerhalb der Abdeckung); automatischer Rückgriff auf {others}",
+  "plan.notice.currents.tide_only":
+    "allgemeine Strömung und Wellendrift auf {nm} nm nicht verfügbar: Dort zählen nur die Gezeiten, die Ankunftszeit ist etwas weniger sicher. Berechnen Sie die Route später neu.",
   "plan.notice.currents.underestimated": "Strömung stärker als angesagt ({zones}): Sie erreicht dort bei Springtide {spring_range} kn, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown": "Strömung unbekannt ({zones}): Keine unserer Quellen beschreibt dort die tatsächliche Strömung, die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown_water": "Strömung unbekannt auf {count} Abschnitt(en): Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",

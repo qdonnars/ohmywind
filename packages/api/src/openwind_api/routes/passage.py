@@ -37,9 +37,10 @@ from openwind_data.views import (
     window_view,
 )
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from openwind_api.errors import RequestError, engine_error_response
+from openwind_api.offload import offload
 from openwind_api.parsing import (
     PassageRequest,
     parse_optional_timestamp,
@@ -119,6 +120,12 @@ def _tides(
     ]
 
 
+def _forecast_time(reports: list[PassageReport]) -> str:
+    """Now, or when the oldest forecast in use was received if the weather service is down."""
+    since = [r.outdated_since for r in reports if r.outdated_since is not None]
+    return min(since, default=datetime.now(UTC)).isoformat()
+
+
 async def _repair(
     request: Request, parsed: PassageRequest
 ) -> tuple[PassageRequest, dict[str, Any]]:
@@ -158,7 +165,7 @@ async def _repair(
     return repaired, {"repaired_route": repaired_route_view(rep.points, rep.added, rep.notices)}
 
 
-async def api_passage(request: Request) -> JSONResponse:
+async def api_passage(request: Request) -> Response:
     """Plan a passage from a departure time, or sweep a range of them.
 
     Sweep mode is triggered by ``latest_departure``: the same route, the same
@@ -173,13 +180,19 @@ async def api_passage(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
         latest_raw = body.get("latest_departure")
         if latest_raw is not None:
-            return await _sweep(request, body, departure, parsed, latest_raw, adapter, repaired)
-        return await _single(request, departure, parsed, adapter, repaired)
+            return await offload(
+                request,
+                lambda: _sweep(request, body, departure, parsed, latest_raw, adapter, repaired),
+                sweep=True,
+            )
+        return await offload(
+            request, lambda: _single(request, departure, parsed, adapter, repaired)
+        )
     except RequestError as exc:
         return exc.response()
 
 
-async def api_passage_by_eta(request: Request) -> JSONResponse:
+async def api_passage_by_eta(request: Request) -> Response:
     """ETA-driven passage planner: caller pins arrival, solver finds departure.
 
     Body matches ``api_passage`` minus ``departure`` and plus
@@ -196,7 +209,18 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
     except RequestError as exc:
         return exc.response()
+    return await offload(
+        request, lambda: _by_eta(request, target_arrival, parsed, adapter, repaired)
+    )
 
+
+async def _by_eta(
+    request: Request,
+    target_arrival: datetime,
+    parsed: PassageRequest,
+    adapter: MarineDataAdapter,
+    repaired: dict[str, Any],
+) -> JSONResponse:
     try:
         plan = await estimate_passage_for_arrival(
             parsed.waypoints,
@@ -220,7 +244,7 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
         | daylight_view(plan.report, target_arrival.tzinfo or UTC)
         | {
             "eta": {"target_arrival": plan.target_arrival.isoformat()},
-            "forecast_updated_at": datetime.now(UTC).isoformat(),
+            "forecast_updated_at": _forecast_time([plan.report]),
         }
         | _tides(request, parsed, [plan.report])[0]
         | repaired
@@ -255,7 +279,7 @@ async def _single(
     return JSONResponse(
         passage_envelope(passage, complexity)
         | daylight_view(passage, departure.tzinfo or UTC)
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | {"forecast_updated_at": _forecast_time([passage])}
         | _tides(request, parsed, [passage])[0]
         | repaired
     )
@@ -326,6 +350,6 @@ async def _sweep(
             windows=windows,
             meta_notices=meta_notices,
         )
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | {"forecast_updated_at": _forecast_time(reports)}
         | repaired
     )

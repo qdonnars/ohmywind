@@ -166,10 +166,14 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "rotta lunga ({route_nm} nm): {points} punti meteo campionati (~{spacing_nm} nm tra i punti) invece di {requested_nm} nm, per limitare le richieste API.",
   "plan.notice.passage.light_wind":
     "vento debole: velocità minima {min_speed_kn} kn, traversata molto lenta",
+  "plan.notice.passage.outdated_forecast":
+    "il servizio meteo non risponde: questo calcolo usa l'ultima previsione ricevuta, alle {time} UTC. Ripetetelo un po' più tardi per averne una più recente.",
   "plan.notice.passage.stale_wind":
     "la previsione del vento utilizzata finisce prima di questa rotta: su {nm} nm il calcolo ne mantiene le ultime ore, vecchie al massimo di {gap_h} h. Durata e difficoltà vi sono approssimative. Ripetete il calcolo più vicino alla partenza.",
   "plan.notice.passage.model_fallback":
     "modello {model} senza dati su {fallback_count}/{total} punti (probabilmente fuori copertura); ripiego automatico su {others}",
+  "plan.notice.currents.tide_only":
+    "corrente generale e deriva delle onde non disponibili su {nm} nm: vi è conteggiata solo la marea, l'orario di arrivo è un po' meno sicuro. Ripetete il calcolo più tardi.",
   "plan.notice.currents.underestimated": "Corrente più forte del previsto ({zones}): vi raggiunge {spring_range} kn nelle sizigie e le nostre fonti ne vedono molta meno. L'orario di arrivo è calcolato con il loro valore, troppo debole. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown": "Corrente sconosciuta ({zones}): nessuna delle nostre fonti vi descrive la corrente reale, l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown_water": "Corrente sconosciuta su {count} tratto/i: il modello di marea non descrive queste acque (fiume oltre il suo dominio, bacino, chiusa), l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",

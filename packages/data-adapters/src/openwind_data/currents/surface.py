@@ -74,6 +74,12 @@ META_NAME = "meta.json"
 GLOBAL_MODEL = "smoc"
 FORMAT_VERSION = 1
 KT_PER_UNIT = 0.001
+# The weight from which the absence of a part is worth a word. The general
+# circulation and the wave drift of European waters are a quarter of a knot as a
+# rule: under a fifth of that, nothing a plan can tell from its own error.
+MISSED_FROM = 0.2
+# The writer runs twice a day: past three runs missed, the file is an old one.
+_OLD_FILE_S = 36 * 3600.0
 # How often the file on disk is looked at for a newer one.
 _RECHECK_S = 60.0
 # The parts added to an atlas fade out over the last hours of the file.
@@ -117,6 +123,12 @@ class ShoreGrid:
             # A byte a node: hundredths of the range.
             grids = z["distance"], z["openness"]
         return cls(*grids, float(meta["lat0"]), float(meta["lon0"]), float(meta["step_deg"]))
+
+    def holds(self, lat: float, lon: float) -> bool:
+        """Whether the point is in the grid, which spans the area the parts are fetched for."""
+        n_lat, n_lon = self._distance.shape
+        y, x = (lat - self._lat0) / self._step, (lon - self._lon0) / self._step
+        return 0 <= y < n_lat - 1 and 0 <= x < n_lon - 1
 
     def at(self, lat: float, lon: float) -> tuple[float, float]:
         """Kilometres to the shore, at most ``_FAR_KM``, and openness, 0 to 1.
@@ -223,14 +235,24 @@ class _File:
             for di, wx in ((0, 1 - fx), (1, fx))
         ]
 
-    def series(self, array: np.ndarray, step_h: float, row: int, t: np.ndarray) -> np.ndarray:
-        """One cell at the times ``t`` (unix), linear between its steps, in knots."""
+    def mean(
+        self, array: np.ndarray, step_h: float, wet: list[tuple[int, float]], t: np.ndarray
+    ) -> np.ndarray:
+        """The cells ``wet`` averaged by weight at the times ``t`` (unix), in knots.
+
+        Linear between their steps.
+        """
         at = (t - self.start) / (3600 * step_h)
-        k = np.clip(np.floor(at).astype(np.int64), 0, array.shape[1] - 2)
-        w = (at - k)[:, None]
+        k = np.minimum(np.maximum(np.floor(at).astype(np.int64), 0), array.shape[1] - 2)
+        after = (at - k)[:, None]
+        before = 1 - after
         lo, hi = int(k.min()), int(k.max()) + 2
-        cell = np.asarray(array[row, lo:hi], dtype=np.float64) * KT_PER_UNIT
-        return cell[k - lo] * (1 - w) + cell[k - lo + 1] * w
+        k -= lo
+        total = np.zeros((len(t), array.shape[2]))
+        for row, weight in wet:
+            cell = np.asarray(array[row, lo:hi], dtype=np.float64) * KT_PER_UNIT
+            total += weight * (cell[k] * before + cell[k + 1] * after)
+        return total / sum(w for _, w in wet)
 
 
 class GlobalParts:
@@ -250,6 +272,7 @@ class GlobalParts:
         self._checked = -math.inf
         self._lock = threading.Lock()
         self._weights = lru_cache(maxsize=8192)(self._weights_uncached)
+        self._matters = lru_cache(maxsize=8192)(self._matters_uncached)
 
     def _current(self) -> _File | None:
         now = time.monotonic()
@@ -277,10 +300,13 @@ class GlobalParts:
     def status(self) -> dict[str, object]:
         """For the health route."""
         f = self._current()
-        if f is None:
-            return {"loaded": False}
+        if f is None or self._stamp is None:
+            return {"loaded": False, "state": "missing"}
+        now = time.time()
+        old = now - self._stamp[1] / 1e9 > _OLD_FILE_S
         return {
             "loaded": True,
+            "state": "expired" if now > f.end else "old" if old else "ok",
             "run": f.run,
             "until": datetime.fromtimestamp(f.end, UTC).isoformat(),
         }
@@ -301,15 +327,40 @@ class GlobalParts:
         if f is None or corners is None:
             return None
         seen = sum(w for row, w in corners if row >= 0)
-        km, openness = (self._shore or shipped_shore()).at(lat, lon)
-        is_open = min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
+        is_open, offshore = self._openness(lat, lon)
         general, waves = shipped_weights().at(lat, lon)
         if atlas:
-            general *= seen * is_open * min(km / COAST_KM, 1.0)
+            general *= seen * is_open * offshore
             waves *= seen * is_open
         else:
             general, waves = (1 - is_open * (1 - w) for w in (general, waves))
         return Weights(general=general, waves=waves, general_source=f.general_source(corners))
+
+    def _openness(self, lat: float, lon: float) -> tuple[float, float]:
+        """How open the water is, and how far the shore, each from 0 to 1."""
+        km, openness = (self._shore or shipped_shore()).at(lat, lon)
+        return min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0), min(
+            km / COAST_KM, 1.0
+        )
+
+    def _matters_uncached(self, lat: float, lon: float) -> bool:
+        if not (self._shore or shipped_shore()).holds(lat, lon):
+            return False
+        is_open, offshore = self._openness(lat, lon)
+        general, waves = shipped_weights().at(lat, lon)
+        return is_open * max(general * offshore, waves) >= MISSED_FROM
+
+    def missed(self, lat: float, lon: float, when: datetime) -> bool:
+        """Whether the tide of an atlas stands alone there for want of the file.
+
+        True when no file holds that hour (none yet after a restart, an old
+        one, a date past its last day) and the other parts would count: not in
+        a harbour, nor under a shore, where the tide is the whole current.
+        """
+        f = self._current()
+        if f is not None and f.start <= when.timestamp() <= f.end:
+            return False
+        return self._matters(lat, lon)
 
     def sees(self, lat: float, lon: float) -> bool:
         """Whether the global model has a sea cell around the point."""
@@ -380,7 +431,6 @@ class GlobalParts:
         t = np.array([x.timestamp() for x in times], dtype=np.float64)
         inside = (t >= f.start) & (t <= f.end)
         wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
-        seen = sum(w for _, w in wet)
         shares = np.zeros((len(t), 4))
         if not wet:
             return None, shares
@@ -388,14 +438,11 @@ class GlobalParts:
         if not inside.any():
             return own, shares
 
-        def mean(array: np.ndarray, step_h: float) -> np.ndarray:
-            """Over the sea around: the land cells are already in the weights."""
-            return np.asarray(sum(w * f.series(array, step_h, r, t[inside]) for r, w in wet)) / seen
-
-        slow = mean(f.slow, f.slow_h)
+        # Over the sea around: the land cells are already in the weights.
+        slow = f.mean(f.slow, f.slow_h, wet, t[inside])
         regional = weights.general_source != GLOBAL_MODEL
         if atlas is None or regional:
-            own[inside] = mean(f.tide, f.tide_h)
+            own[inside] = f.mean(f.tide, f.tide_h, wet, t[inside])
         if atlas is not None and regional:
             # The file took the global tide off the regional model, to give it
             # back in ``total``. On top of an atlas, it is the atlas's to take

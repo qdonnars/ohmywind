@@ -16,9 +16,11 @@ real stack is covered by the goldens and by ``test_api_limits``.
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
+from openwind_data.compute import ComputeGate
 from openwind_data.testing import DeterministicMarineAdapter
 
 
@@ -42,10 +44,16 @@ class FakeRequest:
         self._body = body
         self.app = SimpleNamespace(
             state=SimpleNamespace(
-                services=SimpleNamespace(marine=marine or DeterministicMarineAdapter())
+                services=SimpleNamespace(
+                    marine=marine or DeterministicMarineAdapter(), compute=ComputeGate()
+                )
             )
         )
         self.scope: dict = {}
+
+    async def receive(self) -> dict[str, Any]:
+        """A caller that stays on the line."""
+        return await asyncio.Future()
 
     async def json(self) -> Any:
         if isinstance(self._body, Exception):

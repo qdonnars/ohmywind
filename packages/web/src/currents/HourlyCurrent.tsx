@@ -124,6 +124,11 @@ export function HourlyCurrent({ hours, source }: { hours: CurrentHours; source: 
           )}
         </table>
       </div>
+      {hours.tideOnly && (
+        <div className="cur-calc is-note">
+          <p>{t("currents.hours.tideOnly")}</p>
+        </div>
+      )}
       {detail && (
         <>
           <button type="button" className="cur-hours-fold" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>

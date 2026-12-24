@@ -21,11 +21,12 @@ import pytest
 from mcp.types import CallToolResult
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import CompositeMarineAdapter
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.routing.notices import notice
 from openwind_data.testing import DeterministicMarineAdapter
 
 from openwind_mcp_core import build_server
-from openwind_mcp_core.server import _COMPASS, _boat_speed_named, _stream_periods
+from openwind_mcp_core.server import _COMPASS, _boat_speed_named, _model_windows, _stream_periods
 
 
 class StubAdapter:
@@ -323,6 +324,41 @@ async def test_the_forecast_there_says_it_too_rather_than_nothing(tmp_path: Path
     forecast = result.structured_content
     assert "current" not in forecast and forecast["tide"]
     assert "6 kt" in forecast["current_unknown"]
+
+
+@pytest.mark.parametrize("lost", [False, True])
+async def test_the_tide_alone_is_said_wherever_the_current_is_given(
+    atlas_dir: Path, tmp_path: Path, lost: bool
+) -> None:
+    adapter = CompositeMarineAdapter(
+        upstream=DeterministicMarineAdapter(),
+        marc=MarcAtlasRegistry.from_directory(atlas_dir),
+        parts=GlobalParts(tmp_path / "none") if lost else None,
+    )
+    server = build_server(adapter=adapter)
+    assert ("The tide alone" in (await _stream(server, **IN_ATLAS)).get("note", "")) is lost
+    result = await server.call_tool("get_marine_forecast", {**IN_ATLAS, "start": START, "end": END})
+    current = result.structured_content["current"]
+    assert ("The tide alone" in current.get("note", "")) is lost
+
+
+def test_a_sweep_says_the_tide_alone_once_unless_it_is_that_of_a_departure() -> None:
+    def window(hour: int, *codes: str) -> dict:
+        return {
+            "departure": f"2026-05-01T{hour:02}:00:00+00:00",
+            "warnings": list(codes),
+            "notices": [{"code": c, "message": c} for c in codes],
+            "complexity": {"rationale": ""},
+        }
+
+    said = "currents.tide_only"
+    notes: list[str] = []
+    out = _model_windows([window(8, said), window(9, said)], notes, None)
+    assert notes == [said] and [w["warnings"] for w in out] == [[], []]
+    notes = []
+    out = _model_windows([window(8), window(9, said)], notes, None)
+    assert notes == [] and [w["warnings"] for w in out] == [[], [said]]
+    assert _model_windows([], notes, None) == []
 
 
 async def test_the_global_model_is_no_better_at_cordemais(tmp_path: Path) -> None:

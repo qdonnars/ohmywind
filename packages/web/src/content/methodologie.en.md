@@ -36,6 +36,8 @@ Every wind forecast comes through the **Open-Meteo Forecast API** (API = Applica
 - **ECMWF IFS** (European Centre for Medium-Range Weather Forecasts, Integrated Forecasting System, 25 km) covers the 10-day horizon.
 - **GFS** (Global Forecast System, NOAA = National Oceanic and Atmospheric Administration, the American ocean and atmosphere agency, 25 km) acts as a safety net out to 16 days.
 
+When Open-Meteo stops answering, the last forecast received still serves for six hours at most, and a warning gives its time.
+
 Speeds always in knots. Directions always in the meteorological **TWD** convention (True Wind Direction, "where the wind is coming from").
 
 ### Waves and sea level

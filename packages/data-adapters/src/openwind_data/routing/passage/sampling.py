@@ -308,6 +308,7 @@ async def _weather_between(
             fresh.wind_by_model if _segment_has_wind(fresh, model, first) else held.wind_by_model
         ),
         sea=fresh.sea if fresh.sea.points else held.sea,
+        outdated=fresh.outdated or held.outdated,
     )
 
 

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -238,7 +240,8 @@ def test_a_refreshed_file_is_picked_up(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(surface, "_RECHECK_S", 0.0)
     link = tmp_path / "current"
     parts = GlobalParts(link)
-    assert parts.status == {"loaded": False} and parts.weights_at(50.0, -8.0, atlas=True) is None
+    assert parts.status == {"loaded": False, "state": "missing"}
+    assert parts.weights_at(50.0, -8.0, atlas=True) is None
     for scale in (1.0, 2.0):
         write_parts(tmp_path / f"run-{scale:g}", scale=scale)
         fresh = tmp_path / "fresh"
@@ -308,3 +311,88 @@ def test_past_the_last_day_the_open_sea_is_left_to_the_weather(
     )
     assert place.at(START + timedelta(hours=5)) is not None
     assert place.at(START + timedelta(days=DAYS, hours=5)) is None
+
+
+@pytest.mark.parametrize("speaks", ["atlas", "global model"])
+async def test_a_sweep_reads_the_whole_current_of_an_hour_once(
+    tmp_path: Path, marc: MarcAtlasRegistry, monkeypatch, speaks: str
+) -> None:
+    """Same bundles as the cascade without memory, to the last bit.
+
+    Over windows that slide past the last day of the parts, then past the last
+    hour the upstream holds a current for.
+    """
+    root = write_parts(tmp_path / "varied")
+    rng = np.random.default_rng(1)
+    for name in ("tide", "slow"):
+        kept = np.load(root / f"{name}.npy")
+        np.save(root / f"{name}.npy", rng.integers(-900, 900, kept.shape, np.int16))
+    adapter = CompositeMarineAdapter(_HourlyUpstream(), marc, None, GlobalParts(root))
+    p = OPEN_FIXTURE_PASSES[0]
+    lat, lon = (p.lat, p.lon) if speaks == "atlas" else (47.3, -11.7)
+
+    async def window(h: int) -> ForecastBundle:
+        start = START + timedelta(hours=h)
+        bundle = await adapter.upstream.fetch(lat, lon, start, start + timedelta(hours=7))
+        sea = tuple(
+            replace(q, current_speed_kn=None, current_direction_to_deg=None, current_source=None)
+            if q.time >= START + timedelta(hours=85)
+            else q
+            for q in bundle.sea.points
+        )
+        return replace(bundle, sea=SeaSeries(sea), outdated=h % 2 == 0)
+
+    windows = [await window(h) for h in range(95)]
+    alone = [adapter.apply_atlases(w, lat, lon) for w in windows]
+    reads: list[int] = []
+    real = GlobalParts._parts
+    monkeypatch.setattr(
+        GlobalParts, "_parts", lambda self, *a: reads.append(len(a[2])) or real(self, *a)
+    )
+    sweep = adapter.for_sweep()
+    for _ in range(3):
+        assert [sweep.apply_atlases(w, lat, lon) for w in windows] == alone
+    assert len(reads) <= len(windows)
+    assert [w.outdated for w in alone] == [w.outdated for w in windows]
+    assert {q.current_source for w in alone for q in w.sea.points} != {None}
+
+
+@pytest.mark.shipped
+def test_the_missing_parts_are_told_where_they_count(tmp_path: Path) -> None:
+    none, held = GlobalParts(tmp_path / "none"), GlobalParts(write_parts(tmp_path / "parts"))
+    iroise, brest = (48.2, -5.6), (48.38, -4.47)
+    assert none.missed(*iroise, HOURS[0]) and not held.missed(*iroise, HOURS[0])
+    # Past the last day of the file, and before its first hour.
+    assert held.missed(*iroise, START + timedelta(days=DAYS, hours=1))
+    assert held.missed(*iroise, START - timedelta(hours=1))
+    # The roads of Brest have their tide and nothing else, file or not; outside
+    # the area, there never was anything to add.
+    assert not none.missed(*brest, HOURS[0])
+    assert not none.missed(20.0, -30.0, HOURS[0])
+
+
+def test_only_an_atlas_can_lack_the_rest(marc: MarcAtlasRegistry, tmp_path: Path) -> None:
+    p = OPEN_FIXTURE_PASSES[0]
+    grid = np.full((40, 80), 100, np.uint8)
+    open_sea = ShoreGrid(grid, grid, 40.0, -15.0, 1.0)
+    streams = CompositeMarineAdapter(
+        _HourlyUpstream(), marc, None, GlobalParts(tmp_path / "none", open_sea)
+    ).streams()
+    assert streams.point(p.lat, p.lon).tide_only(HOURS[0])
+    # The forecast's own total stands there, and holds everything.
+    assert not streams.point(47.0, -10.0).tide_only(HOURS[0])
+    without = CompositeMarineAdapter(_HourlyUpstream(), marc).streams()
+    assert not without.point(p.lat, p.lon).tide_only(HOURS[0])
+
+
+def test_the_health_says_the_state_of_the_file(tmp_path: Path, monkeypatch) -> None:
+    root = write_parts(tmp_path / "parts")
+
+    def state(now: float) -> object:
+        monkeypatch.setattr(surface.time, "time", lambda: now)
+        return GlobalParts(root).status["state"]
+
+    os.utime(root / "meta.json", (START.timestamp(), START.timestamp()))
+    assert state(START.timestamp() + 3600) == "ok"
+    assert state(START.timestamp() + 40 * 3600) == "old"
+    assert state(START.timestamp() + (DAYS * 24 + 1) * 3600) == "expired"

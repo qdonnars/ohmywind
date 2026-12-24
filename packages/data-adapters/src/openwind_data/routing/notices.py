@@ -36,6 +36,10 @@ FR_TEMPLATES: dict[str, str] = {
         "limiter les requêtes API."
     ),
     "passage.light_wind": "vent faible : vitesse mini {min_speed_kn} kn, passage très lent",
+    "passage.outdated_forecast": (
+        "le service météo ne répond pas : ce calcul utilise la dernière prévision reçue, à "
+        "{time} UTC. Refaites-le un peu plus tard pour en avoir une plus récente."
+    ),
     "passage.stale_wind": (
         "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le "
         "calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la "
@@ -59,6 +63,10 @@ FR_TEMPLATES: dict[str, str] = {
         "courant inconnu sur {count} tronçon(s) : le modèle de marée ne décrit pas cette eau "
         "(rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée "
         "sans courant. Consultez les instructions nautiques ou les tables locales."
+    ),
+    "currents.tide_only": (
+        "courant général et dérive des vagues indisponibles sur {nm} nm : seule la marée y est "
+        "comptée, l'heure d'arrivée est un peu moins sûre. Refaites le calcul plus tard."
     ),
     "currents.overpowered": (
         "courant plus fort que le bateau : {current_range} kn sur {nm} nm, pour {speed_range} kn "

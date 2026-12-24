@@ -35,6 +35,7 @@ const KIND_BY_CODE: Record<string, AlertKind> = {
   "passage.long_route": "other",
   "passage.model_fallback": "other",
   "currents.underestimated": "current",
+  "currents.tide_only": "current",
   [OVERPOWERED]: "current",
 };
 
