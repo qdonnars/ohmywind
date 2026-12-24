@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 /**
- * The maximum tidal current images of the currents map: one 8-bit PNG per
+ * The images of the strongest current, on the currents map: one 8-bit PNG per
  * served atlas (``scripts/build_tidal_world_raster.py``), pixel value
  * ``1 + round(kt * scale)``, 0 for no cell, rows already resampled to Web
  * Mercator. The file carries the speed, not a colour, so the map paints it in
@@ -23,9 +23,6 @@ export interface RasterEntry {
   /** Rows of cells of the source's own grid; a column of the image is a column
       of cells. Absent for what is no grid, the SHOM. */
   rows?: number;
-  /** Spring current under which the server leaves the point to the global
-      model (``serving_policy.weak_tide_kt``); open-sea atlases only. */
-  weak_tide_kt?: number;
 }
 
 export interface RasterManifest {
@@ -88,17 +85,6 @@ export function decodePixel(value: number, scale: number): number | null {
  */
 const COASTAL_MIN_RANK = 2;
 const DEAD_CURRENT_KT = 0.02;
-
-/**
- * Whether the server answers from this atlas where it holds this speed. It
- * does not in dead water, nor where the tide of an open-sea atlas (rank 0
- * basin or 1 shelf) stays under the threshold its manifest entry carries: the
- * global model answers there, and the map has no colour for it.
- */
-export function isServed(entry: RasterEntry, kt: number): boolean {
-  if (isUnknown(entry, kt)) return false;
-  return !(entry.weak_tide_kt != null && kt < entry.weak_tide_kt);
-}
 
 /**
  * Whether a pixel says that the server knows no current there: dead water of a
@@ -198,7 +184,7 @@ export function servedExtent({ entry, bounds, width, height, values }: RasterPix
   const cells: number[] = [];
   for (let i = 0; i < values.length; i++) {
     const kt = decodePixel(values[i], entry.scale);
-    if (kt == null || !isServed(entry, kt)) continue;
+    if (kt == null || isUnknown(entry, kt)) continue;
     const [row, col] = [Math.floor(i / width), i % width];
     [r0, r1, c0, c1] = [Math.min(r0, row), Math.max(r1, row), Math.min(c0, col), Math.max(c1, col)];
     if (cells.length <= FEW_CELLS) cells.push(i);

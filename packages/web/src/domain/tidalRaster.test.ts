@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { closeSeams, decodePixel, isServed, isUnknown, rampGradient, servedExtent, speedRgb, worldNeeded, type RasterEntry } from "./tidalRaster";
+import { closeSeams, decodePixel, isUnknown, rampGradient, servedExtent, speedRgb, worldNeeded, type RasterEntry } from "./tidalRaster";
 
 const entry = (over: Partial<RasterEntry>): RasterEntry => ({
   atlas: "FINIS",
@@ -40,17 +40,10 @@ describe("what an image says", () => {
     expect(decodePixel(201, 40)).toBe(5);
   });
 
-  it("leaves blank the dead water of a coastal atlas and the weak tide of an open-sea one", () => {
-    expect(isServed(entry({ rank: 2 }), 0)).toBe(false);
-    expect(isServed(entry({ rank: 2 }), 0.1)).toBe(true);
-    expect(isServed(entry({ rank: 1, weak_tide_kt: 1 }), 0.9)).toBe(false);
-    expect(isServed(entry({ rank: 1, weak_tide_kt: 1 }), 1)).toBe(true);
-  });
-
-  it("tells a current nobody knows from a tide left to the global model", () => {
+  it("tells a current nobody knows, in a coastal atlas alone", () => {
     expect(isUnknown(entry({ rank: 2 }), 0)).toBe(true);
     expect(isUnknown(entry({ rank: 2 }), 0.1)).toBe(false);
-    expect(isUnknown(entry({ rank: 1, weak_tide_kt: 1 }), 0)).toBe(false);
+    expect(isUnknown(entry({ rank: 1 }), 0)).toBe(false);
     expect(isUnknown(entry({ atlas: "smoc" }), 0)).toBe(false);
   });
 });
@@ -81,7 +74,7 @@ describe("the seams between two atlases", () => {
 });
 
 describe("servedExtent", () => {
-  const entry = { atlas: "CMEMS_MED", file: "", bounds: [[30, 0], [40, 10]] as [[number, number], [number, number]], scale: 40, weak_tide_kt: 1 };
+  const entry = { atlas: "CMEMS_MED", file: "", bounds: [[30, 0], [40, 10]] as [[number, number], [number, number]], scale: 40, rank: 2 };
   const image = (cells: [number, number, number][]) => {
     const values = new Uint8Array(100 * 100);
     for (const [row, col, kt] of cells) values[row * 100 + col] = 1 + kt * 40;
@@ -89,8 +82,8 @@ describe("servedExtent", () => {
   };
 
   it("names the places of a source that only answers in a few narrows", () => {
-    const { box, places } = servedExtent(image([[10, 10, 2], [10, 11, 2], [80, 90, 1.5], [50, 50, 0.5]]));
-    // The cell under the threshold is the global model's: neither place nor box.
+    const { box, places } = servedExtent(image([[10, 10, 2], [10, 11, 2], [80, 90, 1.5], [50, 50, 0]]));
+    // A cell of dead water, where no current is known: neither place nor box.
     expect(places).toHaveLength(2);
     expect(places[0][1]).toBeCloseTo(1.1, 5);
     expect(places[0][0]).toBeGreaterThan(38);

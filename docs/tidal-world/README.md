@@ -346,8 +346,10 @@ Entrées du script :
   (le trait `threshold_kt: 0` que le builder de masques écrit ; l'emprise en
   tuiles de 0,5° rendait le canal de Bristol « calme » parce que MANGA y a
   quelques cellules) ;
-- `scripts/build_tidal_world_raster.py` : le courant maximal de chaque
-  cellule des atlas servis, en une image PNG 8 bits par atlas à sa maille
+- `scripts/build_tidal_world_raster.py` : le courant le plus fort de chaque
+  cellule des atlas servis, additionné comme le fait le serveur (marée, part du courant
+  général, part des vagues : `--parts`, le fichier de
+  `fetch_global_parts.py <dossier> 2026-03-01 15`), en une image PNG 8 bits par atlas à sa maille
   native (valeur `1 + 40 × kt`, lignes rééchantillonnées en Mercator, atlas
   grossier effacé sous les cellules d'un atlas plus fin). L'image suit les
   règles du serveur : son masque de terre et non le trait Natural Earth brut,
@@ -360,8 +362,8 @@ Entrées du script :
   passe ; le raster est la donnée telle quelle ;
 - `scripts/fetch_global_max_current.py` puis `scripts/build_source_pictures.py` :
   la même mesure (l'heure la plus forte de 15 jours) pour les deux sources qui
-  ne sont pas des atlas. Le modèle mondial est lu chez Copernicus (courant
-  total : marée, circulation, vent et vagues), chaque case garde sa valeur ;
+  ne sont pas des atlas. En Europe, le même calcul sur la marée du modèle mondial ; hors de cette zone,
+  son courant total, lu chez Copernicus. Chaque case garde sa valeur ;
   le long des côtes, une case vide prend celle de sa voisine en mer, comme le
   fait le serveur. À relancer quand la cascade change ;
 - `--shipped-from https://…hf.space` : la liste des atlas servis est lue sur

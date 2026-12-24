@@ -594,8 +594,8 @@ uses unless overridden by tool parameters.
   is SMOC's; the general current is that of the model the buoys prefer in
   each sea: Copernicus MED (4.2 km) in the Mediterranean, SMOC elsewhere.
   A and B change smoothly inside a sea, fitted on 287 surface drifting
-  buoys in European waters: about 0.4 to 0.8 and 0.3 to 0.9, with B at zero in
-  the Mediterranean; the tide is never altered. The two parts fade out near the shore
+  buoys in European waters: about 0.5 to 0.8 and 0.3 to 0.8 offshore, looser by the
+  coasts, with B near zero in the Mediterranean; the tide is never altered. The two parts fade out near the shore
   and are zero in enclosed water (Rade de Brest, Golfe du Morbihan), which
   the 8 km grid does not see. They cover European waters, nine days ahead:
   beyond, the tide alone where an atlas answers, and SMOC's total read
