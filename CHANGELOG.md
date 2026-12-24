@@ -32,6 +32,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Les noms de pays, de mers et de villes s'affichent dans votre langue (#751).
 - Au clavier, vous pouvez ouvrir vos spots, parcourir les heures et supprimer un point de route (#751).
 - Un lien partagé montre une image et une description de l'application (#751).
+- Quand le service météo ne répond pas, votre plan utilise la dernière prévision reçue et vous en donne l'heure (#752).
 
 ### Corrections
 
@@ -80,6 +81,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Assistants IA : une comparaison de départs dit combien ont été laissés de côté faute de prévision (#750).
 - Assistants IA : une période trop longue ou hors prévision est refusée avec une explication claire (#750).
 - En mode sombre, les textes secondaires, les boutons et les tableaux se lisent mieux (#751).
+- Quand le courant général et la dérive des vagues manquent, la fiche du courant et le plan disent que seule la marée est comptée (#752).
+- Le serveur reste réactif quand plusieurs personnes comparent des départs en même temps (#752).
 
 ### Coulisses
 

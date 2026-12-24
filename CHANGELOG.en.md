@@ -32,6 +32,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Country, sea and town names appear in your language (#751).
 - From the keyboard, you can open your spots, step through the hours and remove a waypoint (#751).
 - A shared link shows a picture and a description of the app (#751).
+- When the weather service does not answer, your plan uses the last forecast received and tells you its time (#752).
 
 ### Fixes
 
@@ -80,6 +81,8 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - AI assistants: comparing departures now says how many were left out because the forecast does not reach them (#750).
 - AI assistants: a period that is too long or beyond the forecast is declined with a clear explanation (#750).
 - In dark mode, secondary text, buttons and tables are easier to read (#751).
+- When the general current and the wave drift are missing, the current sheet and the plan say that only the tide is counted (#752).
+- The server stays responsive when several people compare departures at the same time (#752).
 
 ### Behind the scenes
 
