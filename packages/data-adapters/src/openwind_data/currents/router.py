@@ -463,6 +463,13 @@ def answering_source(adapter: MarineDataAdapter, lat: float, lon: float) -> str:
     return adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
 
 
+def is_tide_only(adapter: MarineDataAdapter, lat: float, lon: float, when: datetime) -> bool:
+    """Whether the current served at a point is the tide alone, for want of the rest."""
+    return isinstance(adapter, CompositeMarineAdapter) and adapter.streams().point(
+        lat, lon
+    ).tide_only(when)
+
+
 def with_streams(weather: MarineDataAdapter, atlases: MarineDataAdapter) -> MarineDataAdapter:
     """``weather``, with the current read along the route in the atlases of ``atlases``.
 

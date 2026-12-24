@@ -25,6 +25,7 @@ export const currents = {
   "currents.calc.general": "Courant général",
   "currents.calc.waves": "Vagues",
   "currents.calc.sum": "Le courant est la somme de ces trois lignes, en tenant compte de leur direction. Le poids de chacune (×) est déjà compté ; il change d'un endroit à l'autre, d'après des bouées à la dérive.",
+  "currents.hours.tideOnly": "Le courant général et la dérive des vagues sont indisponibles pour l'instant : seule la marée est comptée.",
   "currents.calc.enclosed": "L'eau est fermée ici : seule la marée compte.",
   "currents.calc.more": "Comprendre le calcul",
   "currents.confidence.label": "Confiance",

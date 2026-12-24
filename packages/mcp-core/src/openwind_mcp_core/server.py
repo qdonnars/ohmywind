@@ -79,6 +79,7 @@ from openwind_data.currents.router import (
     CompositeMarineAdapter,
     answering_source,
     compose_marine_adapter,
+    is_tide_only,
 )
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
@@ -1245,6 +1246,22 @@ def _model_windows(
     a small model the calendar sum that announced a Monday departure as a
     Saturday one.
     """
+    # As a rule the same on every departure, but a late one can be alone past the
+    # end of the general current's forecast.
+    everywhere = (
+        set.intersection(
+            *(
+                {
+                    n["message"]
+                    for n in w.get("notices") or []
+                    if n.get("code") == "currents.tide_only"
+                }
+                for w in windows
+            )
+        )
+        if windows
+        else set()
+    )
     out = []
     for w in windows:
         w = dict(w)
@@ -1256,7 +1273,7 @@ def _model_windows(
                 code = str(n.get("code"))
                 if code == _TOLD_FROM_THE_WIND:
                     continue
-                if code in _ROUTE_LEVEL_NOTICES:
+                if code in _ROUTE_LEVEL_NOTICES or n["message"] in everywhere:
                     if n["message"] not in route_notes:
                         route_notes.append(n["message"])
                 elif code.startswith("complexity."):
@@ -1386,6 +1403,10 @@ def _unknown_text(u: UnknownCurrent) -> str:
     )
 
 
+TIDE_ONLY = (
+    "The tide alone: the general current and the wave drift, a few tenths of a knot, are not "
+    "available at the moment."
+)
 OUTDATED_FORECAST = (
     "The weather service is not answering: this is the last forecast received, at "
     "requested_at. Tell the user its time, and that a newer one will come later."
@@ -1431,6 +1452,7 @@ def _material_current_and_tide(
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
             **({"warning": _too_low_text(low)} if low is not None else {}),
+            **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, points[0].time) else {}),
             "periods": _stream_periods(
                 [p.time for p in currents],
                 [p.current_speed_kn for p in currents],
@@ -1782,6 +1804,7 @@ def _tidal_stream_view(
         **({"unknown_nearby": unknown_near} if unknown_near else {}),
         "periods": _stream_periods(times, speeds, dirs),
         **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
+        **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, times[0]) else {}),
         "points": _table(columns, rows),
         # Slack: the dips where the stream nearly stops. A pass with a
         # double-humped flood also dips to 2 kt mid-tide, which is no slack:

@@ -194,6 +194,10 @@ class _SegmentWalker:
                 self._currents[source] = (True, source, confidence)
         return self._currents[source]
 
+    def tide_only(self, when: datetime) -> bool:
+        """Whether the current was followed without its general circulation nor its waves."""
+        return bool(self._places) and self._places[len(self._places) // 2].tide_only(when)
+
     def current_at(self, when: datetime) -> tuple[float | None, float | None]:
         """The current the boat meets, ``(speed, direction_to)``, or ``None`` twice."""
         speed, to, source = _current_at(self.bundle.sea.points, when)
@@ -811,7 +815,7 @@ async def _estimate_with_model(
     anchor = anchor_utc
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
-    stale_nm = 0.0
+    stale_nm = tide_only_nm = 0.0
     overpowered: list[tuple[SegmentReport, float]] = []
     low: list[tuple[UnderestimatedPass, ...]] = []
     withheld: list[dict[str, str]] = []
@@ -835,6 +839,8 @@ async def _estimate_with_model(
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
         used.append(walker.bundle)
+        if walker.tide_only(start_time + crossing.duration / 2):
+            tide_only_nm += seg_report.distance_nm
         low.append(walker.underestimated(seg_report))
         withheld.append(walker.unknown_places(seg_report))
         if crossing.overpowered_kn is not None:
@@ -868,6 +874,8 @@ async def _estimate_with_model(
     if max_gap > STALE_WIND_LIMIT:
         hours = max_gap.total_seconds() / 3600
         warnings.append(notice("passage.stale_wind", nm=f"{stale_nm:.0f}", gap_h=f"{hours:.0f}"))
+    if tide_only_nm >= 1:
+        warnings.append(notice("currents.tide_only", nm=f"{tide_only_nm:.0f}"))
     warnings.extend(_overpowered_warnings(overpowered))
     # Named in the order they are met.
     if backward:

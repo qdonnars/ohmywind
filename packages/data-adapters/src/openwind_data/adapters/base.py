@@ -292,6 +292,10 @@ class StreamPoint(Protocol):
         """
         ...
 
+    def tide_only(self, when: datetime) -> bool:
+        """Whether that current lacks the general circulation and the wave drift."""
+        ...
+
 
 class StreamReader(Protocol):
     def along(

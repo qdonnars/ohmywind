@@ -73,6 +73,16 @@ class StreamPoint:
             self._blind[source] = unknown_current_at(self.lat, self.lon, source) is not None
         return not self._blind[source]
 
+    def tide_only(self, when: datetime) -> bool:
+        """Whether the rest of the current is missing here (:meth:`GlobalParts.missed`).
+
+        Only where an atlas speaks: elsewhere the forecast's own total stands,
+        and holds everything.
+        """
+        if self.source in (None, GLOBAL_CURRENT_SOURCE, UNKNOWN_CURRENT_SOURCE):
+            return False
+        return self._streams.misses(self, when)
+
     def at(self, when: datetime) -> tuple[float, float] | None:
         """The stream at ``when``: speed in knots, true direction it sets to.
 
@@ -141,6 +151,9 @@ class AtlasStreams:
         if source is None and self._parts is not None and self._parts.sees(lat, lon):
             source = GLOBAL_CURRENT_SOURCE
         return StreamPoint(lat, lon, source, self, _waves=waves)
+
+    def misses(self, point: StreamPoint, when: datetime) -> bool:
+        return self._parts is not None and self._parts.missed(point.lat, point.lon, when)
 
     def day(self, point: StreamPoint, day: date) -> _Day:
         midnight = datetime.combine(day, time(), tzinfo=UTC)

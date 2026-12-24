@@ -64,6 +64,10 @@ FR_TEMPLATES: dict[str, str] = {
         "(rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée "
         "sans courant. Consultez les instructions nautiques ou les tables locales."
     ),
+    "currents.tide_only": (
+        "courant général et dérive des vagues indisponibles sur {nm} nm : seule la marée y est "
+        "comptée, l'heure d'arrivée est un peu moins sûre. Refaites le calcul plus tard."
+    ),
     "currents.overpowered": (
         "courant plus fort que le bateau : {current_range} kn sur {nm} nm, pour {speed_range} kn "
         "dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée "

@@ -172,6 +172,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "la previsión de viento utilizada termina antes que esta ruta: en {nm} nm el cálculo conserva sus últimas horas, con hasta {gap_h} h de antigüedad. La duración y la dificultad allí son aproximadas. Repita el cálculo más cerca de la salida.",
   "plan.notice.passage.model_fallback":
     "modelo {model} sin datos en {fallback_count}/{total} puntos (probablemente fuera de cobertura); recurso automático a {others}",
+  "plan.notice.currents.tide_only":
+    "corriente general y deriva de las olas no disponibles en {nm} nm: allí solo se cuenta la marea y la hora de llegada es algo menos segura. Repita el cálculo más tarde.",
   "plan.notice.currents.underestimated": "Corriente más fuerte de lo previsto ({zones}): alcanza allí {spring_range} kn en mareas vivas y nuestras fuentes ven mucha menos. La hora de llegada se calcula con su valor, demasiado débil. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown": "Corriente desconocida ({zones}): ninguna de nuestras fuentes describe allí la corriente real, la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown_water": "Corriente desconocida en {count} tramo(s): el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa), la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",

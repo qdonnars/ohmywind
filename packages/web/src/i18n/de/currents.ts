@@ -24,6 +24,7 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.calc.general": "Allgemeine Strömung",
   "currents.calc.waves": "Wellen",
   "currents.calc.sum": "Die Strömung ist die Summe dieser drei Zeilen unter Berücksichtigung ihrer Richtung. Das Gewicht jeder Zeile (×) ist bereits eingerechnet; es ändert sich von Ort zu Ort, nach Messungen treibender Bojen.",
+  "currents.hours.tideOnly": "Allgemeine Strömung und Wellendrift sind derzeit nicht verfügbar: Nur die Gezeiten sind berücksichtigt.",
   "currents.calc.enclosed": "Das Wasser ist hier geschlossen: Nur die Gezeiten zählen.",
   "currents.calc.more": "Die Berechnung verstehen",
   "currents.confidence.label": "Verlässlichkeit",

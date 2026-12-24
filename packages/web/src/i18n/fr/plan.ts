@@ -176,6 +176,8 @@ export const plan = {
     "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la difficulté y sont approximatives. Refaites le calcul plus près du départ.",
   "plan.notice.passage.model_fallback":
     "modèle {model} sans données sur {fallback_count}/{total} points (probable hors zone de couverture) ; fallback automatique sur {others}",
+  "plan.notice.currents.tide_only":
+    "courant général et dérive des vagues indisponibles sur {nm} nm : seule la marée y est comptée, l'heure d'arrivée est un peu moins sûre. Refaites le calcul plus tard.",
   "plan.notice.currents.underestimated": "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kn en vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales.",
   "plan.notice.currents.unknown": "courant inconnu ({zones}) : aucune de nos sources n'y décrit le courant réel, l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",
   "plan.notice.currents.unknown_water": "courant inconnu sur {count} tronçon(s) : le modèle de marée ne décrit pas cette eau (rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",

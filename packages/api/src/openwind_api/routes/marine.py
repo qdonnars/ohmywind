@@ -209,6 +209,7 @@ _CURRENT_KEYS = (
     "shom_nearest_km",
     "mix",
     "parts",
+    "tide_only",
 )
 
 
@@ -233,6 +234,10 @@ def overlay_for_point(
         return payload, max_age
     if services.parts is not None:
         max_age = min(max_age, PARTS_MAX_AGE)
+        if "current_speed_kn" in payload and services.parts.missed(lat, lon, window.start):
+            # The tide stands alone, until the next file: soon, after a restart.
+            payload["tide_only"] = True
+            max_age = min(max_age, MISSED_MAX_AGE)
         _add_parts(payload, services.parts, lat, lon, window.times, apart=apart)
     source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
     trust = _trust(services, lat, lon, source)
@@ -247,6 +252,8 @@ def overlay_for_point(
 # The global model's parts are refreshed twice a day: an answer that holds them
 # is not good for a day, as a harmonic prediction is.
 PARTS_MAX_AGE = 3600
+# Nor for an hour, an answer that lacks them.
+MISSED_MAX_AGE = 300
 
 
 def _add_parts(
@@ -546,6 +553,9 @@ async def api_marc_overlay(request: Request) -> Response:
       the source announces less than what it is held to. ``speed`` and
       ``timing`` are each optional; no block where nothing was compared, nor
       where the current is unknown.
+      ``"tide_only": true``: the general circulation and the wave drift would
+      count here, and the server does not have them at ``start`` (a restart, a
+      failure of their source): the current is the tide alone.
       ``"atlas_version"``: the revision of the atlases, or ``null``.
 
     Cache: 1 day (predictions are deterministic harmonics, time-series only

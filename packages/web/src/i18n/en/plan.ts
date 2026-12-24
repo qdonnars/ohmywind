@@ -168,6 +168,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "the wind forecast used ends before this route does: over {nm} nm the calculation keeps its last hours, up to {gap_h} h old. The duration and difficulty there are approximate. Run the plan again closer to departure.",
   "plan.notice.passage.model_fallback":
     "model {model} has no data at {fallback_count}/{total} points (probably outside its coverage); automatic fallback to {others}",
+  "plan.notice.currents.tide_only":
+    "general current and wave drift unavailable over {nm} nm: only the tide is counted there, and the arrival time is slightly less certain. Run the plan again later.",
   "plan.notice.currents.underestimated": "Current stronger than forecast ({zones}): it reaches {spring_range} kn there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown": "Current unknown ({zones}): none of our sources describes the real stream there, so the arrival time is computed without current at that point. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown_water": "Current unknown on {count} leg(s): the tidal model does not describe this water (a river beyond its domain, a basin, a lock), so the arrival time is computed without current there. Check the sailing directions or local tidal tables.",
