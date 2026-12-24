@@ -4,7 +4,7 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
-## 1.17.0 · Next release · More accurate currents, and a plan that holds at sea
+## 1.17.0 · 2026-12-25 · More accurate currents, and a plan that holds at sea
 
 ### New
 
