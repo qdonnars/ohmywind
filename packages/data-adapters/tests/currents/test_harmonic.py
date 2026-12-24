@@ -16,11 +16,12 @@ Validation against:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
 
+from openwind_data.currents import harmonic
 from openwind_data.currents.harmonic import predict
 
 # MARC PREVIMER FINIS atlas XE constants extracted via nearest-neighbour at
@@ -99,8 +100,6 @@ def test_brest_low_water_pattern() -> None:
 
 def test_period_matches_m2() -> None:
     """M2-only prediction should have period 12.42 h (M2 frequency, 28.984°/h)."""
-    from datetime import timedelta
-
     # Sub-hourly sampling for better zero-crossing localisation.
     base = datetime(2024, 1, 1, 0, 0, 0, tzinfo=UTC)
     times = [base + timedelta(minutes=5 * k) for k in range(0, 600)]  # 50h @ 5min
@@ -150,3 +149,19 @@ def test_alias_resolution() -> None:
     via_marc = predict(t, {"Mf": (1.0, 0.0)})[0]
     via_noc = predict(t, {"MF": (1.0, 0.0)})[0]
     assert via_marc == pytest.approx(via_noc, abs=1e-9)
+
+
+def test_a_day_is_worked_out_once_and_to_the_same_bit() -> None:
+    """The astronomy depends on the day alone: read back, it is the one of the series."""
+    times = [datetime(2026, 12, 23, 7, 30, tzinfo=UTC) + timedelta(hours=5 * h) for h in range(60)]
+    mjdn = np.array([int(harmonic._utc_to_mjd(t)) for t in times])
+    s, h, p, en, p1 = harmonic._astronomical_longitudes(mjdn)
+    u, f = harmonic._nodal_corrections(p, en)
+    harmonic._day_terms.cache_clear()
+    for _ in range(2):
+        got = harmonic._terms(mjdn)
+        for have, want in zip(
+            got, (harmonic._equilibrium_argument(s, h, p, p1), u, f), strict=True
+        ):
+            np.testing.assert_array_equal(have, want)
+    assert harmonic._day_terms.cache_info().misses == len(set(mjdn.tolist()))

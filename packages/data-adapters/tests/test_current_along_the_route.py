@@ -53,6 +53,10 @@ class Place:
     source: str | None
     stream: Stream
     blind: bool = False
+    alone: bool = False
+
+    def tide_only(self, when: datetime) -> bool:
+        return self.alone
 
     def known_from(self, source: str | None) -> bool:
         if source == "unknown" or self.blind:
@@ -75,6 +79,7 @@ class DrawnAdapter(FrozenAdapter):
         *,
         source_at: Callable[[float], str | None] = lambda lat: ATLAS,
         blind_at: Callable[[float], bool] = lambda lat: False,
+        alone: bool = False,
         wind: tuple[float, float] = BEAM,
         sea: Stream = lambda lat, lon, when: (0.0, 0.0),
     ) -> None:
@@ -82,6 +87,7 @@ class DrawnAdapter(FrozenAdapter):
         self.atlas = stream
         self.source_at = source_at
         self.blind_at = blind_at
+        self.alone = alone
         self.asked: list[int] = []
 
     def streams(self) -> DrawnAdapter:
@@ -93,7 +99,8 @@ class DrawnAdapter(FrozenAdapter):
         self.asked.append(count)
         lats = [lat1 + (i + 0.5) / count * (lat2 - lat1) for i in range(count)]
         return tuple(
-            Place(lat, lon1, self.source_at(lat), self.atlas, self.blind_at(lat)) for lat in lats
+            Place(lat, lon1, self.source_at(lat), self.atlas, self.blind_at(lat), self.alone)
+            for lat in lats
         )
 
 
@@ -307,3 +314,10 @@ async def test_a_leg_whose_middle_is_in_the_pass_has_no_current() -> None:
     )
     (leg,) = report.segments
     assert (leg.current_source, leg.current_speed_kn) == ("unknown", None)
+
+
+@pytest.mark.parametrize("alone", [False, True])
+async def test_the_tide_alone_is_told_with_its_distance(alone: bool) -> None:
+    report = await sail(DrawnAdapter(race(4, 3.0, 0.0), alone=alone))
+    told = [n.params for n in report.notices if n.code == "currents.tide_only"]
+    assert told == ([{"nm": "10"}] if alone else [])

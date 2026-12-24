@@ -67,7 +67,7 @@ def test_it_reports_the_budget_and_the_cache() -> None:
     }
     assert body["forecast_cache"] == {
         "entries": 0,
-        "max_entries": 64,
+        "max_entries": 512,
         "inflight": 0,
         "marine_grid_corrected": 0,
     }

@@ -162,10 +162,14 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "long route ({route_nm} nm): {points} weather points sampled (~{spacing_nm} nm apart) instead of every {requested_nm} nm, to limit API requests.",
   "plan.notice.passage.light_wind":
     "light wind: minimum speed {min_speed_kn} kn, a very slow passage",
+  "plan.notice.passage.outdated_forecast":
+    "the weather service is not answering: this calculation uses the last forecast received, at {time} UTC. Run it again a little later for a newer one.",
   "plan.notice.passage.stale_wind":
     "the wind forecast used ends before this route does: over {nm} nm the calculation keeps its last hours, up to {gap_h} h old. The duration and difficulty there are approximate. Run the plan again closer to departure.",
   "plan.notice.passage.model_fallback":
     "model {model} has no data at {fallback_count}/{total} points (probably outside its coverage); automatic fallback to {others}",
+  "plan.notice.currents.tide_only":
+    "general current and wave drift unavailable over {nm} nm: only the tide is counted there, and the arrival time is slightly less certain. Run the plan again later.",
   "plan.notice.currents.underestimated": "Current stronger than forecast ({zones}): it reaches {spring_range} kn there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown": "Current unknown ({zones}): none of our sources describes the real stream there, so the arrival time is computed without current at that point. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown_water": "Current unknown on {count} leg(s): the tidal model does not describe this water (a river beyond its domain, a basin, a lock), so the arrival time is computed without current there. Check the sailing directions or local tidal tables.",

@@ -37,6 +37,7 @@ import httpx
 from openwind_data.adapters.base import MarineDataAdapter
 from openwind_data.adapters.budget import UpstreamBudget
 from openwind_data.adapters.openmeteo import OpenMeteoAdapter
+from openwind_data.compute import ComputeGate
 from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
@@ -131,6 +132,9 @@ class Services:
     # The revision of the atlases above, None when there are none or when the
     # deployment does not say.
     atlas_version: str | None = None
+    # Where every calculation of the process runs, a few at a time. The
+    # deployment hands it to the MCP server too.
+    compute: ComputeGate = field(default_factory=ComputeGate)
     # Where sailors' reports on the currents go, None when nowhere.
     reports: ReportDesk | None = None
     # The same atlases, set against each other: what a point's confidence reads.
@@ -177,11 +181,12 @@ class Services:
         )
 
     async def aclose(self) -> None:
-        """Release the connection pool, the repair worker and the reports' thread.
+        """Release the connection pool, the threads and the repair worker.
 
         Called by the app's lifespan.
         """
         await self.http.aclose()
+        self.compute.close()
         if self.repair is not None:
             self.repair.close()
         if self.reports is not None:

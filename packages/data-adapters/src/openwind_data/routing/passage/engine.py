@@ -194,6 +194,10 @@ class _SegmentWalker:
                 self._currents[source] = (True, source, confidence)
         return self._currents[source]
 
+    def tide_only(self, when: datetime) -> bool:
+        """Whether the current was followed without its general circulation nor its waves."""
+        return bool(self._places) and self._places[len(self._places) // 2].tide_only(when)
+
     def current_at(self, when: datetime) -> tuple[float | None, float | None]:
         """The current the boat meets, ``(speed, direction_to)``, or ``None`` twice."""
         speed, to, source = _current_at(self.bundle.sea.points, when)
@@ -811,10 +815,11 @@ async def _estimate_with_model(
     anchor = anchor_utc
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
-    stale_nm = 0.0
+    stale_nm = tide_only_nm = 0.0
     overpowered: list[tuple[SegmentReport, float]] = []
     low: list[tuple[UnderestimatedPass, ...]] = []
     withheld: list[dict[str, str]] = []
+    used = list(sampling.bundles)
     reader = sampling.adapter.streams() if isinstance(sampling.adapter, StreamingAdapter) else None
     route_nm = sum(s.distance_nm for s in sampling.segments)
     for i in order:
@@ -833,6 +838,9 @@ async def _estimate_with_model(
         start_time = anchor - crossing.duration if backward else anchor
         seg_report = walker.report(crossing, start_time)
         walked.append(seg_report)
+        used.append(walker.bundle)
+        if walker.tide_only(start_time + crossing.duration / 2):
+            tide_only_nm += seg_report.distance_nm
         low.append(walker.underestimated(seg_report))
         withheld.append(walker.unknown_places(seg_report))
         if crossing.overpowered_kn is not None:
@@ -857,9 +865,17 @@ async def _estimate_with_model(
         min_boat_speed_kn=min_boat_speed,
         model=model,
     )
+    outdated_since = min(
+        (b.requested_at for b in used if b.outdated and b.requested_at), default=None
+    )
+    if outdated_since is not None:
+        received = outdated_since.astimezone(UTC).strftime("%H:%M")
+        warnings.append(notice("passage.outdated_forecast", time=received))
     if max_gap > STALE_WIND_LIMIT:
         hours = max_gap.total_seconds() / 3600
         warnings.append(notice("passage.stale_wind", nm=f"{stale_nm:.0f}", gap_h=f"{hours:.0f}"))
+    if tide_only_nm >= 1:
+        warnings.append(notice("currents.tide_only", nm=f"{tide_only_nm:.0f}"))
     warnings.extend(_overpowered_warnings(overpowered))
     # Named in the order they are met.
     if backward:
@@ -880,5 +896,6 @@ async def _estimate_with_model(
         segments=tuple(reports),
         warnings=tuple(w.message for w in warnings),
         max_sampling_drift_h=round(max_gap.total_seconds() / 3600.0, 2),
+        outdated_since=outdated_since,
         notices=tuple(warnings),
     )

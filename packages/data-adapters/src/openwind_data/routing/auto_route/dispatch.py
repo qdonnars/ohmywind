@@ -30,6 +30,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
+from openwind_data.compute import at_home
 from openwind_data.routing.auto_route.repair import (
     FineLand,
     Repair,
@@ -160,6 +161,9 @@ class RepairPool:
         is replaced on the next call). The caller then does what it does
         without a grid. A route answered once is answered from memory after.
         """
+        return await at_home(lambda: self._repair(points))
+
+    async def _repair(self, points: Sequence[Point]) -> Repair | None:
         if self._fine is None:
             # Read once, off the event loop.
             await asyncio.to_thread(lambda: self.fine)

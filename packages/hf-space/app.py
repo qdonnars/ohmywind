@@ -83,7 +83,9 @@ def settings_from_env() -> Settings:
     )
 
 
-def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) -> Any:
+def build_mcp_app(
+    adapter: Any, land_mask: Any = None, repair_pool: Any = None, compute: Any = None
+) -> Any:
     """The MCP streamable-http app, stateless, with the Space's hosts allowed.
 
     The adapter is the API's ``MarineDataAdapter``, handed in rather than
@@ -95,7 +97,8 @@ def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) 
     with is the one ``plan_passage`` checks routes against. So does the
     route repair worker, when ``OPENWIND_ROUTE_REPAIR`` turns it on (None
     otherwise): the web app and the connector repair a route with one pool,
-    one cache and one queue.
+    one cache and one queue. And so does the gate the calculations go
+    through, which counts those of both shells.
 
     ``stateless_http=True`` keeps no session table. All OhMyWind tools are
     idempotent point-in-time fetches with no cross-call state, so stateless
@@ -109,7 +112,9 @@ def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) 
     and JSON plays nicer with intermediaries (HF's edge proxy, browser fetch,
     Postman).
     """
-    server = build_server(adapter=adapter, land_mask=land_mask, repair_pool=repair_pool)
+    server = build_server(
+        adapter=adapter, land_mask=land_mask, repair_pool=repair_pool, compute=compute
+    )
     return server.streamable_http_app(
         stateless_http=True,
         json_response=True,
@@ -173,7 +178,7 @@ def build_app() -> Any:
     report_atlases(services)
     return create_app(
         settings,
-        mcp_app=build_mcp_app(services.marine, services.land, services.repair),
+        mcp_app=build_mcp_app(services.marine, services.land, services.repair, services.compute),
         services=services,
         skill_zip=skill_zip_bytes(),
     )

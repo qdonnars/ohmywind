@@ -9,7 +9,7 @@ global current and says nothing louder than one INFO line at warm-up. From
 outside, the two look identical until a sailor reads a number. This route
 says which datasets are loaded, how much of the Open-Meteo budget is spent,
 how full the forecast cache is, what the process and its atlas caches weigh
-and, when there is a CPU gate, how busy its slots are, so a
+and how many calculations are waiting, so a
 post-deploy check, an uptime probe or a person with ``curl`` can tell.
 
 Cheap on purpose: counters and lengths already in memory, no atlas walk, no
@@ -81,13 +81,18 @@ def health_view(services: Services) -> dict[str, Any]:
             "shom_c2d": {"atlases": shom_atlases, "points": shom_points},
         },
         "land_mask": services.land.loaded,
-        # The rest of the current, added to every tide: absent, not a problem in
-        # itself, the tide then stands alone.
-        "global_parts": services.parts.status if services.parts else {"loaded": False},
+        # The rest of the current, added to every tide. ``state``: "ok", "old"
+        # (three refreshes missed), "expired", "missing" (the first minutes
+        # after a restart, or a source that fails), "off". Not a problem in
+        # itself: the tide then stands alone, and each answer says so.
+        "global_parts": (
+            services.parts.status if services.parts else {"loaded": False, "state": "off"}
+        ),
         # Whether a sailor's report on a current has somewhere to go.
         "current_reports": services.reports is not None,
         "memory": process_memory(),
         "atlas_caches": cache_stats(),
+        "compute": services.compute.stats(),
     }
     if services.weather is not None:
         body["forecast_cache"] = services.weather.stats()

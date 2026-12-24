@@ -46,7 +46,8 @@ code                         status  meaning
 ``body_too_large``           413     the request body exceeds the ceiling,
                                      before or after decompression
 ``unsupported_encoding``     415     ``Content-Encoding`` we cannot decode
-``rate_limited``             429     our own limiter, with ``retry_after``
+``rate_limited``             429     our own limiter, or too many calculations
+                                     waiting already, with ``retry_after``
 ``upstream_timeout``         503     Open-Meteo did not answer in time
 ``upstream_rate_limited``    503     Open-Meteo is refusing us; ``retry_after``
                                      and ``window`` (``minute``, ``hour`` or
@@ -70,7 +71,8 @@ addition.
 The transport-level ones (``body_too_large``, ``unsupported_encoding``,
 ``invalid_body_encoding``, ``rate_limited``) are raised in ``security.py``,
 which builds its own responses: it is deployment hardening and deliberately
-knows nothing about the domain. They are listed here because the table is the
+knows nothing about the domain (``offload.py`` answers ``rate_limited`` too,
+when the calculations queue up). They are listed here because the table is the
 contract, and a caller does not care which module answered.
 """
 

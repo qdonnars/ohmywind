@@ -28,6 +28,11 @@ describe("readCurrentHours", () => {
     expect(readCurrentHours({ ...answer, mix: undefined })?.detail).toBeUndefined();
   });
 
+  it("says when the tide is alone for want of the rest", () => {
+    expect(readCurrentHours(answer)?.tideOnly).toBeUndefined();
+    expect(readCurrentHours({ ...answer, tide_only: true })?.tideOnly).toBe(true);
+  });
+
   it("gives nothing without a current", () => {
     expect(readCurrentHours(null)).toBeNull();
     expect(readCurrentHours({ covered: false })).toBeNull();

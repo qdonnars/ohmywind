@@ -134,6 +134,7 @@ def widened_sweep(monkeypatch):
             distance_nm=41.4,
             warnings=[],
             notices=[],
+            outdated_since=None,
             segments=[object()] * n_segments,
         )
         for i in range(int(span_h / interval_h) + 1)

@@ -166,10 +166,14 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "ruta larga ({route_nm} nm): {points} puntos meteorológicos muestreados (~{spacing_nm} nm entre puntos) en lugar de {requested_nm} nm, para limitar las peticiones a la API.",
   "plan.notice.passage.light_wind":
     "viento flojo: velocidad mínima {min_speed_kn} kn, travesía muy lenta",
+  "plan.notice.passage.outdated_forecast":
+    "el servicio meteorológico no responde: este cálculo usa la última previsión recibida, a las {time} UTC. Repítalo un poco más tarde para tener una más reciente.",
   "plan.notice.passage.stale_wind":
     "la previsión de viento utilizada termina antes que esta ruta: en {nm} nm el cálculo conserva sus últimas horas, con hasta {gap_h} h de antigüedad. La duración y la dificultad allí son aproximadas. Repita el cálculo más cerca de la salida.",
   "plan.notice.passage.model_fallback":
     "modelo {model} sin datos en {fallback_count}/{total} puntos (probablemente fuera de cobertura); recurso automático a {others}",
+  "plan.notice.currents.tide_only":
+    "corriente general y deriva de las olas no disponibles en {nm} nm: allí solo se cuenta la marea y la hora de llegada es algo menos segura. Repita el cálculo más tarde.",
   "plan.notice.currents.underestimated": "Corriente más fuerte de lo previsto ({zones}): alcanza allí {spring_range} kn en mareas vivas y nuestras fuentes ven mucha menos. La hora de llegada se calcula con su valor, demasiado débil. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown": "Corriente desconocida ({zones}): ninguna de nuestras fuentes describe allí la corriente real, la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown_water": "Corriente desconocida en {count} tramo(s): el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa), la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",

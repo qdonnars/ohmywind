@@ -22,6 +22,8 @@ export interface CurrentHours {
   /** What the total is made of, each part with its weight already counted.
       Absent where the server has a tide alone to give. */
   detail?: { mix: CurrentMix; parts: Record<CurrentPart, Flow> };
+  /** The other parts would count here, and the server does not have them. */
+  tideOnly?: true;
 }
 
 function readFlow(speed: unknown, to: unknown, n: number): Flow | null {
@@ -76,5 +78,6 @@ export function readCurrentHours(raw: unknown): CurrentHours | null {
   const mix = readMix(r.mix);
   const given = (typeof r.parts === "object" && r.parts !== null ? r.parts : {}) as Record<string, Record<string, unknown> | undefined>;
   const [tide, general, waves] = CURRENT_PARTS.map((p) => readFlow(given[p]?.speed_kn, given[p]?.direction_to_deg, times.length));
-  return { times, total, ...(mix && tide && general && waves ? { detail: { mix, parts: { tide, general, waves } } } : {}) };
+  const tideOnly = r.tide_only === true && { tideOnly: true as const };
+  return { times, total, ...tideOnly, ...(mix && tide && general && waves ? { detail: { mix, parts: { tide, general, waves } } } : {}) };
 }

@@ -34,6 +34,8 @@ Toutes les prévisions vent passent par **Open-Meteo Forecast API** (API = Appli
 - **ECMWF IFS** (European Centre for Medium-Range Weather Forecasts, Integrated Forecasting System, 25 km) couvre l'horizon 10 jours.
 - **GFS** (Global Forecast System, NOAA = National Oceanic and Atmospheric Administration, l'agence océanographique américaine, 25 km) sert de filet de sécurité jusqu'à 16 jours.
 
+Quand Open-Meteo ne répond plus, la dernière prévision reçue sert encore pendant six heures au plus, et un avertissement en donne l'heure.
+
 Vitesses toujours en nœuds. Directions toujours en convention météo **TWD** (True Wind Direction, "d'où vient le vent").
 
 ### Vagues et niveau de la mer

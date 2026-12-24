@@ -70,6 +70,7 @@ from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.sweep_memo import (
     MarcReader,
+    SeaMemo,
     ShomReader,
     SweepMarcReader,
     SweepShomReader,
@@ -267,16 +268,7 @@ class CompositeMarineAdapter:
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
-            open_sea=bundle.sea,
-        )
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
 
     def _apply_shom(
         self,
@@ -324,16 +316,7 @@ class CompositeMarineAdapter:
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
-            open_sea=bundle.sea,
-        )
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
 
 
 @dataclass
@@ -344,12 +327,17 @@ class _SweepMarineAdapter(CompositeMarineAdapter):
         self._marc_reader = SweepMarcReader(self.marc)
         self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
         self._streams = AtlasStreams(self.marc, self.shom, self.parts)
+        self._seas = SeaMemo(
+            lambda bundle, lat, lon: self._cascade(
+                bundle, lat, lon, self._marc_reader, self._shom_reader
+            )
+        )
 
     def streams(self) -> AtlasStreams:
         return self._streams
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
-        return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
+        return self._seas(bundle, lat, lon)
 
 
 def _with_parts(
@@ -440,16 +428,7 @@ def _withhold(bundle: ForecastBundle, fields: frozenset[str]) -> ForecastBundle:
         )
         for p in bundle.sea.points
     )
-    return ForecastBundle(
-        lat=bundle.lat,
-        lon=bundle.lon,
-        start=bundle.start,
-        end=bundle.end,
-        wind_by_model=bundle.wind_by_model,
-        sea=SeaSeries(points=new_points),
-        requested_at=bundle.requested_at,
-        open_sea=bundle.sea,
-    )
+    return replace(bundle, sea=SeaSeries(points=new_points), open_sea=bundle.sea)
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,6 +461,13 @@ def answering_source(adapter: MarineDataAdapter, lat: float, lon: float) -> str:
     if not isinstance(adapter, CompositeMarineAdapter):
         return GLOBAL_CURRENT_SOURCE
     return adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
+
+
+def is_tide_only(adapter: MarineDataAdapter, lat: float, lon: float, when: datetime) -> bool:
+    """Whether the current served at a point is the tide alone, for want of the rest."""
+    return isinstance(adapter, CompositeMarineAdapter) and adapter.streams().point(
+        lat, lon
+    ).tide_only(when)
 
 
 def with_streams(weather: MarineDataAdapter, atlases: MarineDataAdapter) -> MarineDataAdapter:

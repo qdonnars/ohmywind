@@ -197,6 +197,13 @@ describe("the card of a point", () => {
     expect(sheet().textContent).toContain("seule la marée compte");
   });
 
+  it("says when the tide is alone for want of the rest", async () => {
+    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" } });
+    hours = (times) => ({ ...summed({})(times), mix: undefined, parts: undefined, tide_only: true });
+    await open("/methodologie/courants?lat=48.2&lon=-5.6&zoom=11");
+    expect(sheet().textContent).toContain("sont indisponibles pour l'instant : seule la marée est comptée");
+  });
+
   it("shows a current without parts alone, and no hours where the current is unknown", async () => {
     explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" } });
     hours = (times) => ({ ...summed({})(times), mix: undefined, parts: undefined });

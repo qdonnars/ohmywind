@@ -37,6 +37,7 @@ class _StubReport:
     duration_h: float = 7.5
     departure_time: datetime = ARRIVAL - timedelta(hours=7.5)
     arrival_time: datetime = ARRIVAL
+    outdated_since = None
 
 
 @dataclasses.dataclass

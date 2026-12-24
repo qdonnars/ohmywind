@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 import pytest
+from atlas_fixtures import FINIS_CELL, write_finis_atlas
 from openwind_data.currents.surface import Weights
 from starlette.testclient import TestClient
 
@@ -23,6 +24,9 @@ class _Parts:
     @property
     def status(self) -> dict[str, object]:
         return {"loaded": True}
+
+    def missed(self, lat: float, lon: float, when: datetime) -> bool:
+        return False
 
     def sees(self, lat: float, lon: float) -> bool:
         return True
@@ -111,3 +115,25 @@ def test_the_coverage_tells_the_client_to_ask_here(client: TestClient) -> None:
         "bbox": [40, -20, 60, 0],
         "cells": [[40, -20, 60, 0]],
     } in atlases
+
+
+def test_the_tide_alone_is_said_and_not_kept_for_long(tmp_path) -> None:
+    write_finis_atlas(tmp_path / "marc")
+    settings = Settings(
+        marc_atlas_dir=str(tmp_path / "marc"), global_parts_dir=str(tmp_path / "none")
+    )
+    client = TestClient(create_app(settings))
+    r = _marc(client, *FINIS_CELL)
+    assert r.json()["current_source"] == "marc_finis_250m" and r.json()["tide_only"] is True
+    assert "max-age=300" in r.headers["cache-control"]
+    health = client.get("/healthz").json()
+    assert health["global_parts"] == {"loaded": False, "state": "missing"}
+    # No current served from here, nothing missing: the client keeps the forecast's.
+    assert "tide_only" not in _marc(client, 47.0, -10.0).json()
+    # A deployment that never had them says nothing: it always was the tide alone.
+    bare = TestClient(create_app(Settings(marc_atlas_dir=str(tmp_path / "marc"))))
+    assert "tide_only" not in _marc(bare, *FINIS_CELL).json()
+    # Said in the health, which is no worse for it.
+    bare_health = bare.get("/healthz").json()
+    assert bare_health["global_parts"]["state"] == "off"
+    assert health["status"] == bare_health["status"]

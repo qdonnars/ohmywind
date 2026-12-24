@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -21,6 +22,7 @@ from openwind_data.adapters.base import (
     WindPoint,
     WindSeries,
 )
+from openwind_data.compute import ComputeGate
 
 from openwind_mcp_core import build_server
 from openwind_mcp_core.guards import (
@@ -90,6 +92,37 @@ async def test_a_slow_plan_is_stopped_with_a_hint_for_the_sweep() -> None:
         await server.call_tool("plan_passage", PLAN_ARGS)
 
 
+class _BusyAdapter(_RecordingAdapter):
+    """Computes without ever yielding, as the engine does between two departures."""
+
+    async def fetch(self, *args, **kwargs) -> ForecastBundle:
+        time.sleep(0.02)
+        return await super().fetch(*args, **kwargs)
+
+
+async def test_the_deadline_stops_a_plan_that_computes() -> None:
+    gate = ComputeGate()
+    adapter = _BusyAdapter()
+    server = build_server(adapter=adapter, tool_timeout_s=0.1, compute=gate)
+    started = time.monotonic()
+    with pytest.raises(ToolError, match=r"after 0\.1 s"):
+        await server.call_tool(
+            "plan_passage",
+            PLAN_ARGS | {"latest_departure": (DEPARTURE + timedelta(days=2)).isoformat()},
+        )
+    assert time.monotonic() - started < 1
+    assert threading.get_ident() not in adapter.threads
+    async with asyncio.timeout(3):
+        while gate.stats()["sweeps"]["jobs"]:
+            await asyncio.sleep(0.01)
+
+
+async def test_a_busy_server_says_so_to_the_model() -> None:
+    server = build_server(adapter=_RecordingAdapter(), compute=ComputeGate(max_short=0))
+    with pytest.raises(ToolError, match=r"busy with other calculations.*Try the same request"):
+        await server.call_tool("plan_passage", PLAN_ARGS)
+
+
 @pytest.mark.parametrize("timeout_s", [0, 5], ids=["no deadline", "deadline"])
 async def test_the_message_of_any_exception_survives(timeout_s: float) -> None:
     """The SDK withholds the text of what is not a ``ToolError``.
@@ -102,7 +135,7 @@ async def test_the_message_of_any_exception_survives(timeout_s: float) -> None:
         raise ValueError("lat 99 out of range [-90, 90]")
 
     with pytest.raises(ToolError, match=r"^lat 99 out of range") as caught:
-        await guarded(refuse, timeout_s=timeout_s)()
+        await guarded(refuse, timeout_s=timeout_s, gate=ComputeGate())()
     assert isinstance(caught.value.__cause__, ValueError)
 
 
