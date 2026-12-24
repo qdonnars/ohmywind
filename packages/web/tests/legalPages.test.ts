@@ -81,7 +81,7 @@ describe("the built legal pages", () => {
     expect(html).not.toContain('<div id="root"></div>');
     expect(html).toContain(`<html lang="${page.lang ?? STATIC_LANG}">`);
     expect(html).toContain(`<title>${page.title}</title>`);
-    expect(html).not.toContain("<title>OhMyWind</title>");
+    expect(html.match(/<title>/g)).toHaveLength(1);
     // The page's own description and share tags, none of the site's left.
     const siteDescription = indexHtml.match(/<meta name="description" content="([^"]*)">/)![1];
     expect(html).toContain(`<meta name="description" content="${page.description}">`);

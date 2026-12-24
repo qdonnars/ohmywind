@@ -24,6 +24,8 @@ export const PRECACHE_GLOB_IGNORES = [
   // The install sheet's screenshots: the browser fetches them itself, once,
   // before the install, and never again.
   "screenshots/**",
+  // The picture a shared link shows: messaging services fetch it, not the app.
+  "partage.png",
   // The tidal coverage map's data (/methodologie/courants): 1.6 MB of
   // GeoJSON and rasters for one map. Cached at runtime when the page is
   // first opened (see `vite.config.ts`); before that, offline, the page
@@ -43,3 +45,11 @@ export const PRECACHE_GLOB_IGNORES = [
   "libramer.html",
   "libramer/**",
 ];
+
+/**
+ * Navigations the worker leaves to the network, where it would otherwise
+ * serve the app (`navigateFallback`): what only Cloudflare can answer (the
+ * redirections of public/_redirects and of functions/), and the files of
+ * public/ a reader opens by their address.
+ */
+export const NAVIGATE_FALLBACK_DENYLIST = [/^\/youtube\/?$/, /^\/app\/?$/, /^\/[\w.-]+\.(txt|xml|png|json)$/];

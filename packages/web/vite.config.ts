@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { legalPagesPlugin } from './plugins/legalPages'
-import { PRECACHE_GLOB_IGNORES, PRECACHE_GLOB_PATTERNS } from './plugins/precache'
+import { NAVIGATE_FALLBACK_DENYLIST, PRECACHE_GLOB_IGNORES, PRECACHE_GLOB_PATTERNS } from './plugins/precache'
 
 // La version du produit (site et serveur MCP) vit dans package.json, et nulle
 // part ailleurs cote web : elle est injectee au build sous __APP_VERSION__
@@ -103,11 +103,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // SPA fallback so deep links (/plan, /config, ...) resolve offline.
         navigateFallback: '/index.html',
-        // Sauf les redirections de public/_redirects : ce sont des URL que
-        // seul Cloudflare sait resoudre. Servies par le SW, elles tomberaient
-        // sur la page introuvable de l'application chez tout visiteur qui l'a
-        // deja installee.
-        navigateFallbackDenylist: [/^\/youtube\/?$/, /^\/app\/?$/],
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         // Doctrine du cache runtime : le fond de carte, et rien d'autre (hors
         // les donnees statiques de la carte des courants, juste en dessous).
         //

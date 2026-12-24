@@ -9,6 +9,7 @@ import { ThemeProvider } from "./design/theme";
 import { applyInitialTheme } from "./design/initialTheme";
 import { registerServiceWorker } from "./sw";
 import { initI18n } from "./i18n";
+import { followShellTitle } from "./hooks/useDocumentTitle";
 import { startNativeShell } from "./native";
 import { startLastViewTracking } from "./offline/lastView";
 import { startReportQueue } from "./report/queue";
@@ -42,6 +43,7 @@ startLastViewTracking();
 initI18n()
   .catch(() => undefined)
   .then(() => {
+    followShellTitle();
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         <ThemeProvider>

@@ -4,6 +4,8 @@
 import type { common as frCommon } from "../fr/common";
 
 export const common: Record<keyof typeof frCommon, string> = {
+  // Title of the tab, and heading of the map
+  "common.siteTitle": "OhMyWind: meteo marina e rotte a vela",
   "common.loading": "Caricamento…",
   "common.close": "Chiudere",
   "common.cancel": "Annullare",

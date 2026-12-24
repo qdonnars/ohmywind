@@ -11,6 +11,7 @@ Les brouillons d'audit et de wording plus anciens restent dans
 |---|---|---|---|
 | [Flyer A5 écoles de voile](flyer-ecoles-de-voile/) | `flyer.html` | `pdf/flyer-a4-2-par-page.pdf`, `pdf/flyer-a5.pdf` | À déposer à l'accueil des écoles de voile, clubs et capitaineries |
 | [Visuels des stores](store-screenshots/) | `panels.html` | `out/<langue>/play/`, `out/<langue>/ios/` (non versionnés), `preview/` | Captures des fiches Google Play et App Store, en cinq langues. Sur Google Play depuis le 1er décembre 2026 ; pas encore sur l'App Store |
+| [Image de partage](share-image/) | `share.html` | `packages/web/public/partage.png` | Ce que montre un lien vers ohmywind.fr dans une messagerie ou un réseau. `build.sh` la rend |
 
 ## Flyer A5 écoles de voile
 

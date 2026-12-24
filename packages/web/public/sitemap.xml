@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Les pages servies en HTML avec leur propre adresse canonique (plugins/legalPages.ts).
+     Les autres routes reçoivent la coque de l'accueil, et sa canonique : les annoncer
+     ici se contredirait. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://ohmywind.fr/</loc></url>
+  <url><loc>https://ohmywind.fr/libramer</loc></url>
+  <url><loc>https://ohmywind.fr/libramer/recherche</loc></url>
+  <url><loc>https://ohmywind.fr/libramer/recherche/courant-sans-bouee</loc></url>
+  <url><loc>https://ohmywind.fr/confidentialite</loc></url>
+  <url><loc>https://ohmywind.fr/conditions</loc></url>
+</urlset>
