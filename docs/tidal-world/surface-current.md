@@ -1,14 +1,21 @@
 # Le courant de surface : trois parts additionnées
 
 Mesuré le 24 décembre 2026. Code : `currents/surface.py`. Rapport complet :
-[`surface-current.json`](surface-current.json).
+[`surface-current.json`](surface-current.json) (poids par région),
+[`surface-weights.json`](surface-weights.json) (cartes de poids, bouées mises de côté).
 
 ```
-courant = marée + 0,6 × courant général + 0,7 × dérive des vagues
+courant = marée + A × courant général + B × dérive des vagues
 ```
+
+**A et B changent d'un endroit à l'autre** : deux cartes, `currents/weights.npz`
+(`scripts/build_weight_grid.py`). A va de 0,31 à 0,77, B de 0,30 à 0,87.
 
 - **La marée** est celle de la cascade (SHOM, atlas, sinon le modèle mondial).
   Elle garde toujours un poids de 1 : une donnée brute ne se corrige pas.
+  Laissées libres de choisir aussi ce poids, les bouées donneraient 0,75 au Raz de
+  Sein, où presque aucune ne passe, pour 0,3 à 1 % d'erreur en moins dans le nord
+  de l'Europe et des pointes plus faibles (73 % au lieu de 78 %). Écarté.
 - **Le courant général et la dérive des vagues** viennent du modèle mondial SMOC
   (Copernicus, `cmems_mod_glo_phy_anfc_merged-uv_PT1H-i` : `uo`/`vo` et
   `vsdx`/`vsdy`).
@@ -18,6 +25,33 @@ courant = marée + 0,6 × courant général + 0,7 × dérive des vagues
   20 km d'eau libre (effet complet à partir de 30 %). Rade de Brest : 0. Goulet :
   0,13. Gibraltar : 0,41. Côte droite : 0,5. La grille `currents/shore.npz` vient
   du trait de côte OpenStreetMap (`scripts/build_shore_grid.py`).
+
+## Les cartes de poids
+
+On cherche d'un coup les deux cartes, sur une grille d'un demi-degré, avec toutes les
+bouées de surface d'Europe (364). Elles rendent le plus petit possible la somme de :
+
+1. **le résidu** au carré, chaque bouée comptant pour la racine de ses heures ;
+2. **la continuité** : l'écart au carré entre deux cases voisines, en mer seulement
+   (`SMOOTH = 10`). La Méditerranée et l'Atlantique se parlent par Gibraltar, pas à
+   travers l'Espagne ;
+3. **le retour à la valeur par défaut** (0,6 et 0,7) sur `RETURN_KM = 600` km : une
+   case sans bouée prend la valeur de ses voisines, et loin de toute bouée (mer
+   Noire, Baltique) la valeur sûre.
+
+Jugées sur des bouées qui n'ont pas servi, contre un seul poids partout (0,6 et 0,7) :
+
+| Région | Bouées | Erreur | Mauvais sens | Pointes |
+|---|---|---|---|---|
+| Europe | 364 | 0,360 → 0,355 nd (-1,4 % [-1,9 ; -0,9]) | 8,5 → 8,4 % | 64 → 59 % |
+| Europe du Nord | 180 | 0,368 → 0,365 (-0,8 %) | 4,5 → 4,3 % | 77 → 78 % |
+| Ibérie, Canaries | 73 | 0,299 → 0,299 (-0,2 %) | 6,4 → 6,1 % | 56 → 55 % |
+| Méditerranée ouest | 75 | 0,374 → 0,360 (-3,6 %) | 14,9 → 14,9 % | 65 → 49 % |
+| Méditerranée est | 46 | 0,395 → 0,391 (-1,1 %) | 18,1 → 18,3 % | 60 → 51 % |
+
+Avec des zones entières mises de côté (4° sur 5°), le gain reste : -1,0 % [-1,3 ; -0,6].
+Il se paie en Méditerranée par des pointes plus faibles, sur des courants d'environ
+0,5 nœud.
 
 ## Le jeu d'évaluation
 
@@ -49,8 +83,17 @@ flottante suivent la **surface**, comme un bateau ; les autres suivent l'eau à
 
 3. Lire d'abord les régions que la source couvre : l'erreur et le mauvais sens de
    « served » doivent baisser par rapport au rapport précédent.
-4. Changer `GENERAL_WEIGHT` ou `WAVES_WEIGHT` seulement si la valeur servie sort de
-   l'intervalle à 95 % de l'Europe entière.
+4. Refaire les cartes de poids, qui dépendent de la marée servie :
+
+   ```
+   python scripts/build_weight_grid.py build/bouees/buoys.parquet \
+       --atlases <dossier des atlas> --ocean build/natural_earth/ne_10m_ocean.geojson \
+       --out packages/data-adapters/src/openwind_data/currents/weights.npz \
+       --report docs/tidal-world/surface-weights.json
+   ```
+
+   Changer les valeurs par défaut (`GENERAL_WEIGHT`, `WAVES_WEIGHT`, et `DEFAULTS` du
+   script) seulement si elles sortent de l'intervalle à 95 % de l'Europe entière.
 5. Refaire les cartes (`scripts/build_coefficient_maps.py`) et les chiffres de la
    page [Les courants](https://ohmywind.fr/methodologie/courants).
 
@@ -59,6 +102,7 @@ Prolonger le jeu dans le temps : relancer le constructeur dans un dossier neuf.
 ## Résultats, bouées de surface
 
 Poids ajustés avec la marée entière, intervalle à 95 % (tirage des bouées).
+« Servi » est ici calculé avec les valeurs par défaut, 0,6 et 0,7, partout.
 Notes : erreur moyenne en nœuds / mauvais sens quand le courant est fort, en % /
 force des pointes du jour retrouvée, en %.
 
@@ -85,25 +129,23 @@ force des pointes du jour retrouvée, en %.
 
 ## Pourquoi ces valeurs
 
-- **0,6 pour le courant général.** Les 393 bouées de surface d'Europe donnent
+- **0,6 par défaut pour le courant général.** Les 393 bouées de surface d'Europe donnent
   0,60 [0,55 ; 0,64], et le même poids de 0 à 1,5 nœud de courant général. Le reste
   du monde donne 0,75 : à reprendre le jour où l'équation y sera servie.
-- **0,7 pour les vagues.** Les mêmes bouées donnent 0,73 [0,64 ; 0,82]. Le vent
+- **0,7 par défaut pour les vagues.** Les mêmes bouées donnent 0,73 [0,64 ; 0,82]. Le vent
   pousse aussi une bouée sans ancre, ce qui pouvait gonfler ce chiffre. Les radars
   côtiers, que le vent ne pousse pas, donnent la même chose : environ 0,7 en valeur
   médiane sur seize radars. À 15 m, le poids tombe à 0,28, comme attendu.
 - **Trois kilomètres près de la côte.** Un effacement sur 10 km coûtait cher à
   Gibraltar (mauvais sens 23 % au lieu de 11 % à moins de 5 km de la côte) et ne
   gagnait nettement qu'à Ibiza et à Salerne.
-- **Un seul jeu de poids.** Laissés libres de varier en douceur sur le globe, ils
-  ne gagnent que 0,9 % d'erreur sur des bouées mises de côté.
 
 ## Ce que ce calcul ne fait pas
 
 - **Il adoucit les pointes du large.** Un poids inférieur à 1 réduit l'erreur
   moyenne parce que le modèle place mal ses tourbillons, mais il rend un courant
-  plus faible que le vrai là où le courant général domine : 53 à 63 % des pointes
-  en Méditerranée, contre 84 à 102 % pour le modèle entier. Le sens, lui, ne change
+  plus faible que le vrai là où le courant général domine : environ la moitié des
+  pointes en Méditerranée, contre 84 à 102 % pour le modèle entier. Le sens, lui, ne change
   pas. À reprendre si un marin le signale.
 - **Il ne dit rien des passes.** Les bouées n'y vont presque jamais.
 - **Il ne rend pas les 4 nœuds de Gibraltar** : la pointe y reste sous-estimée,

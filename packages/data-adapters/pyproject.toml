@@ -36,6 +36,7 @@ testpaths = ["tests"]
 # runs only them (the dedicated CI job). See tests/currents/real_atlas.py.
 markers = [
     "real_atlas: needs the private tidal atlas dataset (MARC_ATLAS_DIR, SHOM_C2D_DIR)",
+    "shipped: reads the weights of the current as shipped, not round ones",
 ]
 
 [tool.ruff]

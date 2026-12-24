@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""The two pictures of the currents page on the weights of the surface current.
+"""The three pictures of the currents page on the weights of the surface current.
 
 ``coefficients-monde``: the weight of the general circulation and of the wave
 drift, left free to vary smoothly over the sea and fitted on the surface buoys
-of the evaluation set (``build_buoy_benchmark.py``). ``coefficients-servis``:
-the weights the server uses, around Brittany, where they fall near the coast.
+of the evaluation set (``build_buoy_benchmark.py``). ``coefficients-europe``:
+the weights the server uses, everywhere it uses them. ``coefficients-servis``:
+the same around Brittany, where they fall near the coast.
 
     python scripts/build_coefficient_maps.py --buoys build/bouees/buoys.parquet \\
         --ocean build/natural_earth/ne_10m_ocean.geojson --parts <a run> \\
@@ -40,11 +41,13 @@ SPACING_KM, FAR_KM = 900.0, 700.0
 FOLDS, PENALTIES = 5, (3.0, 10.0, 30.0, 100.0, 300.0, 1000.0)
 # Brest and Quiberon, the area of the second picture.
 ZOOM = (47.2, 49.0, -5.6, -2.4)
+EUROPE = (28.0, 65.5, -20.0, 41.0)
 WORDS = {
     "fr": {
         "general": "Courant général",
         "waves": "Dérive des vagues",
         "buoys": "Points orange : les bouées. Bleu pâle uni : pas de bouée à moins de 700 km.",
+        "dots": "Points orange : les bouées",
         "scale": "Poids le plus juste, d'après les bouées",
         "served": "Poids utilisé par OhMyWind",
         "suffix": "",
@@ -53,6 +56,7 @@ WORDS = {
         "general": "General current",
         "waves": "Wave drift",
         "buoys": "Orange dots: the buoys. Plain pale blue: no buoy within 700 km.",
+        "dots": "Orange dots: the buoys",
         "scale": "Most accurate weight, from the buoys",
         "served": "Weight used by OhMyWind",
         "suffix": ".en",
@@ -217,6 +221,56 @@ def world(d: pl.DataFrame, ocean: Path, out: Path) -> None:
         print(name, np.percentile(value[i][near], [5, 25, 50, 75, 95]).round(2))
 
 
+def europe(parts_dir: Path, d: pl.DataFrame, ocean: Path, out: Path) -> None:
+    import geopandas
+    from openwind_data.currents.surface import GlobalParts
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+
+    parts = GlobalParts(parts_dir)
+    south, north, west, east = EUROPE
+    step, fine = 0.1, 0.05
+    lat, lon = np.arange(south, north, step), np.arange(west, east, step)
+    rows = [[parts.weights_at(float(a), float(b)) for b in lon] for a in lat]
+    fields = [np.array([[getattr(w, k) for w in r] for r in rows]) for k in ("general", "waves")]
+    sea = rasterize(
+        geopandas.read_file(ocean).geometry,
+        out_shape=(round((north - south) / fine), round((east - west) / fine)),
+        transform=from_origin(west, north, fine, fine),
+        dtype=np.uint8,
+    )
+    dots = d.group_by("platform").agg(pl.col("lat").first(), pl.col("lon").first())
+    stretch = 1 / np.cos(np.radians((south + north) / 2))
+    for lang, words in WORDS.items():
+        fig = plt.figure(figsize=(12, 22.6), facecolor=SURFACE)
+        for i, name in enumerate(("general", "waves")):
+            ax = fig.add_axes((0.02, 0.535 - 0.452 * i, 0.96, 0.425))
+            image = ax.imshow(
+                fields[i],
+                origin="lower",
+                extent=(west, east, south, north),
+                cmap=BLUES,
+                vmin=0,
+                vmax=0.9,
+                interpolation="bilinear",
+            )
+            ax.imshow(
+                np.ma.masked_equal(sea, 1),
+                extent=(west, east, south, north),
+                cmap=LinearSegmentedColormap.from_list("l", [LAND, LAND]),
+                interpolation="nearest",
+            )
+            ax.plot(dots["lon"], dots["lat"], ".", ms=6, color=DOT, alpha=0.8)
+            ax.set_aspect(stretch)
+            ax.set_xlim(west, east)
+            ax.set_ylim(south, north)
+            ax.set_title(words[name], fontsize=32, loc="left", color=INK, pad=10)
+            style(ax)
+        bar(fig, image, (0.03, 0.044, 0.6, 0.012), words["served"], (0, 0.3, 0.6, 0.9), lang)
+        fig.text(0.03, 0.005, words["dots"], fontsize=24, color=MUTED)
+        save(fig, out / f"coefficients-europe{words['suffix']}.webp")
+
+
 def served(parts_dir: Path, out: Path) -> None:
     from openwind_data.currents.surface import GlobalParts
     from openwind_data.routing.auto_route import land_tiles as lt
@@ -287,6 +341,7 @@ def main() -> None:
     plt.rcParams["font.family"] = "DejaVu Sans"
     d = pl.read_parquet(args.buoys).filter(pl.col("drogue") == 0)
     world(d, args.ocean, args.out)
+    europe(args.parts, d, args.ocean, args.out)
     served(args.parts, args.out)
 
 

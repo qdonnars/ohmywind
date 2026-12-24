@@ -175,6 +175,13 @@ class GlobalPartsRefresher:
     @classmethod
     def from_env(cls, root: Path) -> GlobalPartsRefresher | None:
         """None, said once in the log, without an account to download with."""
+        for name in (USERNAME_ENV, PASSWORD_ENV):
+            # A value copied from a .env file often keeps its quotes.
+            value = os.environ.get(name, "").strip()
+            if len(value) > 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if value:
+                os.environ[name] = value
         if os.environ.get(USERNAME_ENV) and os.environ.get(PASSWORD_ENV):
             return cls(root)
         _logger.warning(

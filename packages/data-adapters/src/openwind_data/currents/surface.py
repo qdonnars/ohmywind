@@ -10,9 +10,11 @@ is in the global model only. One equation puts them together, everywhere::
     current = tide + a x general circulation + c x wave drift
 
 The tide is the one of the best source at the place, untouched: SHOM, a tidal
-atlas, else the global model's own. ``a`` and ``c`` are measured on drifting
-buoys (``scripts/fit_current_weights.py``, ``docs/tidal-world/surface-current.md``):
-they are under 1 because the model often puts an eddy in the wrong place.
+atlas, else the global model's own. ``a`` and ``c`` change from place to place:
+two smooth maps, ``weights.npz``, fitted on drifting buoys
+(``scripts/build_weight_grid.py``, ``docs/tidal-world/surface-current.md``).
+They are under 1 because the model often puts an eddy in the wrong place. Far
+from any buoy they come back to ``GENERAL_WEIGHT`` and ``WAVES_WEIGHT``.
 
 Near the shore the two added parts fade out, continuously:
 
@@ -45,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
+# Where no buoy speaks: the mean over the buoys of Europe.
 GENERAL_WEIGHT = 0.6
 WAVES_WEIGHT = 0.7
 # Over this distance from the shore the general circulation comes in.
@@ -57,6 +60,7 @@ ENCLOSED, OPEN = 0.10, 0.30
 # What a distance of 100 stands for in the file.
 _FAR_KM = 10.0
 SHORE_FILE = Path(__file__).with_name("shore.npz")
+WEIGHTS_FILE = Path(__file__).with_name("weights.npz")
 
 META_NAME = "meta.json"
 FORMAT_VERSION = 1
@@ -120,6 +124,40 @@ class ShoreGrid:
 @lru_cache(maxsize=1)
 def shipped_shore() -> ShoreGrid:
     return ShoreGrid.load()
+
+
+class WeightGrid:
+    """What the buoys say the two parts count for in open water, place by place."""
+
+    def __init__(
+        self, general: np.ndarray, waves: np.ndarray, lat0: float, lon0: float, step: float
+    ) -> None:
+        self._grids = np.stack([general, waves]).astype(np.float64)
+        self._lat0, self._lon0, self._step = lat0, lon0, step
+
+    @classmethod
+    def load(cls, path: Path = WEIGHTS_FILE) -> WeightGrid:
+        with np.load(path) as z:
+            meta = json.loads(str(z["meta"]))
+            general, waves = (z[k] / float(meta["units"]) for k in ("general", "waves"))
+        where = float(meta["lat0"]), float(meta["lon0"]), float(meta["step_deg"])
+        return cls(general, waves, *where)
+
+    def at(self, lat: float, lon: float) -> tuple[float, float]:
+        """General and waves, bilinear; the defaults outside the grid."""
+        y, x = (lat - self._lat0) / self._step, (lon - self._lon0) / self._step
+        _, n_lat, n_lon = self._grids.shape
+        j, i = math.floor(y), math.floor(x)
+        if not (0 <= j < n_lat - 1 and 0 <= i < n_lon - 1):
+            return GENERAL_WEIGHT, WAVES_WEIGHT
+        w = np.outer((1 - (y - j), y - j), (1 - (x - i), x - i))
+        general, waves = (self._grids[:, j : j + 2, i : i + 2] * w).sum((1, 2))
+        return float(general), float(waves)
+
+
+@lru_cache(maxsize=1)
+def shipped_weights() -> WeightGrid:
+    return WeightGrid.load()
 
 
 class _File:
@@ -235,9 +273,8 @@ class GlobalParts:
         seen = sum(w for row, w in corners if row >= 0)
         km, openness = (self._shore or shipped_shore()).at(lat, lon)
         reach = seen * min(max((openness - ENCLOSED) / (OPEN - ENCLOSED), 0.0), 1.0)
-        return Weights(
-            general=GENERAL_WEIGHT * reach * min(km / COAST_KM, 1.0), waves=WAVES_WEIGHT * reach
-        )
+        general, waves = shipped_weights().at(lat, lon)
+        return Weights(general=general * reach * min(km / COAST_KM, 1.0), waves=waves * reach)
 
     def sees(self, lat: float, lon: float) -> bool:
         """Whether the global model has a sea cell around the point."""

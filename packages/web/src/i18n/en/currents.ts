@@ -18,7 +18,7 @@ export const currents: Record<keyof typeof fr, string> = {
   "currents.calc.tide": "Tide",
   "currents.calc.general": "General current",
   "currents.calc.waves": "Wave drift",
-  "currents.calc.sum": "The current is the sum of these three parts. Their weights are set on drifting buoys.",
+  "currents.calc.sum": "The current is the sum of these three parts. Their weights change from place to place, based on drifting buoys.",
   "currents.calc.enclosed": "The water is enclosed here: only the tide counts.",
   "currents.calc.more": "Understand the calculation",
   "currents.confidence.label": "Confidence",
