@@ -22,7 +22,7 @@ import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.routing.archetypes import BoatPolar, lookup_polar
@@ -51,6 +51,22 @@ TIDE_NOTICE = (
     "Water heights are computed, not published: they can be wrong inside a harbour. "
     "Check the tide table of the port before relying on one."
 )
+
+# A straight line through an island gave half an hour for a trip of four, and an
+# assistant told it to the user as the answer. The duration is then the one of a
+# way round, or none.
+WAY_ROUND_NOTICE = (
+    "The straight line between these points crosses land: this duration is for the shortest way "
+    "round it. Draw the real route for plan_passage, which gives the duration to tell the user."
+)
+OVER_LAND_NOTICE = (
+    "No duration: the straight line between these points crosses land, so the trip is longer than "
+    "it looks, sometimes several times longer. Only plan_passage gives its duration, with "
+    "waypoints that go round the land. Give the user no duration and no advice on the way to go "
+    "before it has answered."
+)
+
+_LAND_NOTICES = {"round": WAY_ROUND_NOTICE, "unknown": OVER_LAND_NOTICE}
 
 _CRUISE_TWS_KN = 12.0
 _CRUISE_TWA_DEG = (60.0, 90.0, 120.0, 150.0)
@@ -143,11 +159,15 @@ def check_view(
     draught_m: float | None,
     night_ok: bool | None,
     access_known: tuple[bool, bool] = (False, False),
+    land: Literal["round", "unknown"] | None = None,
 ) -> dict[str, Any]:
     """The answer, its suggestions and the next step.
 
     ``asked_at_night``: the hour the user named leaves or lands in the dark.
     ``access_known``: the rule of that end was given already.
+    ``land``: the points sent run over land. ``round``: ``estimate_h`` is for a
+    way round it. ``unknown``: no such way was found, ``estimate_h`` is too
+    short to be said and only picks the days of the tide.
     """
     latest = latest_departure or departure
     crossing = timedelta(hours=estimate_h)
@@ -178,7 +198,8 @@ def check_view(
         ask.append("night_ok")
     return {
         **daylight,
-        "estimate_h": round(estimate_h * 2) / 2,
+        **({"estimate_h": round(estimate_h * 2) / 2} if land != "unknown" else {}),
+        **({"estimate_notice": _LAND_NOTICES[land]} if land else {}),
         "departure_end": views[0],
         "arrival_end": views[1],
         "suggest": {"look_up_access": look_up, "ask": ask},
@@ -187,7 +208,13 @@ def check_view(
             if any(e.curve for e in (departure_end, arrival_end))
             else {}
         ),
-        "next_step": _next_step(look_up, ask, daylight, estimate_h, tide_closes=any(closable)),
+        "next_step": _next_step(
+            look_up,
+            ask,
+            daylight,
+            None if land == "unknown" else estimate_h,
+            tide_closes=any(closable),
+        ),
     }
 
 
@@ -195,7 +222,7 @@ def _next_step(
     look_up: list[str],
     ask: list[str],
     daylight: dict[str, Any],
-    estimate_h: float,
+    estimate_h: float | None,
     *,
     tide_closes: bool,
 ) -> str:
@@ -213,7 +240,7 @@ def _next_step(
             "night_ok": "whether sailing at night is fine"
             + (
                 " (daylight {sunrise} to {sunset}".format(**daylight["daylight"])
-                + f", about {max(1, round(estimate_h))} h under way)"
+                + (f", about {max(1, round(estimate_h))} h under way)" if estimate_h else ")")
                 if daylight
                 else ""
             ),
@@ -223,10 +250,12 @@ def _next_step(
             "'I don't know' is an answer: compute anyway."
         )
     if not steps:
-        return "Nothing to look up or ask: call plan_passage now."
+        now = "Nothing to look up or ask: call plan_passage now"
+        return now + ("." if estimate_h is not None else ", with waypoints that go round the land.")
     steps.append(
         "Then call plan_passage with what you learnt (draught_m, night_ok, departure_access, "
-        "arrival_access)."
+        "arrival_access)"
+        + ("." if estimate_h is not None else ", and with waypoints that go round the land.")
     )
     if tide_closes:
         steps.append(
