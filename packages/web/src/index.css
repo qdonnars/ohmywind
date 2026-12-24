@@ -222,6 +222,19 @@ path.ow-spot-marker:focus-visible {
   stroke-width: 4px;
   stroke-opacity: 1;
 }
+/* The forecast table takes the arrow keys (useHourKeys). Its ring is laid over
+   it: an outline of its own would run under the sticky header and names. */
+.wind-table-scroll:focus-visible {
+  outline: none;
+}
+.scroll-container:has(> .wind-table-scroll:focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border: 2px solid var(--ow-accent);
+  pointer-events: none;
+}
 /* The rank of a spot on the comparison map: a digit inside its marker, not a
    bubble beside it. Four names at the scale of a coastline pile up on each
    other; four numbers never do, and the table repeats them row by row. */
@@ -818,33 +831,48 @@ path.ow-spot-marker:focus-visible {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   cursor: grab;
 }
+/* The button is the 24 px target, the disc drawn in it is smaller: the badge
+   keeps its size without asking for a sharper aim. Round, and pushed a little
+   off the corner, so that it leaves the waypoint its own disc to be dragged
+   by. */
 .ow-wpt-x {
   position: absolute;
-  top: -7px;
-  right: -7px;
+  top: -13px;
+  right: -13px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.ow-wpt-x > span {
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: rgba(20, 20, 22, 0.92);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  pointer-events: auto;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transition: opacity 0.12s ease;
 }
-.ow-wpt:hover .ow-wpt-x {
+.ow-wpt:hover .ow-wpt-x,
+.ow-wpt-x:focus-visible {
   opacity: 1;
 }
-.ow-wpt-x:hover {
+.ow-wpt-x:hover > span {
   background: #e84118;
 }
 /* Touch: the × badge is always visible, on the top-right corner of the
@@ -874,12 +902,14 @@ path.ow-spot-marker:focus-visible {
   }
   .ow-wpt-x {
     opacity: 1;
-    width: 22px;
-    height: 22px;
-    top: -10px;
-    right: -10px;
-    font-size: 15px;
+    top: -11px;
+    right: -11px;
     pointer-events: none;
+  }
+  .ow-wpt-x > span {
+    width: 24px;
+    height: 24px;
+    font-size: 15px;
   }
 }
 /* A lifted waypoint grows a little, so the hold is visibly acknowledged

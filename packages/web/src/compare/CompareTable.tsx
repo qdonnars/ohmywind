@@ -66,7 +66,7 @@ interface BandProps {
 function Band({ bg, ink, main, sub, height, dense, arrow, stacked = false }: BandProps) {
   const mainSize = main.length > 4 ? (dense ? 10.5 : 12) : dense ? 12 : 13.5;
   const subEl = sub && (
-    <span className="leading-none" style={{ fontSize: dense ? 8.5 : 9.5, opacity: 0.8 }}>
+    <span className="leading-none" style={{ fontSize: dense ? 8.5 : 9.5 }}>
       {sub}
     </span>
   );
@@ -450,81 +450,80 @@ export function CompareTable({
           const number = numbers?.get(key);
           return (
             <div key={key} data-row={key} role="row" className="flex items-stretch" style={{ gap }}>
-              <button
-                type="button"
-                role="rowheader"
-                onClick={() => onFocusSpot(row.spot)}
-                aria-label={t(focused ? "compare.row.open" : "compare.row.focus", { name: row.spot.name })}
-                title={t(focused ? "compare.row.open" : "compare.row.focus", { name: row.spot.name })}
-                className="shrink-0 z-[2] text-left transition-colors flex items-center"
-                style={{
-                  ...stickyLeft,
-                  width: nameWidth,
-                  gap: dense ? 5 : 6,
-                  paddingRight: 8,
-                  paddingLeft: focused ? 6 : 0,
-                  // The accent of a focused row is a 12 % wash: laid straight
-                  // on the sticky column it left it translucent, and every
-                  // cell sliding underneath showed through the name.
-                  backgroundImage: focused
-                    ? "linear-gradient(var(--ow-accent-soft), var(--ow-accent-soft))"
-                    : undefined,
-                  boxShadow: focused ? "inset 3px 0 0 var(--ow-accent)" : undefined,
-                }}
-              >
-                {number != null && (
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 rounded-full flex items-center justify-center"
-                    style={{
-                      width: badge,
-                      height: badge,
-                      background: "var(--ow-accent-strong)",
-                      color: "var(--ow-on-accent)",
-                      fontFamily: "var(--ow-font-mono)",
-                      fontSize: dense ? 9.5 : 10,
-                      fontWeight: 700,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {number}
+              <div role="rowheader" aria-label={row.spot.name} className="shrink-0 z-[2] flex" style={{ ...stickyLeft, width: nameWidth }}>
+                <button
+                  type="button"
+                  onClick={() => onFocusSpot(row.spot)}
+                  // The name is what is written, the title says what a tap does.
+                  title={t(focused ? "compare.row.open" : "compare.row.focus", { name: row.spot.name })}
+                  className="flex-1 min-w-0 text-left transition-colors flex items-center"
+                  style={{
+                    gap: dense ? 5 : 6,
+                    paddingRight: 8,
+                    paddingLeft: focused ? 6 : 0,
+                    // The accent of a focused row is a 12 % wash: laid straight
+                    // on the sticky column it left it translucent, and every
+                    // cell sliding underneath showed through the name.
+                    backgroundImage: focused
+                      ? "linear-gradient(var(--ow-accent-soft), var(--ow-accent-soft))"
+                      : undefined,
+                    boxShadow: focused ? "inset 3px 0 0 var(--ow-accent)" : undefined,
+                  }}
+                >
+                  {number != null && (
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 rounded-full flex items-center justify-center"
+                      style={{
+                        width: badge,
+                        height: badge,
+                        background: "var(--ow-accent-strong)",
+                        color: "var(--ow-on-accent)",
+                        fontFamily: "var(--ow-font-mono)",
+                        fontSize: dense ? 9.5 : 10,
+                        fontWeight: 700,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {number}
+                    </span>
+                  )}
+                  <span className="flex-1 min-w-0 flex flex-col justify-center">
+                    <span
+                      className="block truncate font-semibold"
+                      style={{
+                        fontSize: dense ? 11.5 : 13,
+                        letterSpacing: "-0.01em",
+                        color: focused ? "var(--ow-accent)" : "var(--ow-fg-0)",
+                      }}
+                    >
+                      {row.spot.name}
+                    </span>
+                    <span
+                      className="block truncate"
+                      style={{ fontFamily: "var(--ow-font-mono)", fontSize: 9.5, color: "var(--ow-fg-2)", minHeight: 12 }}
+                    >
+                      {/* The focused row says where a second tap goes: Explorer,
+                          where the detail by model lives. */}
+                      {focused ? (
+                        <span style={{ fontFamily: "var(--ow-font-ui)", fontWeight: 600, color: "var(--ow-accent)" }}>
+                          {t("compare.row.openHint")}
+                        </span>
+                      ) : !row.forecast
+                        ? t("compare.row.noData")
+                        : row.onLand && wave
+                          ? // Why its sea band is empty: the land mask, not a gap.
+                            // The word fits the name column; the hover says it all.
+                            <span title={t("explore.pills.onLand")}>{t("compare.row.onLand")}</span>
+                          : distance != null
+                            ? distance < 1
+                              ? t("explore.places.distanceUnderOne")
+                              : t("explore.places.distance", { value: fmtNm(distance).replace(/ nm$/, "") })
+                            : ""}
+                    </span>
                   </span>
-                )}
-                <span className="flex-1 min-w-0 flex flex-col justify-center">
-                  <span
-                    className="block truncate font-semibold"
-                    style={{
-                      fontSize: dense ? 11.5 : 13,
-                      letterSpacing: "-0.01em",
-                      color: focused ? "var(--ow-accent)" : "var(--ow-fg-0)",
-                    }}
-                  >
-                    {row.spot.name}
-                  </span>
-                  <span
-                    className="block truncate"
-                    style={{ fontFamily: "var(--ow-font-mono)", fontSize: 9.5, color: "var(--ow-fg-2)", minHeight: 12 }}
-                  >
-                    {/* The focused row says where a second tap goes: Explorer,
-                        where the detail by model lives. */}
-                    {focused ? (
-                      <span style={{ fontFamily: "var(--ow-font-ui)", fontWeight: 600, color: "var(--ow-accent)" }}>
-                        {t("compare.row.openHint")}
-                      </span>
-                    ) : !row.forecast
-                      ? t("compare.row.noData")
-                      : row.onLand && wave
-                        ? // Why its sea band is empty: the land mask, not a gap.
-                          // The word fits the name column; the hover says it all.
-                          <span title={t("explore.pills.onLand")}>{t("compare.row.onLand")}</span>
-                        : distance != null
-                          ? distance < 1
-                            ? t("explore.places.distanceUnderOne")
-                            : t("explore.places.distance", { value: fmtNm(distance).replace(/ nm$/, "") })
-                          : ""}
-                  </span>
-                </span>
-              </button>
+                </button>
+              </div>
               {columns.map((col, i) => (
                 <div key={col.key} className="flex" style={{ ...snap, marginLeft: col.first && i > 0 ? gap : 0 }}>
                   <Cell

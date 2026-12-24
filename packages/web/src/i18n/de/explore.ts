@@ -67,6 +67,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Mittlere Richtung der Modelle, aus {dir}°",
   "explore.windTable.spread": "Modelle uneinig: {deg}° Abweichung",
   "explore.timeline.now": "Jetzt",
+  "explore.timeline.keys": "Vorhersage Stunde für Stunde. Mit den Pfeiltasten links und rechts die Stunde wechseln.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} Knoten",

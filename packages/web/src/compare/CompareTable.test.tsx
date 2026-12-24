@@ -31,7 +31,7 @@ function mount(focused: Spot | null, onFocusSpot = vi.fn()) {
 describe("CompareTable, the way to Explorer", () => {
   it("says on the focused row that a second tap opens it in Explorer", () => {
     const onFocusSpot = mount(CASSIS);
-    const focused = screen.getByRole("rowheader", { name: "Ouvrir Cassis dans Explorer" });
+    const focused = screen.getByRole("button", { description: "Ouvrir Cassis dans Explorer" });
     expect(focused.textContent).toContain("Explorer ›");
     fireEvent.click(focused);
     expect(onFocusSpot).toHaveBeenCalledWith(CASSIS);
@@ -39,7 +39,7 @@ describe("CompareTable, the way to Explorer", () => {
 
   it("keeps the other rows to centring the map", () => {
     mount(CASSIS);
-    const other = screen.getByRole("rowheader", { name: "Centrer la carte sur Toulon" });
+    const other = screen.getByRole("button", { description: "Centrer la carte sur Toulon" });
     expect(other.textContent).not.toContain("Explorer ›");
   });
 });
@@ -66,7 +66,7 @@ describe("CompareTable, a favourite on land (#480)", () => {
       />,
     );
   }
-  const header = (name: string) => screen.getByRole("rowheader", { name: `Centrer la carte sur ${name}` });
+  const header = (name: string) => screen.getByRole("button", { description: `Centrer la carte sur ${name}` });
 
   it("says why the sea band of a spot on land is empty", () => {
     mountLand(true);

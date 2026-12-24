@@ -93,6 +93,7 @@ function EmptyState() {
 
 
 function App() {
+  const { t } = useT();
   const { customSpots, addSpot, removeSpot, renameSpot } = useCustomSpots();
   // New users (no saved spots, nothing consulted yet) land with no active
   // spot — no auto-loaded forecasts, no wind arrows on the map. The
@@ -401,7 +402,8 @@ function App() {
           top (MapTopBar). Pills + table are an overlay floating above its
           bottom edge so the map keeps showing through the gaps around the
           data cells. */}
-      <div className="flex-1 min-h-0 relative">
+      <main className="flex-1 min-h-0 relative">
+        <h1 className="sr-only">{t("common.siteTitle")}</h1>
         <SpotMap
           current={spot}
           customSpots={customSpots}
@@ -562,7 +564,7 @@ function App() {
             welcome ? <div style={{ height: "calc(48px + var(--ow-sheet-inset-bottom))" }} /> : <EmptyState />
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

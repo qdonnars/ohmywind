@@ -140,4 +140,22 @@ describe("syncSpotMarkers", () => {
     const [el] = state.elementToSpot.keys();
     expect(el.getAttribute("aria-label")).toBe("Frioul");
   });
+
+  it("is a button named after its spot, for a keyboard and a screen reader", () => {
+    const state = { markers: new Map<string, L.CircleMarker>(), elementToSpot: new Map<Element, Spot>() };
+    sync([{ ...AT, name: "Vieux-Port" }], state);
+    const [el] = state.elementToSpot.keys();
+    expect(el.getAttribute("role")).toBe("button");
+    expect(el.getAttribute("tabindex")).toBe("0");
+    expect(el.getAttribute("aria-label")).toBe("Vieux-Port");
+
+    const renamed: Spot = { ...AT, name: "Frioul" };
+    const onSelect = sync([renamed], state);
+    expect(el.getAttribute("aria-label")).toBe("Frioul");
+    for (const key of ["Enter", " ", "a"]) {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenCalledWith(renamed);
+  });
 });

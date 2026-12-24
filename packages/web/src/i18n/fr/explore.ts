@@ -68,6 +68,7 @@ export const explore = {
   "explore.windTable.meanDirection": "Direction moyenne des modèles, venant de {dir}°",
   "explore.windTable.spread": "Modèles en désaccord : écart {deg}°",
   "explore.timeline.now": "Maint.",
+  "explore.timeline.keys": "Prévisions heure par heure. Flèches gauche et droite pour changer d'heure.",
 
   // Cellule de vent
   "explore.windCell.aria.speed": "{speed} nœuds",
