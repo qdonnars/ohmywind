@@ -9,7 +9,8 @@ courant = marée + A × courant général + B × dérive des vagues
 ```
 
 **A et B changent d'un endroit à l'autre** : deux cartes, `currents/weights.npz`
-(`scripts/build_weight_grid.py`). A va de 0,36 à 0,81, B de 0 à 0,87.
+(`scripts/build_weight_grid.py`). Au large, A va de 0,5 à 0,8 et B de 0 à
+0,8 ; près de quelques côtes, les deux vont de 0 à 1.
 
 - **La marée** est celle de la cascade (SHOM, atlas, sinon le modèle mondial).
   Elle garde toujours un poids de 1 : une donnée brute ne se corrige pas.
@@ -76,7 +77,8 @@ celles d'après novembre 2024, quand commence l'archive du modèle régional. El
 
 1. **le résidu** au carré, chaque bouée comptant pour la racine de ses heures ;
 2. **la continuité** : l'écart au carré entre deux cases voisines, en mer seulement
-   (`SMOOTH = 10`). La continuité est coupée à Gibraltar et aux Dardanelles, où le
+   (`SMOOTH = 10`). À moins de 50 km d'une côte elle ne compte plus que pour 3 %
+   (`LOOSE`, `LOOSE_KM`) : l'eau y change en quelques milles. La continuité est coupée à Gibraltar et aux Dardanelles, où le
    courant général change de modèle : un poids appartient au modèle sur lequel il a
    été réglé ;
 3. **le retour à la valeur par défaut** sur `RETURN_KM = 600` km : une case sans bouée
@@ -87,15 +89,27 @@ Jugées sur des bouées qui n'ont pas servi, contre une seule paire de poids par
 
 | Région | Bouées | Erreur | Mauvais sens | Pointes |
 |---|---|---|---|---|
-| Europe | 287 | 0,338 → 0,337 nd (-0,3 % [-0,6 ; -0,1]) | 5,3 → 5,2 % | 64 → 65 % |
-| Europe du Nord | 180 | 0,368 → 0,365 (-0,8 % [-1,3 ; -0,3]) | 4,5 → 4,3 % | 77 → 78 % |
-| Ibérie, Canaries | 73 | 0,299 → 0,299 (0,0 %) | 6,4 → 6,2 % | 56 → 56 % |
-| Méditerranée ouest | 16 | 0,325 → 0,327 (+0,5 % [-0,8 ; 1,5]) | 3,2 → 3,2 % | 63 → 64 % |
-| Méditerranée est | 24 | 0,300 → 0,301 (+0,3 % [-0,2 ; 0,7]) | 7,2 → 7,2 % | 60 → 61 % |
+| Europe | 287 | 0,338 → 0,336 nd (-0,4 % [-0,8 ; -0,1]) | 5,3 → 5,1 % | 64 → 65 % |
+| Europe du Nord | 180 | 0,368 → 0,364 (-1,2 % [-1,7 ; -0,6]) | 4,5 → 4,1 % | 77 → 78 % |
+| Ibérie, Canaries | 73 | 0,299 → 0,299 (-0,1 %) | 6,4 → 6,2 % | 56 → 56 % |
+| Méditerranée ouest | 16 | 0,325 → 0,328 (+0,8 % [-0,8 ; 2,3]) | 3,2 → 3,2 % | 63 → 65 % |
+| Méditerranée est | 24 | 0,300 → 0,301 (+0,3 % [-0,2 ; 1,0]) | 7,2 → 7,2 % | 60 → 62 % |
 
 Une fois le bon modèle choisi, faire varier les poids à l'intérieur d'une mer change
 peu de chose : le gain n'est mesurable que dans le nord. Le choix du courant général
 compte bien plus que la forme des cartes.
+
+Relâcher la continuité près des côtes a été jugé à part, sur les heures passées à
+chaque distance du rivage, contre la même continuité partout :
+
+| Distance à la côte | Bouées | Erreur | Mauvais sens |
+|---|---|---|---|
+| 0 à 20 km | 66 | -0,2 % [-0,9 ; 0,5] | 4,2 → 4,3 % |
+| 20 à 50 km | 96 | -1,1 % [-1,8 ; -0,5] | 3,9 → 3,3 % |
+| 50 à 100 km | 109 | +0,2 % [-0,2 ; 0,7] | 4,1 → 3,9 % |
+| plus de 100 km | 222 | 0,0 % | 5,7 → 5,7 % |
+
+Une grille deux fois plus fine donne la même chose.
 
 ## Le jeu d'évaluation
 

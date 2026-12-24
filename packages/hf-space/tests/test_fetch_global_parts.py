@@ -140,6 +140,25 @@ def test_without_the_regional_model_the_first_run_goes_on_and_the_next_waits(
     assert (tmp_path / fgp.CURRENT_LINK).resolve() == run
 
 
+def test_ice_over_a_few_cells_does_not_cost_the_forecast(tmp_path, served) -> None:
+    ds = model()
+    for name in ("vsdx", "vsdy"):
+        ds[name][30:, 300, 100:110] = np.nan
+    served(ds)
+    run = fgp.fetch(tmp_path)
+    assert json.loads((run / "meta.json").read_text())["last_h"] == 72
+    rows, slow = (np.load(run / f"{n}.npy") for n in ("rows", "slow"))
+    assert slow[rows[300, 105], 5].tolist() == [0, 2000, 500, 0]
+    assert slow[rows[300, 105], 15].tolist() == [0, 2000, 0, 0]
+
+
+def test_a_past_window_can_be_asked_for(tmp_path, served) -> None:
+    served(model())
+    since = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    meta = json.loads((fgp.fetch(tmp_path, since, 2) / "meta.json").read_text())
+    assert (meta["start_unix"], meta["last_h"]) == (int(since.timestamp()), 48)
+
+
 def test_an_empty_end_of_forecast_is_not_still_water(tmp_path, served) -> None:
     served(model(empty_from=60))
     run = fgp.fetch(tmp_path)

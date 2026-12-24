@@ -5,7 +5,7 @@ import L from "leaflet";
 import { CURRENTS_DATA_BASE } from "../api/currentsMap";
 import type { ThemeMode } from "../design/useTheme";
 import { currentSourceId, type CurrentSourceId } from "../domain/currentSource";
-import { closeSeams, decodePixel, isServed, isUnknown, SEA, speedRgb, worldNeeded, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
+import { closeSeams, decodePixel, isUnknown, SEA, speedRgb, worldNeeded, type RasterEntry, type RasterManifest, type RasterPixels } from "../domain/tidalRaster";
 
 /** One atlas's image and the source it is from. */
 export interface SpeedRaster extends RasterPixels {
@@ -103,7 +103,7 @@ export function rampBytes(entry: RasterEntry, theme: ThemeMode): Uint8Array {
     const kt = decodePixel(v, entry.scale);
     if (kt == null) continue;
     if (isUnknown(entry, kt)) out.set([...SEA[theme], 255], v * 4);
-    else if (isServed(entry, kt)) out.set([...speedRgb(kt, theme), 255], v * 4);
+    else out.set([...speedRgb(kt, theme), 255], v * 4);
   }
   return out;
 }

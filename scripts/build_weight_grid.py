@@ -15,6 +15,9 @@ buoy of the evaluation set, by making as small as possible the sum of
   across Spain;
 - where the general circulation changes model (Gibraltar, the Dardanelles) the
   two seas are apart: a weight belongs to the model it was fitted on;
+- close to the coast that continuity is loose: the water changes there within a
+  few miles, and the buoys left aside prefer it (1 % less error between 20 and
+  50 km from the shore, nothing lost elsewhere);
 - a pull towards the default weights, felt over ``RETURN_KM``: a cell without a
   buoy takes the value of its neighbours, and far from any buoy the default:
   the mean over the buoys of its sea.
@@ -27,8 +30,8 @@ the Raz de Sein, where next to none goes: they must not weaken the SHOM there.
         --out packages/data-adapters/src/openwind_data/currents/weights.npz \\
         --report docs/tidal-world/surface-weights.json
 
-The table is the one of ``add_regional_current.py``. The report judges the maps on buoys, then on whole areas of 4 by 5 degrees,
-that did not take part in the fit.
+The table is the one of ``add_regional_current.py``. The report judges the maps on
+buoys, then on whole areas of 4 by 5 degrees, that did not take part in the fit.
 """
 
 from __future__ import annotations
@@ -44,12 +47,15 @@ import scipy.sparse as sp
 from fit_current_weights import Set, cascade_tide
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
+from scipy.ndimage import distance_transform_edt
 from scipy.sparse.linalg import splu
 
 # South, west, north, east: a cell more than fetch_global_parts.AREA each way.
 AREA, STEP = (26.0, -33.0, 67.0, 43.0), 0.5
 DEFAULTS = (0.6, 0.7)
 SMOOTH, RETURN_KM = 10.0, 600.0
+# Continuity counts for this much between points closer to the shore than that.
+LOOSE, LOOSE_KM = 0.03, 50.0
 FOLDS = 5
 KM_PER_DEG = 111.2
 UNITS = 10_000
@@ -88,6 +94,13 @@ class Maps:
         self.of = sea_of(at_lat, at_lon)
         self.row_of = sea_of(self.lat, self.lon)
         cos = np.cos(np.radians(south + STEP * np.arange(ny)))[:, None] * np.ones((1, nx))
+        # Kilometres to the shore, on the fine grid, longitudes at mid-area.
+        a_cell = STEP / fine * KM_PER_DEG
+        far = distance_transform_edt(
+            np.pad(water, 1), sampling=(a_cell, a_cell * np.cos(np.radians((south + north) / 2)))
+        )[1:-1, 1:-1]
+        middle = fine // 2
+        self.loose = far[middle::fine, middle::fine] < LOOSE_KM
         self.everywhere = self._continuity(
             np.arange(node.size).reshape(node.shape), cos, apart=False
         )
@@ -125,6 +138,13 @@ class Maps:
                     (self.of[:-1] == self.of[1:]).ravel(),
                 ]
             )
+            loose = np.concatenate(
+                [
+                    (self.loose[:, :-1] | self.loose[:, 1:]).ravel(),
+                    (self.loose[:-1] | self.loose[1:]).ravel(),
+                ]
+            )
+            w = np.where(loose, LOOSE, 1.0) * w
         a, b, w = a[both], b[both], np.sqrt(w[both])
         edge = np.arange(len(a))
         d = sp.csr_matrix(

@@ -15,7 +15,7 @@ better (``REGIONAL``), brought to the global grid, the global model elsewhere.
 Run as a process of its own by ``GlobalPartsRefresher``: the download takes
 under a minute and 0.9 GB, given back when it exits. By hand::
 
-    python fetch_global_parts.py /some/dir
+    python fetch_global_parts.py /some/dir [2026-03-01 15]
 
 Needs ``COPERNICUSMARINE_SERVICE_USERNAME`` and ``..._PASSWORD`` (a free
 account). ``dir/current`` is a link to the last complete run, replaced in one
@@ -201,8 +201,12 @@ class RegionalFlow:
             general[name][self.box] = here + share * (np.nan_to_num(flow) - np.nan_to_num(here))
 
 
-def fetch(root: Path) -> Path:
-    """Download the window and put it in place. Returns the directory written."""
+def fetch(root: Path, since: datetime | None = None, days: int | None = None) -> Path:
+    """Download the window and put it in place. Returns the directory written.
+
+    The window runs from yesterday to the end of the forecast; ``since`` and
+    ``days`` ask for a past one, for the pictures of the currents map.
+    """
     import copernicusmarine as cm
     import numpy as np
 
@@ -221,8 +225,11 @@ def fetch(root: Path) -> Path:
         maximum_longitude=east,
     )
     ds = ds.isel(depth=0) if "depth" in ds.dims else ds
-    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    ds = ds.sel(time=slice((today - timedelta(days=1)).replace(tzinfo=None), None))
+    if since is None:
+        today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        since = today - timedelta(days=1)
+    until = since + timedelta(days=days) if days else None
+    ds = ds.sel(time=slice(since.replace(tzinfo=None), until and until.replace(tzinfo=None)))
     hours = ds.time.values.astype("datetime64[s]").astype("int64")
     # Whole blocks of three hours, both ends included.
     n = (len(hours) - 1) // SLOW_STEP_H * SLOW_STEP_H + 1
@@ -238,8 +245,6 @@ def fetch(root: Path) -> Path:
     cells = int(wet.sum())
     if cells < 100_000:
         raise RuntimeError(f"only {cells} sea cells")
-    # The wave model stops short of some straits (Gibraltar): no drift there.
-    calm = ~np.isfinite(first["vsdx"].values[wet])
     rows = np.full(wet.shape, -1, dtype=np.int32)
     rows[wet] = np.arange(cells, dtype=np.int32)
 
@@ -278,7 +283,10 @@ def fetch(root: Path) -> Path:
                     flow.blend(int(hours[i]), fields, fields)
             v = {k: a[wet] for k, a in fields.items()}
             for k in ("vsdx", "vsdy") if whole else ():
-                v[k][calm] = 0.0
+                # The wave model stops short of some straits (Gibraltar) and of
+                # the ice, which comes and goes: no drift there, at that hour.
+                if np.isfinite(v[k]).any():
+                    v[k] = np.nan_to_num(v[k])
             if not all(np.isfinite(a).all() for a in v.values()):
                 return False
             for k, field in enumerate(TIDE):
@@ -389,4 +397,10 @@ class GlobalPartsRefresher:
 
 
 if __name__ == "__main__":
-    fetch(Path(sys.argv[1]))
+    # By hand, a past window: the directory, its first day, how many days.
+    past = sys.argv[2:]
+    fetch(
+        Path(sys.argv[1]),
+        datetime.fromisoformat(past[0]).replace(tzinfo=UTC) if past else None,
+        int(past[1]) if past else None,
+    )

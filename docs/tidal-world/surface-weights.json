@@ -33,12 +33,12 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.337,
-   "wrong_way_pct": 5.2,
+   "error_kt": 0.336,
+   "wrong_way_pct": 5.1,
    "peaks_pct": 65,
-   "vs_one_weight_pct": -0.3,
+   "vs_one_weight_pct": -0.4,
    "vs_one_weight_95": [
-    -0.6,
+    -0.8,
     -0.1
    ]
   },
@@ -49,7 +49,7 @@
    "vs_one_weight_pct": -0.1,
    "vs_one_weight_95": [
     -0.3,
-    0.1
+    0.2
    ]
   }
  },
@@ -87,23 +87,23 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.365,
-   "wrong_way_pct": 4.3,
+   "error_kt": 0.364,
+   "wrong_way_pct": 4.1,
    "peaks_pct": 78,
-   "vs_one_weight_pct": -0.8,
+   "vs_one_weight_pct": -1.2,
    "vs_one_weight_95": [
-    -1.3,
-    -0.3
+    -1.7,
+    -0.6
    ]
   },
   "maps, areas left aside": {
    "error_kt": 0.368,
-   "wrong_way_pct": 4.4,
+   "wrong_way_pct": 4.2,
    "peaks_pct": 79,
-   "vs_one_weight_pct": -0.2,
+   "vs_one_weight_pct": -0.1,
    "vs_one_weight_95": [
-    -0.4,
-    0.1
+    -0.6,
+    0.3
    ]
   }
  },
@@ -144,20 +144,20 @@
    "error_kt": 0.299,
    "wrong_way_pct": 6.2,
    "peaks_pct": 56,
-   "vs_one_weight_pct": -0.0,
+   "vs_one_weight_pct": -0.1,
    "vs_one_weight_95": [
-    -0.2,
-    0.2
+    -0.3,
+    0.1
    ]
   },
   "maps, areas left aside": {
    "error_kt": 0.299,
-   "wrong_way_pct": 6.3,
+   "wrong_way_pct": 6.2,
    "peaks_pct": 56,
-   "vs_one_weight_pct": -0.2,
+   "vs_one_weight_pct": -0.3,
    "vs_one_weight_95": [
-    -0.3,
-    -0.0
+    -0.4,
+    -0.1
    ]
   }
  },
@@ -196,22 +196,22 @@
   },
   "maps, buoys left aside": {
    "error_kt": 0.403,
-   "wrong_way_pct": 4.9,
-   "peaks_pct": 59,
-   "vs_one_weight_pct": -0.4,
-   "vs_one_weight_95": [
-    -1.3,
-    0.7
-   ]
-  },
-  "maps, areas left aside": {
-   "error_kt": 0.403,
    "wrong_way_pct": 5.0,
    "peaks_pct": 60,
    "vs_one_weight_pct": -0.3,
    "vs_one_weight_95": [
+    -1.3,
+    0.9
+   ]
+  },
+  "maps, areas left aside": {
+   "error_kt": 0.404,
+   "wrong_way_pct": 5.1,
+   "peaks_pct": 60,
+   "vs_one_weight_pct": -0.2,
+   "vs_one_weight_95": [
     -1.0,
-    0.4
+    0.5
    ]
   }
  },
@@ -251,17 +251,17 @@
   "maps, buoys left aside": {
    "error_kt": 0.301,
    "wrong_way_pct": 7.2,
-   "peaks_pct": 61,
+   "peaks_pct": 62,
    "vs_one_weight_pct": 0.3,
    "vs_one_weight_95": [
     -0.2,
-    0.7
+    1.0
    ]
   },
   "maps, areas left aside": {
    "error_kt": 0.301,
    "wrong_way_pct": 7.2,
-   "peaks_pct": 62,
+   "peaks_pct": 64,
    "vs_one_weight_pct": 0.2,
    "vs_one_weight_95": [
     -0.1,
@@ -303,23 +303,23 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.327,
+   "error_kt": 0.328,
    "wrong_way_pct": 3.2,
-   "peaks_pct": 64,
-   "vs_one_weight_pct": 0.5,
+   "peaks_pct": 65,
+   "vs_one_weight_pct": 0.8,
    "vs_one_weight_95": [
     -0.8,
-    1.5
+    2.3
    ]
   },
   "maps, areas left aside": {
    "error_kt": 0.328,
    "wrong_way_pct": 3.2,
-   "peaks_pct": 64,
-   "vs_one_weight_pct": 0.6,
+   "peaks_pct": 63,
+   "vs_one_weight_pct": 0.9,
    "vs_one_weight_95": [
-    -0.1,
-    1.6
+    -0.2,
+    2.1
    ]
   }
  }

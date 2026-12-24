@@ -6,7 +6,8 @@
 The list of sources on /methodologie/courants shows where each one answers,
 with its speeds. The atlases have their images (``build_tidal_world_raster.py``);
 these two get the same kind of image here, same measure (the fastest hour of
-15 days from 1 March 2026), same encoding (``1 + round(kt * scale)``, 0 where
+15 days from 1 March 2026, the current as the server adds it up from ``--parts``;
+the total of the global model where those do not reach), same encoding (``1 + round(kt * scale)``, 0 where
 the source does not answer, Web Mercator rows), listed apart in
 ``sources.json``: the page reads them only when their row is unfolded.
 
@@ -34,7 +35,9 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime, timedelta
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -71,13 +74,12 @@ def _km(lat1, lon1, lat2, lon2):
     return 111.195 * np.hypot(lat2 - lat1, (lon2 - lon1) * k)
 
 
-def shom_grid(data_dir: Path, raster):
+def shom_grid(data_dir: Path, raster, parts):
     """``(rows, cols, kt)``: the SHOM's own water, NaN elsewhere."""
     from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 
     shom = ShomC2dRegistry.from_directory(data_dir)
-    start = datetime(2026, 3, 1, tzinfo=UTC)
-    times = [start + timedelta(hours=h) for h in range(24 * DAYS)]
+    times = hours()
     phases: dict[str, tuple] = {}
     top = np.full(len(shom.lats), np.nan)
     for i in range(len(shom.lats)):
@@ -87,7 +89,8 @@ def shom_grid(data_dir: Path, raster):
         if port not in phases:
             phases[port] = shom.phases(i, times)
         u, v = shom.stream(i, phases[port])
-        top[i] = float(np.hypot(u, v).max())
+        rest = parts.added(float(shom.lats[i]), float(shom.lons[i]), times) or (0, 0)
+        top[i] = float(np.hypot(u + rest[0], v + rest[1]).max())
     lats, lons = np.asarray(shom.lats, float), np.asarray(shom.lons, float)
     dlat = SHOM_STEP_KM / 111.195
     dlon = dlat / np.cos(np.radians(lats.mean()))
@@ -132,21 +135,51 @@ def answered(
     inside = (r >= 0) & (r < pixels.shape[0]) & (c >= 0) & (c < pixels.shape[1])
     hit = np.zeros(lat.shape, dtype=bool)
     value = pixels[r[inside].astype(int), c[inside].astype(int)].astype(float)
-    hit[inside] = (value > 0) & (
-        (value - 1) / entry["scale"] >= entry.get("weak_tide_kt", 0)
-    )
+    hit[inside] = value > 0
     return hit
 
 
-def global_grid(path: Path, out: Path, ahead: list[dict]):
+def hours() -> list[datetime]:
+    start = datetime(2026, 3, 1, tzinfo=UTC)
+    return [start + timedelta(hours=h) for h in range(24 * DAYS)]
+
+
+def _row(job: tuple[Path, float, list[float]]) -> list[float]:
+    """The strongest current of a line of cells, as the server adds it up."""
+    from openwind_data.currents.surface import GlobalParts
+
+    folder, lat, lons = job
+    parts, times, out = GlobalParts(folder), hours(), []
+    for lon in lons:
+        flow = parts.total(lat, lon, times)
+        out.append(float(np.nanmax(np.hypot(*flow))) if flow else np.nan)
+    return out
+
+
+def global_max(path: Path, parts_dir: Path):
+    """``(lat, lon, kt)``: the sum of the server, else the model's own total."""
+    from openwind_data.currents.surface import GlobalParts
+
     with np.load(path) as z:
-        lat, lon, kt = (
-            z["lat"].astype(float),
-            z["lon"].astype(float),
-            z["ms"] * MS_TO_KN,
-        )
+        lat, lon = z["lat"].astype(float), z["lon"].astype(float)
+        kt = (z["ms"] * MS_TO_KN).astype(float)
+    parts = GlobalParts(parts_dir)
+    if parts.bounds is None:
+        raise SystemExit(f"no parts in {parts_dir}")
+    south, west, north, east = parts.bounds
+    rows = np.flatnonzero((lat >= south) & (lat <= north))
+    cols = np.flatnonzero((lon >= west) & (lon <= east))
+    jobs = [(parts_dir, float(lat[r]), lon[cols].tolist()) for r in rows]
+    with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
+        ours = np.array(list(pool.map(_row, jobs, chunksize=4)))
+    here = np.ix_(rows, cols)
+    kt[here] = np.where(np.isfinite(ours) & np.isfinite(kt[here]), ours, kt[here])
+    return lat, lon, kt
+
+
+def global_grid(lat, lon, kt, out: Path, ahead: list[dict]):
     keep = (lat >= SMOC_LAT[0]) & (lat <= SMOC_LAT[1])
-    lat, kt = lat[keep][1::EVERY], kt[keep][1::EVERY, 1::EVERY].astype(float)
+    lat, kt = lat[keep][1::EVERY], kt[keep][1::EVERY, 1::EVERY].copy()
     lon = lon[1::EVERY]
     la, lo = np.meshgrid(lat, lon, indexing="ij")
     for entry in ahead:
@@ -171,10 +204,14 @@ def beside_the_coast(kt: np.ndarray) -> np.ndarray:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--global-max", type=Path, required=True)
+    p.add_argument(
+        "--parts", type=Path, required=True, help="as build_tidal_world_raster.py"
+    )
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out-dir", type=Path, default=OUT)
     a = p.parse_args()
 
+    from openwind_data.currents.surface import GlobalParts
     from PIL import Image
 
     raster = _raster_module()
@@ -210,15 +247,10 @@ def main() -> int:
             f"{file.stat().st_size / 1e3:.0f} kB",
         )
 
-    write("shom", *shom_grid(a.data_dir, raster))
-    write("smoc", *global_grid(a.global_max, a.out_dir, [*ahead, entries[0]]))
-    with np.load(a.global_max) as z:
-        lat, lon, kt = (
-            z["lat"].astype(float),
-            z["lon"].astype(float),
-            z["ms"] * MS_TO_KN,
-        )
-    kt = beside_the_coast(kt.astype(float))
+    write("shom", *shom_grid(a.data_dir, raster, GlobalParts(a.parts)))
+    lat, lon, kt = global_max(a.global_max, a.parts)
+    write("smoc", *global_grid(lat, lon, kt, a.out_dir, [*ahead, entries[0]]))
+    kt = beside_the_coast(kt)
     for name, south, north, west, east, scale in WORLD:
         rows = (lat >= south) & (lat <= north)
         cols = (lon >= west) & (lon < east)

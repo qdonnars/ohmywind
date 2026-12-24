@@ -15,7 +15,7 @@
 # [tool.uv.sources]
 # openwind-data = { path = "../packages/data-adapters", editable = true }
 # ///
-"""The maximum tidal current of every served atlas cell, as an image per atlas.
+"""The strongest current of every served atlas cell, as an image per atlas.
 
 The methodology map used to draw the covered water as polygons cut at a few
 thresholds and simplified; at the scale of a pass the bands turned into
@@ -29,8 +29,11 @@ the bounds and the number of native rows (a column of the image is a column
 of cells), from which the page draws the outline of the cells. It colours the
 pixels itself.
 
-Rules, the same as the masks: the maximum is reconstructed hourly over one
-spring/neap cycle from all the constituents of the cell; a coastal atlas
+The current is the one the server gives: the tide of the atlas, plus the share of
+the general circulation and of the wave drift that ``currents.surface`` adds at
+the place, hour by hour over one spring/neap cycle, from the parts that
+``fetch_global_parts.py`` read for those days (``--parts``). Which atlas speaks is
+still decided on its tide alone, as on the server; a coastal atlas
 answers for its gaps as it does on the server (``coastal_answer``); it and the
 regridded MARC atlases, which carry extrapolated values over land, are cut
 with the land mask of the server, and the page cuts what is left at the
@@ -53,7 +56,9 @@ import importlib.util
 import json
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime, timedelta
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -81,8 +86,74 @@ def _pitch(values: np.ndarray) -> float:
     return float(np.median(d[d > 1e-6]))
 
 
+START = datetime(2026, 3, 1, tzinfo=UTC)
+
+
+def added_to_tide(
+    parts, lat: np.ndarray, lon: np.ndarray, times: list[datetime]
+) -> tuple[np.ndarray, np.ndarray]:
+    """``GlobalParts.added`` for many points at once: an hour a line, a point a
+    column, in knots; zero where nothing is added."""
+    f = parts._current()
+    t = np.array([x.timestamp() for x in times])
+    at = (t - f.start) / (3600 * f.slow_h)
+    k = np.clip(np.floor(at).astype(int), 0, f.slow.shape[1] - 2)
+    part = (at - k)[:, None, None]
+    slow = np.zeros((len(lat), f.slow.shape[1], 4))
+    share = np.zeros((len(lat), 2))
+    for i, (a, b) in enumerate(zip(lat.tolist(), lon.tolist(), strict=True)):
+        weights, corners = parts.weights_at(a, b), f.corners(a, b)
+        if weights is None or corners is None or not (weights.general or weights.waves):
+            continue
+        wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
+        for row, w in wet:
+            slow[i] += w * f.slow[row]
+        slow[i] /= sum(w for _, w in wet)
+        share[i] = weights.general, weights.waves
+    from openwind_data.currents.surface import KT_PER_UNIT
+
+    slow *= KT_PER_UNIT
+    flow = share[:, 0, None, None] * slow[..., :2] + share[:, 1, None, None] * slow[..., 2:]
+    flow = flow.transpose(1, 0, 2)
+    flow = flow[k] * (1 - part) + flow[k + 1] * part
+    return flow[..., 0], flow[..., 1]
+
+
+def _strongest(job: tuple[Path, Path, int]) -> tuple[np.ndarray, ...] | None:
+    """Per cell of a tile: where it is, its strongest tide and its strongest
+    current, in knots."""
+    from openwind_data.currents.surface import GlobalParts
+
+    from openwind_data.currents.serving_policy import OPEN_SEA_MAX_RANK, weak_tide_kt
+
+    tile, parts_dir, days = job
+    df = pl.read_parquet(tile)
+    if df.height == 0:
+        return None
+    times = [START + timedelta(hours=h) for h in range(24 * days)]
+    lat, lon = df["lat"].to_numpy(), df["lon"].to_numpy()
+    streams = _mask_module().streams_of_tile(df, {}, times)
+    if streams is None:
+        nothing = np.full(df.height, np.nan)
+        return lat, lon, nothing, nothing
+    u, v = (s * MS_TO_KN for s in streams)
+    tide = np.hypot(u, v).max(axis=0)
+    parts = GlobalParts(parts_dir)
+    if not parts.status["loaded"]:
+        raise SystemExit(f"no parts in {parts_dir}")
+    meta = json.loads((tile.parents[2] / "metadata.json").read_text())
+    open_sea = int(meta.get("rank", 0)) <= OPEN_SEA_MAX_RANK
+    # Under the threshold the server leaves the point to the next source.
+    speaks = np.flatnonzero(tide >= weak_tide_kt(meta["atlas"]) if open_sea else tide > 0)
+    whole = tide.copy()
+    for some in np.array_split(speaks, len(speaks) // 2000 + 1):
+        east, north = added_to_tide(parts, lat[some], lon[some], times)
+        whole[some] = np.hypot(u[:, some] + east, v[:, some] + north).max(axis=0)
+    return lat, lon, tide, whole
+
+
 def atlas_grid(
-    atlas_dir: Path, days: int, mask_mod
+    atlas_dir: Path, days: int, parts_dir: Path
 ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """``(metadata, lats, lons, kt[nlat, nlon], silent)`` on the atlas's own regular grid.
 
@@ -90,20 +161,11 @@ def atlas_grid(
     to say it knows no current (dead water).
     """
     meta = json.loads((atlas_dir / "metadata.json").read_text())
-    start = datetime(2026, 3, 1, tzinfo=UTC)
-    times = [start + timedelta(hours=h) for h in range(24 * days)]
-    x_cache: dict = {}
-    lats, lons, speeds = [], [], []
-    for tile in sorted(atlas_dir.glob("tile_lat=*/tile_lon=*/data.parquet")):
-        df = pl.read_parquet(tile)
-        if df.height == 0:
-            continue
-        lats.append(df["lat"].to_numpy())
-        lons.append(df["lon"].to_numpy())
-        speeds.append(mask_mod.max_speed_of_tile(df, x_cache, times))
-    lat = np.concatenate(lats)
-    lon = np.concatenate(lons)
-    kt = np.concatenate(speeds) * MS_TO_KN
+    tiles = sorted(atlas_dir.glob("tile_lat=*/tile_lon=*/data.parquet"))
+    # Not forked: polars deadlocks in a copy of a process that has used it.
+    with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
+        done = [r for r in pool.map(_strongest, [(t, parts_dir, days) for t in tiles]) if r]
+    lat, lon, kt, whole = (np.concatenate(c) for c in zip(*done, strict=True))
     grid = meta.get("grid") or {}
     dlat = float(grid.get("dlat_deg") or _pitch(lat))
     dlon = float(grid.get("dlon_deg") or _pitch(lon))
@@ -112,10 +174,13 @@ def atlas_grid(
     ix = np.rint((lon - lon0) / dlon).astype(int)
     arr = np.full((iy.max() + 1, ix.max() + 1), np.nan)
     arr[iy, ix] = kt
+    total = np.full(arr.shape, np.nan)
+    total[iy, ix] = whole
     silent = np.zeros(arr.shape, dtype=bool)
     if int(meta.get("rank", 0)) >= 2:
-        arr, silent = coastal_answer(
+        arr, silent, total = coastal_answer(
             arr,
+            total,
             (lat0 + dlat * arr.shape[0] / 2, dlat, dlon),
             float(meta["resolution_m"]),
         )
@@ -126,6 +191,7 @@ def atlas_grid(
     k = max(1, int(round(3000.0 / float(meta["resolution_m"]))))
     arr = np.pad(arr, k, constant_values=np.nan)
     silent = np.pad(silent, k)
+    total = np.pad(total, k, constant_values=np.nan)
     lat0 -= k * dlat
     lon0 -= k * dlon
     rows = lat0 + dlat * np.arange(arr.shape[0])
@@ -143,15 +209,19 @@ def atlas_grid(
         lon_ok = (cols >= west) & (cols <= east)
         inside = lat_ok[:, None] & lon_ok[None, :]
         arr, silent = np.where(inside, arr, np.nan), silent & inside
-    return meta, rows, cols, arr, silent
+    # The tide has said where the atlas answers; the picture holds the current,
+    # never as low as the value that means « unknown ».
+    total = np.where(np.isfinite(arr), np.fmax(total, 1 / SCALE), np.nan)
+    return meta, rows, cols, total, silent
 
 
 def coastal_answer(
     arr: np.ndarray,
+    total: np.ndarray,
     lattice: tuple[float, float, float],
     resolution_m: float,
-) -> tuple[np.ndarray, np.ndarray]:
-    """``(kt, silent)``: what a coastal atlas answers over its whole lattice.
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(kt, silent, total)``: what a coastal atlas answers over its whole lattice.
 
     The rule of ``MarcAtlasRegistry._current_cells``: the nearest cell within
     5 km speaks, and when it is dead water, the nearest living one within
@@ -174,6 +244,7 @@ def coastal_answer(
         for x in range(-nx, nx + 1)
     )
     out = np.where(alive, arr, np.nan)
+    whole = np.where(alive, total, np.nan)
     silent = np.zeros(arr.shape, dtype=bool)
     py, px = np.nonzero(~alive)
     waits = dead[py, px]  # its nearest cell is dead: only a living one will do
@@ -188,9 +259,10 @@ def coastal_answer(
         qy, qx = np.where(inside, qy, 0), np.where(inside, qx, 0)
         found = inside & alive[qy, qx]
         out[py[found], px[found]] = arr[qy[found], qx[found]]
+        whole[py[found], px[found]] = total[qy[found], qx[found]]
         waits = waits | (inside & dead[qy, qx])
         py, px, waits = py[~found], px[~found], waits[~found]
-    return out, silent
+    return out, silent, whole
 
 
 def _apply_serving_policy(
@@ -380,17 +452,24 @@ def main(argv: list[str] | None = None) -> int:
         default=Path("packages/web/public/methodologie/tidal/raster"),
     )
     parser.add_argument("--days", type=int, default=15)
+    parser.add_argument(
+        "--parts",
+        type=Path,
+        required=True,
+        help="fetch_global_parts.py <dir> 2026-03-01 15, then <dir>/current",
+    )
     args = parser.parse_args(argv)
 
     from PIL import Image
 
-    mask_mod = _mask_module()
     t0 = time.perf_counter()
     land = server_land_mask(args.data_dir)
 
     grids = []
     for atlas_dir in args.atlas_dir:
-        meta, rows, cols, arr, silent = atlas_grid(atlas_dir, args.days, mask_mod)
+        meta, rows, cols, arr, silent = atlas_grid(
+            atlas_dir, args.days, args.parts
+        )
         grids.append((meta, rows, cols, fill_pinholes(arr), silent))
         print(
             f"[{meta['atlas']}] {arr.shape[1]}x{arr.shape[0]} px, {int(np.isfinite(arr).sum())} cells, "
@@ -469,8 +548,6 @@ def main(argv: list[str] | None = None) -> int:
     for old in args.out_dir.glob("*.png"):
         if not old.stem.startswith(("shom", "smoc")):  # build_source_pictures.py's
             old.unlink()
-    from openwind_data.currents.serving_policy import OPEN_SEA_MAX_RANK, weak_tide_kt
-
     manifest = []
     for (meta, rows, cols, arr), silent in zip(grids, silences, strict=True):
         img, south, north = to_mercator_rows(rows, np.where(silent, 0.0, arr))
@@ -485,11 +562,6 @@ def main(argv: list[str] | None = None) -> int:
                 "label": meta.get("label") or meta["atlas"],
                 "resolution_m": int(meta["resolution_m"]),
                 "rank": int(meta.get("rank", 0)),
-                **(
-                    {"weak_tide_kt": weak_tide_kt(meta["atlas"])}
-                    if int(meta.get("rank", 0)) <= OPEN_SEA_MAX_RANK
-                    else {}
-                ),
                 "file": f"raster/{name}.png",
                 "bounds": [
                     [south, float(cols[0] - dlon / 2)],
@@ -506,7 +578,8 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "scale": SCALE,
-                "method": f"max speed over {args.days} days hourly, all constituents, native pitch, Mercator rows",
+                "method": f"strongest current over {args.days} days hourly: tide, general circulation and "
+                "wave drift as the server adds them, native pitch, Mercator rows",
                 "rasters": manifest,
             },
             ensure_ascii=False,
