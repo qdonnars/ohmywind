@@ -124,7 +124,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.retryDelay.minutes.other": "Warten Sie {count} Minuten, bevor Sie neu starten.",
   "plan.api.errors.serverStatus": "Serverfehler {status}",
   "plan.api.errors.forecastHorizon":
-    "Der Wetterdienst konnte diesen Zeitraum nicht abdecken. Wählen Sie ein näheres Datum (bis etwa 10 Tage, je nach Modell). Damit Ihre Planung erhalten bleibt, laden Sie die Seite erst neu, wenn Sie das Datum angepasst haben.",
+    "Die Wettervorhersage reicht nicht bis zu diesem Datum. Wählen Sie ein näheres Datum: höchstens zwei Wochen im Voraus, bei manchen Modellen weniger.",
   "plan.api.errors.noModelCovered":
     "Kein Wettermodell liefert Wind für einen Teil dieser Route, die vermutlich außerhalb ihres Abdeckungsgebiets liegt. Prüfen Sie die Lage der Wegpunkte und starten Sie die Berechnung dann erneut.",
   "plan.api.errors.tooFewWaypoints":

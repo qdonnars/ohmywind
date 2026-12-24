@@ -28,6 +28,7 @@
  * the reader tells the bands apart.
  */
 
+import { useT } from "../i18n";
 import { FORCE_COLORS } from "./forceColors";
 
 const SIZE = 320;
@@ -204,11 +205,12 @@ function BoatHull({ m }: { m: Metrics }) {
 
 // Cardinal letters just outside the dial.
 function CardinalMarkers({ m }: { m: Metrics }) {
+  const { t } = useT();
   const items: { label: string; deg: number }[] = [
-    { label: "N", deg: 0 },
-    { label: "E", deg: 90 },
-    { label: "S", deg: 180 },
-    { label: "W", deg: 270 },
+    { label: t("explore.coordinates.north"), deg: 0 },
+    { label: t("explore.coordinates.east"), deg: 90 },
+    { label: t("explore.coordinates.south"), deg: 180 },
+    { label: t("explore.coordinates.west"), deg: 270 },
   ];
   return (
     <g>

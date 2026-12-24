@@ -128,7 +128,7 @@ export const plan = {
   "plan.api.errors.retryDelay.minutes.other": "Patientez {count} minutes avant de relancer.",
   "plan.api.errors.serverStatus": "Erreur serveur {status}",
   "plan.api.errors.forecastHorizon":
-    "Le service météo n'a pas pu couvrir cette période. Choisissez une date plus proche (jusqu'à environ 10 jours selon le modèle). Pour préserver votre planification, ne rechargez pas la page tant que vous n'avez pas ajusté la date.",
+    "La prévision météo ne va pas jusqu'à cette date. Choisissez une date plus proche : deux semaines au plus, moins avec certains modèles.",
   "plan.api.errors.noModelCovered":
     "Aucun modèle météo ne fournit de vent sur une partie de cette route, qui sort sans doute de leur zone de couverture. Vérifiez la position des waypoints, puis relancez le calcul.",
   "plan.api.errors.tooFewWaypoints":

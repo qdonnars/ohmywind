@@ -217,11 +217,8 @@ const ERROR_COPY: Record<
   string,
   (retryAfter: number | null, window?: QuotaWindow | null) => string
 > = {
-  // Cause la plus fréquente : date > today+15 (cap Open-Meteo). Mais peut
-  // aussi survenir transitoirement quand un modèle de la chaîne tombe ;
-  // d'où la formulation prudente. On rappelle l'horizon approximatif et on
-  // demande explicitement de ne pas recharger la page (sinon la
-  // planification en cours est perdue).
+  // Cause la plus fréquente : date > today+15 (cap Open-Meteo). Le formulaire
+  // reste sous le message (PlanSidebar), la date s'y change.
   forecast_horizon: () => t("plan.api.errors.forecastHorizon"),
   // The date is within reach but no model of the chain has wind at one of
   // the route's points: off the grid of every model tried. Before this entry
