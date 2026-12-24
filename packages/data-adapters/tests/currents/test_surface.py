@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -308,3 +309,46 @@ def test_past_the_last_day_the_open_sea_is_left_to_the_weather(
     )
     assert place.at(START + timedelta(hours=5)) is not None
     assert place.at(START + timedelta(days=DAYS, hours=5)) is None
+
+
+@pytest.mark.parametrize("speaks", ["atlas", "global model"])
+async def test_a_sweep_reads_the_whole_current_of_an_hour_once(
+    tmp_path: Path, marc: MarcAtlasRegistry, monkeypatch, speaks: str
+) -> None:
+    """Same bundles as the cascade without memory, to the last bit.
+
+    Over windows that slide past the last day of the parts, then past the last
+    hour the upstream holds a current for.
+    """
+    root = write_parts(tmp_path / "varied")
+    rng = np.random.default_rng(1)
+    for name in ("tide", "slow"):
+        kept = np.load(root / f"{name}.npy")
+        np.save(root / f"{name}.npy", rng.integers(-900, 900, kept.shape, np.int16))
+    adapter = CompositeMarineAdapter(_HourlyUpstream(), marc, None, GlobalParts(root))
+    p = OPEN_FIXTURE_PASSES[0]
+    lat, lon = (p.lat, p.lon) if speaks == "atlas" else (47.3, -11.7)
+
+    async def window(h: int) -> ForecastBundle:
+        start = START + timedelta(hours=h)
+        bundle = await adapter.upstream.fetch(lat, lon, start, start + timedelta(hours=7))
+        sea = tuple(
+            replace(q, current_speed_kn=None, current_direction_to_deg=None, current_source=None)
+            if q.time >= START + timedelta(hours=85)
+            else q
+            for q in bundle.sea.points
+        )
+        return replace(bundle, sea=SeaSeries(sea))
+
+    windows = [await window(h) for h in range(95)]
+    alone = [adapter.apply_atlases(w, lat, lon) for w in windows]
+    reads: list[int] = []
+    real = GlobalParts._parts
+    monkeypatch.setattr(
+        GlobalParts, "_parts", lambda self, *a: reads.append(len(a[2])) or real(self, *a)
+    )
+    sweep = adapter.for_sweep()
+    for _ in range(3):
+        assert [sweep.apply_atlases(w, lat, lon) for w in windows] == alone
+    assert len(reads) <= len(windows)
+    assert {q.current_source for w in alone for q in w.sea.points} != {None}

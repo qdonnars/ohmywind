@@ -70,6 +70,7 @@ from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.sweep_memo import (
     MarcReader,
+    SeaMemo,
     ShomReader,
     SweepMarcReader,
     SweepShomReader,
@@ -344,12 +345,17 @@ class _SweepMarineAdapter(CompositeMarineAdapter):
         self._marc_reader = SweepMarcReader(self.marc)
         self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
         self._streams = AtlasStreams(self.marc, self.shom, self.parts)
+        self._seas = SeaMemo(
+            lambda bundle, lat, lon: self._cascade(
+                bundle, lat, lon, self._marc_reader, self._shom_reader
+            )
+        )
 
     def streams(self) -> AtlasStreams:
         return self._streams
 
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
-        return self._cascade(bundle, lat, lon, self._marc_reader, self._shom_reader)
+        return self._seas(bundle, lat, lon)
 
 
 def _with_parts(

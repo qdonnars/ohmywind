@@ -11,19 +11,27 @@ predict a point one whole UTC day at a time and answer the following
 departures from that day.
 
 They hold atlas values only, never a wave, a wind or a current of the global
-model: those keep coming from the upstream on every fetch. They are built for
-one sweep and dropped with it (``CompositeMarineAdapter.for_sweep``), so there
-is nothing to bound or to expire.
+model: those keep coming from the upstream on every fetch.
+
+:class:`SeaMemo` then keeps what the whole cascade made of each hour: the
+source that answers, the general circulation and the waves on top, the pass
+that takes the value away.
+
+All are built for one sweep and dropped with it
+(``CompositeMarineAdapter.for_sweep``), so there is nothing to bound or to
+expire.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Protocol
 
 import numpy as np
 
+from openwind_data.adapters.base import ForecastBundle, SeaPoint, SeaSeries
 from openwind_data.currents.marc_atlas import AtlasMeta, CellPrediction
 
 
@@ -146,3 +154,48 @@ class SweepShomReader:
         self, lat: float, lon: float, times: list[datetime]
     ) -> tuple[np.ndarray, np.ndarray, str] | None:
         return self._currents(lat, lon, times)
+
+
+class SeaMemo:
+    """What the cascade made of each hour of the forecast at a point.
+
+    The cascade treats every hour on its own but for one thing: it names the
+    source of a series after the first hour of the upstream that carries a
+    current. That name is in the key, so an hour is given back only to a
+    series the cascade would have read the same way.
+    """
+
+    def __init__(self, cascade: Callable[[ForecastBundle, float, float], ForecastBundle]) -> None:
+        self._cascade = cascade
+        # Per point and name: whether the sea before the cascade is kept
+        # beside it, and each hour before and after.
+        self._seas: dict[
+            tuple[float, float, str | None, str | None],
+            tuple[bool, dict[datetime, tuple[SeaPoint, SeaPoint]]],
+        ] = {}
+
+    def __call__(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
+        points = bundle.sea.points
+        if not points or bundle.open_sea is not None:
+            return self._cascade(bundle, lat, lon)
+        named = [p for p in points if p.current_source]
+        carrying = next((p.current_source for p in named if p.current_speed_kn is not None), None)
+        key = (lat, lon, named[0].current_source if named else None, carrying)
+        if key in self._seas:
+            keeps, hours = self._seas[key]
+            found = []
+            for p in points:
+                known = hours.get(p.time)
+                if known is None or (known[0] is not p and known[0] != p):
+                    break
+                found.append(known[1])
+            else:
+                return replace(
+                    bundle,
+                    sea=SeaSeries(points=tuple(found)),
+                    open_sea=bundle.sea if keeps else None,
+                )
+        out = self._cascade(bundle, lat, lon)
+        _, hours = self._seas.setdefault(key, (out.open_sea is not None, {}))
+        hours.update((p.time, (p, q)) for p, q in zip(points, out.sea.points, strict=True))
+        return out

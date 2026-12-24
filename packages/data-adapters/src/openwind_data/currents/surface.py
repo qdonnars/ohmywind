@@ -223,14 +223,24 @@ class _File:
             for di, wx in ((0, 1 - fx), (1, fx))
         ]
 
-    def series(self, array: np.ndarray, step_h: float, row: int, t: np.ndarray) -> np.ndarray:
-        """One cell at the times ``t`` (unix), linear between its steps, in knots."""
+    def mean(
+        self, array: np.ndarray, step_h: float, wet: list[tuple[int, float]], t: np.ndarray
+    ) -> np.ndarray:
+        """The cells ``wet`` averaged by weight at the times ``t`` (unix), in knots.
+
+        Linear between their steps.
+        """
         at = (t - self.start) / (3600 * step_h)
-        k = np.clip(np.floor(at).astype(np.int64), 0, array.shape[1] - 2)
-        w = (at - k)[:, None]
+        k = np.minimum(np.maximum(np.floor(at).astype(np.int64), 0), array.shape[1] - 2)
+        after = (at - k)[:, None]
+        before = 1 - after
         lo, hi = int(k.min()), int(k.max()) + 2
-        cell = np.asarray(array[row, lo:hi], dtype=np.float64) * KT_PER_UNIT
-        return cell[k - lo] * (1 - w) + cell[k - lo + 1] * w
+        k -= lo
+        total = np.zeros((len(t), array.shape[2]))
+        for row, weight in wet:
+            cell = np.asarray(array[row, lo:hi], dtype=np.float64) * KT_PER_UNIT
+            total += weight * (cell[k] * before + cell[k + 1] * after)
+        return total / sum(w for _, w in wet)
 
 
 class GlobalParts:
@@ -380,7 +390,6 @@ class GlobalParts:
         t = np.array([x.timestamp() for x in times], dtype=np.float64)
         inside = (t >= f.start) & (t <= f.end)
         wet = [(row, w) for row, w in corners if row >= 0 and w > 0]
-        seen = sum(w for _, w in wet)
         shares = np.zeros((len(t), 4))
         if not wet:
             return None, shares
@@ -388,14 +397,11 @@ class GlobalParts:
         if not inside.any():
             return own, shares
 
-        def mean(array: np.ndarray, step_h: float) -> np.ndarray:
-            """Over the sea around: the land cells are already in the weights."""
-            return np.asarray(sum(w * f.series(array, step_h, r, t[inside]) for r, w in wet)) / seen
-
-        slow = mean(f.slow, f.slow_h)
+        # Over the sea around: the land cells are already in the weights.
+        slow = f.mean(f.slow, f.slow_h, wet, t[inside])
         regional = weights.general_source != GLOBAL_MODEL
         if atlas is None or regional:
-            own[inside] = mean(f.tide, f.tide_h)
+            own[inside] = f.mean(f.tide, f.tide_h, wet, t[inside])
         if atlas is not None and regional:
             # The file took the global tide off the regional model, to give it
             # back in ``total``. On top of an atlas, it is the atlas's to take
