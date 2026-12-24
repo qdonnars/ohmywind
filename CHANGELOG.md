@@ -27,12 +27,12 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 ### Corrections
 
-- « Maint. » donne le courant de la minute, et non plus celui de l'heure entamée : près de la renverse, le sens affiché pouvait être l'inverse du vrai (#XXX).
-- Un trajet que le courant empêche de tenir ne se présente plus comme un trajet normal : l'alerte est visible d'emblée, l'étape est marquée et l'heure d'arrivée porte un « ≈ » (#XXX).
-- Dans une étape, « de travers », « portant » ou « contraire » se lit sur la direction du courant, même quand il est plus fort que le bateau. L'alerte de vent contre courant précise que sa valeur est la plus forte rencontrée (#XXX).
-- En Zélande, les courants de l'Escaut viennent maintenant de Copernicus : l'atlas utilisé jusqu'ici en voyait la moitié à Vlissingen, et les donnait à l'envers à Hansweert. À Bath, où aucune source ne voit le courant, l'application dit « inconnu ». Le Grevelingen, le lac de Veere et le Haringvliet, fermés par des barrages, n'annoncent plus de marée (#XXX).
-- Quinze passes étaient mesurées à côté de leur courant, comme Port-Navalo, la Teignouse ou le raz Blanchard. Leur point est maintenant là où il est le plus fort (#XXX).
-- La carte des courants dit qu'elle montre les valeurs les plus fortes du 1er au 15 mars 2026, et ce que veut dire un bord droit. Les tableaux indiquent le fuseau de leurs heures, et les vitesses sont partout en « kn » ou en nœuds (#XXX).
+- « Maint. » donne le courant de la minute, et non plus celui de l'heure entamée : près de la renverse, le sens affiché pouvait être l'inverse du vrai (#744).
+- Un trajet que le courant empêche de tenir ne se présente plus comme un trajet normal : l'alerte est visible d'emblée, l'étape est marquée et l'heure d'arrivée porte un « ≈ » (#744).
+- Dans une étape, « de travers », « portant » ou « contraire » se lit sur la direction du courant, même quand il est plus fort que le bateau. L'alerte de vent contre courant précise que sa valeur est la plus forte rencontrée (#744).
+- En Zélande, les courants de l'Escaut viennent maintenant de Copernicus : l'atlas utilisé jusqu'ici en voyait la moitié à Vlissingen, et les donnait à l'envers à Hansweert. À Bath, où aucune source ne voit le courant, l'application dit « inconnu ». Le Grevelingen, le lac de Veere et le Haringvliet, fermés par des barrages, n'annoncent plus de marée (#744).
+- Quinze passes étaient mesurées à côté de leur courant, comme Port-Navalo, la Teignouse ou le raz Blanchard. Leur point est maintenant là où il est le plus fort (#744).
+- La carte des courants dit qu'elle montre les valeurs les plus fortes du 1er au 15 mars 2026, et ce que veut dire un bord droit. Les tableaux indiquent le fuseau de leurs heures, et les vitesses sont partout en « kn » ou en nœuds (#744).
 - Ouvrir l'application pendant une mise à jour du site pouvait laisser une page blanche, qui le restait à chaque visite. Elle se répare maintenant toute seule en quelques secondes, et un fichier manquant n'est plus gardé en mémoire (#724, #732).
 - Autour de Saint-Malo et du cap Fréhel, le courant affiché partait parfois dans le mauvais sens en morte-eau. L'heure de la pleine mer qui sert à le calculer est corrigée (#712).
 - Les durées de trajet changent. Le vent, la mer et le courant sont ceux de l'heure où vous passez, et le courant est suivi heure par heure : s'il s'inverse en route, la durée en tient compte (#691, #695).
