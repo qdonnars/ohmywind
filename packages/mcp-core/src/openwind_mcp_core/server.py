@@ -127,6 +127,12 @@ from pydantic import ConfigDict, Field
 
 from .access import HarbourAccess, parse_access, parse_draught
 from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
+from .dates import (
+    check_forecast_window,
+    check_target_eta,
+    read_departures,
+    read_window,
+)
 from .facts import stream_side
 from .guards import guarded, tool_timeout_from_env
 from .passage_facts import (
@@ -1102,6 +1108,11 @@ def _parse_alternatives(raw: Any) -> list[tuple[str, list[Point]]]:
     return out
 
 
+def _now() -> datetime:
+    """The present, one name for the tests and the evaluation to set."""
+    return datetime.now(UTC)
+
+
 def _auto_forecast_models(start: datetime, end: datetime) -> list[str]:
     """The models for a point forecast when the caller names none.
 
@@ -2040,7 +2051,8 @@ def build_server(
             start: ISO-8601 datetime with the user's UTC offset (e.g.
                 "2026-05-01T08:00:00+02:00"). Every time in the answer comes
                 back in that offset.
-            end: ISO-8601 datetime, timezone-aware.
+            end: ISO-8601 datetime, timezone-aware, at most sixteen days
+                from today: no forecast reaches further.
             models: optional list of model names. Leave it unset for the
                 automatic choice: AROME (1.3 km) wherever it reaches the
                 window, and the next model that reaches its end when the
@@ -2070,8 +2082,8 @@ def build_server(
 
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
+        start_dt, end_dt = read_window(start, end)
+        check_forecast_window(start_dt, end_dt, _now())
         resolved = [_resolve_model(m) for m in models or []]
         if not resolved or AUTO_MODEL in resolved:
             resolved = _auto_forecast_models(start_dt, end_dt)
@@ -2190,12 +2202,7 @@ def build_server(
         (``plan_passage``). No widget comes with this tool.
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
-        if start_dt.tzinfo is None or end_dt.tzinfo is None:
-            raise ValueError("start and end must be timezone-aware")
-        if end_dt <= start_dt:
-            raise ValueError("end must be after start")
+        start_dt, end_dt = read_window(start, end)
         if not 5 <= step_minutes <= 180:
             raise ValueError(f"step_minutes must be in [5, 180], got {step_minutes}")
         step = timedelta(minutes=step_minutes)
@@ -2242,8 +2249,8 @@ def build_server(
                 duration.
             departure: ISO-8601 datetime with the user's UTC offset, the
                 earliest departure considered.
-            latest_departure: optional, the latest one. Leave it out when the
-                user named one precise hour.
+            latest_departure: optional, the latest one, at most fourteen days
+                after. Leave it out when the user named one precise hour.
             archetype: optional, as in ``plan_passage``.
             draught_m, night_ok: what the user already said, so it is not
                 suggested again.
@@ -2273,12 +2280,7 @@ def build_server(
                 boat = get_polar(archetype)
             except KeyError as exc:
                 raise ValueError(f"unknown archetype: {exc}") from exc
-        dep = datetime.fromisoformat(departure)
-        latest = datetime.fromisoformat(latest_departure) if latest_departure else None
-        if dep.tzinfo is None or (latest is not None and latest.tzinfo is None):
-            raise ValueError("departure and latest_departure must be timezone-aware")
-        if latest is not None and latest < dep:
-            raise ValueError("latest_departure must not be before departure")
+        dep, latest = read_departures(departure, latest_departure or None)
         distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(pts))
         estimate_h = distance / cruise_speed_kn(boat, DEFAULT_EFFICIENCY)
         lands = dep + timedelta(hours=estimate_h)
@@ -2699,7 +2701,9 @@ def build_server(
             arrival_access=parse_access(arrival_access, "arrival_access"),
         )
 
-        dep = datetime.fromisoformat(departure)
+        dep, latest_dep = read_departures(departure, latest_departure)
+        if target_eta is not None:
+            check_target_eta(target_eta, dep)
         model = _resolve_model(model)
         alts = _parse_alternatives(alternatives)
         main_label = (route_label or "Variante A").strip()[:40]
@@ -2783,9 +2787,7 @@ def build_server(
         )
 
         # --- SWEEP MODE ---
-        if latest_departure is not None:
-            latest_dep = datetime.fromisoformat(latest_departure)
-
+        if latest_dep is not None:
             route_notes: list[str] = []
 
             async def sweep_route(route_pts, route_raw):

@@ -24,6 +24,7 @@ from openwind_data.adapters.openmeteo import AUTO_FALLBACK_CHAIN, AUTO_MODEL
 from openwind_data.routing.archetypes import BoatPolar
 from openwind_data.routing.geometry import Point, midpoint, segment_route
 from openwind_data.routing.passage.constants import (
+    MAX_DEPARTURE_SPAN,
     MAX_SWEEP_SIMULATIONS,
     MAX_SWEEP_WINDOWS,
     PREWARM_MIN_SPEED_KN,
@@ -35,6 +36,21 @@ from openwind_data.routing.passage.sampling import (
     resolve_fetch_adapter,
 )
 from openwind_data.routing.passage.single import estimate_passage
+
+
+def check_departure_span(earliest: datetime, latest: datetime) -> None:
+    """Refuse a range of departures longer than a comparison can answer.
+
+    Public because ``check_passage`` holds to the same limit without running
+    a sweep.
+    """
+    span = latest - earliest
+    if span > MAX_DEPARTURE_SPAN:
+        raise ValueError(
+            f"departure range too long: latest_departure is {span.total_seconds() / 86400:.0f} "
+            f"days after departure, at most {MAX_DEPARTURE_SPAN.days} days are compared. "
+            "Bring latest_departure closer"
+        )
 
 
 def resolve_sweep_interval(
@@ -106,7 +122,8 @@ async def estimate_passage_windows(
 
     Raises:
         ValueError: if datetimes are naive, earliest > latest, interval < 1, or
-            the sweep would exceed ``MAX_SWEEP_WINDOWS`` windows.
+            the sweep would exceed ``MAX_SWEEP_WINDOWS`` windows or
+            ``MAX_DEPARTURE_SPAN``.
         ForecastHorizonError: if no model covers the full sweep horizon.
     """
     if earliest_departure.tzinfo is None or latest_departure.tzinfo is None:
@@ -125,6 +142,7 @@ async def estimate_passage_windows(
             f"sweep would produce {n_windows} windows, exceeding the {MAX_SWEEP_WINDOWS} cap "
             f"(14 d x 24 h). Reduce the sweep range or increase sweep_interval_hours."
         )
+    check_departure_span(earliest_utc, latest_utc)
 
     # Resolve once so the prewarm samples the same mid-points the per-window
     # estimates will hit. _resolve_segment_length is idempotent so the nested

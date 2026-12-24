@@ -60,6 +60,11 @@ PREWARM_MIN_SPEED_KN = 2.0  # conservative floor to upper-bound passage duration
 MAX_SWEEP_WINDOWS = 336  # 14 days x 24h hard cap
 
 
+# The same cap read as a span: no forecast reaches further, so a wider step
+# between departures does not stretch it.
+MAX_DEPARTURE_SPAN = timedelta(hours=MAX_SWEEP_WINDOWS)
+
+
 # A sweep costs windows x segments simulations, and until now only the two
 # factors were bounded (MAX_SWEEP_WINDOWS here, MAX_WAYPOINTS in geometry),
 # never their product. Asking for both maxima at once is what a hostile caller

@@ -845,6 +845,28 @@ class TestEstimatePassageWindows:
         assert len(reports) == 1
         assert reports[0].departure_time == t
 
+    async def test_the_range_is_capped_whatever_the_step(self) -> None:
+        # No forecast reaches past fourteen days, however far apart the departures.
+        earliest = datetime(2026, 5, 1, 0, 0, tzinfo=UTC)
+        args = ([MARSEILLE, PORQUEROLLES], earliest)
+        adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
+        with pytest.raises(ValueError, match="at most 14 days"):
+            await estimate_passage_windows(
+                *args,
+                earliest + timedelta(days=40),
+                "cruiser_40ft",
+                sweep_interval_hours=24,
+                adapter=adapter,
+            )
+        reports = await estimate_passage_windows(
+            *args,
+            earliest + timedelta(days=14),
+            "cruiser_40ft",
+            sweep_interval_hours=24,
+            adapter=adapter,
+        )
+        assert len(reports) == 15
+
     async def test_window_cap_raises(self) -> None:
         adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
         earliest = datetime(2026, 5, 1, 0, 0, tzinfo=UTC)

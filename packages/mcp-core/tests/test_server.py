@@ -19,6 +19,7 @@ from openwind_data.adapters.base import (
 )
 
 from openwind_mcp_core import build_server
+from openwind_mcp_core import server as server_module
 from openwind_mcp_core.server import PASSAGE_DISCLAIMER
 
 
@@ -423,7 +424,7 @@ class TestPlanPassageSweep:
             await _call(server, "plan_passage", args)
             raise AssertionError("expected an exception for oversized sweep")
         except Exception as exc:
-            assert "336" in str(exc) or "cap" in str(exc).lower() or "windows" in str(exc).lower()
+            assert "at most 14 days" in str(exc)
 
 
 _FORECAST_ARGS: dict = {
@@ -529,7 +530,10 @@ class TestGetMarineForecast:
             await server.call_tool("get_marine_forecast", _FORECAST_ARGS | {"models": ["harmonie"]})
         assert adapter.fetch_calls == 0
 
-    async def test_auto_keeps_arome_and_adds_the_model_that_reaches_the_end(self) -> None:
+    async def test_auto_keeps_arome_and_adds_the_model_that_reaches_the_end(
+        self, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(server_module, "_now", lambda: datetime.now(UTC))
         # A window from now to day 4: AROME's detail for the first two days,
         # ICON-EU after, rather than two days of nulls.
         server = build_server(adapter=StubAdapter())
@@ -546,7 +550,8 @@ class TestGetMarineForecast:
         )
         assert list(out["wind"]) == ["meteofrance_arome_france", "icon_eu"]
 
-    async def test_auto_skips_arome_for_a_window_it_does_not_reach(self) -> None:
+    async def test_auto_skips_arome_for_a_window_it_does_not_reach(self, monkeypatch) -> None:
+        monkeypatch.setattr(server_module, "_now", lambda: datetime.now(UTC))
         server = build_server(adapter=StubAdapter())
         start = datetime.now(UTC) + timedelta(days=6)
         out = await _call(
