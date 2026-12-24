@@ -2,7 +2,7 @@
 
 Libramer pubblica qui le sue ricerche sui dati marini: che cosa abbiamo provato, come lo abbiamo misurato e che cosa non ha funzionato. Il codice è aperto e le fonti sono citate, perché chiunque possa rifare il lavoro.
 
-## [Predicting the current where nobody measures it](/libramer/recherche/courant-sans-bouee)
+## [Working out the current where no buoy has been](/libramer/recherche/courant-sans-bouee)
 
 *24 dicembre 2026, in inglese*
 

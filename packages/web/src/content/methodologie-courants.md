@@ -52,16 +52,16 @@ Loin de toute bouée, comme en mer Noire, les poids reviennent à la moyenne de 
 
 ![Deux cartes de l'Europe. Le courant général compte un peu plus en Méditerranée qu'en Atlantique. La dérive des vagues compte le plus à l'ouest de l'Irlande et dans le golfe de Gascogne, et pour zéro en Méditerranée. Les points orange sont les bouées.](/methodologie/tidal/coefficients-europe.webp)
 
-Nous avons fait le même travail avec les 1 402 bouées de surface du monde entier, pour le jour où l'application ira plus loin que l'Europe. Ailleurs, les deux poids sont un peu plus forts, autour de 0,75.
+Nous avons fait le même travail avec les 1 402 bouées de surface du monde entier, pour le jour où l'application ira plus loin que l'Europe. Hors d'Europe, les deux poids sont un peu plus forts, autour de 0,75. En Méditerranée, les cartes montrent les poids que l'application utilise, ceux du modèle régional : les vagues y comptent donc pour zéro ici aussi.
 
-![Deux cartes du monde. Le poids le plus juste du courant général va le plus souvent de 0,6 à 0,85, celui de la dérive des vagues de 0,6 à 1. Les points orange sont les bouées.](/methodologie/tidal/coefficients-monde.webp)
+![Deux cartes du monde. Le poids le plus juste du courant général va le plus souvent de 0,6 à 0,85, celui de la dérive des vagues de 0,6 à 1, sauf en Méditerranée où il est nul. Les points orange sont les bouées, les hachures les mers sans bouée proche.](/methodologie/tidal/coefficients-monde.webp)
 
-**Ce que cela change**, sur 180 bouées de surface entre le golfe de Gascogne et la Norvège :
+**Ce que cela change**, sur 182 bouées de surface entre le golfe de Gascogne et la Norvège :
 
 | Calcul | Erreur moyenne | Mauvais sens quand le courant est fort |
 |---|---|---|
-| La marée seule | 0,45 nœud | 21 % |
-| Le modèle mondial seul | 0,43 nœud | 8 % |
+| La marée seule | 0,46 nœud | 22 % |
+| Le modèle mondial seul | 0,44 nœud | 8 % |
 | L'addition | 0,37 nœud | 4 % |
 
 **Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et un peu plus de 60 % en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).

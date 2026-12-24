@@ -29,6 +29,7 @@
 .prose-conf {
   font-size: 16px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 .prose-conf h1 {
   font-size: 2.25rem;

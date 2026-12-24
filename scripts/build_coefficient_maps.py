@@ -6,9 +6,12 @@
 
 ``coefficients-monde``: the weight of the general circulation and of the wave
 drift, left free to vary smoothly over the sea and fitted on the surface buoys
-of the evaluation set (``build_buoy_benchmark.py``). ``coefficients-europe``:
-the weights the server uses, everywhere it uses them. ``coefficients-servis``:
-the same around Brittany, where they fall near the coast.
+of the evaluation set (``build_buoy_benchmark.py``). In the Mediterranean it
+shows the weights the server uses: they belong to the regional model served
+there, and those of the global model would contradict the next picture.
+``coefficients-europe``: the weights the server uses, everywhere it uses them.
+``coefficients-servis``: the same around Brittany, where they fall near the
+coast. The first two share one scale of colours.
 
     python scripts/build_coefficient_maps.py --buoys build/bouees/buoys.parquet \\
         --ocean build/natural_earth/ne_10m_ocean.geojson --parts <a run> \\
@@ -40,13 +43,14 @@ EARTH_KM = 6371.0
 SPACING_KM, FAR_KM = 900.0, 700.0
 FOLDS, PENALTIES = 5, (3.0, 10.0, 30.0, 100.0, 300.0, 1000.0)
 # Brest and Quiberon, the area of the second picture.
+SCALE = (0, 0.25, 0.5, 0.75, 1)
 ZOOM = (47.2, 49.0, -5.6, -2.4)
 EUROPE = (28.0, 65.5, -20.0, 41.0)
 WORDS = {
     "fr": {
         "general": "Courant général",
         "waves": "Dérive des vagues",
-        "buoys": "Points orange : les bouées. Bleu pâle uni : pas de bouée à moins de 700 km.",
+        "buoys": "Points orange : les bouées. Hachures : aucune bouée à moins de 700 km.",
         "dots": "Points orange : les bouées",
         "scale": "Poids le plus juste, d'après les bouées",
         "served": "Poids utilisé par OhMyWind",
@@ -55,7 +59,7 @@ WORDS = {
     "en": {
         "general": "General current",
         "waves": "Wave drift",
-        "buoys": "Orange dots: the buoys. Plain pale blue: no buoy within 700 km.",
+        "buoys": "Orange dots: the buoys. Hatching: no buoy within 700 km.",
         "dots": "Orange dots: the buoys",
         "scale": "Most accurate weight, from the buoys",
         "served": "Weight used by OhMyWind",
@@ -148,7 +152,7 @@ def style(ax) -> None:
 
 
 def decimal(value: float, lang: str) -> str:
-    text = f"{value:.1f}" if value else "0"
+    text = f"{value:g}"
     return text.replace(".", ",") if lang == "fr" else text
 
 
@@ -162,6 +166,8 @@ def bar(fig, image, box, label: str, ticks, lang: str) -> None:
 
 def world(d: pl.DataFrame, ocean: Path, out: Path) -> None:
     import geopandas
+    from build_weight_grid import sea_of
+    from openwind_data.currents.surface import shipped_weights
     from rasterio.features import rasterize
     from rasterio.transform import from_origin
 
@@ -172,6 +178,10 @@ def world(d: pl.DataFrame, ocean: Path, out: Path) -> None:
     gx, gy = np.meshgrid(lon, lat)
     at = unit(gy.ravel(), gx.ravel())
     value = (fit.basis(at) @ x.T).T.reshape(2, *gx.shape)
+    med = sea_of(gy, gx) == 1
+    value[:, med] = np.array(
+        [shipped_weights().at(a, b) for a, b in zip(gy[med], gx[med], strict=True)]
+    ).T
     seen = np.unique(np.round(fit.at * 40), axis=0) / 40
     seen /= np.linalg.norm(seen, axis=1, keepdims=True)
     far = np.concatenate([(p @ seen.T).max(1) for p in np.array_split(at, 200)])
@@ -190,14 +200,15 @@ def world(d: pl.DataFrame, ocean: Path, out: Path) -> None:
         for i, name in enumerate(("general", "waves")):
             ax = fig.add_axes((0.01, 0.585 - 0.42 * i, 0.98, 0.365))
             v = np.ma.array(value[i], mask=far)
-            ax.set_facecolor("#f2f6fc")
+            ax.set_facecolor(SURFACE)
+            ax.contourf(lon, lat, far, [0.5, 1.5], colors="none", hatches=["///"], zorder=0)
             image = ax.imshow(
                 v,
                 origin="lower",
                 extent=(-180, 180, -60, 72),
                 cmap=BLUES,
                 vmin=0,
-                vmax=1.2,
+                vmax=1,
                 interpolation="bilinear",
                 aspect="auto",
             )
@@ -213,7 +224,7 @@ def world(d: pl.DataFrame, ocean: Path, out: Path) -> None:
             ax.set_ylim(-60, 72)
             ax.set_title(words[name], fontsize=32, loc="left", color=INK, pad=10)
             style(ax)
-        bar(fig, image, (0.03, 0.075, 0.6, 0.02), words["scale"], (0, 0.3, 0.6, 0.9, 1.2), lang)
+        bar(fig, image, (0.03, 0.075, 0.6, 0.02), words["scale"], SCALE, lang)
         fig.text(0.03, 0.012, words["buoys"], fontsize=20, color=MUTED)
         save(fig, out / f"coefficients-monde{words['suffix']}.webp")
     near = ~far
@@ -251,7 +262,7 @@ def europe(parts_dir: Path, d: pl.DataFrame, ocean: Path, out: Path) -> None:
                 extent=(west, east, south, north),
                 cmap=BLUES,
                 vmin=0,
-                vmax=0.9,
+                vmax=1,
                 interpolation="bilinear",
             )
             ax.imshow(
@@ -266,7 +277,7 @@ def europe(parts_dir: Path, d: pl.DataFrame, ocean: Path, out: Path) -> None:
             ax.set_ylim(south, north)
             ax.set_title(words[name], fontsize=32, loc="left", color=INK, pad=10)
             style(ax)
-        bar(fig, image, (0.03, 0.044, 0.6, 0.012), words["served"], (0, 0.3, 0.6, 0.9), lang)
+        bar(fig, image, (0.03, 0.044, 0.6, 0.012), words["served"], SCALE, lang)
         fig.text(0.03, 0.005, words["dots"], fontsize=24, color=MUTED)
         save(fig, out / f"coefficients-europe{words['suffix']}.webp")
 
@@ -339,7 +350,7 @@ def main() -> None:
     ap.add_argument("--parts", type=Path, required=True, help="what fetch_global_parts.py wrote")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    plt.rcParams["font.family"] = "DejaVu Sans"
+    plt.rcParams |= {"font.family": "DejaVu Sans", "hatch.color": "#b9b7ae", "hatch.linewidth": 0.8}
     d = pl.read_parquet(args.buoys).filter(pl.col("drogue") == 0)
     world(d, args.ocean, args.out)
     used = pl.read_parquet(args.served).filter(pl.col("drogue") == 0)

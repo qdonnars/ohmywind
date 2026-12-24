@@ -103,8 +103,8 @@ Jugées sur des bouées qui n'ont pas servi, contre une seule paire de poids par
 | Région | Bouées | Erreur | Mauvais sens | Pointes |
 |---|---|---|---|---|
 | Europe | 287 | 0,338 → 0,336 nd (-0,4 % [-0,8 ; -0,1]) | 5,3 → 5,1 % | 64 → 65 % |
-| Europe du Nord | 180 | 0,368 → 0,364 (-1,2 % [-1,7 ; -0,6]) | 4,5 → 4,1 % | 77 → 78 % |
-| Ibérie, Canaries | 73 | 0,299 → 0,299 (-0,1 %) | 6,4 → 6,2 % | 56 → 56 % |
+| Europe du Nord | 182 | 0,372 → 0,368 (-1,1 % [-1,7 ; -0,6]) | 4,8 → 4,4 % | 75 → 77 % |
+| Ibérie, Canaries | 73 | 0,300 → 0,300 (-0,1 %) | 6,4 → 6,2 % | 56 → 56 % |
 | Méditerranée ouest | 16 | 0,325 → 0,328 (+0,8 % [-0,8 ; 2,3]) | 3,2 → 3,2 % | 63 → 65 % |
 | Méditerranée est | 24 | 0,300 → 0,301 (+0,3 % [-0,2 ; 1,0]) | 7,2 → 7,2 % | 60 → 62 % |
 
@@ -137,6 +137,11 @@ Une grille deux fois plus fine donne la même chose.
   lignes : le jeu sert donc tel quel pour toutes les sources à venir.
 - Le fichier `buoys.parquet` (16 Mo) est gardé hors du dépôt, dans
   `build/bouees/`.
+
+- **Régions renommées le 24 décembre.** L'index du produit donne de mauvaises bornes aux
+  bouées qui passent le 180e méridien : 54 bouées du Pacifique étaient rangées en Europe.
+  La région vient maintenant des positions mêmes. Les cartes servies n'ont pas changé.
+  Reste à faire à la prochaine construction : le tirage au sort lit encore ces bornes.
 
 Deux familles sont toujours séparées : les bouées qui ont perdu leur ancre
 flottante suivent la **surface**, comme un bateau ; les autres suivent l'eau à
@@ -187,29 +192,29 @@ force des pointes du jour retrouvée, en %.
 | Région | Bouées | Courant général | Vagues | Marée seule | Modèle mondial | Servi |
 |---|---|---|---|---|---|---|
 | Toutes | 1402 | 0,75 [0,73 ; 0,77] | 0,75 [0,70 ; 0,80] | 0,58 / 44 / 6 | 0,46 / 6 / 87 | 0,44 / 6 / 56 |
-| Europe du Nord | 187 | 0,60 [0,53 ; 0,66] | 0,63 [0,51 ; 0,75] | 0,45 / 21 / 36 | 0,43 / 8 / 93 | 0,37 / 5 / 76 |
-| Ibérie, Canaries | 77 | 0,59 [0,53 ; 0,65] | 0,70 [0,53 ; 0,87] | 0,38 / 44 / 11 | 0,33 / 6 / 86 | 0,30 / 6 / 55 |
-| Méditerranée ouest | 83 | 0,50 [0,41 ; 0,58] | 0,65 [0,38 ; 0,91] | 0,43 / 45 / 1 | 0,43 / 10 / 102 | 0,38 / 10 / 63 |
-| Méditerranée est | 70 | 0,68 [0,60 ; 0,77] | 1,04 [0,82 ; 1,27] | 0,53 / 45 / 3 | 0,43 / 5 / 84 | 0,42 / 5 / 53 |
-| Gulf Stream | 93 | 0,67 [0,57 ; 0,76] | 0,71 [0,50 ; 0,91] | 0,61 / 46 / 3 | 0,52 / 8 / 91 | 0,48 / 8 / 56 |
-| Caraïbes | 107 | 0,74 [0,67 ; 0,80] | 1,05 [0,82 ; 1,28] | 0,58 / 45 / 5 | 0,40 / 3 / 86 | 0,40 / 3 / 54 |
-| Californie | 113 | 0,56 [0,50 ; 0,61] | 0,37 [0,25 ; 0,51] | 0,35 / 43 / 12 | 0,35 / 10 / 96 | 0,30 / 10 / 62 |
-| Brésil | 93 | 0,74 [0,63 ; 0,82] | 1,20 [1,00 ; 1,43] | 0,55 / 46 / 6 | 0,40 / 4 / 80 | 0,40 / 4 / 50 |
-| Aiguilles | 95 | 0,77 [0,72 ; 0,83] | 1,00 [0,83 ; 1,16] | 0,90 / 49 / 3 | 0,62 / 2 / 93 | 0,61 / 2 / 57 |
-| Mozambique | 82 | 0,89 [0,83 ; 0,95] | 0,95 [0,70 ; 1,21] | 0,73 / 46 / 7 | 0,46 / 2 / 83 | 0,48 / 2 / 52 |
-| Inde | 39 | 0,75 [0,68 ; 0,83] | 0,85 [0,44 ; 1,28] | 0,72 / 48 / 7 | 0,55 / 8 / 87 | 0,53 / 8 / 54 |
-| Asie du Sud-Est | 108 | 0,78 [0,71 ; 0,86] | 0,57 [0,31 ; 0,83] | 0,74 / 44 / 4 | 0,57 / 7 / 73 | 0,56 / 7 / 46 |
-| Kuroshio | 94 | 0,80 [0,73 ; 0,87] | 0,45 [0,22 ; 0,69] | 0,75 / 44 / 6 | 0,55 / 4 / 79 | 0,55 / 4 / 49 |
-| Australie ouest | 60 | 0,70 [0,63 ; 0,78] | 0,65 [0,50 ; 0,82] | 0,55 / 48 / 4 | 0,44 / 12 / 92 | 0,42 / 12 / 59 |
-| Australie est | 66 | 0,77 [0,72 ; 0,82] | 0,82 [0,61 ; 1,01] | 0,62 / 45 / 7 | 0,46 / 5 / 83 | 0,45 / 5 / 53 |
-| Nouvelle-Zélande | 58 | 0,73 [0,65 ; 0,79] | 0,68 [0,55 ; 0,82] | 0,47 / 35 / 16 | 0,38 / 8 / 87 | 0,36 / 8 / 59 |
-| Large, reste du monde | 226 | 0,73 [0,67 ; 0,79] | 0,79 [0,66 ; 0,90] | 0,57 / 43 / 7 | 0,42 / 4 / 88 | 0,41 / 4 / 57 |
+| Europe du Nord | 182 | 0,61 [0,54 ; 0,67] | 0,66 [0,53 ; 0,78] | 0,46 / 22 / 35 | 0,43 / 8 / 92 | 0,37 / 5 / 75 |
+| Ibérie, Canaries | 73 | 0,58 [0,52 ; 0,64] | 0,68 [0,50 ; 0,85] | 0,37 / 43 / 11 | 0,33 / 7 / 86 | 0,30 / 6 / 56 |
+| Méditerranée ouest | 76 | 0,43 [0,34 ; 0,51] | 0,30 [0,15 ; 0,45] | 0,39 / 42 / 1 | 0,44 / 15 / 107 | 0,37 / 15 / 65 |
+| Méditerranée est | 46 | 0,48 [0,41 ; 0,57] | 0,46 [0,22 ; 0,72] | 0,43 / 43 / 1 | 0,45 / 18 / 96 | 0,40 / 18 / 60 |
+| Gulf Stream | 89 | 0,67 [0,58 ; 0,76] | 0,69 [0,49 ; 0,90] | 0,61 / 46 / 3 | 0,52 / 8 / 91 | 0,48 / 8 / 57 |
+| Caraïbes | 75 | 0,65 [0,56 ; 0,72] | 0,83 [0,57 ; 1,11] | 0,52 / 46 / 5 | 0,43 / 7 / 91 | 0,40 / 7 / 57 |
+| Californie | 113 | 0,56 [0,50 ; 0,61] | 0,37 [0,25 ; 0,50] | 0,35 / 43 / 12 | 0,35 / 10 / 96 | 0,30 / 10 / 62 |
+| Brésil | 81 | 0,74 [0,64 ; 0,83] | 1,19 [0,99 ; 1,44] | 0,56 / 47 / 6 | 0,41 / 4 / 81 | 0,41 / 4 / 51 |
+| Aiguilles | 93 | 0,77 [0,72 ; 0,82] | 1,02 [0,85 ; 1,18] | 0,92 / 49 / 3 | 0,63 / 3 / 93 | 0,62 / 3 / 57 |
+| Mozambique | 79 | 0,89 [0,83 ; 0,95] | 0,97 [0,73 ; 1,24] | 0,74 / 46 / 7 | 0,46 / 2 / 82 | 0,48 / 2 / 51 |
+| Inde | 39 | 0,75 [0,68 ; 0,82] | 0,87 [0,46 ; 1,28] | 0,73 / 48 / 7 | 0,55 / 7 / 88 | 0,53 / 8 / 54 |
+| Asie du Sud-Est | 97 | 0,83 [0,76 ; 0,90] | 0,59 [0,34 ; 0,87] | 0,74 / 44 / 4 | 0,56 / 7 / 71 | 0,56 / 7 / 45 |
+| Kuroshio | 97 | 0,80 [0,73 ; 0,86] | 0,47 [0,24 ; 0,69] | 0,74 / 44 / 6 | 0,55 / 4 / 79 | 0,55 / 4 / 49 |
+| Australie ouest | 60 | 0,70 [0,63 ; 0,78] | 0,65 [0,50 ; 0,82] | 0,56 / 48 / 4 | 0,44 / 12 / 92 | 0,42 / 12 / 59 |
+| Australie est | 62 | 0,77 [0,72 ; 0,82] | 0,85 [0,62 ; 1,08] | 0,64 / 45 / 7 | 0,47 / 5 / 82 | 0,46 / 5 / 52 |
+| Nouvelle-Zélande | 64 | 0,73 [0,67 ; 0,80] | 0,67 [0,55 ; 0,80] | 0,47 / 35 / 16 | 0,38 / 7 / 88 | 0,36 / 7 / 60 |
+| Large, reste du monde | 265 | 0,78 [0,73 ; 0,83] | 0,94 [0,82 ; 1,05] | 0,61 / 44 / 5 | 0,40 / 2 / 83 | 0,41 / 2 / 53 |
 
 ## L'épreuve des bouées retirées
 
 `scripts/validate_surface_current.py` demande si le calcul aurait été bon là où aucune
 bouée n'est passée. Il écrit les chiffres de l'article
-[Prévoir le courant là où personne ne le mesure](https://ohmywind.fr/libramer/recherche/courant-sans-bouee) :
+[Calculer le courant là où aucune bouée n'est passée](https://ohmywind.fr/libramer/recherche/courant-sans-bouee) :
 
 ```
 python scripts/validate_surface_current.py build/bouees/buoys-served.parquet \
@@ -218,9 +223,14 @@ python scripts/validate_surface_current.py build/bouees/buoys-served.parquet \
     --out packages/web/src/content/recherche/courant-sans-bouee.json
 ```
 
-- **Retirer une bouée et toutes ses voisines** : 0,336 nd seule, 0,342 nd sans aucune
-  autre bouée à moins de 800 km, contre 0,387 pour le modèle d'océan entier et 0,425
-  pour la marée seule. Les valeurs par défaut sont recalculées elles aussi.
+- **Retirer une bouée et toutes ses voisines** : 0,336 nd seule, 0,340 nd sans aucune
+  autre bouée à moins de 800 km, contre 0,377 pour le modèle d'océan entier et 0,425
+  pour la marée seule. Les valeurs par défaut sont recalculées elles aussi. Le concurrent
+  de Méditerranée est le modèle régional tel que Copernicus le publie, sans vagues.
+- **Contre le même modèle multiplié par un seul facteur** (0,354 nd) : -5 % en Europe,
+  0 % en Méditerranée et 0 % sur les autres océans. Sans marée locale, l'addition ne fait
+  qu'adoucir le modèle.
+- **Selon la force du courant mesuré** : -19 % sous un demi-nœud, rien de net au-dessus.
 - **Les cartes par endroit n'apportent presque rien** : -0,6 % contre un couple de poids
   par mer, et rien dès que la bouée la plus proche est à 100 km. Des poids parfaits, réglés
   sur la bouée elle-même, ne descendraient qu'à 0,306 nd. Chercher le prochain gain dans
@@ -228,16 +238,28 @@ python scripts/validate_surface_current.py build/bouees/buoys-served.parquet \
 - **Une marée se branche sans refaire le réglage** : -13 % partout où un atlas répond,
   -27 % là où sa marée dépasse un demi-nœud ; refaire le réglage ensuite ne change rien.
 - **À surveiller** : l'avance se resserre sur les bouées récentes (-5 % depuis 2024,
-  -4 % [-10 ; +1] depuis 2025), cause inconnue.
+  -4 % [-10 ; +1] depuis 2025), cause inconnue. Le poids des vagues passe de 0,56 à 0,89
+  entre les bouées d'avant 2024 et les suivantes (Atlantique et nord).
 
 Après une nouvelle source : relancer, relire l'article. Un test compare ses chiffres au rapport.
 
+**Le carnet** ([`docs/recherche`](../recherche/courant-sans-bouee.ipynb), français et anglais)
+refait l'essentiel en moins d'une minute, avec deux poids par mer. Il lit un jeu sans
+aucune valeur des atlas de l'Ifremer ni du SHOM, donc publiable :
+
+```
+python scripts/build_public_buoys.py build/bouees/buoys.parquet \
+    --served build/bouees/buoys-served.parquet --atlases <dossier des atlas> \
+    --out build/bouees/buoys-public.parquet
+python scripts/build_research_notebook.py build/bouees/buoys-public.parquet --out docs/recherche
+```
+
 ## Pourquoi ces valeurs
 
-- **0,6 par défaut pour le courant général.** Les 393 bouées de surface d'Europe donnent
-  0,60 [0,55 ; 0,64], et le même poids de 0 à 1,5 nœud de courant général. Le reste
-  du monde donne 0,75 : à reprendre le jour où l'équation y sera servie.
-- **0,7 par défaut pour les vagues.** Les mêmes bouées donnent 0,73 [0,64 ; 0,82]. Le vent
+- **0,6 par défaut pour le courant général.** Cette valeur sert là où SMOC sert, donc hors
+  Méditerranée : les bouées de l'Atlantique et du nord y donnent 0,61. Le reste du monde
+  donne 0,77 [0,74 ; 0,79] : à reprendre le jour où l'équation y sera servie.
+- **0,7 par défaut pour les vagues.** Les mêmes bouées donnent 0,69. Le vent
   pousse aussi une bouée sans ancre, ce qui pouvait gonfler ce chiffre. Les radars
   côtiers, que le vent ne pousse pas, donnent la même chose : environ 0,7 en valeur
   médiane sur seize radars. À 15 m, le poids tombe à 0,28, comme attendu.

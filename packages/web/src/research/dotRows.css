@@ -37,9 +37,32 @@
 .dots-range { top: calc(50% - 2px); height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ow-accent) 45%, transparent); }
 .dots-range.is-thin { top: calc(50% - 1px); height: 2px; background: var(--ow-fg-1); }
 .dots-mark { top: 0; bottom: 0; border-left: 2px solid var(--ow-fg-1); }
-.dots-mark.is-1 { border-left-style: dotted; }
+.dots-mark.is-0 { border-left-style: dashed; }
+.dots-mark.is-2 { border-left-style: dotted; }
 .dots-key { display: inline-block; height: 14px; border-left: 2px solid var(--ow-fg-1); }
-.dots-key.is-1 { border-left-style: dotted; }
+.dots-key.is-0 { border-left-style: dashed; }
+.dots-key.is-2 { border-left-style: dotted; }
+
+/* The code of an article, and the way to its notebook. */
+.prose-conf pre {
+  margin: 1rem 0 1.25rem;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--ow-line-2);
+  border-radius: 12px;
+  background: var(--ow-bg-1);
+  font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.prose-conf pre code { font: inherit; }
+.prose-conf a[href$=".ipynb"] {
+  display: inline-block;
+  margin: 4px 6px 4px 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ow-accent);
+  color: var(--ow-on-accent, #fff);
+  text-decoration: none;
+}
 
 /* On a phone the name goes above its scale. */
 @media (max-width: 600px) {

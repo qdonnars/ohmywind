@@ -20,6 +20,10 @@ it measured. Five trials, each able to prove the method wrong:
         --ocean build/natural_earth/ne_10m_ocean.geojson \\
         --out packages/web/src/content/recherche/courant-sans-bouee.json
 
+Two rivals face the method everywhere: the ocean model as Copernicus publishes
+it, and that same model times a single factor, fitted like the method on the
+other buoys. The second one tells what the method owes to shrinking alone.
+
 The default weights too are refitted without what was removed: those of
 ``build_weight_grid`` were chosen on all the buoys. Two minutes on
 sixteen cores. The report is what the article of /libramer/recherche shows.
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import pairwise
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -43,12 +48,19 @@ EARTH_KM = 6371.0
 FOLDS = 10
 MIN_HALVES_H = 240
 FUTURE = (2024, 2025)
-FAMILIES = ("cmems_nws", "marc", "bsh")
+FAMILIES = ("cmems_nws", "marc", "bsh", "shom")
+STEPS_KT = (0, 0.5, 1, 9)
 EUROPE = ("europe_nord", "iberie_canaries", "mediterranee_est", "mediterranee_ouest")
 
 
 class Fair(grid.Maps):
     """The maps of the server, their defaults drawn from the same rows only."""
+
+    def __init__(self, d: pl.DataFrame, tide: np.ndarray, ocean: Path) -> None:
+        super().__init__(d, tide, ocean)
+        # The regional model of the Mediterranean carries no wave drift: the
+        # rival is what Copernicus publishes, not that plus the global waves.
+        self.rows.model -= self.rows.x[:, :, 2] * (self.row_of == 1)[:, None]
 
     def solve(self, mask: np.ndarray) -> np.ndarray:
         kept, grid.DEFAULTS = grid.DEFAULTS, tuple(self.mean(mask & (self.row_of == 0)))
@@ -57,12 +69,27 @@ class Fair(grid.Maps):
         finally:
             grid.DEFAULTS = kept
 
+    def mean(self, mask: np.ndarray) -> np.ndarray:
+        # At 800 km one buoy is the last of its sea: the default then.
+        return super().mean(mask) if mask.any() else np.array(grid.DEFAULTS)
+
     def one_each(self, mask: np.ndarray) -> np.ndarray:
         """A single pair of weights for each of the two seas."""
         return np.stack([self.mean(mask & (self.row_of == sea)) for sea in (0, 1)])
 
+    def factors(self, mask: np.ndarray) -> np.ndarray:
+        """The one number that suits the whole ocean model, for each sea."""
+        seas = [mask & (self.row_of == sea) for sea in (0, 1)]
+        return np.array([factor(self.rows, m if m.any() else mask) for m in seas])
+
     def weights(self, maps: np.ndarray, here: np.ndarray) -> np.ndarray:
         return np.stack([self.at[here] @ values for values in maps], 1)
+
+
+def factor(s: Set, mask: np.ndarray) -> float:
+    """Fitted as the weights are, the hours of one buoy counting as their root."""
+    w, x, y = s.w[mask, None], s.model[mask], s.obs[mask]
+    return float((w * x * y).sum() / (w * x * x).sum())
 
 
 def surface(path: Path, *, europe: bool) -> pl.DataFrame:
@@ -102,7 +129,7 @@ def _start(d: pl.DataFrame, tide: np.ndarray, ocean: Path) -> None:
     TRACKS = [cKDTree(at[MAPS.rows.buoy == b][::3]) for b in range(MAPS.rows.n)]
 
 
-def _without(b: int) -> tuple[int, list[tuple[np.ndarray, np.ndarray]]]:
+def _without(b: int) -> tuple[int, list[tuple[np.ndarray, ...]]]:
     s = MAPS.rows
     here = s.buoy == b
     near = np.array([other.query(TRACKS[b].data)[0].min() for other in TRACKS])
@@ -116,6 +143,7 @@ def _without(b: int) -> tuple[int, list[tuple[np.ndarray, np.ndarray]]]:
             (
                 current(s.x[here], by_place),
                 current(s.x[here], MAPS.one_each(kept)[MAPS.row_of[here]]),
+                s.model[here] * MAPS.factors(kept)[MAPS.row_of[here], None],
             )
         )
     return b, out
@@ -124,17 +152,20 @@ def _without(b: int) -> tuple[int, list[tuple[np.ndarray, np.ndarray]]]:
 def removed(maps: Fair, d: pl.DataFrame, tide: np.ndarray, ocean: Path) -> tuple[dict, np.ndarray]:
     s = maps.rows
     by_place = np.zeros((len(RADII_KM), *s.obs.shape))
-    one_each = by_place.copy()
+    one_each, scaled = by_place.copy(), by_place.copy()
     # Not forked: polars deadlocks in a copy of a process that has used it.
     with get_context("spawn").Pool(initializer=_start, initargs=(d, tide, ocean)) as pool:
         for b, out in pool.imap_unordered(_without, range(s.n)):
-            for r, (a, o) in enumerate(out):
-                by_place[r, s.buoy == b], one_each[r, s.buoy == b] = a, o
+            here = s.buoy == b
+            for r, (a, o, f) in enumerate(out):
+                by_place[r, here], one_each[r, here], scaled[r, here] = a, o, f
     everything = np.ones(len(s.obs), bool)
     rows = [
         {"km": km}
         | judged(s, everything, by_place[r], s.model)
         | {"one_each": judged(s, everything, by_place[r], one_each[r])["change"]}
+        | {"scaled_model": judged(s, everything, scaled[r], s.model)}
+        | {"against_scaled": judged(s, everything, by_place[r], scaled[r])}
         for r, km in enumerate(RADII_KM)
     ]
 
@@ -150,13 +181,35 @@ def removed(maps: Fair, d: pl.DataFrame, tide: np.ndarray, ocean: Path) -> tuple
     return {
         "buoys": s.n,
         "hours": len(s.obs),
+        "mean_kt": round(float(np.hypot(*s.obs.T).mean()), 2),
+        "shore_km": round(float(np.median(maps.shore_km))),
         "tide_alone": judged(s, everything, s.x[:, :, 0], s.model),
         "global_model": judged(s, everything, s.model, s.model),
         "unweighted": judged(s, everything, s.x.sum(2), s.model),
         "own_weights": judged(s, everything, own, s.model),
         "worse_than_model_pct": round(100 * float(np.mean(worse))),
         "rows": rows,
+        "groups": groups(maps, d, by_place[0], scaled[0]),
     }, by_place[0]
+
+
+def groups(maps: Fair, d: pl.DataFrame, ours: np.ndarray, scaled: np.ndarray) -> dict:
+    """The trial of the buoy alone, by sea, strength of the current and year."""
+    s = maps.rows
+    speed, year = np.hypot(*s.obs.T), pl.from_epoch(d["time"]).dt.year().to_numpy()
+    masks = {"atlantic_north": maps.row_of == 0, "mediterranean": maps.row_of == 1}
+    masks |= {f"{a}-{b} kt": (speed >= a) & (speed < b) for a, b in pairwise(STEPS_KT)}
+    masks |= {str(y): year == y for y in np.unique(year)}
+    return {
+        name: {
+            "buoys": len(np.unique(s.buoy[mask])),
+            "hours": int(mask.sum()),
+            "global_model": judged(s, mask, s.model, s.model),
+            "scaled_model": judged(s, mask, scaled, s.model),
+            "ours": judged(s, mask, ours, s.model),
+        }
+        for name, mask in masks.items()
+    }
 
 
 def halves(maps: Fair, d: pl.DataFrame, unseen: np.ndarray) -> dict:
@@ -198,6 +251,8 @@ def future(maps: Fair, d: pl.DataFrame, unseen: np.ndarray) -> list[dict]:
                 "year": year,
                 "fitted_on": len(np.unique(s.buoy[past])),
                 "judged_on": len(np.unique(s.buoy[later])),
+                "weights_before": maps.mean(past).round(2).tolist(),
+                "weights_after": maps.mean(later).round(2).tolist(),
                 "past": judged(s, later, c, s.model),
                 "all_others": judged(s, later, unseen, s.model),
             }
@@ -221,6 +276,7 @@ def plugged(maps: Fair, d: pl.DataFrame, source: np.ndarray, ocean: Path) -> dic
     return {
         name: {
             "buoys": len(np.unique(s.buoy[mask])),
+            "hours": int(mask.sum()),
             "before": judged(s, mask, before, before),
             "after": judged(s, mask, after, before),
             "refitted": judged(s, mask, refitted, before),
@@ -231,11 +287,16 @@ def plugged(maps: Fair, d: pl.DataFrame, source: np.ndarray, ocean: Path) -> dic
 
 def oceans(d: pl.DataFrame) -> dict:
     s = Set(d, d.select("u_tide", "v_tide").to_numpy())
-    others = s.unseen(whole_tide=True)
+    others, scaled = s.unseen(whole_tide=True), np.empty_like(s.obs)
+    for r in np.unique(s.region):
+        here = s.region == r
+        scaled[here] = s.model[here] * factor(s, ~here)
     groups = {"all": np.ones(len(d), bool), "outside_europe": ~np.isin(s.region, EUROPE)}
     groups |= {str(r): s.region == r for r in np.unique(s.region)}
     return {
-        name: {"buoys": len(np.unique(s.buoy[mask]))} | judged(s, mask, others, s.model)
+        name: {"buoys": len(np.unique(s.buoy[mask]))}
+        | judged(s, mask, others, s.model)
+        | {"against_scaled": judged(s, mask, others, scaled)}
         for name, mask in groups.items()
     }
 

@@ -44,7 +44,7 @@ FIRST_MONTH = "2021"
 MS_TO_KN = 1 / 0.514444
 SEED = 3
 PER_COAST, PER_SQUARE = 200, 6
-# Name: south, north, west, east. The first box that holds a whole file names it.
+# Name: south, north, west, east, the longitude past 180 in the east.
 COASTS: dict[str, tuple[float, float, float, float]] = {
     "europe_nord": (44, 63, -16, 13),
     "mediterranee_ouest": (35, 44.5, -5.5, 16),
@@ -320,13 +320,32 @@ def model_parts(out: Path, d, jobs: int, wanted: int) -> None:
     print(f"model: done, {failed} failed", flush=True)
 
 
+def name_regions(d):
+    """The first box that holds a whole month of the buoy, "large" without one.
+
+    From the positions themselves. The bounds of the product's index are wrong
+    for a buoy that crosses the antimeridian: 54 of the Pacific were filed under
+    Europe that way.
+    """
+    import polars as pl
+
+    month = [pl.col("platform"), pl.from_epoch("time").dt.truncate("1mo")]
+    lat = [pl.col("lat").min().over(month), pl.col("lat").max().over(month)]
+    name = pl.lit("large")
+    for region, (south, north, west, east) in reversed(COASTS.items()):
+        lon = (pl.col("lon") - west) % 360 + west
+        inside = (lat[0] >= south) & (lat[1] <= north) & (lon.max().over(month) <= east)
+        name = pl.when(inside).then(pl.lit(region)).otherwise(name)
+    return d.with_columns(name.alias("region"))
+
+
 def pack(out: Path) -> Path:
     import polars as pl
 
     d = pl.read_parquet(sorted((out / "model").glob("*.parquet")))
     parts = ["u_tide", "v_tide", "u_general", "v_general", "u_waves", "v_waves"]
     d = d.filter(pl.all_horizontal(pl.col(c).is_finite() for c in parts))
-    d = d.sort("region", "platform", "time")
+    d = name_regions(d).sort("region", "platform", "time")
     path = out / "buoys.parquet"
     d.write_parquet(path, compression="zstd", compression_level=12)
     print(

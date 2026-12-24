@@ -54,32 +54,32 @@
   }
  },
  "europe_nord": {
-  "buoys": 180,
-  "hours": 39050,
+  "buoys": 182,
+  "hours": 42161,
   "tide alone": {
-   "error_kt": 0.448,
-   "wrong_way_pct": 20.5,
-   "peaks_pct": 38,
-   "vs_one_weight_pct": 21.6,
+   "error_kt": 0.456,
+   "wrong_way_pct": 22.0,
+   "peaks_pct": 35,
+   "vs_one_weight_pct": 22.3,
    "vs_one_weight_95": [
-    17.2,
-    27.0
+    18.0,
+    27.3
    ]
   },
   "global model": {
    "error_kt": 0.435,
    "wrong_way_pct": 7.5,
-   "peaks_pct": 93,
-   "vs_one_weight_pct": 18.2,
+   "peaks_pct": 92,
+   "vs_one_weight_pct": 16.8,
    "vs_one_weight_95": [
-    14.2,
-    22.0
+    12.9,
+    20.5
    ]
   },
   "one weight for each sea": {
-   "error_kt": 0.368,
-   "wrong_way_pct": 4.5,
-   "peaks_pct": 77,
+   "error_kt": 0.372,
+   "wrong_way_pct": 4.8,
+   "peaks_pct": 75,
    "vs_one_weight_pct": 0.0,
    "vs_one_weight_95": [
     0.0,
@@ -87,36 +87,36 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.364,
-   "wrong_way_pct": 4.1,
-   "peaks_pct": 78,
-   "vs_one_weight_pct": -1.2,
+   "error_kt": 0.368,
+   "wrong_way_pct": 4.4,
+   "peaks_pct": 77,
+   "vs_one_weight_pct": -1.1,
    "vs_one_weight_95": [
     -1.7,
     -0.6
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.368,
-   "wrong_way_pct": 4.2,
-   "peaks_pct": 79,
-   "vs_one_weight_pct": -0.1,
+   "error_kt": 0.372,
+   "wrong_way_pct": 4.5,
+   "peaks_pct": 77,
+   "vs_one_weight_pct": -0.2,
    "vs_one_weight_95": [
     -0.6,
-    0.3
+    0.2
    ]
   }
  },
  "iberie_canaries": {
   "buoys": 73,
-  "hours": 33576,
+  "hours": 33816,
   "tide alone": {
-   "error_kt": 0.371,
+   "error_kt": 0.372,
    "wrong_way_pct": 43.1,
    "peaks_pct": 11,
-   "vs_one_weight_pct": 24.0,
+   "vs_one_weight_pct": 24.1,
    "vs_one_weight_95": [
-    18.5,
+    18.6,
     29.8
    ]
   },
@@ -124,14 +124,14 @@
    "error_kt": 0.33,
    "wrong_way_pct": 6.5,
    "peaks_pct": 86,
-   "vs_one_weight_pct": 10.2,
+   "vs_one_weight_pct": 10.1,
    "vs_one_weight_95": [
-    6.8,
+    6.6,
     13.4
    ]
   },
   "one weight for each sea": {
-   "error_kt": 0.299,
+   "error_kt": 0.3,
    "wrong_way_pct": 6.4,
    "peaks_pct": 56,
    "vs_one_weight_pct": 0.0,
@@ -141,7 +141,7 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.299,
+   "error_kt": 0.3,
    "wrong_way_pct": 6.2,
    "peaks_pct": 56,
    "vs_one_weight_pct": -0.1,
@@ -156,38 +156,38 @@
    "peaks_pct": 56,
    "vs_one_weight_pct": -0.3,
    "vs_one_weight_95": [
-    -0.4,
+    -0.5,
     -0.1
    ]
   }
  },
  "large": {
-  "buoys": 49,
-  "hours": 10155,
+  "buoys": 33,
+  "hours": 6804,
   "tide alone": {
-   "error_kt": 0.539,
-   "wrong_way_pct": 37.0,
-   "peaks_pct": 13,
-   "vs_one_weight_pct": 33.2,
+   "error_kt": 0.534,
+   "wrong_way_pct": 36.4,
+   "peaks_pct": 12,
+   "vs_one_weight_pct": 34.6,
    "vs_one_weight_95": [
-    22.2,
-    43.8
+    18.5,
+    46.8
    ]
   },
   "global model": {
-   "error_kt": 0.419,
-   "wrong_way_pct": 5.3,
-   "peaks_pct": 86,
-   "vs_one_weight_pct": 3.5,
+   "error_kt": 0.414,
+   "wrong_way_pct": 4.5,
+   "peaks_pct": 91,
+   "vs_one_weight_pct": 4.5,
    "vs_one_weight_95": [
     -1.4,
-    8.7
+    11.9
    ]
   },
   "one weight for each sea": {
-   "error_kt": 0.404,
-   "wrong_way_pct": 5.1,
-   "peaks_pct": 58,
+   "error_kt": 0.397,
+   "wrong_way_pct": 3.9,
+   "peaks_pct": 60,
    "vs_one_weight_pct": 0.0,
    "vs_one_weight_95": [
     0.0,
@@ -195,23 +195,23 @@
    ]
   },
   "maps, buoys left aside": {
-   "error_kt": 0.403,
-   "wrong_way_pct": 5.0,
-   "peaks_pct": 60,
-   "vs_one_weight_pct": -0.3,
+   "error_kt": 0.396,
+   "wrong_way_pct": 3.7,
+   "peaks_pct": 63,
+   "vs_one_weight_pct": -0.1,
    "vs_one_weight_95": [
-    -1.3,
-    0.9
+    -1.5,
+    1.5
    ]
   },
   "maps, areas left aside": {
-   "error_kt": 0.404,
-   "wrong_way_pct": 5.1,
-   "peaks_pct": 60,
-   "vs_one_weight_pct": -0.2,
+   "error_kt": 0.397,
+   "wrong_way_pct": 3.9,
+   "peaks_pct": 63,
+   "vs_one_weight_pct": 0.2,
    "vs_one_weight_95": [
-    -1.0,
-    0.5
+    -0.9,
+    1.4
    ]
   }
  },
