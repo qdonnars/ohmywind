@@ -4,6 +4,12 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.16.4 · 2026-12-24 · Currents around Saint-Malo
+
+### Fixes
+
+- Around Saint-Malo and Cap Fréhel, the current sometimes ran the wrong way at neap tides. The time of high water it is computed from has been corrected (#712).
+
 ## 1.16.3 · 2026-12-22 · The association's page
 
 ### New
