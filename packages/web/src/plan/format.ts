@@ -68,6 +68,9 @@ export function num1(n: number): string {
   return numFixed(n, 1);
 }
 
+/** "8,5" but "9": a published current, as its source prints it. */
+export const springKt = (kt: number): string => numFixed(kt, Number.isInteger(kt) ? 0 : 1);
+
 /** "12–14", "1,1–1,4": a range in the active language, collapsed to one
     value when its two ends read the same at that precision. */
 export function numRange(min: number, max: number, digits: number): string {

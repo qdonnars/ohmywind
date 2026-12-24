@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearMarineCache } from "../api/marine";
 import { CurrentsPage } from "./CurrentsPage";
@@ -102,18 +102,24 @@ describe("the card of a point", () => {
     await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
     expect(within(sheet()).getByRole("heading", { name: "Raz de Sein" })).toBeTruthy();
     expect(sheet().textContent).not.toMatch(/nœud|annonc/);
-    expect(sheet().textContent).toMatch(/Vitesse.*bonne.*Horaires.*moyenne/);
+    expect(sheet().textContent).toMatch(/Pour la vitesse.*bonne.*Pour les horaires.*moyenne/);
     expect(withoutResolution()).not.toMatch(/%|\d/);
     expect(within(sheet()).getByRole("button", { name: /Source\s*SHOM/ })).toBeTruthy();
     expect(within(sheet()).getByRole("link", { name: "Voir les prévisions" }).getAttribute("href")).toBe("/?center=48.03450,-4.77220&zoom=11");
     expect(within(sheet()).getByRole("link", { name: /Vous y étiez/ }).getAttribute("href")).toBe("/courants/retour?lat=48.0345&lon=-4.7722&nom=Raz%20de%20Sein");
   });
 
+  it("warns, as the spot does, where the source reads the pass too low", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "cmems_nws_1500m" } });
+    await open("/methodologie/courants?lat=58.7&lon=-3.2");
+    await waitFor(() => expect(sheet().textContent).toMatch(/Courant plus fort qu'annoncé ici.*Pentland.*16\skt/));
+  });
+
   it("says why a pass is unknown, and gives no figure at all", async () => {
     explain = () => ({ answer: { kind: "unknown", source: "marc_sudbzh_250m" }, unknown: { zone: "Barre d'Étel", reason: "too_weak", fields: ["current"], max_spring_kt: 6 } });
     await open("/methodologie/courants?lat=47.6401&lon=-3.2142");
     expect(within(sheet()).getByText("Inconnu")).toBeTruthy();
-    expect(within(sheet()).getByText("Notre source ne voit presque pas ce courant.")).toBeTruthy();
+    expect(within(sheet()).getByText("Un courant passe ici, parfois fort, mais notre source ne le voit presque pas.")).toBeTruthy();
     expect(withoutResolution()).not.toMatch(/\d/);
   });
 
@@ -128,7 +134,7 @@ describe("the card of a point", () => {
     explain = () => ({ answer: { kind: "atlas", source: "marc_finis_250m", max_tide_kt: 2.14 } });
     await open("/methodologie/courants?lat=48.3&lon=-5.2");
     expect(sheet().textContent).not.toMatch(/nœud|annonc/);
-    expect(sheet().textContent).toContain("À quel point s'y fier ?Vitessepas encore évaluéeHorairespas encore évalués");
+    expect(sheet().textContent).toContain("À quel point s'y fier ?Pour la vitessepas encore évaluéPour les horairespas encore évalué");
     expect(sheet().querySelector(".ow-gauge")).toBeNull();
     expect(within(sheet()).getByRole("button", { name: /Source\s*Ifremer/ })).toBeTruthy();
     expect(sheet().textContent).toContain("Résolution250\u00a0m");
@@ -210,7 +216,7 @@ describe("the card of a point", () => {
     });
     await open("/methodologie/courants?lat=53.415&lon=1.548");
     expect(sheet().textContent).not.toMatch(/faux|faible|pas assez fine/);
-    expect(sheet().textContent).toContain("Vitessepas encore évaluée");
+    expect(sheet().textContent).toContain("Pour la vitessepas encore évalué");
   });
 
   it("chooses the centre of the map with Enter", async () => {
@@ -234,7 +240,7 @@ describe("the card of a point", () => {
     cleanup();
     // A pass keeps what the file says of it.
     await open("/methodologie/courants?lat=48.0345&lon=-4.7722");
-    expect(sheet().textContent).toMatch(/Vitesse.*bonne/);
+    expect(sheet().textContent).toMatch(/Pour la vitesse.*bonne/);
   });
 });
 

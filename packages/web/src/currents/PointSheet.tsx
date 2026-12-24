@@ -2,13 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { ConfidenceGauge } from "../components/ConfidenceGauge";
+import { CurrentCaveat } from "../components/CurrentCaveat";
 import { CURRENT_REPORT_ENABLED, openExplorerOnCurrents, reportHref } from "../config/currentsLinks";
 import { saveLastSpot } from "../config/lastSpot";
 import type { ConfidenceLevel, CurrentConfidence } from "../domain/currentConfidence";
 import type { CurrentHours } from "../domain/currentHours";
 import { CURRENT_SOURCE_NAME, type CurrentSourceId } from "../domain/currentSource";
+import type { UnderestimatedPass } from "../domain/tidalGaps";
 import { t, useLang } from "../i18n";
 import { ChevronIcon } from "../plan/compare/icons";
+import { springKt } from "../plan/format";
 import { mapViewQuery } from "../utils/mapViewParams";
 import { answerSource, resolutionAt, type SheetAnswer, type SheetPoint } from "./describe";
 import { HourlyCurrent } from "./HourlyCurrent";
@@ -27,11 +30,11 @@ function Trust({ confidence }: { confidence: CurrentConfidence | undefined }) {
       <h3>{t("currents.sheet.trust")}</h3>
       <p className="cur-row">
         <span>{t("currents.sheet.speed")}</span>
-        {speed ? <Level level={speed.level} /> : <em>{t("currents.sheet.speedNotYet")}</em>}
+        {speed ? <Level level={speed.level} /> : <em>{t("currents.sheet.notYet")}</em>}
       </p>
       <p className="cur-row is-next">
         <span>{t("currents.sheet.timing")}</span>
-        {timing ? <Level level={timing.level} /> : <em>{t("currents.sheet.timingNotYet")}</em>}
+        {timing ? <Level level={timing.level} /> : <em>{t("currents.sheet.notYet")}</em>}
       </p>
     </section>
   );
@@ -76,7 +79,7 @@ export function PointSummary({ sheet }: { sheet: SheetPoint }) {
       {answer.kind === "unknown" && <b>{t("currents.unknown")}</b>}
       {answer.kind === "value" && answer.confidence?.speed && (
         <span className="cur-summary-level">
-          {t("currents.confidence.speed")}
+          {t("currents.confidence.label")}
           <ConfidenceGauge level={answer.confidence.speed.level} />
           {t(`currents.level.${answer.confidence.speed.level}`)}
         </span>
@@ -91,12 +94,14 @@ interface PointSheetProps {
   sheet: SheetPoint | null;
   /** Its coming hours: `undefined` while they are read, `null` without any. */
   hours: CurrentHours | null | undefined;
+  /** The pass whose current this source reads too low, when it is one. */
+  low?: UnderestimatedPass | null;
   onOpenSource: (id: CurrentSourceId) => void;
 }
 
 /** The card of the point: how far to trust its current, its coming hours and
     what they are made of, who says it, and the way to its forecast. */
-export function PointSheet({ sheet, hours, onOpenSource }: PointSheetProps) {
+export function PointSheet({ sheet, hours, low, onOpenSource }: PointSheetProps) {
   useLang();
   if (!sheet || sheet.answer.kind === "land") {
     return (
@@ -116,6 +121,13 @@ export function PointSheet({ sheet, hours, onOpenSource }: PointSheetProps) {
         {under && <p className="cur-under">{under}</p>}
         <Says answer={answer} />
       </div>
+      {answer.kind === "value" && low && (
+        <div className="cur-box cur-caveat">
+          <CurrentCaveat headline={t("explore.marineTable.caveat.underestimated", { zone: low.zone, kt: springKt(low.maxSpringKt) })}>
+            {t("explore.marineTable.underestimated", { zone: low.zone })}
+          </CurrentCaveat>
+        </div>
+      )}
       {answer.kind === "value" && <Trust confidence={answer.confidence} />}
       {answer.kind === "value" && source && hours !== null && (
         hours ? (

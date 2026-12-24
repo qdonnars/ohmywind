@@ -26,6 +26,7 @@ import { PointSheet, PointSummary } from "../currents/PointSheet";
 import { SourceList } from "../currents/SourceList";
 import { passAt, type Pass, type ServedSource } from "../domain/currentPasses";
 import type { CurrentHours } from "../domain/currentHours";
+import { underestimatedPassAt, type UnderestimatedPass } from "../domain/tidalGaps";
 import type { CurrentSourceId } from "../domain/currentSource";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useT } from "../i18n";
@@ -93,6 +94,21 @@ export function CurrentsPage() {
       gone = true;
     };
   }, [point]);
+
+  // The same warning as on the spot: the source reads this pass too low.
+  const [lowAt, setLowAt] = useState<{ point: CurrentsPoint; low: UnderestimatedPass | null } | null>(null);
+  const sourceHere = answered?.point === point && answered?.answer.kind === "value" ? answered.answer.source : undefined;
+  useEffect(() => {
+    if (!point || !sourceHere) return;
+    let gone = false;
+    underestimatedPassAt(point.lat, point.lon, sourceHere).then(
+      (low) => !gone && setLowAt({ point, low }),
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [point, sourceHere]);
 
   const select = useCallback(({ lat, lon }: CurrentsPoint) => {
     // A new object each time: the same point touched again asks again.
@@ -181,7 +197,12 @@ export function CurrentsPage() {
             onSelect={select}
             summary={sheet && <PointSummary sheet={sheet} />}
           />
-          <PointSheet sheet={sheet} hours={read?.point === point ? read?.hours : undefined} onOpenSource={showSource} />
+          <PointSheet
+            sheet={sheet}
+            hours={read?.point === point ? read?.hours : undefined}
+            low={lowAt?.point === point ? lowAt?.low : null}
+            onOpenSource={showSource}
+          />
         </div>
         <SourceList
           sources={sources}
