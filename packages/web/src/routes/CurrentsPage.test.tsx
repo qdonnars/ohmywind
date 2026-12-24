@@ -31,10 +31,29 @@ const SOURCES = {
 };
 
 let explain: (lat: number, lon: number) => object | null;
+/** What `/marine/marc?parts=1` answers, of the hours asked. */
+let hours: (times: string[]) => object | null;
 let files: boolean;
+
+const flow = (n: number, speed_kn: number, direction_to_deg: number) => ({
+  speed_kn: Array.from({ length: n }, () => speed_kn),
+  direction_to_deg: Array.from({ length: n }, () => direction_to_deg),
+});
+/** A tide to the east, a general current to the north, no waves. */
+const summed = (mix: object) => (times: string[]) => {
+  const n = times.length;
+  return {
+    times,
+    current_speed_kn: flow(n, 0.5, 0).speed_kn,
+    current_direction_to_deg: flow(n, 0, 53).direction_to_deg,
+    mix,
+    parts: { tide: flow(n, 0.4, 90), general: flow(n, 0.3, 0), waves: flow(n, 0, 0) },
+  };
+};
 
 beforeEach(() => {
   files = true;
+  hours = () => null;
   sessionStorage.clear();
   localStorage.clear();
   clearMarineCache();
@@ -48,6 +67,13 @@ beforeEach(() => {
     if (url.pathname.endsWith("served_sources.json")) return files ? json(SOURCES) : new Response("<!doctype html>");
     if (url.pathname.endsWith("/explain")) {
       const body = explain(Number(url.searchParams.get("lat")), Number(url.searchParams.get("lon")));
+      return body ? json(body) : json({}, 503);
+    }
+    if (url.pathname.endsWith("/marine/marc")) {
+      expect(url.searchParams.get("parts")).toBe("1");
+      const [start, end] = ["start", "end"].map((k) => Date.parse(url.searchParams.get(k)!));
+      const times = Array.from({ length: (end - start) / 3_600_000 + 1 }, (_, i) => new Date(start + i * 3_600_000).toISOString());
+      const body = hours(times);
       return body ? json(body) : json({}, 503);
     }
     return json({}, 404);
@@ -111,24 +137,38 @@ describe("the card of a point", () => {
     expect(within(sheet()).getByRole("heading", { level: 2 }).textContent).toMatch(/48/);
   });
 
-  it("folds the calculation: each part, its source and its weight, as the server says them", async () => {
-    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" }, mix: { tide: 1, general: 0.6, waves: 0.7, general_source: "smoc" } });
+  const rows = () =>
+    within(sheet())
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => `${within(row).getByRole("rowheader").textContent} | ${within(row).getAllByRole("cell")[0].querySelector(".sr-only")?.textContent}`);
+
+  it("shows the coming hours at once, and folds what they are made of", async () => {
+    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" } });
+    hours = summed({ tide: 1, general: 0.6, waves: 0.7, general_source: "smoc" });
     await open("/methodologie/courants?lat=47.5&lon=-5&zoom=9");
-    const button = within(sheet()).getByRole("button", { name: "Calcul" });
+    expect(rows()).toEqual(["Courantnœuds | 0,5 nœuds, vers 53°"]);
+    expect(within(sheet()).getAllByRole("columnheader")).toHaveLength(48);
+    expect(within(sheet()).getAllByRole("columnheader")[0].textContent).toBe("Maint.");
+    const button = within(sheet()).getByRole("button", { name: "Voir les composantes" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    const parts = within(sheet()).getAllByRole("listitem").map((li) => li.textContent);
-    expect(parts).toEqual(["Marée×\u00a01Ifremer", "Courant général×\u00a00,6Mercator", "Dérive des vagues×\u00a00,7Mercator"]);
+    expect(within(sheet()).getByRole("button", { name: "Masquer les composantes" }).getAttribute("aria-expanded")).toBe("true");
+    expect(rows()).toEqual([
+      "Courantnœuds | 0,5 nœuds, vers 53°",
+      "MaréeIfremer ×\u00a01 | 0,4 nœuds, vers 90°",
+      "GénéralMercator ×\u00a00,6 | 0,3 nœuds, vers 0°",
+      "VaguesMercator ×\u00a00,7 | presque nul",
+    ]);
     expect(within(sheet()).getByRole("link", { name: "Comprendre le calcul" }).getAttribute("href")).toBe("#les-trois-parts-du-courant");
   });
 
   it("names the regional model where the general current is its own", async () => {
-    explain = () => ({ answer: { kind: "global", source: "openmeteo_smoc" }, mix: { tide: 1, general: 0.72, waves: 0, general_source: "cmems_med" } });
+    explain = () => ({ answer: { kind: "global", source: "openmeteo_smoc" } });
+    hours = summed({ tide: 1, general: 0.72, waves: 0, general_source: "cmems_med" });
     await open("/methodologie/courants?lat=39.5&lon=2&zoom=9");
-    fireEvent.click(within(sheet()).getByRole("button", { name: "Calcul" }));
-    const parts = within(sheet()).getAllByRole("listitem").map((li) => li.textContent);
-    expect(parts).toEqual(["Marée×\u00a01Mercator", "Courant général×\u00a00,72Copernicus", "Dérive des vagues×\u00a00Mercator"]);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Voir les composantes" }));
+    expect(rows()[2]).toContain("GénéralCopernicus ×\u00a00,72");
   });
 
   it("keeps the anchor of a link of the text, on an address it did not write itself", async () => {
@@ -142,15 +182,24 @@ describe("the card of a point", () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(heading);
   });
 
-  it("says that only the tide counts in enclosed water, and nothing of a calculation the server does not explain", async () => {
-    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" }, mix: { tide: 1, general: 0, waves: 0, general_source: "smoc" } });
-    await open("/methodologie/courants?lat=48.335&lon=-4.45&zoom=11");
-    fireEvent.click(within(sheet()).getByRole("button", { name: "Calcul" }));
-    expect(sheet().textContent).toContain("seule la marée compte");
-    cleanup();
+  it("says that only the tide counts in enclosed water", async () => {
     explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" } });
+    hours = summed({ tide: 1, general: 0, waves: 0, general_source: "smoc" });
+    await open("/methodologie/courants?lat=48.335&lon=-4.45&zoom=11");
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Voir les composantes" }));
+    expect(sheet().textContent).toContain("seule la marée compte");
+  });
+
+  it("shows a current without parts alone, and no hours where the current is unknown", async () => {
+    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" } });
+    hours = (times) => ({ ...summed({})(times), mix: undefined, parts: undefined });
     await open("/methodologie/courants?lat=48.336&lon=-4.45&zoom=11");
-    expect(within(sheet()).queryByRole("button", { name: "Calcul" })).toBeNull();
+    expect(rows()).toHaveLength(1);
+    expect(within(sheet()).queryByRole("button", { name: "Voir les composantes" })).toBeNull();
+    cleanup();
+    explain = () => ({ answer: { kind: "unknown", reason: "too_weak", zone: "Barre d'Étel" } });
+    await open("/methodologie/courants?lat=47.6401&lon=-3.2142&zoom=12");
+    expect(within(sheet()).queryByRole("table")).toBeNull();
   });
 
   it("trusts the source where nothing was compared, whatever an older server supposes", async () => {

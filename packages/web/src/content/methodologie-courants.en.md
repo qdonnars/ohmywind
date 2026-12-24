@@ -30,7 +30,7 @@ OhMyWind makes the same sum everywhere:
 
 ![Map of Brittany. The general current counts for a little over half offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
 
-On the map at the top of this page, tap a point at sea: the "Calculation" line gives the weight of each part there.
+On the map at the top of this page, tap a point at sea: "Show the components" gives each part hour by hour, and its weight there.
 
 ### How the model of the general current is chosen
 

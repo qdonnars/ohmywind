@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Quentin Donnars
+
+import { readMix, type CurrentMix } from "./currentMix";
+
+/** One current hour by hour: how fast in knots, and where it goes, in degrees
+    true. `null` at an hour nobody knows. */
+export interface Flow {
+  speedKn: readonly (number | null)[];
+  toDeg: readonly (number | null)[];
+}
+
+/** The parts of the sum, in the order the card lists them. */
+export const CURRENT_PARTS = ["tide", "general", "waves"] as const;
+type CurrentPart = (typeof CURRENT_PARTS)[number];
+
+/** The coming hours of the current at a point, as the server sums it. */
+export interface CurrentHours {
+  /** Instants, in milliseconds. */
+  times: readonly number[];
+  total: Flow;
+  /** What the total is made of, each part with its weight already counted.
+      Absent where the server has a tide alone to give. */
+  detail?: { mix: CurrentMix; parts: Record<CurrentPart, Flow> };
+}
+
+function readFlow(speed: unknown, to: unknown, n: number): Flow | null {
+  const series = (v: unknown): v is (number | null)[] =>
+    Array.isArray(v) && v.length === n && v.every((x) => x === null || (typeof x === "number" && Number.isFinite(x)));
+  return series(speed) && series(to) ? { speedKn: speed, toDeg: to } : null;
+}
+
+/** Reads an answer of `/marine/marc?parts=1`; `null` when it gives no current. */
+export function readCurrentHours(raw: unknown): CurrentHours | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const times = Array.isArray(r.times) ? r.times.map((v) => Date.parse(String(v))) : [];
+  if (!times.length || times.some(Number.isNaN)) return null;
+  const total = readFlow(r.current_speed_kn, r.current_direction_to_deg, times.length);
+  if (!total || total.speedKn.every((v) => v === null)) return null;
+
+  const mix = readMix(r.mix);
+  const given = (typeof r.parts === "object" && r.parts !== null ? r.parts : {}) as Record<string, Record<string, unknown> | undefined>;
+  const [tide, general, waves] = CURRENT_PARTS.map((p) => readFlow(given[p]?.speed_kn, given[p]?.direction_to_deg, times.length));
+  return { times, total, ...(mix && tide && general && waves ? { detail: { mix, parts: { tide, general, waves } } } : {}) };
+}

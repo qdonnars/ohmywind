@@ -33,7 +33,7 @@ test asserts it by importing the package with the name `mcp` blocked.
 | `GET /api/v1/archetypes` | the eight boat archetypes, cached a day |
 | `POST /api/v1/passage` | plan one departure, or sweep a range of them |
 | `POST /api/v1/passage-by-eta` | pin the arrival, solve for the departure |
-| `GET /api/v1/marine/marc` | tidal atlas overlay for one point |
+| `GET /api/v1/marine/marc` | tidal atlas overlay for one point; `parts=1` also gives the tide, the general circulation and the wave drift apart |
 | `POST /api/v1/marine/marc/batch` | the same overlay for a whole corridor, in one call |
 | `GET /api/v1/marine/marc/coverage` | where it is worth asking at all |
 | `POST /api/v1/currents/reports` | what a sailor saw of a current, next to what the app announced; kept by the store the deployment brings, `503` without one |

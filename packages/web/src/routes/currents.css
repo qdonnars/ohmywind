@@ -257,16 +257,55 @@ html.cur-locked, html.cur-locked body { overflow: hidden; }
 .cur-source { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; font-size: 14.5px; text-align: left; }
 .cur-source > span { flex: 1; color: var(--ow-fg-1); }
 .cur-source > b, .cur-source > svg { font-weight: 600; color: var(--ow-accent); }
-.cur-source.is-next { width: calc(100% + 26px); min-height: 42px; margin: 0 -13px; padding: 0 13px; border-top: 1px solid var(--ow-line-2); }
-.cur-calc { padding-bottom: 12px; font-size: 13.5px; }
-.cur-calc li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; }
-.cur-calc li + li { border-top: 1px solid var(--ow-line-2); }
-.cur-calc li > span { font-size: 14.5px; }
-.cur-calc li > b { font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cur-calc li > small { grid-column: 1 / -1; font-size: 13px; color: var(--ow-fg-1); }
-.cur-calc li.is-zero { color: var(--ow-fg-1); }
-.cur-calc li.is-zero > b { font-weight: 400; }
-.cur-calc p { margin: 6px 0 !important; color: var(--ow-fg-1); }
+/* The coming hours, in the colours of the map. The names stay while the
+   hours scroll. */
+.cur-hours { padding: 0; overflow: hidden; }
+.cur-hours.is-waiting { display: grid; place-items: center; min-height: 121px; font-size: 13.5px; color: var(--ow-fg-1); }
+.cur-hours-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.cur-hours-scroll:focus-visible { outline: 2px solid var(--ow-accent); outline-offset: -2px; border-radius: 11px 11px 0 0; }
+.cur-hours table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.cur-hours tbody th, .cur-hours thead td {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 100px;
+  padding: 4px 6px 4px 13px;
+  background: var(--ow-bg-1);
+  text-align: left;
+  white-space: nowrap;
+}
+.cur-hours tbody th { font-size: 13.5px; font-weight: 500; line-height: 1.25; border-top: 1px solid var(--ow-line-2); }
+.cur-hours small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ow-fg-1); }
+.cur-hours thead th { min-width: 40px; padding: 5px 0 4px; vertical-align: bottom; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: var(--ow-fg-1); }
+.cur-hours thead td + th { color: var(--ow-fg-0); font-weight: 700; }
+.cur-hours tbody td {
+  min-width: 40px;
+  height: 46px;
+  border-top: 1px solid var(--ow-bg-1);
+  border-right: 1px solid var(--ow-bg-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+.cur-hours tbody td > svg { display: block; margin: 0 auto 2px; }
+.cur-hours .is-total th, .cur-hours .is-total td { font-weight: 700; }
+.cur-page .cur-hours-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border-top: 1px solid var(--ow-line-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ow-accent);
+}
+.cur-calc { padding: 0 13px 8px; font-size: 13.5px; }
+.cur-calc p { color: var(--ow-fg-1); }
 .cur-calc a { display: inline-block; padding: 6px 0; color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
 .cur-go {
   display: grid;

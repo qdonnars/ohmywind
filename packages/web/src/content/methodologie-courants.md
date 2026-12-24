@@ -28,7 +28,7 @@ Partout, OhMyWind fait la même addition :
 
 ![Carte de la Bretagne. Le courant général compte pour un peu plus de la moitié au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
 
-Sur la carte en haut de cette page, touchez un point en mer : la ligne « Calcul » donne le poids de chaque part à cet endroit.
+Sur la carte en haut de cette page, touchez un point en mer : « Voir les composantes » donne chaque part heure par heure, et son poids à cet endroit.
 
 ### Comment le modèle du courant général est choisi
 
