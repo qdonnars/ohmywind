@@ -93,7 +93,6 @@ from openwind_data.routing import (
     get_polar,
     list_archetypes,
     parse_waypoints,
-    resolve_sweep_interval,
     validate_motor,
     validate_point,
 )
@@ -121,8 +120,8 @@ from openwind_data.views import (
     filter_windows_by_target_eta,
     passage_envelope,
     route_points_view,
+    sweep_outcome,
     sweep_view,
-    widened_interval_warning,
     window_view,
 )
 from pydantic import ConfigDict, Field
@@ -882,23 +881,9 @@ async def _sweep_one_route(
         )
         for r in reports
     ]
-    meta_notices: list[Notice] = []
-    # The engine widens the interval when windows x segments would blow the
-    # simulation budget, so report what the sweep actually did rather than
-    # what was asked for.
-    effective_interval = sweep_interval_hours
-    if reports:
-        effective_interval, _ = resolve_sweep_interval(
-            (latest_dep.astimezone(UTC) - dep.astimezone(UTC)).total_seconds() / 3600,
-            sweep_interval_hours,
-            len(reports[0].segments),
-        )
-        if effective_interval != sweep_interval_hours:
-            meta_notices.append(
-                widened_interval_warning(
-                    effective_interval, sweep_interval_hours, len(reports[0].segments)
-                )
-            )
+    # What the sweep actually did rather than what was asked for: the step the
+    # engine kept, and the departures no forecast reaches.
+    effective_interval, meta_notices = sweep_outcome(reports, dep, latest_dep, sweep_interval_hours)
     if target_eta is not None:
         windows, unmatched = filter_windows_by_target_eta(
             windows, datetime.fromisoformat(target_eta), target_eta
@@ -2526,7 +2511,9 @@ def build_server(
           first), ``openwind_url``, and ``departure_tide`` /
           ``arrival_tide`` where an atlas covers that end.
         - ``meta_warnings``: notes about the whole sweep or the route ("3
-          fenêtres ignorées …", a long route sampled more sparsely).
+          fenêtres ignorées …": departures the forecast does not reach, tell
+          the user; a long route sampled more sparsely). An alternative
+          carries its own when it has any.
         - ``waypoints``: the route planned, once for all windows (see single
           mode), and ``route_changes`` when the server repaired it.
         - ``compare_url``: the same departures, or the routes at one departure,
@@ -2854,7 +2841,7 @@ def build_server(
             if alts:
                 alt_entries = []
                 for (label, alt_pts), alt_added in zip(alts, alts_added, strict=True):
-                    alt_reports, alt_windows, _, _, alt_curves = await sweep_route(
+                    alt_reports, alt_windows, _, alt_notices, alt_curves = await sweep_route(
                         alt_pts, _route_view(alt_pts, alt_added)
                     )
                     alt_facts = _facts_of_sweep(
@@ -2866,14 +2853,15 @@ def build_server(
                         dep,
                     )
                     cards.append(alt_facts.card)
-                    alt_entries.append(
-                        {
-                            "label": label,
-                            "waypoints": _route_view(alt_pts, alt_added),
-                            **alt_facts.payload,
-                            "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
-                        }
-                    )
+                    alt_entry = {
+                        "label": label,
+                        "waypoints": _route_view(alt_pts, alt_added),
+                        **alt_facts.payload,
+                        "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
+                    }
+                    if alt_notices:
+                        alt_entry["meta_warnings"] = [n.message for n in alt_notices]
+                    alt_entries.append(alt_entry)
                 body |= {"route_label": main_label, "alternatives": alt_entries}
             if windows and (alts or len(reports) > 1):
                 # Every departure computed, more than the rows when a target

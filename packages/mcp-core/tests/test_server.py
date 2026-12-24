@@ -734,6 +734,81 @@ class TestSweepBudget:
         assert not any("élargi" in w for w in out["meta_warnings"])
 
 
+class _ShortForecastAdapter(StubAdapter):
+    """A forecast that stops: no wind point after ``until``."""
+
+    def __init__(self, until: datetime) -> None:
+        super().__init__()
+        self._until = until
+
+    async def fetch(self, lat, lon, start, end, models=None) -> ForecastBundle:
+        return await super().fetch(lat, lon, start, min(end, self._until), models)
+
+
+class TestSkippedDepartures:
+    """A departure past the end of the forecast has no row. Unsaid, the reader
+    takes the last row for the last departure asked."""
+
+    # 6 h apart from 06:00; the passage takes about 8 h, and the forecast
+    # stops at noon the next day: the last two of seven are out of reach.
+    _ARGS = {  # noqa: RUF012
+        **_BASE_PLAN_ARGS,
+        "latest_departure": datetime(2026, 5, 2, 18, 0, tzinfo=UTC).isoformat(),
+        "sweep_interval_hours": 6,
+    }
+
+    @staticmethod
+    def _server() -> MCPServer:
+        return build_server(adapter=_ShortForecastAdapter(datetime(2026, 5, 2, 12, 0, tzinfo=UTC)))
+
+    async def test_the_plan_says_how_many_and_how_many_are_left(self) -> None:
+        out = await _call(self._server(), "plan_passage", self._ARGS)
+        kept = out["sweep"]["window_count"]
+        assert 0 < kept < 7
+        [said] = [w for w in out["meta_warnings"] if "ignorée" in w]
+        assert said.startswith(f"{7 - kept} fenêtre(s) ignorée(s)")
+        assert f"{kept} restantes" in said
+
+    async def test_a_target_arrival_does_not_count_as_skipped(self) -> None:
+        # The rows a target arrival leaves out were computed.
+        out = await _call(
+            build_server(adapter=StubAdapter()),
+            "plan_passage",
+            self._ARGS | {"target_eta": datetime(2026, 5, 1, 14, 0, tzinfo=UTC).isoformat()},
+        )
+        assert out["sweep"]["window_count"] < 7
+        assert not any("ignorée" in w for w in out["meta_warnings"])
+
+    async def test_each_alternative_says_its_own(self) -> None:
+        out = await _call(
+            self._server(),
+            "plan_passage",
+            self._ARGS
+            | {
+                "alternatives": [
+                    {
+                        "label": "Par le large",
+                        "waypoints": [
+                            {"lat": 43.30, "lon": 5.35},
+                            {"lat": 42.50, "lon": 5.70},
+                            {"lat": 43.00, "lon": 6.20},
+                        ],
+                    }
+                ]
+            },
+        )
+        [other] = out["alternatives"]
+        kept = len(other["windows"])
+        assert kept < out["sweep"]["window_count"]
+        [said] = other["meta_warnings"]
+        assert said.startswith(f"{7 - kept} fenêtre(s) ignorée(s)")
+
+    async def test_nothing_is_said_when_every_departure_is_there(self) -> None:
+        out = await _call(build_server(adapter=StubAdapter()), "plan_passage", self._ARGS)
+        assert out["sweep"]["window_count"] == 7
+        assert not any("ignorée" in w for w in out["meta_warnings"])
+
+
 def _mask_with_a_cape() -> object:
     """Sea from 42.9 N to 43.4 N and 5.3 E to 6.3 E, a block of land from
     43.10 N to 43.20 N and 5.70 E to 5.80 E, right across the direct line of
