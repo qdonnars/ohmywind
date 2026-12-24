@@ -26,9 +26,10 @@ from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.unknown_zones import unknown_zone_at
 from openwind_data.routing.geometry import validate_point
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from openwind_api.errors import RequestError, error
+from openwind_api.offload import offload
 from openwind_api.parsing import parse_timestamp
 from openwind_api.services import Services
 
@@ -477,7 +478,7 @@ def _declined(services: Services, lat: float, lon: float) -> list[dict[str, Any]
     return out
 
 
-async def api_marc_overlay(request: Request) -> JSONResponse:
+async def api_marc_overlay(request: Request) -> Response:
     """Return MARC PREVIMER currents and tide-height predictions for a point.
 
     Designed as a low-overhead overlay on top of Open-Meteo Marine: the web
@@ -575,15 +576,18 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
     except RequestError as exc:
         return exc.response()
 
-    payload, max_age = overlay_for_point(
-        services,
-        lat,
-        lon,
-        window,
-        _TideCoefficient(services, window.start),
-        apart=request.query_params.get("parts") == "1",
-    )
-    return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+    def answer() -> Response:
+        payload, max_age = overlay_for_point(
+            services,
+            lat,
+            lon,
+            window,
+            _TideCoefficient(services, window.start),
+            apart=request.query_params.get("parts") == "1",
+        )
+        return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    return await offload(request, answer)
 
 
 def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str, Any], int]:
@@ -712,7 +716,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     }, max_age
 
 
-async def api_marc_explain(request: Request) -> JSONResponse:
+async def api_marc_explain(request: Request) -> Response:
     """``GET /api/v1/marine/marc/explain?lat=&lon=``: what the app does here, and why.
 
     See :func:`explain_point`. Always 200 for a valid point, like the
@@ -727,8 +731,12 @@ async def api_marc_explain(request: Request) -> JSONResponse:
         validate_point(lat, lon)
     except ValueError as exc:
         return error(str(exc), "waypoint_out_of_range")
-    payload, max_age = explain_point(_services(request), lat, lon)
-    return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    def answer() -> Response:
+        payload, max_age = explain_point(_services(request), lat, lon)
+        return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    return await offload(request, answer)
 
 
 async def api_land(request: Request) -> JSONResponse:
@@ -820,7 +828,7 @@ def _parse_batch(body: Any) -> tuple[list[tuple[float, float]], _Window]:
     return points, window
 
 
-async def api_marc_batch(request: Request) -> JSONResponse:
+async def api_marc_batch(request: Request) -> Response:
     """The overlay for a whole corridor, in one request.
 
     The web app asks for one overlay per corridor point, up to 21 on a 200 nm
@@ -866,16 +874,17 @@ async def api_marc_batch(request: Request) -> JSONResponse:
         return exc.response()
 
     coefficient = _TideCoefficient(services, window.start)
-    # Off the event loop: the predictor is vectorised per point but still
-    # synchronous, and a full corridor is the one shape of request that can
-    # hold the single worker long enough for an MCP session to notice. The
-    # GET stays inline; one point is not worth a thread hop.
-    overlays = await asyncio.to_thread(
-        lambda: [
-            overlay_for_point(services, lat, lon, window, coefficient)[0] for lat, lon in points
-        ]
+    return await offload(
+        request,
+        lambda: JSONResponse(
+            {
+                "overlays": [
+                    overlay_for_point(services, lat, lon, window, coefficient)[0]
+                    for lat, lon in points
+                ]
+            }
+        ),
     )
-    return JSONResponse({"overlays": overlays})
 
 
 def _widen_to_quantum(bbox: tuple[float, float, float, float]) -> list[float]:

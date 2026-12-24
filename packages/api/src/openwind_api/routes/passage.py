@@ -37,9 +37,10 @@ from openwind_data.views import (
     window_view,
 )
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from openwind_api.errors import RequestError, engine_error_response
+from openwind_api.offload import offload
 from openwind_api.parsing import (
     PassageRequest,
     parse_optional_timestamp,
@@ -158,7 +159,7 @@ async def _repair(
     return repaired, {"repaired_route": repaired_route_view(rep.points, rep.added, rep.notices)}
 
 
-async def api_passage(request: Request) -> JSONResponse:
+async def api_passage(request: Request) -> Response:
     """Plan a passage from a departure time, or sweep a range of them.
 
     Sweep mode is triggered by ``latest_departure``: the same route, the same
@@ -173,13 +174,19 @@ async def api_passage(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
         latest_raw = body.get("latest_departure")
         if latest_raw is not None:
-            return await _sweep(request, body, departure, parsed, latest_raw, adapter, repaired)
-        return await _single(request, departure, parsed, adapter, repaired)
+            return await offload(
+                request,
+                lambda: _sweep(request, body, departure, parsed, latest_raw, adapter, repaired),
+                sweep=True,
+            )
+        return await offload(
+            request, lambda: _single(request, departure, parsed, adapter, repaired)
+        )
     except RequestError as exc:
         return exc.response()
 
 
-async def api_passage_by_eta(request: Request) -> JSONResponse:
+async def api_passage_by_eta(request: Request) -> Response:
     """ETA-driven passage planner: caller pins arrival, solver finds departure.
 
     Body matches ``api_passage`` minus ``departure`` and plus
@@ -196,7 +203,18 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
     except RequestError as exc:
         return exc.response()
+    return await offload(
+        request, lambda: _by_eta(request, target_arrival, parsed, adapter, repaired)
+    )
 
+
+async def _by_eta(
+    request: Request,
+    target_arrival: datetime,
+    parsed: PassageRequest,
+    adapter: MarineDataAdapter,
+    repaired: dict[str, Any],
+) -> JSONResponse:
     try:
         plan = await estimate_passage_for_arrival(
             parsed.waypoints,

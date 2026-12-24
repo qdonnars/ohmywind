@@ -12,6 +12,11 @@ long given up. Each call gets ``tool_timeout_s`` (``OPENWIND_MCP_TOOL_TIMEOUT_S`
 explicit error saying what happened and what to try, instead of a transport
 timeout it cannot interpret.
 
+**A thread.** The call computes in the process's ``ComputeGate``, off the event
+loop: the deadline can only stop what leaves the loop free to look at the clock.
+When too many calculations wait already, the model reads that instead of
+waiting with them.
+
 **Readable errors.** Since version 2 the SDK keeps the message of an exception
 to itself unless it is a ``ToolError``: the model would read "Error executing
 tool plan_passage" and nothing else. What a tool raises here is written for the
@@ -31,6 +36,7 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 from mcp.server.mcpserver.exceptions import ToolError
+from openwind_data.compute import ComputeGate
 
 _logger = logging.getLogger(__name__)
 
@@ -82,8 +88,8 @@ class ToolTimeoutError(ToolError):
 ToolFn = Callable[..., Coroutine[Any, Any, Any]]
 
 
-def guarded(fn: ToolFn, *, timeout_s: float) -> ToolFn:
-    """``fn`` with a deadline, raising nothing but ``ToolError``.
+def guarded(fn: ToolFn, *, timeout_s: float, gate: ComputeGate) -> ToolFn:
+    """``fn`` in ``gate`` with a deadline, raising nothing but ``ToolError``.
 
     The wrapper keeps ``fn``'s name, docstring and signature
     (``functools.wraps``), which is all the SDK reads to build the tool's
@@ -93,11 +99,12 @@ def guarded(fn: ToolFn, *, timeout_s: float) -> ToolFn:
 
     @functools.wraps(fn)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
+        computing = gate.run(
+            lambda: fn(*args, **kwargs), sweep=kwargs.get("latest_departure") is not None
+        )
         try:
-            if timeout_s <= 0:
-                return await fn(*args, **kwargs)
             try:
-                return await asyncio.wait_for(fn(*args, **kwargs), timeout_s)
+                return await asyncio.wait_for(computing, timeout_s if timeout_s > 0 else None)
             except TimeoutError:
                 _logger.warning("mcp tool call timed out: tool=%s after=%gs", name, timeout_s)
                 raise ToolTimeoutError(name, timeout_s) from None

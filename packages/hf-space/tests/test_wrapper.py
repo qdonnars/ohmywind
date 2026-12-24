@@ -112,10 +112,11 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
         def streamable_http_app(**_transport):
             return _StubMcpApp()
 
-    def _fake_build_server(*, adapter=None, land_mask=None, repair_pool=None):
+    def _fake_build_server(*, adapter=None, land_mask=None, repair_pool=None, compute=None):
         captured["adapter"] = adapter
         captured["land_mask"] = land_mask
         captured["repair_pool"] = repair_pool
+        captured["compute"] = compute
         return _StubServer()
 
     monkeypatch.setattr(wrapper, "build_server", _fake_build_server)
@@ -126,6 +127,8 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
     assert captured["adapter"] is not None
     # The mask plan_passage checks routes against is the overlay's own.
     assert captured["land_mask"] is app.state.services.land
+    # One line for the calculations of both.
+    assert captured["compute"] is app.state.services.compute
     # With the repair turned on, one route repair worker, its cache and its
     # queue, for both shells: the web app and the connector trace a route
     # with the same code.
@@ -141,9 +144,7 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
 
 def test_the_shared_client_is_closed_when_the_process_stops(wrapper, monkeypatch) -> None:
     """Nothing else can close it: it outlives every request by construction."""
-    monkeypatch.setattr(
-        wrapper, "build_mcp_app", lambda _adapter, _land_mask=None, _repair_pool=None: _StubMcpApp()
-    )
+    monkeypatch.setattr(wrapper, "build_mcp_app", lambda *_shared: _StubMcpApp())
     app = wrapper.build_app()
     with TestClient(app) as client:
         assert client.get("/api/v1/archetypes").status_code == 200

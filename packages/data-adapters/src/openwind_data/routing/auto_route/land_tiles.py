@@ -38,7 +38,7 @@ import json
 import math
 import struct
 import zlib
-from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -170,7 +170,8 @@ class LandTiles:
         self._rank = np.cumsum(self.states.ravel() == MIXED).reshape(TILES, TILES) - 1
         self.coverage: tuple[int, int, int, int] = tuple(self.meta["coverage"])  # type: ignore[assignment]
         self.id: str = self.meta["id"]
-        self._cache: OrderedDict[tuple[int, int], np.ndarray] = OrderedDict()
+        # ``lru_cache``, since routes are checked from several threads.
+        self._packed = lru_cache(maxsize=TILE_CACHE)(self._unpack)
 
     def covers(self, row: float, col: float) -> bool:
         tx0, ty0, tx1, ty1 = self.coverage
@@ -190,19 +191,10 @@ class LandTiles:
             f.seek(self._data_start + int(self._offsets[k]))
             return f.read(int(self._offsets[k + 1] - self._offsets[k]))
 
-    def _packed(self, tx: int, ty: int) -> np.ndarray:
-        key = (tx, ty)
-        hit = self._cache.get(key)
-        if hit is not None:
-            self._cache.move_to_end(key)
-            return hit
+    def _unpack(self, tx: int, ty: int) -> np.ndarray:
         payload = self.payload(tx, ty)
         assert payload is not None
-        packed = decode_tile(payload)
-        self._cache[key] = packed
-        if len(self._cache) > TILE_CACHE:
-            self._cache.popitem(last=False)
-        return packed
+        return decode_tile(payload)
 
     def land_at(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
         """Whether each lattice pixel ``(row, col)`` (integers) is land.

@@ -26,6 +26,7 @@ from openwind_data.adapters.base import (
     WindSeries,
 )
 from openwind_data.adapters.budget import UpstreamBudget, request_weight
+from openwind_data.compute import at_home
 
 # Every upstream call, at DEBUG. The line carries the host, the status and
 # the duration, and never the query string: it holds the coordinates of a
@@ -188,6 +189,10 @@ class _Flight:
     future: asyncio.Future[ForecastBundle]
 
 
+def _point_key(point: tuple[float, float], model: str) -> _CacheKey:
+    return _CacheKey(round(point[0], GRID_DECIMALS), round(point[1], GRID_DECIMALS), (model,))
+
+
 class OpenMeteoAdapter:
     """Fetches wind (multi-model) and sea state from Open-Meteo's keyless APIs.
 
@@ -343,8 +348,7 @@ class OpenMeteoAdapter:
         # caller wants data past that cap, no model in the chain can help — fail
         # fast with ForecastHorizonError so the auto-fallback exhausts cleanly
         # and the API layer returns 422 instead of bubbling an httpx 400 → 500.
-        api_max_end = now + timedelta(days=API_MAX_FUTURE_DAYS)
-        if start_utc > api_max_end:
+        if start_utc > now + timedelta(days=API_MAX_FUTURE_DAYS):
             raise ForecastHorizonError(models[0], start_utc)
         cached = self._cache.get(key)
         if (
@@ -355,6 +359,26 @@ class OpenMeteoAdapter:
         ):
             _logger.debug("forecast cache hit: lat=%.2f lon=%.2f", key.lat_round, key.lon_round)
             return _slice_bundle(cached.bundle, start_utc, end_utc)
+        full = await at_home(
+            lambda: self._fetch_shared(key, lat, lon, start_utc, end_utc, models, now)
+        )
+        return _slice_bundle(full, start_utc, end_utc)
+
+    async def _fetch_shared(
+        self,
+        key: _CacheKey,
+        lat: float,
+        lon: float,
+        start_utc: datetime,
+        end_utc: datetime,
+        models: list[str],
+        now: datetime,
+    ) -> ForecastBundle:
+        """What the cache does not hold: one round-trip, shared by all who ask for it.
+
+        Runs on the loop the connections belong to (``at_home``).
+        """
+        cached = self._cache.get(key)
         _logger.debug(
             "forecast cache miss: lat=%.2f lon=%.2f models=%d stale=%s",
             key.lat_round,
@@ -373,7 +397,7 @@ class OpenMeteoAdapter:
         if cached is not None:
             fetch_start = min(fetch_start, cached.bundle.start)
             fetch_end = max(fetch_end, cached.bundle.end)
-        fetch_end = min(fetch_end, api_max_end)
+        fetch_end = min(fetch_end, now + timedelta(days=API_MAX_FUTURE_DAYS))
 
         # Single-flight. A request already in the air for this key, over a
         # window that covers ours, answers us too: we wait for it instead of
@@ -389,7 +413,7 @@ class OpenMeteoAdapter:
                 "forecast single-flight join: lat=%.2f lon=%.2f", key.lat_round, key.lon_round
             )
             try:
-                joined = await asyncio.shield(flight.future)
+                return await asyncio.shield(flight.future)
             except asyncio.CancelledError:
                 # The flight's owner was cancelled (its caller timed out or
                 # went away), not us: that is no reason to fail this request.
@@ -398,13 +422,8 @@ class OpenMeteoAdapter:
                 task = asyncio.current_task()
                 if not flight.future.cancelled() or (task is not None and task.cancelling()):
                     raise
-            else:
-                return _slice_bundle(joined, start_utc, end_utc)
 
-        full_bundle = await self._fetch_and_cache(
-            key, lat, lon, fetch_start, fetch_end, models, now
-        )
-        return _slice_bundle(full_bundle, start_utc, end_utc)
+        return await self._fetch_and_cache(key, lat, lon, fetch_start, fetch_end, models, now)
 
     async def _fetch_and_cache(
         self,
@@ -586,17 +605,26 @@ class OpenMeteoAdapter:
             return  # out of horizon — let per-point fetch raise the proper error
 
         # Only fetch points missing a covering entry for at least one model.
-        def _key(pt: tuple[float, float], model: str) -> _CacheKey:
-            return _CacheKey(round(pt[0], GRID_DECIMALS), round(pt[1], GRID_DECIMALS), (model,))
-
         todo = [
             pt
             for pt in points
-            if any(not self._fresh_cached(_key(pt, m), start_utc, end_utc, now) for m in models)
+            if any(
+                not self._fresh_cached(_point_key(pt, m), start_utc, end_utc, now) for m in models
+            )
         ]
-        if not todo:
-            return
+        if todo:
+            await at_home(lambda: self._prewarm(todo, start_utc, end_utc, models, now))
 
+    async def _prewarm(
+        self,
+        todo: list[tuple[float, float]],
+        start_utc: datetime,
+        end_utc: datetime,
+        models: list[str],
+        now: datetime,
+    ) -> None:
+        """``prewarm_batch`` for the points the cache lacks, on the connections' loop."""
+        api_max_end = now + timedelta(days=API_MAX_FUTURE_DAYS)
         # Widen like fetch() so later calls with shifted windows still hit.
         fetch_start = start_utc.replace(hour=0, minute=0, second=0, microsecond=0)
         fetch_end = min(max(end_utc, start_utc + timedelta(days=FETCH_HORIZON_DAYS)), api_max_end)
@@ -629,7 +657,7 @@ class OpenMeteoAdapter:
                     sea=sea_per_point[pi],
                     requested_at=now,
                 )
-                self._cache_put(_key(pt, model), now, bundle)
+                self._cache_put(_point_key(pt, model), now, bundle)
 
     async def _fetch_wind_batch(
         self,

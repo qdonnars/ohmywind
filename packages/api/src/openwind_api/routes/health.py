@@ -9,7 +9,7 @@ global current and says nothing louder than one INFO line at warm-up. From
 outside, the two look identical until a sailor reads a number. This route
 says which datasets are loaded, how much of the Open-Meteo budget is spent,
 how full the forecast cache is, what the process and its atlas caches weigh
-and, when there is a CPU gate, how busy its slots are, so a
+and how many calculations are waiting, so a
 post-deploy check, an uptime probe or a person with ``curl`` can tell.
 
 Cheap on purpose: counters and lengths already in memory, no atlas walk, no
@@ -88,6 +88,7 @@ def health_view(services: Services) -> dict[str, Any]:
         "current_reports": services.reports is not None,
         "memory": process_memory(),
         "atlas_caches": cache_stats(),
+        "compute": services.compute.stats(),
     }
     if services.weather is not None:
         body["forecast_cache"] = services.weather.stats()

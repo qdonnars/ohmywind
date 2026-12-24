@@ -38,7 +38,6 @@ by design (see PR #74 for the full reasoning).
 
 from __future__ import annotations
 
-import asyncio
 import functools
 import itertools
 import json
@@ -71,6 +70,7 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
+from openwind_data.compute import ComputeGate
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.narrow_pass import confidence_for_point
@@ -1836,6 +1836,7 @@ def build_server(
     land_mask: LandMask | None = None,
     tool_timeout_s: float | None = None,
     repair_pool: RepairPool | None = None,
+    compute: ComputeGate | None = None,
 ) -> MCPServer:
     """Build an MCP server with all OhMyWind tools registered.
 
@@ -1872,6 +1873,10 @@ def build_server(
             ``openwind_data``. A deployment that serves both shells passes
             the API's, so the web app and the connector repair a route with
             one code path, one set of grids and one worker.
+        compute: where the tools compute, off the event loop and a few at a
+            time (``openwind_data.compute``). Its own by default; a deployment
+            that serves both shells passes the API's, or they would compete
+            for the processor without knowing of each other.
     """
     # The transport is chosen where the server is mounted, not here: over HTTP
     # it has to be stateless and answer in JSON (see hf-space/app.py).
@@ -1906,7 +1911,11 @@ def build_server(
         if land_mask is not None
         else load_land_mask(marc_dir or shom_dir, marc=marc, shom=shom)
     )
-    timeout_s = tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env()
+    guard = functools.partial(
+        guarded,
+        timeout_s=tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env(),
+        gate=compute or ComputeGate(),
+    )
     # Route repair: off by default; ``compute`` or ``suggest`` from
     # OPENWIND_ROUTE_REPAIR, on the shoreline grids bundled with
     # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, the
@@ -2037,7 +2046,7 @@ def build_server(
             openWorldHint=True,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_marine_forecast(
         lat: float,
         lon: float,
@@ -2151,7 +2160,7 @@ def build_server(
             openWorldHint=False,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_tidal_stream(
         lat: float,
         lon: float,
@@ -2238,7 +2247,7 @@ def build_server(
             openWorldHint=False,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def check_passage(
         waypoints: list[dict[str, float]],
         departure: str,
@@ -2730,8 +2739,7 @@ def build_server(
                 await repair_pool.repair(p) if repair_pool and repairing else None
                 for _, p in routes
             ]
-            # Off the event loop: an end ashore costs a search of its harbour.
-            faults = [await asyncio.to_thread(land_faults, p) for _, p in routes]
+            faults = [land_faults(p) for _, p in routes]
             detours = [
                 await _detour(repair_pool, p, f)
                 if f and rep is None and repair_pool and land_check == "detour"
@@ -2978,7 +2986,7 @@ def build_server(
             openWorldHint=True,
         ),
         meta={"ui": {"resourceUri": PLAN_UI_RESOURCE_URI}},
-    )(guarded(plan_passage, timeout_s=timeout_s))
+    )(guard(plan_passage))
     _inline_schema_refs(server, "plan_passage")
 
     return server

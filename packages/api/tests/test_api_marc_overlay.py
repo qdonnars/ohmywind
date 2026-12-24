@@ -16,6 +16,7 @@ therefore the one that runs in production more often than not.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from datetime import UTC, datetime, timedelta
@@ -23,6 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from openwind_data.compute import ComputeGate
 from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask as _LandMask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry as _MarcAtlasRegistry
@@ -45,6 +47,7 @@ SERVICES = SimpleNamespace(
     # Nothing to compare with: what atlases say of each other is tested in the engine.
     sources=SimpleNamespace(agreement=lambda lat, lon, source: None),
     parts=None,
+    compute=ComputeGate(),
 )
 
 _TIDAL = Path(__file__).parents[2] / "web/public/methodologie/tidal"
@@ -54,11 +57,14 @@ BREST = (48.39, -4.49)
 
 
 class _FakeRequest:
-    """The two attributes the marine handlers touch."""
+    """What the marine handlers touch."""
 
     def __init__(self, params: dict[str, str] | None = None) -> None:
         self.query_params = params or {}
         self.app = SimpleNamespace(state=SimpleNamespace(services=SERVICES))
+
+    async def receive(self) -> dict:
+        return await asyncio.Future()
 
 
 class _FakeAssetRequest:
