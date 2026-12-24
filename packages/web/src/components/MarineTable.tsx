@@ -8,6 +8,7 @@ import { DirectionArrow } from "./DirectionArrow";
 import { useTimezone } from "../hooks/useTimezone";
 import { nowParisHourPrefix } from "../domain/datetime";
 import { currentsLevel, tidesLevel, waveInk, waveLevel, windLevelVar, windSoftVar, windTextVar } from "../domain/thresholds";
+import { useHourKeys } from "../hooks/useHourKeys";
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { t, useLang, useT, type Key } from "../i18n";
 import { numFixed, springKt } from "../plan/format";
@@ -484,6 +485,7 @@ export function MarineTable({
     nowHour,
     timezoneMode,
   );
+  const hourKeys = useHourKeys(masterTimeline, selectedHour, nowHour, onSelectHour, scrollRef);
   // Memoised so the identity of `row` does not defeat MarineCell's memo.
   const rows = useMemo(() => rowsForMetric(metric, marine), [metric, marine]);
 
@@ -508,7 +510,7 @@ export function MarineTable({
     // Flex column down to the scroller, no percentage height: see WindTable.
     <div className="animate-fade-in flex-1 min-h-0 flex flex-col">
       <div className={`scroll-container flex-1 min-h-0 flex flex-col ${scrolledEnd ? "scrolled-end" : ""}`}>
-        <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
+        <div ref={scrollRef} {...hourKeys} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
           {/* The panel floats over the map with no fill of its own: the
               table is what hides it, gaps between the rows included. */}
           <table className="border-collapse" role="table" style={{ background: "var(--ow-bg-1)" }}>

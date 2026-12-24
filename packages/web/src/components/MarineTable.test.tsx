@@ -65,9 +65,9 @@ describe("MarineTable, waves", () => {
       "var(--ow-wave-3)",
       "var(--ow-wave-4)",
     ]);
-    // Light ink on the dark blues under a metre, dark ink from there.
-    expect(fills[1].style.color).toBe("var(--ow-fg-0)");
-    expect(fills[2].style.color).toBe("var(--ow-cell-ink)");
+    // The theme's own ink on the two quietest blues, dark ink from there.
+    expect(fills[0].style.color).toBe("var(--ow-fg-0)");
+    expect(fills[1].style.color).toBe("var(--ow-cell-ink)");
   });
 
   it("says the period where it changes, and draws a line over the hours it holds", () => {

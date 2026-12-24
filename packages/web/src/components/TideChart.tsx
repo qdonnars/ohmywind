@@ -10,6 +10,7 @@ import { nowParisHourPrefix, parisIsoToUtcMs } from "../domain/datetime";
 import { shareOfHour } from "../domain/marineNow";
 import { findTideExtrema } from "../domain/tideExtrema";
 import { formatHourMinute } from "../utils/format";
+import { useHourKeys } from "../hooks/useHourKeys";
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { useT } from "../i18n";
@@ -61,6 +62,7 @@ export function TideChart({
     nowHour,
     timezoneMode,
   );
+  const hourKeys = useHourKeys(masterTimeline, selectedHour, nowHour, onSelectHour, scrollRef);
   // Tide curve geometry. Prefer the chart-datum (ZH) series when MARC covers
   // the spot — that's what nautical charts and SHOM annuals display, and it's
   // always ≥ 0 so users don't see negative heights at low tide.
@@ -136,7 +138,7 @@ export function TideChart({
     // Flex column down to the scroller, no percentage height: see WindTable.
     <div className="animate-fade-in flex-1 min-h-0 flex flex-col">
       <div className={`scroll-container flex-1 min-h-0 flex flex-col ${scrolledEnd ? "scrolled-end" : ""}`}>
-        <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
+        <div ref={scrollRef} {...hourKeys} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
           <table
             className="border-collapse"
             role="table"

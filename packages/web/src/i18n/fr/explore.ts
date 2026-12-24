@@ -68,6 +68,7 @@ export const explore = {
   "explore.windTable.meanDirection": "Direction moyenne des modèles, venant de {dir}°",
   "explore.windTable.spread": "Modèles en désaccord : écart {deg}°",
   "explore.timeline.now": "Maint.",
+  "explore.timeline.keys": "Prévisions heure par heure. Flèches gauche et droite pour changer d'heure.",
 
   // Cellule de vent
   "explore.windCell.aria.speed": "{speed} nœuds",
@@ -114,11 +115,12 @@ export const explore = {
   "explore.tideChart.datum.zh": "Hauteurs au-dessus du zéro des cartes marines (ZH), pas des profondeurs : à ajouter à la sonde.",
   "explore.tideChart.datum.msl": "Hauteurs par rapport au niveau moyen de la mer (MSL), pas des profondeurs.",
 
-  // Onboarding
-  "explore.onboarding.title": "Planifier une route ?",
-  "explore.onboarding.body":
-    "Pour tracer un trajet entre deux spots et estimer la durée, ouvrez le menu et choisissez Planifier.",
-  "explore.onboarding.dismiss": "Compris",
+  // Première visite
+  "explore.welcome.promise":
+    "Quand partir à la voile, et par où : vent, mer et courants sur votre trajet. Sans abonnement.",
+  "explore.welcome.plan": "Planifier un trajet",
+  "explore.welcome.forecast": "Voir la météo d'un lieu",
+  "explore.welcome.close": "Fermer la présentation",
 
   // Recherche de spot
   "explore.spotSearch.label": "Rechercher un lieu",

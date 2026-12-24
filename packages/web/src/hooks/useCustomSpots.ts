@@ -6,7 +6,7 @@ import type { Spot } from "../types";
 import { migrateLegacyKey } from "../utils/localStorageMigration";
 import { LEGACY_STORAGE_KEYS, LOCAL_STORAGE_KEYS } from "../storage/keys";
 
-export const STORAGE_KEY = LOCAL_STORAGE_KEYS.customSpots;
+const STORAGE_KEY = LOCAL_STORAGE_KEYS.customSpots;
 const LEGACY_STORAGE_KEY = LEGACY_STORAGE_KEYS.customSpots;
 
 function loadSpots(): Spot[] {

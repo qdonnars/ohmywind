@@ -968,7 +968,7 @@ export function PlanPage() {
           <a
             href={`/${mapViewQuery(mapView)}`}
             className="inline-block mt-4 px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
-            style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+            style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
           >
             {t("plan.page.urlError.back")}
           </a>
@@ -981,7 +981,7 @@ export function PlanPage() {
     <PlanProvider
       value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch, notify }}
     >
-    <div
+    <main
       className="ow-app-screen flex flex-col overflow-hidden"
       style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}
     >
@@ -1180,7 +1180,7 @@ export function PlanPage() {
           <PlanSidebar />
         </ResizableMobileDrawer>
       )}
-    </div>
+    </main>
     </PlanProvider>
   );
 }

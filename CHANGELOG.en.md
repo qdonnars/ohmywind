@@ -27,6 +27,11 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - Your plan stays on screen once you are at sea, even offline: the app says the departure time has passed (#749).
 - A forecast left open updates by itself, "Now" follows the clock and the forecast date is always visible (#749).
 - A route that outlasts the wind forecast is now flagged, with the miles concerned (#750).
+- On first opening, a card says what the app does and offers to plan a passage or check the weather at a place (#751).
+- The "Plan" button is always visible on the map (#751).
+- Country, sea and town names appear in your language (#751).
+- From the keyboard, you can open your spots, step through the hours and remove a waypoint (#751).
+- A shared link shows a picture and a description of the app (#751).
 
 ### Fixes
 
@@ -74,6 +79,7 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 - AI assistants: where the stream in a pass is unknown or underestimated (Corryvreckan, the Swellies, Falls of Lora…), every answer now says so the same way, with the published stream (#750).
 - AI assistants: comparing departures now says how many were left out because the forecast does not reach them (#750).
 - AI assistants: a period that is too long or beyond the forecast is declined with a clear explanation (#750).
+- In dark mode, secondary text, buttons and tables are easier to read (#751).
 
 ### Behind the scenes
 

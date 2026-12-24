@@ -21,10 +21,12 @@
  * marker keep their panes and their code untouched.
  */
 import L from "leaflet";
-import { setWorkerUrl, type FilterSpecification, type Map as MaplibreMap } from "maplibre-gl";
+import { setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type Map as MaplibreMap } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@maplibre/maplibre-gl-leaflet";
+import { getLang, subscribe } from "../i18n/store";
+import { namesIn } from "./basemapNames";
 
 // MapLibre 6 parses tiles in a worker it loads from a sibling file, resolved
 // at runtime off ``import.meta.url``. No bundler can see through that, so
@@ -121,6 +123,26 @@ function hideMaritimeBoundaries(glMap: MaplibreMap): void {
   }
 }
 
+/** The label layers of the style in place, by id, with the text they came
+    with: a change of language starts again from it. */
+type Labels = Map<string, unknown>;
+
+function labelsOf(glMap: MaplibreMap): Labels {
+  const labels: Labels = new Map();
+  for (const layer of glMap.getStyle()?.layers ?? []) {
+    if (layer.type === "symbol" && layer.layout?.["text-field"]) labels.set(layer.id, layer.layout["text-field"]);
+  }
+  return labels;
+}
+
+function nameLabels(glMap: MaplibreMap, labels: Labels): void {
+  const lang = getLang();
+  for (const [id, field] of labels) {
+    const names = namesIn(field, lang);
+    if (names && glMap.getLayer(id)) glMap.setLayoutProperty(id, "text-field", names as ExpressionSpecification);
+  }
+}
+
 /** ``onStyle`` runs each time a style is in place, the first and the one of
     every theme change: a map that restyles or draws between the basemap's own
     layers does it there, a new style having dropped what was added. */
@@ -137,6 +159,7 @@ export function addBasemap(map: L.Map, theme: BasemapTheme, onStyle?: (glMap: Ma
   }
 
   let glMap: MaplibreMap | null = null;
+  let labels: Labels = new Map();
 
   // Deferred until the map has a view. Leaflet defers ``onAdd`` the same way,
   // and the GL layer reads the centre and zoom the moment it is added, so on
@@ -161,6 +184,8 @@ export function addBasemap(map: L.Map, theme: BasemapTheme, onStyle?: (glMap: Ma
     glMap.on("style.load", () => {
       if (!glMap) return;
       hideMaritimeBoundaries(glMap);
+      labels = labelsOf(glMap);
+      nameLabels(glMap, labels);
       if (current === "dark") {
         if (glMap.getLayer("water")) glMap.setPaintProperty("water", "fill-color", DARK_SEA);
         if (glMap.getLayer("waterway")) glMap.setPaintProperty("waterway", "line-color", DARK_SEA);
@@ -168,6 +193,13 @@ export function addBasemap(map: L.Map, theme: BasemapTheme, onStyle?: (glMap: Ma
       onStyle?.(glMap, current);
     });
   });
+
+  map.on(
+    "unload",
+    subscribe(() => {
+      if (glMap) nameLabels(glMap, labels);
+    }),
+  );
 
   return {
     vector: true,

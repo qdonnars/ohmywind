@@ -4,6 +4,8 @@
 /** Strings shared by several screens. Anything specific to one area belongs
     to that area's file (`explore`, `plan`, `panel`, `config`). */
 export const common = {
+  // Le titre de l'onglet, et le grand titre de la carte (index.html en français)
+  "common.siteTitle": "OhMyWind : météo marine et trajets à la voile",
   "common.loading": "Chargement…",
   "common.close": "Fermer",
   "common.cancel": "Annuler",

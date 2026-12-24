@@ -7,6 +7,7 @@ import { TimelineHeader } from "./TimelineHeader";
 import { WindCell } from "./WindCell";
 import { useTimezone } from "../hooks/useTimezone";
 import { nowParisHourPrefix } from "../domain/datetime";
+import { useHourKeys } from "../hooks/useHourKeys";
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { useOnline } from "../hooks/useOnline";
 import { useOpenMeteoQuota } from "../hooks/useOpenMeteoQuota";
@@ -157,7 +158,7 @@ function EmptyForecast({ failed, onRetry }: Pick<WindTableProps, "failed" | "onR
           type="button"
           onClick={onRetry}
           className="mt-3 min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold"
-          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+          style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
         >
           {t("common.retry")}
         </button>
@@ -192,6 +193,7 @@ export function WindTable({
     nowHour,
     timezoneMode,
   );
+  const hourKeys = useHourKeys(masterTimeline, selectedHour, nowHour, onSelectHour, scrollRef);
 
   const indexes = useMemo(
     () => forecasts.map((f) => buildTimeIndex(f.hourly.time)),
@@ -225,7 +227,7 @@ export function WindTable({
     // with no way to scroll (Firefox on Mac, forum, 2026-09).
     <div className="animate-fade-in flex-1 min-h-0 flex flex-col">
       <div className={`scroll-container flex-1 min-h-0 flex flex-col ${scrolledEnd ? "scrolled-end" : ""}`}>
-        <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
+        <div ref={scrollRef} {...hourKeys} className="relative flex-1 min-h-0 overflow-auto wind-table-scroll">
           {/* The panel floats over the map with no fill of its own: the
               table is what hides it, gaps between the rows included. */}
           <table className="border-collapse" role="table" style={{ background: "var(--ow-bg-1)" }}>

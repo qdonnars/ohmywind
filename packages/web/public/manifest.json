@@ -2,7 +2,7 @@
   "id": "/",
   "name": "OhMyWind",
   "short_name": "OhMyWind",
-  "description": "Planificateur de navigation à la voile pour les côtes françaises. Prévisions de vent AROME 1,3 km, estimation de durée de passage et courants de marée SHOM.",
+  "description": "Planificateur de navigation à la voile pour les côtes européennes : quand partir et par où, avec le vent, la mer, les marées et les courants.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/",

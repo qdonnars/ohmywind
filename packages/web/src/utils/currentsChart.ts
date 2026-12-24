@@ -10,7 +10,6 @@ import type L from "leaflet";
 import type { ExpressionSpecification, Map as MaplibreMap } from "maplibre-gl";
 import type { ThemeMode } from "../design/useTheme";
 import { SEA } from "../domain/tidalRaster";
-import { getLang } from "../i18n";
 import { addBasemap } from "./basemapLayer";
 import { addSpeedLayer } from "./speedLayer";
 import { addSpeedImages, loadSpeedRasters, loadWorldRasters, type SpeedRaster } from "./speedRasters";
@@ -49,16 +48,6 @@ const INKS: Record<ThemeMode, Inks> = {
 /** What stays of the basemap over its ground: the water and the names. */
 const KEPT = new Set(["water", "water_name", "place"]);
 
-/** A name in the reader's language where OpenStreetMap has it, else the local
-    one, with its Latin form first where it is not in Latin letters. */
-function nameIn(lang: string): ExpressionSpecification {
-  return [
-    "coalesce",
-    ["get", `name:${lang}`],
-    ["case", ["has", "name:nonlatin"], ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]], ["get", "name"]],
-  ];
-}
-
 /** Hands back the layer of the water, null in a style without one. */
 function restyle(map: MaplibreMap, theme: ThemeMode): string | null {
   const inks = INKS[theme];
@@ -76,7 +65,6 @@ function restyle(map: MaplibreMap, theme: ThemeMode): string | null {
       map.setPaintProperty(layer.id, "fill-color", inks.sea);
       map.setPaintProperty(layer.id, "fill-antialias", true);
     } else if (layer.type === "symbol") {
-      if (layer.layout?.["text-field"]) map.setLayoutProperty(layer.id, "text-field", nameIn(getLang()));
       map.setPaintProperty(layer.id, "text-color", of === "place" ? inks.name : inks.seaName);
       map.setPaintProperty(layer.id, "text-halo-color", inks.halo);
       map.setPaintProperty(layer.id, "text-halo-width", 1.5);

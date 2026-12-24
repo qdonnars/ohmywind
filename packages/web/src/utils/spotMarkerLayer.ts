@@ -93,6 +93,31 @@ function styleFor(active: boolean, numbered: boolean) {
   };
 }
 
+/** The tooltip of a marker, its text held in an element: Leaflet reads a
+    string as HTML, and a spot may be called anything. */
+function tooltipContent(text: string): HTMLElement {
+  const el = document.createElement("span");
+  el.textContent = text;
+  return el;
+}
+
+/** What a dot is to a keyboard and to a screen reader: a button named after
+    its spot. The path is Leaflet's, a bare SVG node with no role, on which a
+    label counts for nothing. The two keys go through the marker's own click,
+    rebound to the spot of the moment at every sync. */
+function makeButton(marker: L.CircleMarker, el: Element, spot: Spot): void {
+  el.setAttribute("role", "button");
+  el.setAttribute("tabindex", "0");
+  el.setAttribute("aria-label", spot.name);
+  el.addEventListener("keydown", (ev) => {
+    const { key } = ev as KeyboardEvent;
+    if (key !== "Enter" && key !== " ") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    marker.fire("click");
+  });
+}
+
 interface SyncSpotMarkersArgs {
   map: L.Map;
   /** Live markers, keyed by `spotKey`. Mutated in place. */
@@ -145,7 +170,7 @@ export function syncSpotMarkers({
       // Unticking the third favourite must not renumber the fourth, but a
       // favourite deleted or added does shift the ranks below it, so the
       // digit is rewritten on every sync rather than bound once.
-      existing.setTooltipContent(number != null ? String(number) : spot.name);
+      existing.setTooltipContent(tooltipContent(number != null ? String(number) : spot.name));
       // A rename keeps the point, so it keeps the marker, and the marker
       // used to keep the object it was built from: tooltip, long-press
       // lookup and click all handed back the old name until a reload
@@ -154,7 +179,7 @@ export function syncSpotMarkers({
       const existingEl = (existing as unknown as WithSvgPath)._path;
       if (existingEl) {
         elementToSpot.set(existingEl, spot);
-        if (number != null) existingEl.setAttribute("aria-label", spot.name);
+        existingEl.setAttribute("aria-label", spot.name);
       }
       const hit = hitAreas.get(existing);
       if (hit) {
@@ -180,7 +205,7 @@ export function syncSpotMarkers({
       className: SPOT_MARKER_CLASS,
     })
       .bindTooltip(
-        number != null ? String(number) : spot.name,
+        tooltipContent(number != null ? String(number) : spot.name),
         number != null
           ? { permanent: true, direction: "center", offset: [0, 0], className: "spot-number" }
           : { direction: "top", offset: [0, -10], className: "spot-tooltip" },
@@ -190,9 +215,7 @@ export function syncSpotMarkers({
     const svgEl = (marker as unknown as WithSvgPath)._path;
     if (svgEl) {
       elementToSpot.set(svgEl, spot);
-      // The tooltip is the marker's accessible name, and on a numbered map
-      // it holds a digit: the spot still has to say what it is.
-      if (number != null) svgEl.setAttribute("aria-label", spot.name);
+      makeButton(marker, svgEl, spot);
     }
     if (isCoarsePointer()) addHitArea(map, marker, spot, onSelect, elementToSpot);
     markers.set(key, marker);

@@ -68,6 +68,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Mean direction of the models, from {dir}°",
   "explore.windTable.spread": "Models disagree: {deg}° apart",
   "explore.timeline.now": "Now",
+  "explore.timeline.keys": "Forecast hour by hour. Left and right arrows to change the hour.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} knots",
@@ -114,11 +115,12 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.tideChart.datum.zh": "Heights above chart datum (ZH), not depths: add to the charted sounding.",
   "explore.tideChart.datum.msl": "Heights relative to mean sea level (MSL), not depths.",
 
-  // Onboarding
-  "explore.onboarding.title": "Plan a route?",
-  "explore.onboarding.body":
-    "To lay out a passage between two spots and estimate how long it takes, open the menu and choose Plan.",
-  "explore.onboarding.dismiss": "Got it",
+  // First visit
+  "explore.welcome.promise":
+    "When to set sail, and which way: wind, sea and currents along your passage. No subscription.",
+  "explore.welcome.plan": "Plan a passage",
+  "explore.welcome.forecast": "See a place's forecast",
+  "explore.welcome.close": "Close the introduction",
 
   // Spot search
   "explore.spotSearch.label": "Search for a place",

@@ -1,0 +1,6 @@
+# Rien n'est interdit : les environnements de dev se retirent de l'index par
+# l'en-tete X-Robots-Tag (_headers), qu'un robot ne lit que s'il peut entrer.
+User-agent: *
+Disallow:
+
+Sitemap: https://ohmywind.fr/sitemap.xml

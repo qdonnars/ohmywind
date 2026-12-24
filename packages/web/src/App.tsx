@@ -20,7 +20,8 @@ import { MarineTable } from "./components/MarineTable";
 import { MetricPills } from "./components/MetricPills";
 import { TideChart } from "./components/TideChart";
 import { SpotMap } from "./components/SpotMap";
-import { Onboarding } from "./components/Onboarding";
+import { PlanButton } from "./components/PlanButton";
+import { WelcomeCard } from "./components/WelcomeCard";
 import { LocateButton } from "./components/LocateButton";
 import { useSeamarks } from "./hooks/useSeamarks";
 import { useGeolocation } from "./hooks/useGeolocation";
@@ -29,6 +30,8 @@ import { useMapView } from "./hooks/useMapView";
 import { parseMapView, mapViewQuery } from "./utils/mapViewParams";
 import { hasDeclinedGeolocation } from "./config/geolocPreference";
 import { loadLastSpot, saveLastSpot } from "./config/lastSpot";
+import { endFirstVisit, isFirstVisit } from "./config/firstVisit";
+import { focusSearch } from "./compare/focusSearch";
 import { clearExplorerView, readExplorerView } from "./config/currentsLinks";
 import { useNow } from "./hooks/useNow";
 import { useOnline } from "./hooks/useOnline";
@@ -90,10 +93,11 @@ function EmptyState() {
 
 
 function App() {
+  const { t } = useT();
   const { customSpots, addSpot, removeSpot, renameSpot } = useCustomSpots();
   // New users (no saved spots, nothing consulted yet) land with no active
   // spot — no auto-loaded forecasts, no wind arrows on the map. The
-  // onboarding tour invites them to drop their first one. Returning users
+  // welcome card says where to start. Returning users
   // resume on the last spot they looked at (issue #301), falling back to
   // their first favorite if nothing was recorded yet (e.g. cleared storage).
   const [spot, setSpot] = useState<Spot | null>(() => loadLastSpot() ?? customSpots[0] ?? null);
@@ -172,10 +176,16 @@ function App() {
   // starting point, and back must leave the app from there rather than
   // stopping on an empty map (issue #300).
   const [spotIsLayer, setSpotIsLayer] = useState(false);
+  const [welcome, setWelcome] = useState(isFirstVisit);
+  const endWelcome = useCallback(() => {
+    endFirstVisit();
+    setWelcome(false);
+  }, []);
   const selectSpot = useCallback((next: Spot) => {
     setSpot(next);
     setSpotIsLayer(true);
-  }, []);
+    endWelcome();
+  }, [endWelcome]);
   const clearSpot = useCallback(() => {
     setSpot(null);
     setSpotIsLayer(false);
@@ -372,9 +382,6 @@ function App() {
   };
   const effectiveView: MetricView = relevant[view] ? view : "wind";
 
-  // The navigation menu's trigger, for the onboarding card to point at.
-  // Mounted once, in the bar over the map (MapTopBar).
-  const navRef = useRef<HTMLButtonElement>(null);
   // The bar itself, which covers the top of the map: a point the camera
   // centres lands in the middle of what the bar and the tables leave.
   const topBarRef = useRef<HTMLDivElement>(null);
@@ -395,7 +402,8 @@ function App() {
           top (MapTopBar). Pills + table are an overlay floating above its
           bottom edge so the map keeps showing through the gaps around the
           data cells. */}
-      <div className="flex-1 min-h-0 relative">
+      <main className="flex-1 min-h-0 relative">
+        <h1 className="sr-only">{t("common.siteTitle")}</h1>
         <SpotMap
           current={spot}
           customSpots={customSpots}
@@ -433,12 +441,25 @@ function App() {
         <MapTopBar
           current="explore"
           mapQuery={mapViewQuery(mapView)}
-          navRef={navRef}
           barRef={topBarRef}
           onSelectSpot={selectSpot}
           nearLat={userPosition?.lat ?? mapView?.lat ?? spot?.latitude ?? null}
           nearLon={userPosition?.lon ?? mapView?.lon ?? spot?.longitude ?? null}
           savedSpots={customSpots}
+          under={
+            welcome && (
+              <WelcomeCard
+                mapQuery={mapViewQuery(mapView)}
+                // Storage only: the link leaves the page by itself.
+                onPlan={endFirstVisit}
+                onForecast={() => {
+                  focusSearch();
+                  endWelcome();
+                }}
+                onClose={endWelcome}
+              />
+            )
+          }
         />
 
         {/* Bottom overlay: pills (fixed at top of overlay) + scrollable table
@@ -448,7 +469,7 @@ function App() {
             ``thead.sticky top-0`` collides with the same container that
             scrolls (otherwise the hour row drifts away when the user scrolls
             down through GFS/ECMWF rows). */}
-        <div className="ow-explorer-sheet absolute left-0 right-0 bottom-0 z-[400] flex flex-col">
+        <div className="ow-explorer-sheet absolute left-0 right-0 bottom-0 z-[400] flex flex-col" style={spot ? undefined : { pointerEvents: "none" }}>
           {/* Locate FAB — anchored to the overlay rather than to the map, so
               it rides up and down as the data panel grows and shrinks
               instead of ending up buried under it. The 16 px offset is
@@ -456,7 +477,11 @@ function App() {
               which is transparent over the map: the button straddles the
               pills and keeps the same gap to the panel as on /plan. Out of
               flow, so it does not push the pills around. */}
-          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate} className="-top-4 ow-chrome-right" />
+          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate}
+            className="bottom-[calc(100%-32px)] ow-chrome-right pointer-events-none *:pointer-events-auto"
+            // The welcome says it in full: one way to the planner at a time.
+            above={!welcome && <PlanButton mapQuery={mapViewQuery(mapView)} />}
+          />
           {spot ? (
             <>
               {/* The right padding keeps the scrolling row clear of the
@@ -534,12 +559,12 @@ function App() {
               <div aria-hidden="true" className="ow-safe-bottom-strip shrink-0" />
             </>
           ) : (
-            <EmptyState />
+            // Nothing to add under the welcome: the height the locate button
+            // needs to stand 16 px above the bottom of the screen.
+            welcome ? <div style={{ height: "calc(48px + var(--ow-sheet-inset-bottom))" }} /> : <EmptyState />
           )}
         </div>
-      </div>
-
-      <Onboarding fabRef={navRef} />
+      </main>
     </div>
   );
 }

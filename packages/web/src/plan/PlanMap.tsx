@@ -164,7 +164,7 @@ function escapeHtml(text: string): string {
 
 function waypointIcon(label: string, bg: string, deletable: boolean): L.DivIcon {
   const xBtn = deletable
-    ? `<button type="button" class="ow-wpt-x" aria-label="${t("plan.map.waypoint.remove")}">×</button>`
+    ? `<button type="button" class="ow-wpt-x" aria-label="${t("plan.map.waypoint.remove")}"><span>×</span></button>`
     : "";
   return L.divIcon({
     html: `<div class="ow-wpt"><div class="ow-wpt-circle" style="background:${bg}">${label}</div>${xBtn}</div>`,
@@ -712,11 +712,23 @@ export function PlanMap(
       const marker = L.marker([lat, lon], {
         icon: waypointIcon(label, bg, !!onWptDelete && !(lockedEnds && (isFirst || isLast))),
         draggable: !coarse,
+        // Leaflet would make the whole marker a button, which does nothing
+        // under the keyboard and holds another button, its ×.
+        keyboard: false,
       }).addTo(map);
       const el = marker.getElement();
 
       if (coarse) {
         if (el) disposers.push(wireTouchMarker(marker, el, i));
+        // A finger goes through the ×, which takes no pointer events: a click
+        // that lands on it comes from a screen reader or a keyboard.
+        const badge = el?.querySelector<HTMLButtonElement>(".ow-wpt-x");
+        if (badge) {
+          L.DomEvent.on(badge, "click", (ev) => {
+            L.DomEvent.stop(ev as Event);
+            onWptDeleteRef.current?.(i);
+          });
+        }
         markersRef.current.push(marker);
         return;
       }
