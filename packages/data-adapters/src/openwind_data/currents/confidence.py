@@ -9,7 +9,8 @@ MCP server and the map builder, so a pass cannot read "good" on the map and
 
 :func:`unknown_current_at` says where the value of ``source`` must not be
 shown: a pass the source cannot see (``unresolved``, within 3 km), or one it
-sees at less than a quarter of its strength (``too_weak``, within 1 km).
+sees at less than a quarter of its strength (``too_weak``, within 1 km). The rule
+itself is :mod:`~openwind_data.currents.pass_verdict`.
 
 :func:`confidence_at` gives the levels elsewhere, from
 ``current_confidence.json`` next to this module, written by
@@ -54,36 +55,15 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from openwind_data.currents.levels import is_official, speed_block, timing_level
-from openwind_data.currents.narrow_pass import source_confidence
+from openwind_data.currents.pass_verdict import UnknownCurrent, passes_at
 from openwind_data.currents.tidal_gaps import (
     _KM_PER_DEG,
     DEFAULT_UNDERESTIMATED_RADIUS_KM,
     _in_ring,
-    too_weak_passes_along,
-    unknown_pass_along,
 )
 
 if TYPE_CHECKING:
     from openwind_data.currents.agreement import Agreement, Sources
-
-
-@dataclass(frozen=True, slots=True)
-class UnknownCurrent:
-    """A pass that takes the current of its source away."""
-
-    zone: str
-    reason: str  # "unresolved" or "too_weak"
-    source: str | None
-    max_spring_kt: float | None
-
-    def as_json(self) -> dict[str, Any]:
-        return {
-            "zone": self.zone,
-            "reason": self.reason,
-            "fields": ["current"],
-            "source": self.source,
-            "max_spring_kt": self.max_spring_kt,
-        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,14 +228,7 @@ def unknown_current_at(lat: float, lon: float, source: str | None) -> UnknownCur
     documented zones and the dead water of an atlas come before: there no
     source answers, and this has nothing to add.
     """
-    fine = source_confidence(source) == "high"
-    blind = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
-    if blind is not None:
-        return UnknownCurrent(blind.zone, "unresolved", source, blind.max_spring_kt)
-    weak = too_weak_passes_along(lat, lon, lat, lon, source) if source else ()
-    if weak:
-        return UnknownCurrent(weak[0].zone, "too_weak", source, weak[0].max_spring_kt)
-    return None
+    return passes_at(lat, lon, source).unknown
 
 
 def confidence_at(

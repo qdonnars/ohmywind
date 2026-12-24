@@ -37,6 +37,10 @@ import numpy as np
 # day either way covers the longest gap between two extremes, with room.
 CURVE_MARGIN = timedelta(hours=14)
 CURVE_STEP = timedelta(minutes=10)
+# The longest stretch a curve is computed over: two weeks of departures and
+# three of crossing, more than the longest route a plan accepts takes. Past
+# it the curve stops, and there is no reading there.
+MAX_CURVE_SPAN = timedelta(days=35)
 
 # Two wiggles of one turn of the tide (a double high water, a stand) within
 # this span are one event; the extreme one is kept. Same rule as the tidal
@@ -159,7 +163,11 @@ def tide_reading(
 
 
 def curve_times(start: datetime, end: datetime) -> list[datetime]:
-    """The sampling a reading between ``start`` and ``end`` needs, margins included."""
+    """The sampling a reading between ``start`` and ``end`` needs, margins included.
+
+    At most ``MAX_CURVE_SPAN`` of it, whoever asks.
+    """
+    end = min(end, start + MAX_CURVE_SPAN)
     t, stop = start - CURVE_MARGIN, end + CURVE_MARGIN
     out = []
     while t <= stop:

@@ -31,8 +31,8 @@ Ahead of all three, a **documented unknown zone** (``unknown_zones``: the
 Rance above its tidal power plant) withholds what it lists: currents and,
 when the zone says so, tide heights come back ``None`` with the source
 ``"unknown"``, whatever an atlas or SMOC holds there. Behind all three, a
-current that holds less than a quarter of what a pass within 1 km is known to
-run is withheld too (``tidal_gaps.too_weak_passes_along``); the height stays.
+current its source cannot give beside a known pass is withheld too
+(``pass_verdict``); the height stays.
 
 The source found is that of the **tide**. The general circulation and the wave
 drift are then added to it (``currents.surface``), the same way everywhere,
@@ -65,6 +65,7 @@ from openwind_data.adapters.base import (
 )
 from openwind_data.currents.atlas_streams import AtlasStreams
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.pass_verdict import passes_at
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.sweep_memo import (
@@ -73,7 +74,6 @@ from openwind_data.currents.sweep_memo import (
     SweepMarcReader,
     SweepShomReader,
 )
-from openwind_data.currents.tidal_gaps import too_weak_passes_along
 from openwind_data.currents.unknown_zones import (
     UNKNOWN_CURRENT_SOURCE,
     unknown_zone_at,
@@ -173,8 +173,9 @@ class CompositeMarineAdapter:
             return _withhold(bundle, zone.fields)
         served = self._served(bundle, lat, lon, marc, shom)
         source = next((p.current_source for p in served.sea.points if p.current_source), None)
-        if source and too_weak_passes_along(lat, lon, lat, lon, source):
-            # A tenth of a knot at the Étel bar is no current to plan on.
+        if passes_at(lat, lon, source or GLOBAL_CURRENT_SOURCE).unknown is not None:
+            # A tenth of a knot at the Étel bar is no current to plan on, nor
+            # is the quiet stream a coarse grid puts through Corryvreckan.
             return replace(_withhold(served, frozenset({"current"})), open_sea=bundle.sea)
         if self.parts is None or source == UNKNOWN_CURRENT_SOURCE:
             return served
@@ -468,6 +469,19 @@ class _WeatherWithStreams:
 
     def streams(self) -> StreamReader:
         return self.reader
+
+
+def answering_source(adapter: MarineDataAdapter, lat: float, lon: float) -> str:
+    """The label of what answers for the current at (lat, lon), before a pass withholds it.
+
+    The global model where no atlas does, ``"unknown"`` in a documented zone
+    and in the dead water of an atlas. A series already withheld has lost this
+    name, and with it the reason: ask here, then
+    :func:`~openwind_data.currents.pass_verdict.passes_at`.
+    """
+    if not isinstance(adapter, CompositeMarineAdapter):
+        return GLOBAL_CURRENT_SOURCE
+    return adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
 
 
 def with_streams(weather: MarineDataAdapter, atlases: MarineDataAdapter) -> MarineDataAdapter:

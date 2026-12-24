@@ -5,7 +5,11 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
+
+import openwind_mcp_core.server as server_module
 
 
 @pytest.fixture(autouse=True)
@@ -30,3 +34,13 @@ def coarse_land_check(monkeypatch):
     tests (``test_fine_land_check.py``) turn it back on.
     """
     monkeypatch.setenv("OPENWIND_LAND_CHECK", "coarse")
+
+
+@pytest.fixture(autouse=True)
+def forecast_clock(monkeypatch):
+    """The dates most tests ask about are those of the first of May 2026.
+
+    ``get_marine_forecast`` refuses a window no model covers, so its clock is
+    set to that day. A test that asks for "tomorrow" sets it back.
+    """
+    monkeypatch.setattr(server_module, "_now", lambda: datetime(2026, 5, 1, tzinfo=UTC))

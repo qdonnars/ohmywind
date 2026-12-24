@@ -19,13 +19,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import numpy as np
-from openwind_data.currents.confidence import confidence_at, unknown_current_at
+from openwind_data.currents.confidence import confidence_at
 from openwind_data.currents.narrow_pass import source_confidence
+from openwind_data.currents.pass_verdict import passes_at
 from openwind_data.currents.surface import GlobalParts
-from openwind_data.currents.tidal_gaps import (
-    underestimated_pass_along,
-    unknown_pass_along,
-)
 from openwind_data.currents.unknown_zones import unknown_zone_at
 from openwind_data.routing.geometry import validate_point
 from starlette.requests import Request
@@ -175,22 +172,6 @@ def _services(request: Request) -> Services:
     return request.app.state.services
 
 
-def _underestimated(lat: float, lon: float, source: str) -> dict[str, Any] | None:
-    """The pass within 1 km whose current ``source`` reads too low, as JSON.
-
-    ``None`` too beside a pass the source cannot see at all: every client
-    withholds the current there, and "too low" would speak of a value nobody
-    shows.
-    """
-    fine = source_confidence(source) == "high"
-    if unknown_pass_along(lat, lon, lat, lon, source, fine=fine) is not None:
-        return None
-    low = underestimated_pass_along(lat, lon, lat, lon, source)
-    if low is None:
-        return None
-    return {"zone": low.zone, "max_spring_kt": low.max_spring_kt, "ratio": low.ratio}
-
-
 def _trust(services: Services, lat: float, lon: float, source: str) -> dict[str, Any]:
     """What goes with a current of ``source`` at a point: ``unknown`` or
     ``confidence``, and ``underestimated``. Each only when there is something to say.
@@ -201,12 +182,16 @@ def _trust(services: Services, lat: float, lon: float, source: str) -> dict[str,
     figure is what is left to say there.
     """
     out: dict[str, Any] = {}
-    unknown = unknown_current_at(lat, lon, source)
-    if unknown is not None:
-        out["unknown"] = unknown.as_json()
-    low = _underestimated(lat, lon, source)
+    verdict = passes_at(lat, lon, source)
+    if verdict.unknown is not None:
+        out["unknown"] = verdict.unknown.as_json()
+    low = verdict.underestimated
     if low is not None:
-        out["underestimated"] = low
+        out["underestimated"] = {
+            "zone": low.zone,
+            "max_spring_kt": low.max_spring_kt,
+            "ratio": low.ratio,
+        }
     confidence = confidence_at(lat, lon, source, services.sources)
     if confidence is not None:
         out["confidence"] = confidence
@@ -608,7 +593,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     here, never a story rebuilt in the browser. Every field comes from the
     functions the cascade and the engine run (``unknown_zone_at``,
     ``ShomC2dRegistry.covers``, ``MarcAtlasRegistry.explain``,
-    ``unknown_pass_along``), in the order they run.
+    ``passes_at``), in the order they run.
 
     ``answer.kind`` is ``land``, ``unknown`` (a documented zone, or
     ``model_edge``: dead water of a coastal atlas), ``shom``, ``atlas`` or
@@ -692,8 +677,7 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
         answer = {"kind": "global", "source": source, "confidence": "medium"}
     plan: dict[str, Any] = {}
     if answer["kind"] in ("shom", "atlas", "global"):
-        fine = source_confidence(source) == "high"
-        blind = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
+        blind = passes_at(lat, lon, source).blind
         if blind is not None:
             plan["blind_pass"] = {
                 "name": blind.zone,

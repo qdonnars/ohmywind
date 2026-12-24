@@ -16,11 +16,11 @@ Le courant est une somme : la marée, plus une part du courant général et de l
 | 5 | L'atlas retenu est côtier et n'a que de l'eau morte autour du point | Courant retiré, pas de repli | `DEAD_CURRENT_M2_MS`, `DEAD_HEIGHT_M2_M`, `MarcAtlasRegistry.cell_at` |
 | 6 | Aucun atlas ne répond | La marée du modèle global SMOC (`GlobalParts`). Hors de sa zone ou au-delà de neuf jours, son total, par Open-Meteo | `CompositeMarineAdapter` dans `router.py` |
 
-Vient ensuite un contrôle, le même pour l'API, le calcul de passage et le serveur MCP : à moins de 1 km d'une passe où la source qui répond donne moins du quart du courant publié, le courant est retiré et le courant publié prend sa place (`too_weak_passes_along` dans `tidal_gaps.py`, seuil `LEVELS.unknown_ratio` dans `levels.py`). La hauteur reste.
+Vient ensuite un contrôle, écrit à un seul endroit (`pass_verdict.py`) et lu tel quel par l'API, le calcul de passage et les outils du serveur MCP (`get_marine_forecast`, `get_tidal_stream`, `plan_passage`) : à moins de 1 km d'une passe où la source qui répond donne moins du quart du courant publié, le courant est retiré et le courant publié prend sa place (`too_weak_passes_along` dans `tidal_gaps.py`, seuil `LEVELS.unknown_ratio` dans `levels.py`). La hauteur reste.
 
 Sans aucun atlas MARC chargé, il n'y a pas de cascade : tout vient d'Open-Meteo (`compose_marine_adapter`).
 
-Deux règles s'ajoutent près des passes, les mêmes partout :
+Deux règles s'ajoutent près des passes, au même endroit du code et donc les mêmes partout. Les tests `test_same_verdict_everywhere.py` les vérifient sur toutes les passes du registre :
 
 - à moins de `DEFAULT_UNRESOLVED_RADIUS_KM` d'une passe que la source ne voit pas, le courant est retiré et un avis nomme la passe (`unknown_pass_along` dans `tidal_gaps.py`) ;
 - à moins de `DEFAULT_UNDERESTIMATED_RADIUS_KM` d'une passe où la source a été mesurée trop faible, la valeur est gardée et un avis donne le courant publié (`underestimated_pass_along`, seuil `LEVELS.underestimated_ratio`).

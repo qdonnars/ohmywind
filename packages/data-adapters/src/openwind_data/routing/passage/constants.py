@@ -54,10 +54,24 @@ MIN_BOAT_SPEED_KN = 0.5  # floor to avoid division blow-up in extreme stalls
 LIGHT_WIND_THRESHOLD_KN = 3.0  # under this min boat speed, surface "vent faible"
 
 
+# Past this gap between the wind a segment was sailed in and the hour it is
+# crossed, the report says so (``passage.stale_wind``). Up to 30 minutes is the
+# rounding to the closest hour. Up to an hour and a half is no finer than the
+# end of the runs themselves, three hours apart and interpolated in between. At
+# two hours the wind in hand has missed a full step of the forecast, and a sea
+# breeze or a front has the time to come in unseen.
+STALE_WIND_LIMIT = timedelta(hours=2)
+
+
 PREWARM_MIN_SPEED_KN = 2.0  # conservative floor to upper-bound passage duration for cache prewarm
 
 
 MAX_SWEEP_WINDOWS = 336  # 14 days x 24h hard cap
+
+
+# The same cap read as a span: no forecast reaches further, so a wider step
+# between departures does not stretch it.
+MAX_DEPARTURE_SPAN = timedelta(hours=MAX_SWEEP_WINDOWS)
 
 
 # A sweep costs windows x segments simulations, and until now only the two

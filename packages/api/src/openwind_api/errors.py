@@ -101,6 +101,7 @@ _VALUE_ERROR_CODES: tuple[tuple[str, str], ...] = (
     ("must be timezone-aware", "naive_datetime"),
     ("efficiency must be", "invalid_efficiency"),
     ("sweep would produce", "sweep_too_large"),
+    ("departure range too long", "sweep_too_large"),
     ("sweep_interval_hours must be", "invalid_sweep_interval"),
     ("must be <=", "invalid_datetime"),
 )

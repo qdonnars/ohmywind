@@ -19,13 +19,11 @@ from openwind_data.adapters.base import MarineDataAdapter
 from openwind_data.currents.router import with_streams
 from openwind_data.currents.tide_curve import tide_ends, tide_fields
 from openwind_data.routing.complexity import score_complexity
-from openwind_data.routing.notices import Notice
 from openwind_data.routing.passage import (
     PassageReport,
     estimate_passage,
     estimate_passage_for_arrival,
     estimate_passage_windows,
-    resolve_sweep_interval,
 )
 from openwind_data.views import (
     complexity_view,
@@ -34,9 +32,8 @@ from openwind_data.views import (
     passage_envelope,
     passage_view,
     repaired_route_view,
-    skipped_windows_warning,
+    sweep_outcome,
     sweep_view,
-    widened_interval_warning,
     window_view,
 )
 from starlette.requests import Request
@@ -297,21 +294,11 @@ async def _sweep(
             raise
         return response
 
-    # Sweep is partial-tolerant: estimate_passage_windows skips windows that
-    # hit ForecastHorizonError. Compute the expected count to surface a
-    # meta-warning if some were dropped.
-    #
-    # Count against the interval the engine actually used, not the one
-    # requested: it widens the spacing when windows x segments would blow the
-    # simulation budget, and counting against the request would report the
-    # windows we never intended to run as lost to a short forecast horizon.
-    span_hours = (latest_departure - departure).total_seconds() / 3600
-    effective_interval, expected_windows = (
-        resolve_sweep_interval(span_hours, sweep_interval, len(reports[0].segments))
-        if reports
-        else (sweep_interval, int(span_hours / sweep_interval) + 1)
+    # Sweep is partial-tolerant: estimate_passage_windows skips the windows past
+    # the forecast horizon, and sweep_outcome says how many.
+    effective_interval, meta_notices = sweep_outcome(
+        reports, departure, latest_departure, sweep_interval
     )
-    skipped_count = max(0, expected_windows - len(reports))
 
     windows: list[dict[str, Any]] = []
     for report, tides in zip(reports, _tides(request, parsed, reports), strict=True):
@@ -326,13 +313,6 @@ async def _sweep(
         window |= daylight_view(report, departure.tzinfo or UTC)
         windows.append(window)
 
-    meta_notices: list[Notice] = []
-    if effective_interval != sweep_interval:
-        meta_notices.append(
-            widened_interval_warning(effective_interval, sweep_interval, len(reports[0].segments))
-        )
-    if skipped_count > 0:
-        meta_notices.append(skipped_windows_warning(skipped_count, len(windows)))
     if target_eta_dt is not None:
         windows, unmatched = filter_windows_by_target_eta(windows, target_eta_dt, target_eta_raw)
         if unmatched is not None:

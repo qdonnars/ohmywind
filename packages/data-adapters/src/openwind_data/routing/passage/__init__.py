@@ -48,6 +48,7 @@ from openwind_data.routing.passage.constants import (
     LAYOUT_REF_TWA_DEG,
     LAYOUT_REF_TWS_KN,
     LIGHT_WIND_THRESHOLD_KN,
+    MAX_DEPARTURE_SPAN,
     MAX_SAMPLED_SEGMENTS,
     MAX_SEG_LENGTH_NM,
     MAX_SWEEP_SIMULATIONS,
@@ -82,6 +83,7 @@ from openwind_data.routing.passage.single import (
     estimate_passage_for_arrival,
 )
 from openwind_data.routing.passage.sweep import (
+    check_departure_span,
     estimate_passage_windows,
     resolve_sweep_interval,
 )
@@ -90,6 +92,7 @@ __all__ = [
     "LAYOUT_REF_TWA_DEG",
     "LAYOUT_REF_TWS_KN",
     "LIGHT_WIND_THRESHOLD_KN",
+    "MAX_DEPARTURE_SPAN",
     "MAX_SAMPLED_SEGMENTS",
     "MAX_SEG_LENGTH_NM",
     "MAX_SWEEP_SIMULATIONS",
@@ -107,6 +110,7 @@ __all__ = [
     "SegmentReport",
     "best_vmg_upwind",
     "build_conditions_summary",
+    "check_departure_span",
     "estimate_passage",
     "estimate_passage_for_arrival",
     "estimate_passage_windows",

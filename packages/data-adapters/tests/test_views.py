@@ -24,6 +24,7 @@ from openwind_data.views import (
     daylight_view,
     filter_windows_by_target_eta,
     skipped_windows_warning,
+    sweep_outcome,
     sweep_view,
     widened_interval_warning,
 )
@@ -167,6 +168,37 @@ class TestSweepEnvelope:
             "interval_hours",
             "window_count",
         ]
+
+
+def _sweep_of(n_reports: int, n_segments: int = 3) -> list[SimpleNamespace]:
+    return [SimpleNamespace(segments=[object()] * n_segments) for _ in range(n_reports)]
+
+
+class TestSweepOutcome:
+    """The one count of skipped departures, for the API and the MCP server."""
+
+    LATEST = DEPARTURE + timedelta(hours=24)
+
+    def test_nothing_to_say_when_every_departure_was_computed(self) -> None:
+        assert sweep_outcome(_sweep_of(9), DEPARTURE, self.LATEST, 3) == (3, [])
+
+    def test_the_departures_the_forecast_does_not_reach_are_counted(self) -> None:
+        interval_h, notices = sweep_outcome(_sweep_of(6), DEPARTURE, self.LATEST, 3)
+        assert interval_h == 3
+        assert [(n.code, n.params) for n in notices] == [
+            ("sweep.skipped_windows", {"skipped": 3, "kept": 6})
+        ]
+
+    def test_a_widened_step_is_not_read_as_skipped_departures(self) -> None:
+        # 13 days on 29 legs: the engine runs every other hour.
+        latest = DEPARTURE + timedelta(days=13)
+        interval_h, notices = sweep_outcome(_sweep_of(157, 29), DEPARTURE, latest, 1)
+        assert interval_h == 2
+        assert [n.code for n in notices] == ["sweep.widened_interval"]
+
+    def test_no_departure_at_all_is_said_too(self) -> None:
+        _, [n] = sweep_outcome([], DEPARTURE, self.LATEST, 3)
+        assert n.params == {"skipped": 9, "kept": 0}
 
 
 class TestMetaWarnings:

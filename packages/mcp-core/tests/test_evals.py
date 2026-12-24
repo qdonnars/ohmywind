@@ -16,6 +16,7 @@ EVALS = Path(__file__).parents[1] / "evals"
 sys.path.insert(0, str(EVALS))
 
 import figures  # noqa: E402
+import frozen_server  # noqa: E402
 import questions  # noqa: E402
 import report  # noqa: E402
 import run  # noqa: E402
@@ -70,6 +71,10 @@ def test_the_assistant_runs_out_of_reach_of_our_notes(tmp_path, monkeypatch) -> 
     monkeypatch.setattr(run.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "inside"))
     with pytest.raises(SystemExit, match="leak"):
         run.neutral_dir()
+
+
+def test_the_frozen_server_lives_on_the_day_of_the_questions() -> None:
+    assert f"{frozen_server.ASKED_AT:%A %d %B %Y, %H:%M}" in questions.TODAY
 
 
 def test_the_questions_are_distinct_and_every_exemption_exists() -> None:

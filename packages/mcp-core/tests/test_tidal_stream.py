@@ -239,18 +239,8 @@ async def test_a_server_without_atlases_says_so() -> None:
     assert "no tidal atlas" in out["reason"]
 
 
-@pytest.mark.parametrize(
-    ("lat", "lon", "said"),
-    [
-        # Served, though the atlas holds a fraction of the published stream.
-        (56.1212, -5.6229, "Dorus Mor: this atlas holds about 52%"),
-        # A pass the atlas cannot see.
-        (56.155, -5.7278, "Corryvreckan: "),
-    ],
-)
-async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
-    tmp_path: Path, lat: float, lon: float, said: str
-) -> None:
+async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(tmp_path: Path) -> None:
+    lat, lon = 56.1212, -5.6229
     square = [
         [lon - 1, lat - 1],
         [lon + 1, lat - 1],
@@ -262,7 +252,8 @@ async def test_a_pass_the_atlas_reads_too_low_carries_a_warning(
     root = _write_atlas(tmp_path, "CMEMS_NWS", 1500, square, (lat, lon), **label)
     server, _ = _server_with_atlas(root)
     out = await _stream(server, lat=lat, lon=lon)
-    assert said in out["warning"]
+    assert "Dorus Mor: the source here holds about 52%" in out["warning"]
+    assert "8 kt" in out["warning"]
     assert "stronger than these values" in out["warning"]
 
 
@@ -403,17 +394,15 @@ async def test_slack_is_only_where_the_stream_nearly_stops(atlas_dir: Path) -> N
     assert all(s["speed_kn"] <= max(0.5, 0.25 * strongest) for s in out["slack"])
 
 
-async def test_a_coarse_atlas_beside_a_listed_pass_warns(tmp_path: Path) -> None:
-    # Messina under a 4.2 km grid: the cell averages a 5 kt race down to
-    # 1 kt. A plan withholds that value; the stream tool keeps the timing
-    # and must say the real stream is stronger.
+async def test_a_coarse_atlas_beside_a_listed_pass_gives_no_value(tmp_path: Path) -> None:
+    # Messina under a 4.2 km grid nobody compared: the cell averages a 5 kt
+    # race down to 1 kt. A plan withholds that value, and so does this tool.
     square = [[15.0, 37.5], [16.0, 37.5], [16.0, 38.5], [15.0, 38.5], [15.0, 37.5]]
     server, _ = _server_with_atlas(_write_atlas(tmp_path, "MED", 4200, square, (38.25, 15.63)))
     out = await _stream(server, lat=38.255, lon=15.635)
-    assert out["covered"] is True
-    assert out["confidence"] == "medium"
-    assert "Messina" in out["warning"]
-    assert "stronger" in out["warning"]
+    assert out["covered"] is False and "points" not in out
+    assert "Messina" in out["reason"] and "get_marine_forecast" not in out["reason"]
+    assert out["high_waters"]
 
 
 async def test_a_fine_atlas_away_from_any_pass_does_not_warn(atlas_dir: Path) -> None:

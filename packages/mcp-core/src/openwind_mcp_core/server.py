@@ -73,15 +73,17 @@ from openwind_data.adapters.openmeteo import (
 )
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
-from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
-from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
+from openwind_data.currents.narrow_pass import confidence_for_point
+from openwind_data.currents.pass_verdict import UnknownCurrent, passes_at
+from openwind_data.currents.router import (
+    CompositeMarineAdapter,
+    answering_source,
+    compose_marine_adapter,
+)
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
 from openwind_data.currents.tidal_gaps import (
     UnderestimatedPass,
     known_passes_near,
-    too_weak_passes_along,
-    underestimated_pass_along,
-    unknown_pass_along,
 )
 from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
 from openwind_data.currents.tide_facts import TideCurve
@@ -91,7 +93,6 @@ from openwind_data.routing import (
     get_polar,
     list_archetypes,
     parse_waypoints,
-    resolve_sweep_interval,
     validate_motor,
     validate_point,
 )
@@ -119,14 +120,20 @@ from openwind_data.views import (
     filter_windows_by_target_eta,
     passage_envelope,
     route_points_view,
+    sweep_outcome,
     sweep_view,
-    widened_interval_warning,
     window_view,
 )
 from pydantic import ConfigDict, Field
 
 from .access import HarbourAccess, parse_access, parse_draught
 from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
+from .dates import (
+    check_forecast_window,
+    check_target_eta,
+    read_departures,
+    read_window,
+)
 from .facts import stream_side
 from .guards import guarded, tool_timeout_from_env
 from .passage_facts import (
@@ -874,23 +881,9 @@ async def _sweep_one_route(
         )
         for r in reports
     ]
-    meta_notices: list[Notice] = []
-    # The engine widens the interval when windows x segments would blow the
-    # simulation budget, so report what the sweep actually did rather than
-    # what was asked for.
-    effective_interval = sweep_interval_hours
-    if reports:
-        effective_interval, _ = resolve_sweep_interval(
-            (latest_dep.astimezone(UTC) - dep.astimezone(UTC)).total_seconds() / 3600,
-            sweep_interval_hours,
-            len(reports[0].segments),
-        )
-        if effective_interval != sweep_interval_hours:
-            meta_notices.append(
-                widened_interval_warning(
-                    effective_interval, sweep_interval_hours, len(reports[0].segments)
-                )
-            )
+    # What the sweep actually did rather than what was asked for: the step the
+    # engine kept, and the departures no forecast reaches.
+    effective_interval, meta_notices = sweep_outcome(reports, dep, latest_dep, sweep_interval_hours)
     if target_eta is not None:
         windows, unmatched = filter_windows_by_target_eta(
             windows, datetime.fromisoformat(target_eta), target_eta
@@ -1100,6 +1093,11 @@ def _parse_alternatives(raw: Any) -> list[tuple[str, list[Point]]]:
         label = str(alt.get("label") or f"Variante {chr(ord('B') + k)}").strip()[:40]
         out.append((label, parse_waypoints(alt["waypoints"])))
     return out
+
+
+def _now() -> datetime:
+    """The present, one name for the tests and the evaluation to set."""
+    return datetime.now(UTC)
 
 
 def _auto_forecast_models(start: datetime, end: datetime) -> list[str]:
@@ -1361,34 +1359,72 @@ def _stream_periods(
     return out
 
 
-def _too_weak_text(p: UnderestimatedPass) -> str:
-    """Why no current is given at a pass, and the one figure there is to give."""
+# Said where no source answers at all: a documented zone, the dead water of an atlas.
+_NO_SOURCE = (
+    "unknown current: no source describes the real stream in this water (behind a dam or a "
+    "lock, or a river beyond the tidal models)"
+)
+
+
+def _unknown_text(u: UnknownCurrent) -> str:
+    """Why no current is given beside a pass, and the one figure there is to give."""
+    nm = u.distance_km / 1.852
+    off = f" ({nm:.1f} nm from this point)" if nm >= 0.1 else ""
+    why = (
+        "The source here holds less than a quarter of the real stream, so its value is withheld"
+        if u.reason == "too_weak"
+        else "No source here sees this pass, so no value is given"
+    )
+    published = (
+        f"the published spring stream reaches {u.max_spring_kt:g} kt"
+        if u.max_spring_kt
+        else "no spring stream is published for it"
+    )
     return (
-        f"{p.zone}: unknown current. The source here holds less than a quarter of the real "
-        f"stream, so its value is withheld; the published spring stream reaches "
-        f"{p.max_spring_kt:g} kt. Send the sailor to local tables or sailing directions"
+        f"{u.zone}{off}: unknown current. {why}; {published}. "
+        "Send the sailor to local tables or sailing directions"
     )
 
 
-def _material_current_and_tide(lat: float, lon: float, points: Any) -> dict[str, Any]:
+def _too_low_text(p: UnderestimatedPass) -> str:
+    """Beside a value served although it is known to be too low."""
+    return (
+        f"{p.zone}: the source here holds about {p.ratio:.0%} of the published spring "
+        f"stream, {p.max_spring_kt:g} kt; the real stream is stronger than these values"
+    )
+
+
+def _material_current_and_tide(
+    adapter: MarineDataAdapter, lat: float, lon: float, points: Any
+) -> dict[str, Any]:
     """The current and the tide at a point, only where they matter.
 
     Same rule as everywhere else in OhMyWind: a current under 0.3 kt or a
     tidal range under 0.5 m is noise, which covers most of the
     Mediterranean. The values are those the composite adapter already put on
     the sea series (an atlas where one covers the point, Open-Meteo Marine
-    otherwise): no extra request. A current withheld at a known pass is said,
-    not left out: its absence would read as slack water.
+    otherwise): no extra request. A current withheld is said, not left out:
+    its absence would read as slack water. So is one known to be too low,
+    however weak it reads.
     """
     out: dict[str, Any] = {}
     currents = [p for p in points if p.current_speed_kn is not None]
-    if not currents and any(p.current_source == UNKNOWN_CURRENT_SOURCE for p in points):
-        weak = too_weak_passes_along(lat, lon, lat, lon, None)
-        if weak:
-            out["current_unknown"] = _too_weak_text(weak[0])
-    if currents and max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN:
+    source = next((p.current_source for p in points if p.current_source), None)
+    withheld = source == UNKNOWN_CURRENT_SOURCE
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon) if withheld else source)
+    low = verdict.underestimated
+    if verdict.unknown is not None:
+        out["current_unknown"] = _unknown_text(verdict.unknown)
+        currents = []
+    elif withheld:
+        out["current_unknown"] = _NO_SOURCE
+    if currents and (
+        low is not None
+        or max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN
+    ):
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
+            **({"warning": _too_low_text(low)} if low is not None else {}),
             "periods": _stream_periods(
                 [p.time for p in currents],
                 [p.current_speed_kn for p in currents],
@@ -1613,17 +1649,15 @@ def _unknown_nearby(adapter: CompositeMarineAdapter, lat: float, lon: float) -> 
     nothing would say that 6 kt may run on the bar.
     """
     for name, at_lat, at_lon in known_passes_near(lat, lon, _NEARBY_NM * 1.852):
-        answering = adapter.streams().point(at_lat, at_lon).source or GLOBAL_CURRENT_SOURCE
-        weak = too_weak_passes_along(at_lat, at_lon, at_lat, at_lon, answering)
-        here = next((p for p in weak if p.zone == name), None)
-        if here is None:
+        here = passes_at(at_lat, at_lon, answering_source(adapter, at_lat, at_lon)).unknown
+        if here is None or here.zone != name:
             continue
         north = at_lat - lat
         east = (at_lon - lon) * math.cos(math.radians(lat))
         way = _compass(math.degrees(math.atan2(east, north)))
         return (
             f"{math.hypot(north, east) * 60:.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}: "
-            f"{_too_weak_text(here)}"
+            f"{_unknown_text(here)}"
         )
     return None
 
@@ -1654,22 +1688,21 @@ def _tidal_stream_view(
     points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
     source = next((p.current_source for p in points if p.current_source), None)
     # What would have answered, the global model included: at Cordemais it holds a
-    # fifth of the stream, and sending the caller to it would be no better.
-    answering = adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
-    if answering != UNKNOWN_CURRENT_SOURCE and (
-        weak := too_weak_passes_along(lat, lon, lat, lon, answering)
-    ):
+    # fifth of the stream, at the Swellies nothing of it, and sending the caller to
+    # it would be no better.
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon))
+    if verdict.unknown is not None:
         heights = [p.tide_height_m for p in points]
         return {
             "covered": False,
-            "reason": _too_weak_text(weak[0]),
+            "reason": _unknown_text(verdict.unknown),
             **(_tide_turns(times, heights) if any(h is not None for h in heights) else {}),
             "openwind_url": link,
         }
     if source == UNKNOWN_CURRENT_SOURCE:
         return {
             "covered": False,
-            "reason": "a documented zone where no source describes the real stream",
+            "reason": _NO_SOURCE,
             "openwind_url": link,
         }
     heights = [p.tide_height_m for p in points]
@@ -1763,23 +1796,8 @@ def _tidal_stream_view(
         out["stream_against_you"] = _runs(
             times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN
         )
-    # Same blind spot as a plan: a coarse source is blind to every pass on
-    # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
-    # 5 kt run), a fine one only to the passes it was measured missing.
-    fine = source_confidence(source) == "high"
-    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
-    low = underestimated_pass_along(lat, lon, lat, lon, source)
-    if low is not None:
-        out["warning"] = (
-            f"{low.zone}: this atlas holds about {low.ratio:.0%} of the published spring "
-            f"stream, {low.max_spring_kt:g} kt; the real stream is stronger than these values"
-        )
-    elif gap is not None:
-        spring = f", published spring stream {gap.max_spring_kt:g} kt" if gap.max_spring_kt else ""
-        out["warning"] = (
-            f"{gap.zone}: the atlas does not resolve this pass{spring}; "
-            "the real stream is stronger than these values"
-        )
+    if verdict.underestimated is not None:
+        out["warning"] = _too_low_text(verdict.underestimated)
     if (
         source.startswith(("shom_c2d", "marc_"))
         and adapter.shom is not None
@@ -2040,7 +2058,8 @@ def build_server(
             start: ISO-8601 datetime with the user's UTC offset (e.g.
                 "2026-05-01T08:00:00+02:00"). Every time in the answer comes
                 back in that offset.
-            end: ISO-8601 datetime, timezone-aware.
+            end: ISO-8601 datetime, timezone-aware, at most sixteen days
+                from today: no forecast reaches further.
             models: optional list of model names. Leave it unset for the
                 automatic choice: AROME (1.3 km) wherever it reaches the
                 window, and the next model that reaches its end when the
@@ -2051,11 +2070,15 @@ def build_server(
         Returns hourly ``wind`` per model (speed, direction it comes from,
         gusts, in knots), ``sea`` (wave height, period, direction), and, only
         where they are material, ``current`` (speed in knots, direction it
-        flows to, from a tidal atlas where one covers the point) and ``tide``
+        flows to, from a tidal atlas where one covers the point; a
+        ``warning`` when it is known to be too low there) and ``tide``
         (height around mean sea level: read the range and the times of high
         and low water from it, not a depth over chart datum). Each series is
         a table: ``columns`` names the fields once, each of ``rows`` is one
-        hour. Also ``openwind_url``, the OhMyWind map centred on the point.
+        hour. ``current_unknown`` instead of ``current`` beside a pass whose
+        stream no source here gives: why, and the published figure. Tell the
+        user, it is not slack water. Also ``openwind_url``, the OhMyWind map
+        centred on the point.
 
         No widget comes with this tool. The values are a model forecast,
         not a measurement of what is blowing right now.
@@ -2070,8 +2093,8 @@ def build_server(
 
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
+        start_dt, end_dt = read_window(start, end)
+        check_forecast_window(start_dt, end_dt, _now())
         resolved = [_resolve_model(m) for m in models or []]
         if not resolved or AUTO_MODEL in resolved:
             resolved = _auto_forecast_models(start_dt, end_dt)
@@ -2112,7 +2135,7 @@ def build_server(
                     ],
                 ),
             }
-            | _material_current_and_tide(lat, lon, bundle.sea.points)
+            | _material_current_and_tide(fetch_adapter, lat, lon, bundle.sea.points)
             | {
                 "openwind_url": build_explore_url(lat, lon),
             }
@@ -2175,14 +2198,14 @@ def build_server(
         stops), ``high_waters`` / ``low_waters``, ``stream_with_you`` /
         ``stream_against_you`` when a heading is given, ``tide_coefficient`` (French
         national coefficient, Brest, on French atlases), a ``warning`` when
-        the atlas does not resolve the pass, and ``openwind_url``.
+        the source is known to read the pass too low, and ``openwind_url``.
 
         In the open sea and most of the Mediterranean the whole answer comes
         from the global model (``source: "openmeteo_smoc"``, 8 km). Where it
         does not reach, ``covered`` is false and ``get_marine_forecast`` may
         still give a current. ``covered`` is false too at a
-        pass whose stream the atlas hardly holds: ``reason`` gives the published
-        figure, and the high and low waters still come.
+        pass whose stream no source here sees, or hardly: ``reason`` gives the
+        published figure, and the high and low waters still come.
 
         The heights are the astronomical tide: no surge. The windows
         are facts about the stream, not a recommendation: weigh them against
@@ -2190,12 +2213,7 @@ def build_server(
         (``plan_passage``). No widget comes with this tool.
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
-        if start_dt.tzinfo is None or end_dt.tzinfo is None:
-            raise ValueError("start and end must be timezone-aware")
-        if end_dt <= start_dt:
-            raise ValueError("end must be after start")
+        start_dt, end_dt = read_window(start, end)
         if not 5 <= step_minutes <= 180:
             raise ValueError(f"step_minutes must be in [5, 180], got {step_minutes}")
         step = timedelta(minutes=step_minutes)
@@ -2242,8 +2260,8 @@ def build_server(
                 duration.
             departure: ISO-8601 datetime with the user's UTC offset, the
                 earliest departure considered.
-            latest_departure: optional, the latest one. Leave it out when the
-                user named one precise hour.
+            latest_departure: optional, the latest one, at most fourteen days
+                after. Leave it out when the user named one precise hour.
             archetype: optional, as in ``plan_passage``.
             draught_m, night_ok: what the user already said, so it is not
                 suggested again.
@@ -2273,12 +2291,7 @@ def build_server(
                 boat = get_polar(archetype)
             except KeyError as exc:
                 raise ValueError(f"unknown archetype: {exc}") from exc
-        dep = datetime.fromisoformat(departure)
-        latest = datetime.fromisoformat(latest_departure) if latest_departure else None
-        if dep.tzinfo is None or (latest is not None and latest.tzinfo is None):
-            raise ValueError("departure and latest_departure must be timezone-aware")
-        if latest is not None and latest < dep:
-            raise ValueError("latest_departure must not be before departure")
+        dep, latest = read_departures(departure, latest_departure or None)
         distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(pts))
         estimate_h = distance / cruise_speed_kn(boat, DEFAULT_EFFICIENCY)
         lands = dep + timedelta(hours=estimate_h)
@@ -2498,7 +2511,9 @@ def build_server(
           first), ``openwind_url``, and ``departure_tide`` /
           ``arrival_tide`` where an atlas covers that end.
         - ``meta_warnings``: notes about the whole sweep or the route ("3
-          fenêtres ignorées …", a long route sampled more sparsely).
+          fenêtres ignorées …": departures the forecast does not reach, tell
+          the user; a long route sampled more sparsely). An alternative
+          carries its own when it has any.
         - ``waypoints``: the route planned, once for all windows (see single
           mode), and ``route_changes`` when the server repaired it.
         - ``compare_url``: the same departures, or the routes at one departure,
@@ -2699,7 +2714,9 @@ def build_server(
             arrival_access=parse_access(arrival_access, "arrival_access"),
         )
 
-        dep = datetime.fromisoformat(departure)
+        dep, latest_dep = read_departures(departure, latest_departure)
+        if target_eta is not None:
+            check_target_eta(target_eta, dep)
         model = _resolve_model(model)
         alts = _parse_alternatives(alternatives)
         main_label = (route_label or "Variante A").strip()[:40]
@@ -2783,9 +2800,7 @@ def build_server(
         )
 
         # --- SWEEP MODE ---
-        if latest_departure is not None:
-            latest_dep = datetime.fromisoformat(latest_departure)
-
+        if latest_dep is not None:
             route_notes: list[str] = []
 
             async def sweep_route(route_pts, route_raw):
@@ -2826,7 +2841,7 @@ def build_server(
             if alts:
                 alt_entries = []
                 for (label, alt_pts), alt_added in zip(alts, alts_added, strict=True):
-                    alt_reports, alt_windows, _, _, alt_curves = await sweep_route(
+                    alt_reports, alt_windows, _, alt_notices, alt_curves = await sweep_route(
                         alt_pts, _route_view(alt_pts, alt_added)
                     )
                     alt_facts = _facts_of_sweep(
@@ -2838,14 +2853,15 @@ def build_server(
                         dep,
                     )
                     cards.append(alt_facts.card)
-                    alt_entries.append(
-                        {
-                            "label": label,
-                            "waypoints": _route_view(alt_pts, alt_added),
-                            **alt_facts.payload,
-                            "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
-                        }
-                    )
+                    alt_entry = {
+                        "label": label,
+                        "waypoints": _route_view(alt_pts, alt_added),
+                        **alt_facts.payload,
+                        "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
+                    }
+                    if alt_notices:
+                        alt_entry["meta_warnings"] = [n.message for n in alt_notices]
+                    alt_entries.append(alt_entry)
                 body |= {"route_label": main_label, "alternatives": alt_entries}
             if windows and (alts or len(reports) > 1):
                 # Every departure computed, more than the rows when a target
