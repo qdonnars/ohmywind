@@ -22,6 +22,16 @@ on:
 permissions:
   contents: read
 
+# One deployment at a time per Space: two pushes close together used to race,
+# and the older commit could be the last one to reach the Space. On main a
+# deployment under way is never cancelled, the next one waits (GitHub keeps
+# only the latest in line, which is the one wanted). On dev the newer push
+# takes over at once. `cancel-in-progress` of ci.yml, called below, is about
+# another group (its name starts with `ci-`).
+concurrency:
+  group: sync-hf-space-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   # Gate. The Space is a production surface and mirroring a broken commit to
   # it used to be entirely possible: nothing ran the suites before this push.
