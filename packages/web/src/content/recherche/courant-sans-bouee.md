@@ -136,7 +136,9 @@ courant = (maree + A * general
 
 Le carnet reprend le réglage, les bouées retirées, le modèle adouci, le branchement d'une marée et les autres océans, avec le code et les résultats côte à côte. Il se relance en moins d'une minute sur un ordinateur ordinaire, et une section attend votre propre source de marée.
 
-Le carnet lit un fichier de 10 Mo : les 1 402 bouées de surface, avec les trois parts du modèle à chaque heure. Il n'est pas encore en téléchargement libre : demandez-le à [contact@ohmywind.fr](mailto:contact@ohmywind.fr). Les atlas de l'Ifremer n'y sont pas, car nous n'avons pas le droit de les redistribuer, et ceux du SHOM non plus. Ses chiffres sont donc proches de ceux de cet article, pas identiques.
+Rien à installer : vous pouvez aussi [le lancer en ligne](https://colab.research.google.com/github/qdonnars/ohmywind/blob/dev/docs/recherche/courant-sans-bouee.ipynb), avec un compte Google.
+
+Il lit [le jeu de bouées](https://huggingface.co/datasets/Qdonnars/ohmywind-buoys), en téléchargement libre : 1 402 bouées de surface, avec les trois parts du modèle à chaque heure. Les atlas de l'Ifremer n'y sont pas, car nous n'avons pas le droit de les redistribuer, et ceux du SHOM non plus. Ses chiffres sont donc proches de ceux de cet article, pas identiques.
 
 Pour tout refaire depuis les données d'origine :
 
@@ -149,4 +151,4 @@ La page [Les courants](/methodologie/courants) montre le résultat en chaque poi
 
 **Les mots employés.** « Erreur » : la longueur moyenne de l'écart entre la flèche calculée et la flèche mesurée. « Net » : qui résiste à un tirage au sort des bouées, dans 95 % des cas. « Mauvais sens » : plus de 90° d'écart, compté sur le quart des heures où le courant est le plus fort.
 
-**Sources.** Bouées dérivantes (INSITU_GLO_PHY_UV_DISCRETE_NRT_013_048), modèle mondial ([10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), modèles régionaux de la Méditerranée et du plateau nord-ouest : Generated using E.U. Copernicus Marine Service Information. Atlas de marée : Ifremer (MARC, PREVIMER) ; SHOM, Licence Ouverte 2.0 ; BSH, CC BY 4.0, analysés et modifiés par nos soins. Aucun de ces organismes n'a relu ce travail.
+**Sources.** Bouées dérivantes ([10.48670/moi-00041](https://doi.org/10.48670/moi-00041)), modèle mondial ([10.48670/moi-00016](https://doi.org/10.48670/moi-00016)), modèles régionaux de la Méditerranée ([10.48670/mds-00359](https://doi.org/10.48670/mds-00359)) et du plateau nord-ouest ([10.48670/moi-00054](https://doi.org/10.48670/moi-00054)) : Generated using E.U. Copernicus Marine Service Information. Atlas de marée : Ifremer (MARC, PREVIMER) ; SHOM, Licence Ouverte 2.0 ; BSH, CC BY 4.0, analysés et modifiés par nos soins. Aucun de ces organismes n'a relu ce travail.

@@ -245,13 +245,14 @@ Après une nouvelle source : relancer, relire l'article. Un test compare ses chi
 
 **Le carnet** ([`docs/recherche`](../recherche/courant-sans-bouee.ipynb), français et anglais)
 refait l'essentiel en moins d'une minute, avec deux poids par mer. Il lit un jeu sans
-aucune valeur des atlas de l'Ifremer ni du SHOM, donc publiable :
+aucune valeur des atlas de l'Ifremer ni du SHOM, publié sur
+[Hugging Face](https://huggingface.co/datasets/Qdonnars/ohmywind-buoys) :
 
 ```
 python scripts/build_public_buoys.py build/bouees/buoys.parquet \
     --served build/bouees/buoys-served.parquet --atlases <dossier des atlas> \
     --out build/bouees/buoys-public.parquet
-python scripts/build_research_notebook.py build/bouees/buoys-public.parquet --out docs/recherche
+python scripts/build_research_notebook.py --out docs/recherche
 ```
 
 ## Pourquoi ces valeurs
