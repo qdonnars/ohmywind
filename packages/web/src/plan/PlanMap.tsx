@@ -9,7 +9,6 @@ import type { SegmentReport } from "./types";
 import { beaufortLevel, windSoftVar } from "../domain/thresholds";
 import { readToken, resolveTokens } from "../design/tokens";
 import { haversineNm, fmtNm } from "../utils/geo";
-import { fmtDepthM } from "./format";
 import type { UserPosition } from "../hooks/useGeolocation";
 import { syncUserPositionLayer } from "../utils/userPositionLayer";
 import { syncSeamarkLayer } from "../utils/seamarkLayer";
@@ -55,11 +54,11 @@ const ZOOM_SNAP = 0.1;
 
 /** Frame for a route: 8 % of the map on each side, so the waypoints span
     about 84 % of the smaller dimension, and never less than what a marker
-    needs to stay whole at the edge: its disc, the × badge on its top-right
-    corner (24 px from the centre) and the sounding 40 px below it. On the
-    right, the column of controls is kept clear as well, plus the radius of
-    a disc: a waypoint framed in a corner used to sit under the locate
-    button or the chart toggle (QA of 1.15.0, #579). */
+    needs to stay whole at the edge: its disc and the × badge on its top-right
+    corner (24 px from the centre). On the right, the column of controls is
+    kept clear as well, plus the radius of a disc: a waypoint framed in a
+    corner used to sit under the locate button or the chart toggle (QA of
+    1.15.0, #579). */
 function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0, bottomCoverPx = 0): L.FitBoundsOptions {
   const size = map.getSize();
   // The 8 % are taken of the map the reader sees: on a wide screen the
@@ -73,7 +72,7 @@ function routePadding(map: L.Map, topCoverPx = 0, rightCoverPx = 0, bottomCoverP
     paddingTopLeft: L.point(x, top),
     // On the right, the panel (when one floats there) and the column of
     // controls standing beside it. At the bottom, the plan's pills on a
-    // phone, with room for a marker's disc and its sounding above them.
+    // phone, with room for a marker's disc above them.
     paddingBottomRight: L.point(
       rightCoverPx + Math.max(x, mapControlsGutterPx() + 14),
       routeBottomPadding(size.y, top, Math.max(y, 40), bottomCoverPx, 40),
@@ -129,10 +128,6 @@ interface PlanMapProps {
       waypoints in real water is what this map is for. The preference
       belongs to the page, which persists it. */
   showSeamarks?: boolean;
-  /** Sounding under each waypoint, same order as `waypoints`. `undefined`
-      is still loading, `null` is nothing to show. Fetching belongs to the
-      page: the map only draws what it is handed. */
-  depths?: (number | null | undefined)[];
   /** The options of « Comparer ce trajet », drawn over the map in their
       own colours, not interactive. */
   overlays?: RouteOverlay[];
@@ -169,16 +164,10 @@ function escapeHtml(text: string): string {
 
 function waypointIcon(label: string, bg: string, deletable: boolean): L.DivIcon {
   const xBtn = deletable
-    ? `<button type="button" class="ow-wpt-x" aria-label="${t("plan.map.waypoint.remove")}">×</button>`
+    ? `<button type="button" class="ow-wpt-x" aria-label="${t("plan.map.waypoint.remove")}"><span>×</span></button>`
     : "";
-  // The sounding slot is always rendered, empty until the lookup lands, and
-  // filled in place by its own effect. Carrying it inside the icon rather
-  // than as a separate tooltip layer means it follows the marker through a
-  // drag for free, instead of sitting at the position the waypoint left.
   return L.divIcon({
-    html:
-      `<div class="ow-wpt"><div class="ow-wpt-circle" style="background:${bg}">${label}</div>${xBtn}` +
-      `<span class="ow-wpt-depth"></span></div>`,
+    html: `<div class="ow-wpt"><div class="ow-wpt-circle" style="background:${bg}">${label}</div>${xBtn}</div>`,
     className: "",
     iconSize: [28, 28],
     iconAnchor: [14, 14],
@@ -186,7 +175,7 @@ function waypointIcon(label: string, bg: string, deletable: boolean): L.DivIcon 
 }
 
 export function PlanMap(
-  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, depths, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, bottomInsetRef, ref }: PlanMapProps,
+  { waypoints, segments, isStale, onWptMove, onWptAdd, onWptDelete, onMapClick, highlightedSegmentRange, focusedSegmentIdx = null, initialCenter, userPosition, onViewChange, initialZoom, showSeamarks = false, overlays, hideBaseRoute = false, lockedEnds = false, zoomButtons, topInsetRef, rightInsetRef, bottomInsetRef, ref }: PlanMapProps,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -723,11 +712,23 @@ export function PlanMap(
       const marker = L.marker([lat, lon], {
         icon: waypointIcon(label, bg, !!onWptDelete && !(lockedEnds && (isFirst || isLast))),
         draggable: !coarse,
+        // Leaflet would make the whole marker a button, which does nothing
+        // under the keyboard and holds another button, its ×.
+        keyboard: false,
       }).addTo(map);
       const el = marker.getElement();
 
       if (coarse) {
         if (el) disposers.push(wireTouchMarker(marker, el, i));
+        // A finger goes through the ×, which takes no pointer events: a click
+        // that lands on it comes from a screen reader or a keyboard.
+        const badge = el?.querySelector<HTMLButtonElement>(".ow-wpt-x");
+        if (badge) {
+          L.DomEvent.on(badge, "click", (ev) => {
+            L.DomEvent.stop(ev as Event);
+            onWptDeleteRef.current?.(i);
+          });
+        }
         markersRef.current.push(marker);
         return;
       }
@@ -778,21 +779,6 @@ export function PlanMap(
     // same reason, applied to the label of the delete button.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waypoints, resolvedTheme, lang, lockedEnds]);
-
-  // Fill the sounding slot of each waypoint icon.
-  //
-  // Written into the existing DOM rather than folded into the marker effect
-  // above: soundings land one by one, and rebuilding every marker each time
-  // one arrives would drop a drag in progress. Declared after that effect so
-  // a fresh set of markers is filled in the same commit it is created.
-  useEffect(() => {
-    markersRef.current.forEach((marker, i) => {
-      const slot = marker.getElement()?.querySelector<HTMLElement>(".ow-wpt-depth");
-      if (!slot) return;
-      const depth = depths?.[i];
-      slot.textContent = typeof depth === "number" ? fmtDepthM(depth) : "";
-    });
-  }, [depths, waypoints]);
 
   // NB: no auto fit-bounds on waypoint changes. Re-fitting on every placement
   // yanked the camera away while the user was still composing their route.

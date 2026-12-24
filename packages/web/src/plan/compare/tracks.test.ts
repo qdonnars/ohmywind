@@ -9,6 +9,7 @@ import {
   midpointAlong,
   planAsTrack,
   routeOverlays,
+  shortTrackName,
   startVariant,
   summariseTrack,
   trackAlerts,
@@ -56,7 +57,7 @@ const track = (id: string, p: PassageReport | null): Track => ({
   createdAt: "",
   passage: p,
   complexity: null,
-  error: null,
+  forecastUpdatedAt: null, error: null,
 });
 
 describe("drawing a variant", () => {
@@ -72,7 +73,7 @@ describe("drawing a variant", () => {
 
 describe("reading the options", () => {
   it("sums the five figures of a track from its passage", () => {
-    const s = summariseTrack(passage([segment(10, 1.0, true), segment(30, 2.0)]), null);
+    const s = summariseTrack(passage([segment(10, 1.0, true), segment(30, 2.0)]), null, false);
     expect(s.distanceNm).toBe(40);
     expect(s.hsAvgM).toBeCloseTo(1.75);
     expect(s.hsMaxM).toBe(2);
@@ -102,15 +103,15 @@ describe("reading the options", () => {
         },
       ],
     };
-    const a = trackAlerts({ ...passage([segment(20, 1.4)]), warnings: ["vent faible : passage très lent"] }, score);
+    const a = trackAlerts({ ...passage([segment(20, 1.4)]), warnings: ["vent faible : passage très lent"] }, score, false);
     // The server's figures, in the reader's decimals: none invented.
     expect(a.lines).toEqual(["Mer formée : Hs 1,1–1,4 m sur 13,8 nm"]);
-    expect(a.others).toEqual(["vent faible : passage très lent"]);
+    expect(a.others).toEqual(["Vent faible : passage très lent"]);
     expect(a.sea).toBe(true);
     // A wind warning does not paint the sea.
     const wind = { ...score, warnings: [{ ...score.warnings![0], kind: "wind" as const }] };
-    expect(trackAlerts(passage([segment(20, 1.4)]), wind).sea).toBe(false);
-    const none = trackAlerts({ ...passage([segment(20, 1)]), warnings: [] }, null);
+    expect(trackAlerts(passage([segment(20, 1.4)]), wind, false).sea).toBe(false);
+    const none = trackAlerts({ ...passage([segment(20, 1)]), warnings: [] }, null, false);
     expect(none).toEqual({ lines: [], others: [], sea: false });
   });
 
@@ -133,5 +134,12 @@ describe("reading the options", () => {
     const opened = routeOverlays({ options, drawing: false, tracksAxis: false, openedInPlan: true, highlightedTrackId: null, openedTrackId: "v1" });
     expect(opened.map((o) => o.id)).toEqual(["plan"]);
     expect(routeOverlays({ options, drawing: false, tracksAxis: false, openedInPlan: false, highlightedTrackId: null, openedTrackId: null })).toEqual([]);
+  });
+});
+
+describe("shortTrackName", () => {
+  it("cuts only a name too long for a button", () => {
+    expect(shortTrackName("Par le sud")).toBe("Par le sud");
+    expect(shortTrackName("Au large de Groix par la pointe des Chats")).toBe("Au large de Groix par l…");
   });
 });

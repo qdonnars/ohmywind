@@ -56,9 +56,8 @@ async def _plan(server, **args) -> dict:
         "plan_passage",
         {"departure": DEPARTURE.isoformat(), "archetype": "cruiser_30ft", **args},
     )
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    return result[1] if isinstance(result, tuple) else result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 async def test_each_window_has_the_tide_at_both_ends(server) -> None:
@@ -94,6 +93,15 @@ async def test_times_are_in_the_callers_offset(server) -> None:
     paris = DEPARTURE.astimezone(datetime.fromisoformat("2026-05-01T00:00+02:00").tzinfo)
     out = await _plan(server, waypoints=IN_ATLAS, departure=paris.isoformat())
     assert out["arrival_tide"]["next"]["time"].endswith("+02:00")
+
+
+async def test_a_height_comes_with_its_warning(server) -> None:
+    """A height computed inside a harbour can be wrong: said to the user, never alone."""
+    sweep = {"latest_departure": (DEPARTURE + timedelta(hours=12)).isoformat()}
+    for args in ({}, sweep):
+        out = await _plan(server, waypoints=IN_ATLAS, **args)
+        assert "wrong inside a harbour" in out["tide_notice"]
+        assert "tide_notice" not in await _plan(server, waypoints=IN_THE_MED, **args)
 
 
 async def test_no_atlas_no_tide_key(server) -> None:

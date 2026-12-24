@@ -19,7 +19,12 @@ export interface SweepValidation {
   message?: string;
 }
 
-export function validateSweep(earliest: string, latest: string, intervalHours: number): SweepValidation {
+export function validateSweep(
+  earliest: string,
+  latest: string,
+  intervalHours: number,
+  now: number = Date.now(),
+): SweepValidation {
   if (!earliest || !latest) {
     return { ok: false, message: t("plan.sweep.errors.missingWindow") };
   }
@@ -32,8 +37,7 @@ export function validateSweep(earliest: string, latest: string, intervalHours: n
     return { ok: false, message: t("plan.sweep.errors.latestBeforeEarliest") };
   }
   const horizonMs = SWEEP_HORIZON_DAYS * 86_400_000;
-  const now = new Date();
-  if (l.getTime() - now.getTime() > horizonMs) {
+  if (l.getTime() - now > horizonMs) {
     return {
       ok: false,
       message: t("plan.sweep.errors.beyondHorizon", { days: SWEEP_HORIZON_DAYS }),

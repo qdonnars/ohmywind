@@ -4,6 +4,67 @@ Every OhMyWind release, newest first. The ohmywind.fr site and the MCP server sh
 
 This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the reference. Each release is also published on the repository's [Releases](https://github.com/qdonnars/ohmywind/releases) page, and the app shows this log on its "What's new" page.
 
+## 1.17.0 · 2026-12-25 · More accurate currents, and a plan that holds at sea
+
+### New
+
+- The current is now complete all over Europe: the general ocean current and the drift due to waves are added to the tide, tuned on the measurements of 287 drifting buoys (#734, #735, #736, #741).
+- The "Currents" page is rebuilt: a map of the speed at its strongest, the confidence on each pass, and a sheet for every point you touch at sea, with the current of the next 48 hours and what it is made of (#720, #721, #726, #728, #734, #737, #738).
+- Under the currents of a spot, a line says where the value comes from and how far to trust it (#720, #726, #727).
+- Your plan gives the height of water at departure and arrival, and says whether it is rising or falling. It is still missing in some ports abroad, such as Dublin or Cuxhaven (#687).
+- Your plan stays on screen once you are at sea, even offline. A forecast left open updates by itself, and its date is always visible (#749).
+- When the weather service does not answer, you keep the last forecast received, with its time (#749, #752).
+- On first opening, a card says what the app does. The "Plan" button then stays visible on the map (#751).
+- Country, sea and town names appear in your language (#751).
+- In the boat settings, "Avoid the night" adds a departure or arrival at night to the warnings, with the time of sunrise or sunset (#687).
+- The wind warning gives the gusts next to the mean wind, and a separate one warns you from 34 knots (#685).
+- A link can open a comparison of departures or routes directly, to save or to send. A shared link shows a picture and a description (#684, #751).
+- From the keyboard, you can open your spots, step through the hours and remove a waypoint (#751).
+- Under each plan, a reminder: the app helps you decide, the official forecast and your charts are still to be read before you leave (#753).
+- In Claude and ChatGPT, the passage card is redrawn: routes and departures are chosen at the top, and a button opens the same comparison in OhMyWind (#686, #698).
+- Your assistant receives the tide at both harbours, the times of the sun and what is worth checking before you leave. For each departure, it sees what matters at that hour: missing water, a closed gate, the strongest current, a night at sea (#692, #697, #704).
+- On the site for assistants (mcp.ohmywind.fr), a "How it works" page gives instructions ready to copy (#700).
+- Libramer, the non-profit that publishes OhMyWind, opens a "Research" page. The first article tells how we tested our current calculation, limits included (#739, #742, #743).
+- The press page adds Peter Gustafsson's article on BLUR.SE (#702).
+
+### Fixes
+
+- Around Saint-Malo and Cap Fréhel, the current shown sometimes ran the wrong way at neaps. This is fixed (#712).
+- Passage durations change. Wind, sea and current are those of the hour you pass, and the current is read all along the route, every half mile (#691, #695, #696).
+- A current across the route makes it longer: the boat compensates to stay on its track. If the current makes the route impossible to hold, the warning is visible straight away (#693, #744).
+- Currents are closer to reality in the Bristol Channel, the Elbe estuary and the Scheldt, east of Gibraltar, north of Cornwall, off Portugal and Spain, and off western Norway (#679, #681, #694, #709, #715, #744).
+- In a pass where our source gives too weak a current, such as Cap Ferret or Chausey, a warning gives the current published in nautical documents (#690, #701, #711, #715, #720, #740).
+- Where our source hardly sees the current, or has its direction wrong, the app says "Unknown" instead of a figure, with the published current. This is the case at the Étel bar, the Adour, and the entrances to Saint-Malo and Lorient (#701, #720).
+- In the Strait of Gibraltar and in passes abroad such as the Pentland Firth or the Strait of Messina, the app now gives a current instead of "unknown" (#701, #711).
+- The confidence in a current only drops if an official reference says otherwise, or if two serious sources contradict each other (#722, #727).
+- "Now" gives the current of the minute, no longer that of the hour begun: near slack water, the direction shown could be the opposite of the real one (#744).
+- The height of water at the back of harbours is right: it no longer changes by several metres when the point is placed a little further away, as at Saint-Malo or Les Sables-d'Olonne (#680, #688).
+- Chart datum follows the levels published by the Shom: in most French harbours the height announced was too low, by up to 40 cm at La Rochelle (#680).
+- The tidal coefficient follows the official definition, much closer to the tide tables (#681, #712).
+- Upstream of dams, such as Arzal or those of Zeeland, the app no longer announces a tide (#720, #744).
+- Waves, and the current when it comes from the global model, are read at the place closest to your point, no longer up to ten kilometres away (#714).
+- A route that outlasts the wind forecast is flagged, with the miles concerned. A plan where the general current is missing says so too (#750, #752).
+- The plan map no longer shows a depth under your points: the grid was too coarse. For depths, trust your chart (#703).
+- The "Wind against current" warning says that the current runs against the wind. In German, Spanish and Italian it spoke of a foul current, even when it was carrying the boat (#716, #744).
+- On the currents map, the colours follow the source in use right up to the coast, and the water stays uncoloured where the current is unknown (#730, #731, #733).
+- If a calculation fails, the plan on screen stays, with a button to try again. A date beyond the forecast can be changed without clearing the plan (#749, #755).
+- In Spanish and Italian, the search finally finds passes, capes and channels (#756).
+- Outside Paris time, the day shown matches the hours, and a shared plan keeps its departure time across time zones (#749).
+- Comparing departures for a route you have just changed no longer shows the old passage when you go back to the plan (#684).
+- Opening the app while the site was being updated could leave a blank page. It now repairs itself in a few seconds (#724, #732).
+- Secondary text, buttons and tables are easier to read in dark mode, and wind and sea no longer run together in the list of departures on a phone (#729, #751).
+- Your assistant can no longer compute a passage that crosses an island or a peninsula. OhMyWind declines the route and most often offers one at sea, to be checked on the map (#710).
+- Your assistant receives the direction of the current as seen from your boat, "with you" or "against you": it sometimes announced it the wrong way round (#716, #717).
+- Your assistant is told of a much stronger current close by, of a pass whose current is unknown, and of departures left out because the forecast does not reach them (#719, #720, #750).
+
+### Behind the scenes
+
+- Comparing a week of departures is about five times faster, and the server stays responsive when several people compare at the same time (#673, #713, #752).
+- Every current source is credited, and SHOM currents are described as what they are, computed values (#689).
+- The privacy policy describes what an AI assistant sends us, and the server log can no longer be traced back to an address (#753).
+- The site and the server are checked every half hour, the direction of the currents is verified on the real atlases at every change to the calculation, and a page explains how to report a security flaw privately (#746).
+- For programs connected to our assistant server: `favourable` and `adverse` become `stream_with_you` and `stream_against_you` in `get_tidal_stream` (#716).
+
 ## 1.16.3 · 2026-12-22 · The association's page
 
 ### New

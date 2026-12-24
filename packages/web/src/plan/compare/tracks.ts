@@ -15,18 +15,25 @@ import type { ComplexityScore, Notice, PassageReport, RepairedRoute } from "../t
 import { haversineNm } from "../../utils/geo";
 import { fmtSpanSafe } from "../format";
 import { complexityNotice, noticeText, passageNotices } from "../notices";
+import { nightAlerts } from "../night";
+import { byKind, kindOfComplexity } from "../sidebar/alerts";
 import { motorShare } from "./slots";
+import { t } from "../../i18n";
 
 /** One option. `passage` is null until its computation lands, and again
     when the departure or the boat changed under it. */
 export interface Track {
   id: string;
+  /** What a link called it (« Par le nord »); drawn here, it has none. */
+  name?: string;
   waypoints: [number, number][];
   /** Naive local "YYYY-MM-DDTHH:MM" of the moment it was drawn; the plan's
       own track carries the moment the first variant was. */
   createdAt: string;
   passage: PassageReport | null;
   complexity: ComplexityScore | null;
+  /** The forecast this passage was computed on, not the plan's. */
+  forecastUpdatedAt: string | null;
   /** The failure of its last computation, in the reader's language. */
   error: string | null;
   /** The server repaired this track over land: what it was drawn as and
@@ -52,6 +59,17 @@ const COLOR_TOKENS = ["--ow-route-a", "--ow-route-b", "--ow-route-c"] as const;
 
 export function trackColorToken(index: number): string {
   return COLOR_TOKENS[Math.min(index, COLOR_TOKENS.length - 1)];
+}
+
+/** What an option is called: the name its link gave it, else its position. */
+export function trackName(track: Track, index: number): string {
+  return track.name ?? t("panel.tracks.option", { n: index + 1 });
+}
+
+/** A link's name cut to what a button holds on two lines at 360 px, whatever
+    the language around it. */
+export function shortTrackName(name: string): string {
+  return name.length > 24 ? `${name.slice(0, 23).trimEnd()}…` : name;
 }
 
 /** The variant being drawn: the plan's two ends, and whatever the reader
@@ -94,7 +112,11 @@ export interface TrackSummary {
 }
 
 /** The five figures of a track, from its passage. */
-export function summariseTrack(passage: PassageReport, complexity: ComplexityScore | null): TrackSummary {
+export function summariseTrack(
+  passage: PassageReport,
+  complexity: ComplexityScore | null,
+  avoidNight: boolean,
+): TrackSummary {
   let hsDist = 0;
   let hsSum = 0;
   let hsMax: number | null = null;
@@ -113,13 +135,17 @@ export function summariseTrack(passage: PassageReport, complexity: ComplexitySco
     hsAvgM: hsDist > 0 ? hsSum / hsDist : null,
     hsMaxM: hsMax,
     motorPct: motorShare(passage),
-    alerts: (passage.warnings?.length ?? 0) + (complexity?.warnings?.length ?? 0),
+    alerts:
+      (passage.warnings?.length ?? 0) +
+      (complexity?.warnings?.length ?? 0) +
+      (avoidNight ? nightAlerts(passage).length : 0),
   };
 }
 
 export interface TrackAlerts {
   /** The score's warnings, each a short "what · how much · where" sentence
-      (« Mer formée : Hs 1,1–1,4 m sur 13,8 nm »), said in full. */
+      (« Mer formée : Hs 1,1–1,4 m sur 13,8 nm »), said in full, then the
+      ends at night when the reader avoids it. */
   lines: string[];
   /** The engine's own warnings (light wind, unresolved currents…): whole
       paragraphs, counted on the row and read in the plan. */
@@ -136,10 +162,17 @@ export interface TrackAlerts {
  * and are only counted. Nothing is invented: no figure the server did not
  * send.
  */
-export function trackAlerts(passage: PassageReport, complexity: ComplexityScore | null): TrackAlerts {
+export function trackAlerts(
+  passage: PassageReport,
+  complexity: ComplexityScore | null,
+  avoidNight: boolean,
+): TrackAlerts {
   const scored = complexity?.warnings ?? [];
   return {
-    lines: scored.map((w) => noticeText(complexityNotice(w))),
+    lines: [
+      ...byKind(scored, kindOfComplexity).map((w) => noticeText(complexityNotice(w))),
+      ...(avoidNight ? nightAlerts(passage) : []),
+    ],
     others: passageNotices(passage).map(noticeText),
     sea: scored.some((w) => w.kind === "sea" || w.kind === "chop"),
   };
@@ -186,7 +219,7 @@ export function planAsTrack(
   passage: PassageReport | null,
   complexity: ComplexityScore | null,
 ): Track {
-  return { id: PLAN_TRACK_ID, waypoints, createdAt: "", passage, complexity, error: null };
+  return { id: PLAN_TRACK_ID, waypoints, createdAt: "", passage, complexity, forecastUpdatedAt: null, error: null };
 }
 
 export interface OverlayInput {

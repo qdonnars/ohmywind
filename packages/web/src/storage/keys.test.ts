@@ -40,13 +40,18 @@ describe("storage key registry", () => {
       compare: "ow_compare_v1",
       whatsNewSeen: "ow_whats_new_seen_v1",
       keepAwake: "ow_keep_awake",
+      avoidNight: "ow_avoid_night",
       reviewPrompt: "ow_review_prompt_v1",
       nativeBackup: "ow_native_backup_v1",
       shellImport: "ow_shell_import_v1",
       installInvite: "ow_install_invite_v1",
+      reportQueue: "ow_report_queue_v1",
     });
     expect(SESSION_STORAGE_KEYS).toEqual({
       aboutReturnPath: "ow_about_return_to",
+      currentsReturnPath: "ow_currents_return_to",
+      currentsReturnView: "ow_currents_return_view",
+      exploreView: "ow_explore_view",
       planDraft: "ow_plan_draft_v1",
       storeApp: "ow_store_app",
       restoredLaunch: "ow_restored_launch",

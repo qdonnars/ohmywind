@@ -27,8 +27,8 @@
  * aux organismes francais qui verifient l'association (champ `lang`).
  */
 
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
@@ -55,6 +55,8 @@ export interface LegalPage {
   label: string;
   title: string;
   description: string;
+  /** Where the arrow of the header leads; the app when left out. */
+  back?: { href: string; name: string };
   /** Tab icon, a file of public/; the app's when left out. */
   icon?: string;
 }
@@ -96,16 +98,48 @@ const LIBRAMER = {
   icon: "/libramer-favicon.svg",
 };
 
+const RESEARCH = {
+  source: "src/content/recherche/index.md",
+  lang: "fr",
+  canonicalPath: "/libramer/recherche",
+  chunk: "ResearchPage",
+  label: "Recherche",
+  back: { href: "/libramer", name: "Libramer" },
+  title: "Recherche · Libramer",
+  description:
+    "Les recherches de l'association Libramer sur les données marines : ce que nous avons " +
+    "essayé, comment nous l'avons mesuré, et ce qui n'a pas marché.",
+  icon: "/libramer-favicon.svg",
+};
+
+const RESEARCH_BUOYS = {
+  source: "src/content/recherche/courant-sans-bouee.md",
+  lang: "fr",
+  canonicalPath: "/libramer/recherche/courant-sans-bouee",
+  chunk: "ResearchBuoysPage",
+  label: "Libramer",
+  back: { href: "/libramer/recherche", name: "Recherche" },
+  title: "Calculer le courant là où aucune bouée n'est passée · Libramer",
+  description:
+    "Nous avons retiré des bouées à la dérive, une par une puis par centaines de kilomètres, " +
+    "pour savoir si notre calcul du courant aurait été bon sans elles.",
+  icon: "/libramer-favicon.svg",
+};
+
 export const LEGAL_PAGES: readonly LegalPage[] = [
   { file: "confidentialite.html", ...PRIVACY },
   { file: "conditions.html", ...TERMS },
   { file: "terms.html", ...TERMS },
   { file: "libramer.html", ...LIBRAMER },
+  { file: "libramer/recherche.html", ...RESEARCH },
+  { file: "libramer/recherche/courant-sans-bouee.html", ...RESEARCH_BUOYS },
 ];
 
-/** Markdown to HTML with the same renderer and plugins as the page component. */
+/** Markdown to HTML with the same renderer and plugins as the page component. A
+    figure the page draws (`![text](#figure-name)`) is its text here. */
 export function renderMarkdown(markdown: string): string {
-  return renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, markdown));
+  const text = markdown.replace(/^!\[(.+)\]\(#figure-[\w-]+\)$/gm, "$1");
+  return renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, text));
 }
 
 function escapeHtml(text: string): string {
@@ -121,11 +155,12 @@ function escapeHtml(text: string): string {
  * it will stay once React has mounted.
  */
 function pageMarkup(page: LegalPage, articleHtml: string): string {
+  const back = page.back ?? { href: "/", name: "OhMyWind" };
   return (
     '<div class="conf-root min-h-screen">' +
     '<header class="conf-header sticky top-0 z-10 border-b backdrop-blur">' +
     '<div class="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">' +
-    '<a href="/" class="text-sm font-medium opacity-80 hover:opacity-100 transition">← OhMyWind</a>' +
+    `<a href="${back.href}" class="text-sm font-medium opacity-80 hover:opacity-100 transition">← ${escapeHtml(back.name)}</a>` +
     `<span class="text-xs opacity-60">${escapeHtml(page.label)}</span>` +
     "</div></header>" +
     `<article class="max-w-3xl mx-auto px-6 py-10 prose-conf">${articleHtml}</article>` +
@@ -233,7 +268,9 @@ export function legalPagesPlugin(): Plugin {
             css.map((f) => `/${f}`),
             js.map((f) => `/${f}`),
           );
-          return writeFile(join(outDir, page.file), html);
+          const file = join(outDir, page.file);
+          await mkdir(dirname(file), { recursive: true });
+          return writeFile(file, html);
         }),
       );
     },

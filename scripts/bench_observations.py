@@ -230,7 +230,11 @@ def download_erddap(site: str, cfg: dict) -> None:
             continue
         start, end = month_range(month)
         t0, t1 = _iso(start - timedelta(minutes=30)), _iso(end + timedelta(minutes=30))
-        sub = f"[({t0}):1:({t1})][0][0:{s}:last][0:{s}:last]"
+        # A network that spans a coast (United States) is cut to its box.
+        la0, lo0, la1, lo1 = cfg.get("box") or (None,) * 4
+        rows = f"[({la0}):{s}:({la1})]" if cfg.get("box") else f"[0:{s}:last]"
+        cols = f"[({lo0}):{s}:({lo1})]" if cfg.get("box") else f"[0:{s}:last]"
+        sub = f"[({t0}):1:({t1})][0]{rows}{cols}"
         url = f"{ERDDAP}/{cfg['dataset']}.nc?EWCT{sub},NSCT{sub},QCflag{sub}"
         t = time.time()
         code, body = _get(url, timeout=1800)
@@ -238,7 +242,10 @@ def download_erddap(site: str, cfg: dict) -> None:
             print(f"{site} {month}: ERDDAP {code} {body[:300]!r}", flush=True)
             continue
         path.write_bytes(body)
-        print(f"{site} {month}: {len(body) / 1e6:.0f} MB in {time.time() - t:.0f} s", flush=True)
+        print(
+            f"{site} {month}: {len(body) / 1e6:.0f} MB in {time.time() - t:.0f} s",
+            flush=True,
+        )
 
 
 def radar_extent(site: str) -> tuple[float, float, float, float]:
@@ -274,10 +281,17 @@ def download_smoc(site: str, cfg: dict) -> None:
         big = BENCH_GLOBAL / f"smoc_atl_{month}.nc"
         if big.exists():
             with xr.open_dataset(big) as ds:
-                sub = ds[SMOC_VARS].sel(latitude=slice(la0, la1), longitude=slice(lo0, lo1)).load()
-            sub.to_netcdf(path)
-            print(f"{path.name}: cut from {big.name}", flush=True)
-            continue
+                sub = (
+                    ds[SMOC_VARS]
+                    .sel(latitude=slice(la0, la1), longitude=slice(lo0, lo1))
+                    .load()
+                )
+                whole = float(ds.longitude[0]) <= lo0 and float(ds.longitude[-1]) >= lo1
+            # The bench files stop at the Atlantic: a box beyond is downloaded.
+            if whole:
+                sub.to_netcdf(path)
+                print(f"{path.name}: cut from {big.name}", flush=True)
+                continue
         _load_credentials()
         import copernicusmarine as cm
 
@@ -371,7 +385,9 @@ def _hour_bins(times: np.ndarray, hours: np.ndarray) -> np.ndarray:
     return np.where((k >= 0) & (k < len(hours)), k, -1)
 
 
-def _accumulate(acc: dict, k: np.ndarray, u: np.ndarray, v: np.ndarray, good: np.ndarray):
+def _accumulate(
+    acc: dict, k: np.ndarray, u: np.ndarray, v: np.ndarray, good: np.ndarray
+):
     """Sum good samples (time, y, x) into hourly bins."""
     u0 = np.where(good, u, 0.0)
     v0 = np.where(good, v, 0.0)
@@ -460,8 +476,12 @@ def depth_at(plat: np.ndarray, plon: np.ndarray) -> np.ndarray:
         lat1 = ds["latitude"].values.astype(float)
         lon1 = ds["longitude"].values.astype(float)
         dep = ds["deptho"].values.astype(float)
-    iy = np.clip(np.rint((plat - lat1[0]) / (lat1[1] - lat1[0])).astype(int), 0, len(lat1) - 1)
-    ix = np.clip(np.rint((plon - lon1[0]) / (lon1[1] - lon1[0])).astype(int), 0, len(lon1) - 1)
+    iy = np.clip(
+        np.rint((plat - lat1[0]) / (lat1[1] - lat1[0])).astype(int), 0, len(lat1) - 1
+    )
+    ix = np.clip(
+        np.rint((plon - lon1[0]) / (lon1[1] - lon1[0])).astype(int), 0, len(lon1) - 1
+    )
     return dep[iy, ix]
 
 
@@ -477,10 +497,13 @@ def atlas_m2(plat: np.ndarray, plon: np.ndarray) -> dict[str, np.ndarray]:
         col = np.full(len(plat), np.nan)
         for i, (la, lo) in enumerate(zip(plat.tolist(), plon.tolist(), strict=True)):
             if atlas.bbox and not (
-                atlas.bbox[0] <= la <= atlas.bbox[2] and atlas.bbox[1] <= lo <= atlas.bbox[3]
+                atlas.bbox[0] <= la <= atlas.bbox[2]
+                and atlas.bbox[1] <= lo <= atlas.bbox[3]
             ):
                 continue
-            found = marc._best_cell(atlas, la, lo, required_col="M2_u_amp", neighbours=True)
+            found = marc._best_cell(
+                atlas, la, lo, required_col="M2_u_amp", neighbours=True
+            )
             if found is None:
                 continue
             cu = _extract_constants(found[0], found[1], "u")
@@ -518,7 +541,9 @@ def declined_tide(
         for d in marc.declined_at(la, lo):
             if d.reason not in ("weak_tide", "excluded"):
                 continue
-            found = marc._best_cell(d.atlas, la, lo, required_col="M2_u_amp", neighbours=True)
+            found = marc._best_cell(
+                d.atlas, la, lo, required_col="M2_u_amp", neighbours=True
+            )
             if found is None:
                 continue
             cu = _extract_constants(found[0], found[1], "u")
@@ -566,7 +591,11 @@ def read_radar(site: str, month: str):
                     lat = ds["latitude"].values.astype(float)
                     lon = ds["longitude"].values.astype(float)
                     shape = (len(hours), len(lat), len(lon))
-                    acc = {"su": np.zeros(shape), "sv": np.zeros(shape), "n": np.zeros(shape, int)}
+                    acc = {
+                        "su": np.zeros(shape),
+                        "sv": np.zeros(shape),
+                        "n": np.zeros(shape, int),
+                    }
                 u = ds["u"].values.astype(float)
                 v = ds["v"].values.astype(float)
                 good = (ds["flag"].values == 1) & np.isfinite(u) & np.isfinite(v)
@@ -578,7 +607,11 @@ def read_radar(site: str, month: str):
             lat = ds["latitude"].values.astype(float)
             lon = ds["longitude"].values.astype(float)
             shape = (len(hours), len(lat), len(lon))
-            acc = {"su": np.zeros(shape), "sv": np.zeros(shape), "n": np.zeros(shape, int)}
+            acc = {
+                "su": np.zeros(shape),
+                "sv": np.zeros(shape),
+                "n": np.zeros(shape, int),
+            }
             k_all = _hour_bins(ds["time"].values, hours)
             step = 200
             for i0 in range(0, ds.sizes["time"], step):
@@ -603,14 +636,18 @@ def read_radar(site: str, month: str):
 
 def _xyz(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     la, lo = np.deg2rad(lat), np.deg2rad(lon)
-    return np.column_stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+    return np.column_stack(
+        [np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)]
+    )
 
 
 def _chord_km(d: np.ndarray) -> np.ndarray:
     return 2.0 * EARTH_KM * np.arcsin(np.clip(d / 2.0, 0.0, 1.0))
 
 
-def smoc_series(site: str, month: str, plat: np.ndarray, plon: np.ndarray, hours: np.ndarray):
+def smoc_series(
+    site: str, month: str, plat: np.ndarray, plon: np.ndarray, hours: np.ndarray
+):
     """SMOC components (kt), (T, N), at the cell serving each point.
 
     The containing cell when wet, else the nearest wet one within 10 km
@@ -675,7 +712,12 @@ def cascade_tide(plat: np.ndarray, plon: np.ndarray, hours: np.ndarray):
     n = len(plat)
     u = np.full((len(hours), n), np.nan)
     v = np.full((len(hours), n), np.nan)
-    meta = {"source": [], "category": [], "rank": np.full(n, -1), "res_m": np.full(n, -1)}
+    meta = {
+        "source": [],
+        "category": [],
+        "rank": np.full(n, -1),
+        "res_m": np.full(n, -1),
+    }
     for i, (la, lo) in enumerate(zip(plat.tolist(), plon.tolist(), strict=True)):
         source, cat = "openmeteo_smoc", "smoc"
         zone = unknown_zone_at(la, lo)
@@ -759,7 +801,9 @@ def cmd_extract(args: argparse.Namespace) -> None:
             lo2, la2 = np.meshgrid(lon, lat)
             plat, plon = la2[iy, ix], lo2[iy, ix]
             obs_u, obs_v = ou[:, iy, ix], ov[:, iy, ix]
-            names = [f"{site}_{a}_{b}" for a, b in zip(iy.tolist(), ix.tolist(), strict=True)]
+            names = [
+                f"{site}_{a}_{b}" for a, b in zip(iy.tolist(), ix.tolist(), strict=True)
+            ]
         print(
             f"{site}: {len(plat)} cells kept of {int(any_cell.sum())} with data "
             f"({len(hours)} h, {months})",
@@ -850,14 +894,17 @@ def metrics(cu, cv, ou, ov, heading) -> dict:
     sc, so = np.hypot(cu, cv)[ok], np.hypot(ou, ov)[ok]
     strong = so > 0.5
     ang = np.abs(
-        (np.arctan2(cu[ok], cv[ok]) - np.arctan2(ou[ok], ov[ok]) + np.pi) % (2 * np.pi) - np.pi
+        (np.arctan2(cu[ok], cv[ok]) - np.arctan2(ou[ok], ov[ok]) + np.pi) % (2 * np.pi)
+        - np.pi
     )
     return {
         "n": int(ok.sum()),
         "rmse": float(np.sqrt(np.mean(du**2 + dv**2))),
         "along": float(np.sqrt(np.mean(along**2))),
         "speed_bias": float(np.mean(sc - so)),
-        "dir_err_deg": float(np.rad2deg(np.mean(ang[strong]))) if strong.any() else None,
+        "dir_err_deg": float(np.rad2deg(np.mean(ang[strong])))
+        if strong.any()
+        else None,
         "n_strong": int(strong.sum()),
     }
 
@@ -957,7 +1004,9 @@ def rules(z, sel: np.ndarray) -> dict:
     for name, use_d in choices.items():
         cu = np.where(use_d, du, fu)
         cv = np.where(use_d, dv, fv)
-        out[name] = metrics(np.where(mask, cu, np.nan), np.where(mask, cv, np.nan), ou, ov, hd)
+        out[name] = metrics(
+            np.where(mask, cu, np.nan), np.where(mask, cv, np.nan), ou, ov, hd
+        )
     return out
 
 
@@ -983,7 +1032,9 @@ def declined_check(z) -> dict:
         }
         res = {"cells": int(sel.sum()), "atlases": sorted(set(lab[sel].tolist()))}
         for c, (cu, cv) in cands.items():
-            res[c] = metrics(np.where(mask, cu, np.nan), np.where(mask, cv, np.nan), ou, ov, hd)
+            res[c] = metrics(
+                np.where(mask, cu, np.nan), np.where(mask, cv, np.nan), ou, ov, hd
+            )
         out[reason] = res
     return out
 
@@ -999,7 +1050,9 @@ def best_lag(z, sel: np.ndarray) -> dict:
             su, sv = np.roll(cu, lag, axis=0), np.roll(cv, lag, axis=0)
             ok = np.isfinite(su) & np.isfinite(ou)
             if ok.any():
-                errs[lag] = float(np.sqrt(np.mean(((su - ou) ** 2 + (sv - ov) ** 2)[ok])))
+                errs[lag] = float(
+                    np.sqrt(np.mean(((su - ou) ** 2 + (sv - ov) ** 2)[ok]))
+                )
         if errs:
             out[c] = min(errs, key=errs.get)
     return out
@@ -1013,7 +1066,11 @@ def m2_summary(rows: list[dict]) -> dict:
     SMOC tide (FES2014) and every atlas, on the cells holding the radar fit."""
     out = {}
     for lo_, hi_ in DEPTH_BANDS:
-        band = [r for r in rows if lo_ <= r.get("depth_m", np.nan) < hi_ and "obs_m2_kt" in r]
+        band = [
+            r
+            for r in rows
+            if lo_ <= r.get("depth_m", np.nan) < hi_ and "obs_m2_kt" in r
+        ]
         if not band:
             continue
         keys = sorted({k for r in band for k in r if k.endswith("_m2_kt")})
@@ -1024,7 +1081,9 @@ def m2_summary(rows: list[dict]) -> dict:
             res[k] = {
                 "n": len(vals),
                 "median": float(np.median(vals)),
-                "median_ratio_to_obs": float(np.median(vals / obs)) if k != "obs_m2_kt" else 1.0,
+                "median_ratio_to_obs": float(np.median(vals / obs))
+                if k != "obs_m2_kt"
+                else 1.0,
             }
         out[f"{lo_}-{hi_} m"] = res
     return out
@@ -1048,21 +1107,27 @@ def cmd_analyse(args: argparse.Namespace) -> None:
             "cells_used": n_pts,
             "obs_valid_share": float(np.isfinite(z["obs_u"]).mean()),
             "categories": {str(c): int((cat == c).sum()) for c in np.unique(cat)},
-            "sources": {str(s): int((z["source"] == s).sum()) for s in np.unique(z["source"])},
+            "sources": {
+                str(s): int((z["source"] == s).sum()) for s in np.unique(z["source"])
+            },
             "all_known": _table(z, ~unknown),
             "all_points_no_S": _table(z, np.ones(n_pts, bool), common=False),
             "by_category": {},
         }
         for c in np.unique(cat):
             sel = cat == c
-            entry["by_category"][str(c)] = _table(z, sel, common=not str(c).startswith("unknown"))
+            entry["by_category"][str(c)] = _table(
+                z, sel, common=not str(c).startswith("unknown")
+            )
         # Tide strength bands: spring-ish max of the observed speed per cell.
         smax = np.nanpercentile(np.hypot(z["obs_u"], z["obs_v"]), 95, axis=0)
         entry["by_obs_p95"] = {}
         for lo_, hi_ in ((0, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 99)):
             sel = (~unknown) & (smax >= lo_) & (smax < hi_)
             if sel.any():
-                entry["by_obs_p95"][f"{lo_}-{hi_}"] = _table(z, sel) | {"cells": int(sel.sum())}
+                entry["by_obs_p95"][f"{lo_}-{hi_}"] = _table(z, sel) | {
+                    "cells": int(sel.sum())
+                }
         if args.m2:
             rows = m2_check(z, ~unknown)
             entry["m2"] = rows
@@ -1071,7 +1136,9 @@ def cmd_analyse(args: argparse.Namespace) -> None:
         for lo_, hi_ in DEPTH_BANDS:
             sel = (~unknown) & (z["depth"] >= lo_) & (z["depth"] < hi_)
             if sel.any():
-                entry["by_depth"][f"{lo_}-{hi_} m"] = _table(z, sel) | {"cells": int(sel.sum())}
+                entry["by_depth"][f"{lo_}-{hi_} m"] = _table(z, sel) | {
+                    "cells": int(sel.sum())
+                }
         by_source = {}
         for src in np.unique(z["source"]):
             sel = (~unknown) & (z["source"] == src)
@@ -1134,7 +1201,10 @@ def _print_summary(report: dict) -> None:
                 f"{c}: {m['rmse']:.3f}/{m['along']:.3f} b{m['speed_bias']:+.2f}"
                 + (f" d{de:.0f}" if de is not None else "")
             )
-        return f"  {name:<22} n={t.get('S', t.get('A', {})).get('n', 0):>8}  " + " | ".join(cells)
+        return (
+            f"  {name:<22} n={t.get('S', t.get('A', {})).get('n', 0):>8}  "
+            + " | ".join(cells)
+        )
 
     for site, e in report["sites"].items():
         print(f"\n{site} {e['months']} cells {e['cells_used']}/{e['cells_with_data']}")
@@ -1146,12 +1216,17 @@ def _print_summary(report: dict) -> None:
             print(line(f"obs p95 {b} ({t['cells']})", t))
     print(
         "\npooled",
-        {c: (round(v["rmse"], 3), round(v["along"], 3)) for c, v in report["pooled"].items()},
+        {
+            c: (round(v["rmse"], 3), round(v["along"], 3))
+            for c, v in report["pooled"].items()
+        },
     )
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("download")
     d.add_argument("--site", nargs="*")
@@ -1159,7 +1234,9 @@ def main() -> None:
     d.set_defaults(func=cmd_download)
     e = sub.add_parser("extract")
     e.add_argument("--site", nargs="*")
-    e.add_argument("--min-share", type=float, default=0.3, help="share of hours with good data")
+    e.add_argument(
+        "--min-share", type=float, default=0.3, help="share of hours with good data"
+    )
     e.set_defaults(func=cmd_extract)
     a = sub.add_parser("analyse")
     a.add_argument("--m2", action="store_true", help="harmonic M2 check per cell")

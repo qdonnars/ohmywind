@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { registerSW } from "virtual:pwa-register";
+import { hasUnsavedInput } from "./offline/unsavedInput";
 import { hasPlanDraft } from "./plan/draft";
 
 /**
@@ -81,6 +82,9 @@ export function shouldApplyUpdateNow(trigger: UpdateTrigger, hasDraft: boolean):
 
 function flush(trigger: UpdateTrigger): void {
   if (!applyUpdate) return;
+  // A form being filled in is kept nowhere: leaving the app for a moment must
+  // not empty it. Leaving the page does, and the reader chose to.
+  if (trigger !== "navigation" && hasUnsavedInput()) return;
   if (!shouldApplyUpdateNow(trigger, hasPlanDraft())) return;
   const apply = applyUpdate;
   applyUpdate = undefined;

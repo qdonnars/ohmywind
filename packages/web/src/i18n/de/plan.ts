@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Tippen Sie auf die Karte, um Abfahrt und Ankunft zu setzen. Danach können Sie den Törn berechnen und dann andere Abfahrten oder andere Routen vergleichen.",
   "plan.states.error.title": "Fehler",
+  "plan.states.computing.title": "Berechnung läuft",
+  "plan.states.computing.slow":
+    "Es dauert länger als sonst. Vielleicht wacht der Server gerade auf, das braucht ein bis zwei Minuten, oder Ihre Verbindung ist langsam.",
   "plan.states.waking.title": "Der Wetterserver wacht auf",
   "plan.states.waking.body":
     "Er war im Ruhezustand: die Berechnung startet in {seconds} s von selbst neu (Versuch {attempt} von {max}).",
@@ -81,7 +84,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.later": "{time} später",
   "plan.tracks.back": "Zurück zum Plan",
   "plan.tracks.retain": "Option {n} übernehmen",
+  "plan.tracks.retainNamed": "„{name}“ übernehmen",
   "plan.toast.optionKept": "Option {n} übernommen",
+  "plan.toast.namedOptionKept": "Route übernommen: {name}",
   "plan.toast.optionRestored": "Vorherige Route wiederhergestellt",
   // ── Andere Abfahrten (Telefon) ────────────────────────────────────────────
   "plan.departures.frozenRoute": "Route fest",
@@ -119,7 +124,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.retryDelay.minutes.other": "Warten Sie {count} Minuten, bevor Sie neu starten.",
   "plan.api.errors.serverStatus": "Serverfehler {status}",
   "plan.api.errors.forecastHorizon":
-    "Der Wetterdienst konnte diesen Zeitraum nicht abdecken. Wählen Sie ein näheres Datum (bis etwa 10 Tage, je nach Modell). Damit Ihre Planung erhalten bleibt, laden Sie die Seite erst neu, wenn Sie das Datum angepasst haben.",
+    "Die Wettervorhersage reicht nicht bis zu diesem Datum. Wählen Sie ein näheres Datum: höchstens zwei Wochen im Voraus, bei manchen Modellen weniger.",
+  "plan.api.errors.noModelCovered":
+    "Kein Wettermodell liefert Wind für einen Teil dieser Route, die vermutlich außerhalb ihres Abdeckungsgebiets liegt. Prüfen Sie die Lage der Wegpunkte und starten Sie die Berechnung dann erneut.",
   "plan.api.errors.tooFewWaypoints":
     "Setzen Sie mindestens 2 Wegpunkte auf die Karte, um eine Route zu berechnen.",
   "plan.api.errors.waypointOutOfRange":
@@ -156,19 +163,34 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "lange Route ({route_nm} nm): {points} Wetterpunkte abgetastet (~{spacing_nm} nm Abstand) statt alle {requested_nm} nm, um API-Anfragen zu begrenzen.",
   "plan.notice.passage.light_wind":
     "schwacher Wind: Mindestgeschwindigkeit {min_speed_kn} kn, sehr langsame Passage",
+  "plan.notice.passage.outdated_forecast":
+    "der Wetterdienst antwortet nicht: Diese Berechnung nutzt die letzte empfangene Vorhersage, von {time} UTC. Berechnen Sie etwas später neu, um eine aktuellere zu erhalten.",
+  "plan.notice.passage.stale_wind":
+    "die verwendete Windvorhersage endet vor dieser Route: Auf {nm} nm rechnet die Planung mit ihren letzten Stunden weiter, die bis zu {gap_h} h alt sind. Dauer und Schwierigkeit sind dort nur ungefähr. Berechnen Sie die Route kurz vor der Abfahrt neu.",
   "plan.notice.passage.model_fallback":
     "Modell {model} ohne Daten an {fallback_count}/{total} Punkten (vermutlich außerhalb der Abdeckung); automatischer Rückgriff auf {others}",
-  "plan.notice.currents.tidal_gap": "Wahrscheinlich starke Gezeitenströme ({zones}), die unsere Quellen nicht auflösen: Die angezeigten Strömungen stammen aus einem Gitter von 2 bis 8 km, das sie nicht sieht. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
+  "plan.notice.currents.tide_only":
+    "allgemeine Strömung und Wellendrift auf {nm} nm nicht verfügbar: Dort zählen nur die Gezeiten, die Ankunftszeit ist etwas weniger sicher. Berechnen Sie die Route später neu.",
+  "plan.notice.currents.underestimated": "Strömung stärker als angesagt ({zones}): Sie erreicht dort bei Springtide {spring_range} kn, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown": "Strömung unbekannt ({zones}): Keine unserer Quellen beschreibt dort die tatsächliche Strömung, die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown_water": "Strömung unbekannt auf {count} Abschnitt(en): Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
+  "plan.notice.currents.overpowered":
+    "Strömung stärker als das Boot: {current_range} kn auf {nm} nm, bei {speed_range} kn Fahrt durchs Wasser. Die gezeichnete Route lässt sich nicht halten, solange diese Strömung anhält, die Dauer ist dort nur ungefähr.",
   "plan.notice.complexity.wind.3": "Frischer Wind: TWS {tws_range} kn auf {nm} nm",
   "plan.notice.complexity.wind.4": "Starker Wind: TWS {tws_range} kn auf {nm} nm",
   "plan.notice.complexity.wind.5": "Sehr starker Wind: TWS {tws_range} kn auf {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Frischer Wind: TWS {tws_range} kn, Böen {gust_range} kn auf {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Starker Wind: TWS {tws_range} kn, Böen {gust_range} kn auf {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Sehr starker Wind: TWS {tws_range} kn, Böen {gust_range} kn auf {nm} nm",
+  "plan.notice.strong_gust": "Starke Böen: {gust_range} kn auf {nm} nm",
   "plan.notice.complexity.sea.3": "Mäßig bewegte See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.sea.4": "Grobe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.sea.5": "Hohe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.current":
-    "Wind gegen Strom: {current_range} kn Gegenstrom auf {nm} nm, kabbelige See wahrscheinlich",
+    "Wind gegen Strom: auf Teilstrecken von insgesamt {nm} nm Strom gegen den Wind, {current_range} kn in der Spitze, kabbelige See wahrscheinlich",
   "plan.notice.complexity.chop_short":
     "Kurze Kabbelsee: Hs {hs_range} m bei Tp {tp_range} s auf {nm} nm, unangenehme See",
   "plan.notice.complexity.chop_following":

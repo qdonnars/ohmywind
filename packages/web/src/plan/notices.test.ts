@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
+import { fmtClock } from "../domain/datetime";
 import { alertsOf } from "./sidebar/alerts";
 import { localiseParams, noticeText, passageNotices } from "./notices";
 import type { ComplexityScore, PassageReport } from "./types";
@@ -50,16 +51,83 @@ describe("noticeText", () => {
   });
 
   it("says a coded warning in the active language, with the server's values", async () => {
-    expect(noticeText(LIGHT_WIND)).toBe("vent faible : vitesse mini 2,6 kn, passage très lent");
+    expect(noticeText(LIGHT_WIND)).toBe("Vent faible : vitesse mini 2,6 kn, passage très lent");
     await setLang("en");
-    expect(noticeText(LIGHT_WIND)).toBe("light wind: minimum speed 2.6 kn, a very slow passage");
+    expect(noticeText(LIGHT_WIND)).toBe("Light wind: minimum speed 2.6 kn, a very slow passage");
   });
 
   it("falls back to the server's sentence for a code it does not know", async () => {
     await setLang("en");
     const newer = { code: "passage.something_new", params: {}, message: "phrase du serveur" };
-    expect(noticeText(newer)).toBe("phrase du serveur");
-    expect(noticeText({ code: "", params: {}, message: "sans code" })).toBe("sans code");
+    expect(noticeText(newer)).toBe("Phrase du serveur");
+    expect(noticeText({ code: "", params: {}, message: "sans code" })).toBe("Sans code");
+  });
+});
+
+describe("the speed beside a zone's name", () => {
+  it("wears the reader's separator and the app's unit, whichever server wrote it", () => {
+    const zones = (value: string) => localiseParams({ zones: value, count: 1 });
+    expect(zones("Saint-Malo (entrée du port) 2.5 kn")).toEqual({ zones: "Saint-Malo (entrée du port) 2,5 kn", count: 1 });
+    expect(zones("Dorus Mor 8 kt, Kyle Rhea 7.5 kt")).toEqual({ zones: "Dorus Mor 8 kn, Kyle Rhea 7,5 kn", count: 1 });
+  });
+});
+
+describe("a plan saved before a warning was withdrawn", () => {
+  it("still opens, with the sentence it was saved with", () => {
+    const message = "courants de marée probablement forts (Raz de Sein 6 kt) et mal vus par nos sources";
+    const old = { code: "currents.tidal_gap", params: { zones: "Raz de Sein 6 kt", count: 1 }, message };
+    const saved = passage({ warnings: [message], notices: [old] });
+    expect(alertsOf(saved, complexity(), false)).toEqual([{ message: `C${message.slice(1)}`, kind: "current" }]);
+  });
+});
+
+describe("the gusts in a wind warning", () => {
+  afterEach(async () => {
+    await setLang("fr");
+  });
+
+  const wind = (params: Record<string, string>) => ({
+    code: "complexity.wind.4",
+    params: { tws_range: "20-22", nm: "9", ...params },
+    message: "phrase du serveur",
+  });
+
+  it("states them when the server sent them, in the five languages", async () => {
+    const said: Record<string, string> = {};
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      said[lang] = noticeText(wind({ gust_range: "25-27" }));
+    }
+    expect(said).toEqual({
+      fr: "Vent fort : TWS 20–22 kn, rafales 25–27 kn sur 9 nm",
+      en: "Strong wind: TWS 20–22 kn, gusts 25–27 kn over 9 nm",
+      de: "Starker Wind: TWS 20–22 kn, Böen 25–27 kn auf 9 nm",
+      it: "Vento forte: TWS 20–22 kn, raffiche 25–27 kn su 9 nm",
+      es: "Viento fuerte: TWS 20–22 kn, rachas 25–27 kn en 9 nm",
+    });
+  });
+
+  it("keeps the plain sentence without them: an older server, a model with no gusts", async () => {
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      expect(noticeText(wind({}))).not.toMatch(/[{}]|rafales|gusts|Böen|raffiche|rachas/);
+    }
+  });
+
+  it("ignores a value its entry has no place for, as a build older than the server does", async () => {
+    // What the builds before the gusts do with `gust_range`: the entry of the
+    // code, in the reader's language, and the extra value goes unsaid.
+    await setLang("en");
+    const sea = { code: "complexity.sea.3", params: { hs_range: "1.5", nm: "9", gust_range: "27" }, message: "" };
+    expect(noticeText(sea)).toBe("Moderate sea: Hs 1.5 m over 9 nm");
+  });
+
+  it("says strong gusts in the five languages", async () => {
+    const n = { code: "strong_gust", params: { gust_range: "34-38", nm: "8" }, message: "phrase du serveur" };
+    for (const lang of ["fr", "en", "de", "it", "es"] as const) {
+      await setLang(lang);
+      expect(noticeText(n)).toMatch(/^.+ ?: 34–38 kn .+ 8 nm$/);
+    }
   });
 });
 
@@ -117,7 +185,7 @@ describe("alertsOf", () => {
     await setLang("fr");
   });
 
-  it("lists the score's warnings then the engine's, each translated and sorted by kind", async () => {
+  it("lists the score's warnings and the engine's, each translated, wind before sea", async () => {
     await setLang("de");
     const alerts = alertsOf(
       passage(),
@@ -141,11 +209,12 @@ describe("alertsOf", () => {
           },
         ],
       }),
+      false,
     );
     expect(alerts).toEqual([
+      { kind: "wind", message: "Schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
       { kind: "sea", message: "Mäßig bewegte See: Hs 1,2–1,9 m auf 15 nm" },
       { kind: "sea", message: "Mitlaufende Kabbelsee: Hs 0,9 m bei Tp 4 s auf 8 nm" },
-      { kind: "wind", message: "schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
     ]);
   });
 
@@ -155,10 +224,56 @@ describe("alertsOf", () => {
       complexity({
         warnings: [{ kind: "wind", level: 3, message: "Vent soutenu : TWS 18 kn sur 5 nm", affected_segments: [0] }],
       }),
+      false,
     );
     expect(alerts).toEqual([
       { kind: "wind", message: "Vent soutenu : TWS 18 kn sur 5 nm" },
-      { kind: "wind", message: "vent faible : vitesse mini 2.6 kn, passage très lent" },
+      { kind: "wind", message: "Vent faible : vitesse mini 2.6 kn, passage très lent" },
+    ]);
+  });
+
+  // Whole hours in the runner's own zone, like the clock the app writes.
+  const night = (departure: string, arrival: string): PassageReport => ({
+    ...passage({ departure_time: departure, arrival_time: arrival }),
+    ends: {
+      departure: { tide: null, night: true, sun: { sunrise: "2026-12-23T07:52:00Z", sunset: "2026-12-23T16:01:00Z" } },
+      arrival: { tide: null, night: true, sun: { sunrise: "2026-12-23T07:50:00Z", sunset: "2026-12-23T15:59:00Z" } },
+    },
+  });
+
+  it("tells the ends at night with the hour that says so, after the current and before the rest", () => {
+    const report = night("2026-12-23T05:00:00Z", "2026-12-23T18:00:00Z");
+    const alerts = alertsOf(
+      { ...report, warnings: ["trajet long"], notices: undefined },
+      complexity({
+        warnings: [
+          { kind: "current", level: 3, message: "Vent contre courant", affected_segments: [0] },
+          { kind: "wind", level: 4, message: "Vent fort", affected_segments: [0] },
+        ],
+      }),
+      true,
+    );
+    expect(alerts).toEqual([
+      { kind: "wind", message: "Vent fort" },
+      { kind: "current", message: "Vent contre courant" },
+      { kind: "night", message: `Départ de nuit : lever du soleil à ${fmtClock("2026-12-23T07:52:00Z")}` },
+      { kind: "night", message: `Arrivée de nuit : coucher du soleil à ${fmtClock("2026-12-23T15:59:00Z")}` },
+      { kind: "other", message: "Trajet long" },
+    ]);
+  });
+
+  it("says nothing of the night to a reader who does not avoid it, nor without the server's word", () => {
+    const kinds = (p: PassageReport, avoid: boolean) => alertsOf(p, complexity({ warnings: [] }), avoid).map((a) => a.kind);
+    expect(kinds(night("2026-12-23T05:00:00Z", "2026-12-23T18:00:00Z"), false)).not.toContain("night");
+    expect(kinds(passage(), true)).not.toContain("night");
+  });
+
+  it("says that the sun does not rise, in the polar night", () => {
+    const report = night("2026-12-23T11:00:00Z", "2026-12-23T18:00:00Z");
+    report.ends!.departure.sun = null;
+    report.ends!.arrival.night = false;
+    expect(alertsOf(report, complexity({ warnings: [] }), true).filter((a) => a.kind === "night")).toEqual([
+      { kind: "night", message: "Départ de nuit : le soleil ne se lève pas ce jour-là" },
     ]);
   });
 });

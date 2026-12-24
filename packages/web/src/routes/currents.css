@@ -1,0 +1,430 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SPDX-FileCopyrightText: 2026 Quentin Donnars */
+
+/* /methodologie/courants. On the app's tokens, in both themes. The violet of
+   the ramp belongs to the speed alone: nothing here uses it for anything
+   else. Selectors on Leaflet's elements are doubled: leaflet.css comes in
+   with this chunk and would win a tie. */
+
+.cur-page {
+  min-height: 100vh;
+  background: var(--ow-bg-1);
+  color: var(--ow-fg-0);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.cur-page h1, .cur-page h2, .cur-page h3, .cur-page p, .cur-page ul, .cur-page dl, .cur-page dd { margin: 0; padding: 0; }
+.cur-page ul { list-style: none; }
+.cur-page button { color: inherit; text-align: left; cursor: pointer; }
+.cur-page :is(a, button):focus-visible {
+  outline: 2.5px solid var(--ow-fg-0);
+  outline-offset: 2px;
+}
+.cur-top {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) max(6px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px));
+  background: var(--ow-bg-1);
+  border-bottom: 1px solid var(--ow-line-2);
+}
+.cur-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ow-fg-0);
+}
+.cur-top h1 { font-size: 16px; font-weight: 600; }
+
+/* The switch over the map. */
+.cur-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  background: var(--ow-bg-0);
+}
+.cur-switch-track {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--ow-bg-3);
+  box-shadow: inset 0 0 0 1px var(--ow-fg-2);
+  transition: background 0.2s;
+}
+.cur-switch-track > span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: var(--ow-shadow-1);
+  transition: transform 0.2s;
+}
+[aria-checked="true"] > .cur-switch-track { background: var(--ow-accent-strong); box-shadow: none; }
+[aria-checked="true"] > .cur-switch-track > span { transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) {
+  .cur-switch-track, .cur-switch-track > span { transition: none; }
+}
+
+/* The map. */
+.cur-stage { position: relative; }
+.cur-canvas-box { position: relative; }
+.cur-canvas {
+  height: clamp(200px, 30vh, 320px);
+  background: var(--ow-bg-2);
+  cursor: crosshair;
+  border-bottom: 1px solid var(--ow-line-2);
+  z-index: 0;
+}
+.cur-canvas.leaflet-container { font: inherit; }
+.cur-page .leaflet-container .leaflet-control-attribution {
+  background: var(--ow-surface-pop);
+  color: var(--ow-fg-1);
+  font-size: 10px;
+}
+.cur-page .leaflet-container .leaflet-control-attribution a { color: var(--ow-fg-1); }
+.cur-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cur-control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--ow-bg-1);
+  box-shadow: var(--ow-shadow-1);
+}
+/* Fingers pinch. */
+@media not all and (hover: hover) and (pointer: fine) {
+  .cur-zoom { display: none; }
+}
+.cur-hatch-ground { fill: var(--ow-bg-2); }
+.cur-hatch-line { fill: var(--ow-hatch-line); }
+.cur-unknown-zone { stroke: var(--ow-hatch-line); }
+
+/* A pass on the map. */
+/* A box of no size on the very point. Both lines are needed: the content is
+   wider than the box, and would otherwise start at the point instead of being
+   centred on it. */
+.cur-mark { display: grid; place-items: center; place-content: center; }
+.cur-mark > * { grid-area: 1 / 1; }
+.cur-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background-color: var(--ow-bg-1);
+  box-shadow: 0 0 0 1.25px var(--ow-fg-0);
+}
+.cur-chip i { width: 6px; height: 6px; border-radius: 1.5px; background: var(--ow-gauge-off); }
+.cur-chip i.is-on { background: var(--ow-fg-0); }
+.cur-chip.is-unknown {
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--ow-fg-0);
+  /* The question mark reads over the stripes. */
+  text-shadow: 0 0 2px var(--ow-bg-2), 0 0 2px var(--ow-bg-2), 0 0 3px var(--ow-bg-2);
+}
+.cur-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ow-fg-0);
+  box-shadow: 0 0 0 1.75px var(--ow-bg-1);
+}
+.cur-mark > .is-hidden:not(:focus-visible) { opacity: 0; }
+.cur-mark > .is-selected { outline: 2.5px solid var(--ow-fg-0); outline-offset: 3px; }
+.cur-mark > .is-selected.cur-chip { border-radius: 7px; }
+/* A point at sea: a ring, the sea's colour through it. */
+.cur-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--ow-fg-0);
+  box-shadow: 0 0 0 2px var(--ow-bg-1), inset 0 0 0 2px var(--ow-bg-1);
+}
+
+/* Where Enter lands, while the keyboard is on the map. */
+.cur-canvas:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 700;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  background:
+    linear-gradient(var(--ow-fg-0), var(--ow-fg-0)) center / 26px 2px no-repeat,
+    linear-gradient(var(--ow-fg-0), var(--ow-fg-0)) center / 2px 26px no-repeat;
+  filter: drop-shadow(0 0 1px var(--ow-bg-1)) drop-shadow(0 0 1px var(--ow-bg-1));
+  pointer-events: none;
+}
+
+/* The legend. */
+.cur-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 12px 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ow-fg-1);
+}
+.cur-legend-levels { display: flex; flex-wrap: wrap; gap: 6px clamp(5px, 2.4vw, 10px); }
+.cur-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cur-legend-note { order: 1; flex-basis: 100%; }
+.cur-ramp { width: 96px; height: 12px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ow-line-2); }
+
+/* Full screen: pinned over the page, clear of the notch and the system's
+   buttons. */
+.cur-stage.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  background: var(--ow-bg-1);
+}
+.cur-stage.is-fullscreen .cur-canvas-box { flex: 1; min-height: 0; }
+.cur-stage.is-fullscreen .cur-canvas { height: 100%; border-radius: 0; }
+.cur-stage.is-fullscreen .cur-controls {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+}
+.cur-stage.is-fullscreen .cur-foot { padding-bottom: env(safe-area-inset-bottom, 0px); }
+html.cur-locked, html.cur-locked body { overflow: hidden; }
+.cur-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--ow-line-2);
+}
+.cur-summary-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cur-summary b { white-space: nowrap; }
+.cur-summary-level { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* The card of the point. */
+.cur-sheet { padding: 12px 14px 4px; }
+.cur-place { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.cur-under { font-size: 13px; color: var(--ow-fg-1); }
+.cur-unknown { font-size: 28px; font-weight: 700; line-height: 1.25; }
+.cur-says { font-size: 13.5px; color: var(--ow-fg-1); }
+.cur-box {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 0 13px;
+  border: 1px solid var(--ow-line-2);
+  border-radius: 11px;
+}
+.cur-box + .cur-box { margin-top: 8px; }
+.cur-caveat { padding: 0; overflow: hidden; border-color: var(--ow-warn-line); }
+.cur-caveat > div { border-top: 0; }
+.cur-caveat button { min-height: 44px; padding-inline: 13px; font-size: 13.5px; }
+.cur-caveat button + div { padding-inline: 13px; font-size: 13px; }
+.cur-box h3 { padding-top: 9px; font-size: 13.5px; font-weight: 500; color: var(--ow-fg-1); }
+.cur-row { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14.5px; }
+.cur-row > span:first-child { flex: 1; color: var(--ow-fg-1); }
+/* The three levels start on one line, whatever the length of their name. */
+.cur-row > .ow-gauge + b { min-width: 4.6em; text-align: right; }
+.cur-row > b { font-weight: 600; }
+.cur-row > em { font-style: normal; color: var(--ow-fg-1); }
+.cur-row.is-next { min-height: 42px; margin: 0 -13px !important; padding: 0 13px !important; border-top: 1px solid var(--ow-line-2); }
+.cur-source { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; font-size: 14.5px; text-align: left; }
+.cur-source > span { flex: 1; color: var(--ow-fg-1); }
+.cur-source > b, .cur-source > svg { font-weight: 600; color: var(--ow-accent); }
+/* The coming hours, in the colours of the map. The names stay while the
+   hours scroll. */
+.cur-hours { padding: 0; overflow: hidden; }
+.cur-hours.is-waiting { display: grid; place-items: center; min-height: 121px; font-size: 13.5px; color: var(--ow-fg-1); }
+.cur-hours-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.cur-hours-scroll:focus-visible { outline: 2px solid var(--ow-accent); outline-offset: -2px; border-radius: 11px 11px 0 0; }
+.cur-hours table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.cur-hours tbody th, .cur-hours thead td {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 100px;
+  padding: 4px 6px 4px 13px;
+  background: var(--ow-bg-1);
+  text-align: left;
+  white-space: nowrap;
+}
+.cur-hours tbody th { font-size: 13.5px; font-weight: 500; line-height: 1.25; border-top: 1px solid var(--ow-line-2); }
+.cur-hours small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ow-fg-1); }
+.cur-hours thead th { min-width: 40px; padding: 5px 0 4px; vertical-align: bottom; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: var(--ow-fg-1); }
+.cur-hours thead td + th { color: var(--ow-fg-0); font-weight: 700; }
+.cur-hours tbody td {
+  min-width: 40px;
+  height: 46px;
+  border-top: 1px solid var(--ow-bg-1);
+  border-right: 1px solid var(--ow-bg-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+.cur-hours tbody td > svg { display: block; margin: 0 auto 2px; }
+.cur-hours .is-total th, .cur-hours .is-total td { font-weight: 700; }
+.cur-page .cur-hours-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border-top: 1px solid var(--ow-line-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ow-accent);
+}
+.cur-calc { padding: 0 13px 8px; font-size: 13.5px; }
+.cur-calc.is-note { padding-top: 8px; }
+.cur-calc p { color: var(--ow-fg-1); }
+.cur-calc a { display: inline-block; padding: 6px 0; color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
+.cur-go {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--ow-accent-strong);
+  color: var(--ow-on-accent);
+  font-weight: 600;
+  text-align: center;
+}
+[data-theme="dark"] .cur-go { background: var(--ow-accent); color: #06201c; }
+.cur-report {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ow-accent);
+}
+
+/* The sources. */
+.cur-sources { padding: 26px 14px 0; }
+.cur-sources h2 { font-size: 21px; font-weight: 700; line-height: 1.25; }
+.cur-sources-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 8px !important; font-size: 13px; color: var(--ow-fg-1); }
+.cur-swatch { width: 23px; height: 14px; border-radius: 3px; }
+.cur-sources ul { margin-top: 12px; border-top: 1px solid var(--ow-line-2); }
+.cur-sources li { border-bottom: 1px solid var(--ow-line-2); scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px)); }
+.cur-source-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 0;
+}
+.cur-source-row > :not(svg) { grid-column: 1; }
+.cur-source-row > svg { grid-column: 2; grid-row: 1 / 4; justify-self: end; }
+.cur-source-row b { font-size: 15px; font-weight: 600; }
+.cur-area, .cur-none { font-size: 13.5px; color: var(--ow-fg-1); }
+.cur-resolution { white-space: nowrap; }
+.cur-resolution::before { content: " · "; }
+.cur-split { display: flex; gap: 2px; height: 14px; margin-top: 5px; }
+.cur-split > span { flex: 1 0 6px; border-radius: 3px; }
+.cur-level-good { background: var(--ow-gauge-on); }
+.cur-level-fair { background: repeating-linear-gradient(135deg, var(--ow-gauge-on) 0 2px, transparent 2px 4.2px); box-shadow: inset 0 0 0 1px var(--ow-gauge-on); }
+.cur-level-poor { background: radial-gradient(circle, var(--ow-gauge-on) 1.15px, transparent 1.3px) 0 0 / 4.6px 4.6px; box-shadow: inset 0 0 0 1px var(--ow-gauge-on); }
+.cur-level-unknown { background: repeating-linear-gradient(45deg, var(--ow-hatch-line) 0 1.1px, transparent 1.1px 3.6px); box-shadow: inset 0 0 0 1px var(--ow-hatch-line); }
+.cur-source-detail { display: grid; gap: 14px; padding: 2px 0 16px; }
+.cur-source-map { height: 180px; border-radius: 10px; background: var(--ow-bg-2); z-index: 0; }
+.cur-source-map .leaflet-control-attribution { font-size: 9px; white-space: nowrap; }
+.cur-source-world { height: auto; aspect-ratio: 5 / 3; max-width: 480px; }
+.cur-used {
+  display: inline-block;
+  margin-bottom: 10px !important;
+  padding: 4px 10px !important;
+  border-radius: 8px;
+  background: var(--ow-accent-soft);
+  color: var(--ow-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.cur-source-detail dt { font-size: 12.5px; color: var(--ow-fg-1); }
+.cur-source-detail dd { margin-bottom: 9px; font-size: 14px; overflow-wrap: anywhere; }
+.cur-source-detail a { color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
+.cur-write { padding: 16px 0 6px !important; font-size: 14px; color: var(--ow-fg-1); }
+.cur-write a { font-weight: 600; white-space: nowrap; color: var(--ow-accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The text on the method. */
+.cur-method { padding: 8px 14px 28px; scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px)); }
+.cur-method-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  border-top: 1px solid var(--ow-line-2);
+  border-bottom: 1px solid var(--ow-line-2);
+  font-weight: 600;
+}
+.cur-method-text { max-width: 48rem; padding-top: 24px; }
+
+@media (min-width: 900px) {
+  .cur-page { background: var(--ow-bg-0); }
+  .cur-top { padding-left: max(8px, env(safe-area-inset-left, 0px)); }
+  .cur-page main { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
+  .cur-switch { width: auto; margin-left: auto; min-height: 44px; margin-block: 9px 7px; padding: 0; justify-content: flex-end; }
+  .cur-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 370px); gap: 16px; align-items: start; }
+  .cur-stage:not(.is-fullscreen) .cur-canvas { height: clamp(420px, calc(100vh - 240px), 640px); border: 0; border-radius: 14px; }
+  .cur-stage:not(.is-fullscreen) .cur-foot {
+    position: absolute;
+    left: 10px;
+    /* Clear of the map's credits, on its last line. */
+    bottom: 26px;
+    z-index: 1000;
+    max-width: calc(100% - 20px);
+    border-radius: 10px;
+    background: var(--ow-bg-1);
+    box-shadow: var(--ow-shadow-1);
+  }
+  .cur-sheet { padding: 18px 20px 10px; border: 1px solid var(--ow-line-2); border-radius: 14px; background: var(--ow-bg-1); }
+  .cur-unknown { font-size: 33px; }
+  .cur-sources, .cur-method { padding-inline: 0; }
+  .cur-source-row { grid-template-columns: 1.1fr 1.1fr 1.3fr 18px; gap: 12px 20px; }
+  .cur-source-row > :not(svg) { grid-column: auto; }
+  .cur-source-row > svg { grid-column: 4; grid-row: 1; }
+  .cur-split { margin-top: 0; }
+  .cur-source-detail { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; }
+  .cur-source-detail > :only-child { grid-column: 1 / -1; }
+}

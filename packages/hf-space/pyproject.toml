@@ -7,14 +7,19 @@ requires-python = ">=3.12"
 
 # Two libraries and a runner. Everything else moved out in lot 2: the REST
 # surface is openwind-api, the MCP tools are openwind-mcp-core, and neither
-# knows about Hugging Face. Keep in sync with the Dockerfile, which is the
-# real deployment contract (test_dependency_parity.py enforces it).
+# knows about Hugging Face. The image installs from this package's uv.lock
+# (test_dependency_parity.py holds the chain): after a change here or in the
+# dependencies of a local package, run `uv lock`.
 dependencies = [
     "openwind-api",
     "openwind-mcp-core",
     "uvicorn[standard]>=0.30",
-    # fetch_atlases.py pulls the tidal atlas dataset at image build time.
-    "huggingface_hub[hf_xet]>=0.24",
+    # fetch_atlases.py pulls the tidal atlas dataset at image build time, and
+    # bucket_reports.py keeps the sailors' reports in a storage bucket (1.5 is
+    # the first version with buckets).
+    "huggingface_hub[hf_xet]>=1.5",
+    # fetch_global_parts.py: the global model's current, refreshed twice a day.
+    "copernicusmarine>=2.2,<3",
 ]
 
 [project.optional-dependencies]
@@ -30,6 +35,9 @@ dev = [
 # to build something that was never meant to be built.
 [tool.uv]
 package = false
+# What builds the wheels of the local packages. A lockfile says nothing about
+# build tools, so the version is fixed here.
+build-constraint-dependencies = ["hatchling==1.33.0"]
 
 [tool.uv.sources]
 openwind-api = { path = "../api", editable = true }
@@ -38,6 +46,8 @@ openwind-mcp-core = { path = "../mcp-core", editable = true }
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# The Space runs app.py as a script, which puts its own directory on the path.
+pythonpath = ["."]
 
 # Ruff configuration deliberately stays in .ruff.toml: it predates this file
 # and ruff would ignore a [tool.ruff] table here while .ruff.toml exists.

@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SPDX-FileCopyrightText: 2026 Quentin Donnars */
+
+.dots {
+  margin: 1.5rem 0 2rem;
+  padding: 16px 16px 12px;
+  border: 1px solid var(--ow-line-2);
+  border-radius: 12px;
+  background: var(--ow-bg-1);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.dots figcaption { font-weight: 600; font-size: 15px; }
+.prose-conf .dots-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 6px; font-size: 13px; color: var(--ow-fg-1); }
+.dots-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.dots-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr) 6.4rem;
+  align-items: center;
+  gap: 0 14px;
+}
+.dots-label { padding: 7px 0; }
+.dots-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dots-track { position: relative; align-self: stretch; min-height: 34px; }
+.dots-track::before { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--ow-line-2); }
+.dots-track > i { position: absolute; }
+.dots-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--ow-accent);
+  box-shadow: 0 0 0 2px var(--ow-bg-1);
+}
+.dots-dot.is-before { background: var(--ow-bg-1); border: 2px solid var(--ow-fg-1); }
+.dots-track > .dots-dot { top: calc(50% - 6px); margin-left: -6px; }
+.dots-range { top: calc(50% - 2px); height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ow-accent) 45%, transparent); }
+.dots-range.is-thin { top: calc(50% - 1px); height: 2px; background: var(--ow-fg-1); }
+.dots-mark { top: 0; bottom: 0; border-left: 2px solid var(--ow-fg-1); }
+.dots-mark.is-0 { border-left-style: dashed; }
+.dots-mark.is-2 { border-left-style: dotted; }
+.dots-key { display: inline-block; height: 14px; border-left: 2px solid var(--ow-fg-1); }
+.dots-key.is-0 { border-left-style: dashed; }
+.dots-key.is-2 { border-left-style: dotted; }
+
+/* The code of an article, and the way to its notebook. */
+.prose-conf pre {
+  margin: 1rem 0 1.25rem;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--ow-line-2);
+  border-radius: 12px;
+  background: var(--ow-bg-1);
+  font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.prose-conf pre code { font: inherit; }
+.prose-conf a[href$=".ipynb"] {
+  display: inline-block;
+  margin: 4px 6px 4px 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ow-accent);
+  color: var(--ow-on-accent, #fff);
+  text-decoration: none;
+}
+
+/* On a phone the name goes above its scale. */
+@media (max-width: 600px) {
+  .dots { padding-inline: 12px; }
+  .dots-row { grid-template-columns: minmax(0, 1fr) 4.4rem; padding-bottom: 4px; }
+  .dots-label { grid-column: 1 / -1; padding: 6px 0 0; }
+  .dots-track { min-height: 26px; margin-inline: 6px; }
+}

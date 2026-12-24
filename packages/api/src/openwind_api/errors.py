@@ -46,7 +46,8 @@ code                         status  meaning
 ``body_too_large``           413     the request body exceeds the ceiling,
                                      before or after decompression
 ``unsupported_encoding``     415     ``Content-Encoding`` we cannot decode
-``rate_limited``             429     our own limiter, with ``retry_after``
+``rate_limited``             429     our own limiter, or too many calculations
+                                     waiting already, with ``retry_after``
 ``upstream_timeout``         503     Open-Meteo did not answer in time
 ``upstream_rate_limited``    503     Open-Meteo is refusing us; ``retry_after``
                                      and ``window`` (``minute``, ``hour`` or
@@ -56,6 +57,11 @@ code                         status  meaning
                                      before its free quota would refuse the
                                      shared IP; ``retry_after`` and ``window``
                                      always present
+``invalid_report``           422     a current report breaks its schema
+``report_number_taken``      409     another report already has that number:
+                                     draw a new one
+``reports_unavailable``      503     this deployment keeps no reports
+``report_not_stored``        503     the store did not take it, send it again
 ===========================  ======  ===========================================
 
 A caller that does not recognise a code must fall back on the status: the list
@@ -65,7 +71,8 @@ addition.
 The transport-level ones (``body_too_large``, ``unsupported_encoding``,
 ``invalid_body_encoding``, ``rate_limited``) are raised in ``security.py``,
 which builds its own responses: it is deployment hardening and deliberately
-knows nothing about the domain. They are listed here because the table is the
+knows nothing about the domain (``offload.py`` answers ``rate_limited`` too,
+when the calculations queue up). They are listed here because the table is the
 contract, and a caller does not care which module answered.
 """
 
@@ -96,6 +103,7 @@ _VALUE_ERROR_CODES: tuple[tuple[str, str], ...] = (
     ("must be timezone-aware", "naive_datetime"),
     ("efficiency must be", "invalid_efficiency"),
     ("sweep would produce", "sweep_too_large"),
+    ("departure range too long", "sweep_too_large"),
     ("sweep_interval_hours must be", "invalid_sweep_interval"),
     ("must be <=", "invalid_datetime"),
 )

@@ -28,7 +28,6 @@ import { computeLegSegmentRanges, focusedSegmentIndex } from "../plan/aggregateL
 import { loadPolarConfig } from "../config/polarConfig";
 import { LocateButton } from "../components/LocateButton";
 import { useSeamarks } from "../hooks/useSeamarks";
-import { useWaypointDepths } from "../hooks/useWaypointDepths";
 import { useGeolocation } from "../hooks/useGeolocation";
 import { useBackDismiss } from "../hooks/useBackDismiss";
 import { useMapView } from "../hooks/useMapView";
@@ -699,7 +698,6 @@ export function PlanPage() {
     [tracks, waypoints, passage, complexity, isStale, drawing, tracksAxis, planMode, returnTo, highlightedTrackId, openedTrackId, isDesktop],
   );
 
-  const waypointDepths = useWaypointDepths(mapWaypoints);
   const [archetypes, setArchetypes] = useState<Archetype[]>([]);
 
   // The passing note under the search, one at a time: what just happened,
@@ -862,7 +860,11 @@ export function PlanPage() {
   // the layers above push their history entries. What is left is computing
   // when nothing usable could be restored.
   useEffect(() => {
-    if (initial.mount.fetch) actions.compute();
+    if (initial.mount.fetch === "single") actions.compute();
+    else if (initial.mount.fetch === "sweep") actions.computeWindows();
+    else if (initial.mount.fetch === "tracks") {
+      for (const track of initial.tracks) if (!track.passage) actions.computeTrack(track.id);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -896,6 +898,27 @@ export function PlanPage() {
     if (tracksPending && !wasPendingRef.current) frameOnResultsRef.current = true;
     wasPendingRef.current = tracksPending;
   }, [tracksPending]);
+
+  // A link to several departures names the one it chose: that slot is brought
+  // into view when the list first lands, wherever it sits in it. Two frames
+  // later, after the drawer's own fit has settled its height and its scroll.
+  const revealSlotRef = useRef(initial.fromCompareLink && initial.compareAxis === "slots");
+  useEffect(() => {
+    if (resultsFitKey == null || !revealSlotRef.current) return;
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        revealSlotRef.current = false;
+        const row = document.querySelector<HTMLElement>("[data-plan-slot]");
+        if (!row) return;
+        // No further than needed, and clear of the foot that covers the list:
+        // what sits above it (a route adjusted to stay at sea) stays in sight.
+        const foot = document.querySelector<HTMLElement>("[data-choice-foot]");
+        row.style.scrollMarginBottom = `${foot?.offsetHeight ?? 0}px`;
+        row.scrollIntoView({ block: "nearest" });
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [resultsFitKey]);
 
   // One exception to « only at the user's request »: a route these results
   // retraced at sea (see `framesOnResults`), whose far side otherwise sat
@@ -945,7 +968,7 @@ export function PlanPage() {
           <a
             href={`/${mapViewQuery(mapView)}`}
             className="inline-block mt-4 px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
-            style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+            style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
           >
             {t("plan.page.urlError.back")}
           </a>
@@ -958,7 +981,7 @@ export function PlanPage() {
     <PlanProvider
       value={{ state, actions, archetypes, isLoading, compute: handleRefetch, computeWindows: handleCompareFetch, notify }}
     >
-    <div
+    <main
       className="ow-app-screen flex flex-col overflow-hidden"
       style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}
     >
@@ -1002,7 +1025,6 @@ export function PlanPage() {
             onViewChange={onViewChange}
             initialZoom={handedView?.zoom ?? null}
             showSeamarks={seamarks}
-            depths={waypointDepths}
             highlightedSegmentRange={drawing ? null : highlightedSegmentRange}
             focusedSegmentIdx={drawing ? null : focusedSegmentIdx}
             // At the top of the column of the map's controls along the right
@@ -1158,7 +1180,7 @@ export function PlanPage() {
           <PlanSidebar />
         </ResizableMobileDrawer>
       )}
-    </div>
+    </main>
     </PlanProvider>
   );
 }

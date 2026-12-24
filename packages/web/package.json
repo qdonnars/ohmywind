@@ -2,7 +2,7 @@
   "name": "openwind-web",
   "private": true,
   "license": "AGPL-3.0-or-later",
-  "version": "1.16.3",
+  "version": "1.17.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@maplibre/maplibre-gl-style-spec": "26.4.1",
     "@tailwindcss/vite": "^4.2.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",

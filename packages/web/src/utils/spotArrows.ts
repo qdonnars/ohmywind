@@ -26,7 +26,9 @@
  * so in words.
  */
 
+import { num1 } from "../plan/format";
 import type { MarineHourly, ModelForecast } from "../types";
+import { modelShortLabel } from "../config/modelConfig";
 
 /** Centre of the arrow canvas, i.e. the spot itself. */
 export const SPOT_CX = 150;
@@ -184,7 +186,10 @@ export function windArrowItems(
     if (dir == null || spd == null) continue;
     const rad = ((dir + 180) * Math.PI) / 180;
     const length = Math.min(72 + spd * 4.8, 240);
-    items.push(buildArrowItem(rad, length, String(Math.round(spd)), forecast.modelName, color));
+    // The caption is the model's short human name, the one the table
+    // prints on a phone: a model standing in for one that does not cover
+    // the point came out as its internal name (« ARPEGE_EU »).
+    items.push(buildArrowItem(rad, length, String(Math.round(spd)), modelShortLabel(forecast.modelName), color));
   }
   return items;
 }
@@ -205,8 +210,8 @@ export function waveArrowItems(
   const rad = ((dir + 180) * Math.PI) / 180;
   const length = Math.min(72 + hs * 50, 240);
   const period = marine.wave_period_s[timeIdx];
-  const caption = period != null ? `${period.toFixed(0)}s` : "Hs";
-  return [buildArrowItem(rad, length, `${hs.toFixed(1)}m`, caption, color)];
+  const caption = period != null ? `${period.toFixed(0)} s` : "Hs";
+  return [buildArrowItem(rad, length, `${num1(hs)} m`, caption, color)];
 }
 
 /** A single arrow, drawn where the current sets: the Marine direction is
@@ -226,7 +231,7 @@ export function currentArrowItems(
   if (spd == null || dir == null) return [];
   const rad = (dir * Math.PI) / 180;
   const length = Math.min(60 + spd * 25, 180);
-  return [buildArrowItem(rad, length, `${spd.toFixed(1)} kn`, "", color)];
+  return [buildArrowItem(rad, length, `${num1(spd)} kn`, "", color)];
 }
 
 /**

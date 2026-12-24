@@ -155,10 +155,11 @@ class TestPlanPassageLinks:
         assert out["windows"]
         assert all(_carries_settings(w["openwind_url"]) for w in out["windows"])
 
-    async def test_window_links_without_settings_are_unchanged(self) -> None:
+    async def test_window_links_without_settings_carry_none(self) -> None:
         server = build_server(adapter=StubAdapter())
         out = await _call(server, "plan_passage", _SWEEP_ARGS)
-        assert all(_plain(w["openwind_url"]) for w in out["windows"])
+        for w in out["windows"]:
+            assert not {"motor", "eff"} & set(_keys(w["openwind_url"]))
 
     async def test_sweep_alternatives_carry_the_settings(self) -> None:
         server = build_server(adapter=StubAdapter())

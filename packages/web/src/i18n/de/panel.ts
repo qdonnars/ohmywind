@@ -48,17 +48,22 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.departure.plusTwoWeeks": "+2 Wo.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "Die Abfahrtszeit ist vorbei. Hier Ihr Plan, wie er berechnet wurde.",
   "panel.results.recapDeparture": "Abfahrt: {day} · {time}",
   "panel.results.recapArrival": "Ankunft: {day} · {time}",
   "panel.results.stale":
     "Route geändert. Berechnen Sie neu, um die Details zu aktualisieren.",
   "panel.results.forecastUpdated": "Vorhersage vom {when}",
+  "panel.results.decisionAid":
+    "Entscheidungshilfe: Lesen Sie vor der Abfahrt Seewetterbericht und Karten.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Einstellungen aus dem Link",
   "panel.link.motor":
     "Motor mit {speed} kn, sobald das Boot unter Segeln langsamer als {threshold} kn ist",
   "panel.link.efficiency": "Leistungsfaktor {percent} %",
+  "panel.link.avoidNight": "Nacht vermeiden",
+  "panel.link.nightOk": "Nachtfahrt in Ordnung",
   "panel.link.useMine": "Meine Einstellungen verwenden",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Route angepasst, um auf See zu bleiben",
@@ -80,6 +85,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legs.pointOfSail.broadReach": "Raumschots",
   "panel.legs.pointOfSail.run": "Vor dem Wind",
   "panel.legs.pointOfSail.motor": "Unter Motor",
+  "panel.legs.overpowered": "Strömung stärker als das Boot",
   "panel.legs.seaFlag.windAgainstCurrent": "Wind gegen Strom",
   "panel.legs.seaFlag.heavySea": "Grobe See",
   "panel.legs.seaFlag.veryHeavySea": "Hohe See",
@@ -108,6 +114,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legDetail.currentFoul": "{speed} kn gegenlaufend",
   "panel.legDetail.currentAcross": "{speed} kn querlaufend",
   "panel.legDetail.currentPlain": "{speed} kn",
+  "panel.legDetail.currentPeak": "{current}, bis zu {peak} kn",
   "panel.legDetail.currentUnknown": "unbekannt",
   "panel.legDetail.buildUpPolar": "{value} Polare",
   "panel.legDetail.buildUpSea": "{value} See",
@@ -202,7 +209,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "Wind",
   "panel.results.alertKind.sea": "See",
   "panel.results.alertKind.current": "Strömung",
+  "panel.results.alertKind.night": "Nacht",
   "panel.results.alertKind.other": "Sonstiges",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Abfahrt bei Nacht: Sonnenaufgang um {time}",
+  "panel.results.night.departure.sunset": "Abfahrt bei Nacht: Sonnenuntergang um {time}",
+  "panel.results.night.departure.noSun": "Abfahrt bei Nacht: Die Sonne geht an diesem Tag nicht auf",
+  "panel.results.night.arrival.sunrise": "Ankunft bei Nacht: Sonnenaufgang um {time}",
+  "panel.results.night.arrival.sunset": "Ankunft bei Nacht: Sonnenuntergang um {time}",
+  "panel.results.night.arrival.noSun": "Ankunft bei Nacht: Die Sonne geht an diesem Tag nicht auf",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "bei der Abfahrt:",
+  "panel.water.unknown": "Wasserstand unbekannt",
+  "panel.water.chart.rising": "Wasserstand {height}\u00a0m, steigend",
+  "panel.water.chart.falling": "Wasserstand {height}\u00a0m, fallend",
+  "panel.water.mean.above.rising": "Wasser {height}\u00a0m über dem mittleren Meeresspiegel, steigend",
+  "panel.water.mean.above.falling": "Wasser {height}\u00a0m über dem mittleren Meeresspiegel, fallend",
+  "panel.water.mean.below.rising": "Wasser {height}\u00a0m unter dem mittleren Meeresspiegel, steigend",
+  "panel.water.mean.below.falling": "Wasser {height}\u00a0m unter dem mittleren Meeresspiegel, fallend",
+
   "panel.window.every": "Alle",
   "panel.window.adjustDates": "Daten anpassen",
 };

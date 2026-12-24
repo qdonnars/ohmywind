@@ -1,6 +1,6 @@
 # Archive the BSH surface-current forecasts (ftp.bsh.de/Stroemungsvorhersagen)
-# every day, because the FTP keeps about three days and a harmonic atlas
-# needs a year. See docs/tidal-world/README.md, section "Archivage".
+# twice a day, because the FTP keeps about three days of the Elbe but only the
+# latest run of the North Sea, and a harmonic atlas needs a year. See docs/tidal-world/README.md, section "Archivage".
 #
 # Runs once the HF_ARCHIVE_DATASET repository variable is set, and only
 # then: setting it is the decision to commit to an HF Dataset as destination
@@ -27,8 +27,11 @@ on:
   workflow_dispatch:
   schedule:
     # 04:30 and 16:30 UTC: BSH publishes around 08:00 and 20:00 UTC
-    # (10:00 / 22:00 local); the FTP holds ~3 days so a missed run is fine.
-    - cron: "30 4,16 * * *"
+    # (10:00 / 22:00 local). A missed run loses one North Sea forecast for
+    # good; the previous one still covers the same days, less freshly.
+    # The passes two hours later cost nothing when the first ones worked (the
+    # manifest says so) and catch up before BSH overwrites the North Sea.
+    - cron: "30 4,6,16,18 * * *"
 
 permissions:
   contents: read
@@ -40,14 +43,23 @@ jobs:
     timeout-minutes: 30
     env:
       AREAS: db,idb,nfi,ofi,AusAlt,CuxBru,BruPag,PagHam
+      # The upload tool holds HF_ARCHIVE_TOKEN: its version is pinned, and no
+      # dependency published after this date is installed. Move both together,
+      # to a release at least a week old.
+      HF_CLI: huggingface_hub==2.7.0
+      UV_EXCLUDE_NEWER: "2026-12-15T00:00:00Z"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           sparse-checkout: |
             scripts/archive_bsh_currents.py
           sparse-checkout-cone-mode: false
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
 
       - name: Pull the existing manifest so we only fetch what is new
         env:
@@ -55,7 +67,7 @@ jobs:
           HF_ARCHIVE_DATASET: ${{ vars.HF_ARCHIVE_DATASET }}
         run: |
           mkdir -p archive
-          uvx --from huggingface_hub hf download "$HF_ARCHIVE_DATASET" manifest.jsonl \
+          uvx --from "$HF_CLI" hf download "$HF_ARCHIVE_DATASET" manifest.jsonl \
             --repo-type dataset --local-dir archive || echo "no manifest yet"
 
       - name: Fetch new GRIB2 files from ftp.bsh.de
@@ -74,5 +86,6 @@ jobs:
           # Upload only what this run fetched (the archive dir holds only
           # new files plus the manifest, since nothing was pulled but the
           # manifest). Files are immutable once published, so no overwrite.
-          uvx --from huggingface_hub hf upload "$HF_ARCHIVE_DATASET" archive . \
-            --repo-type dataset --commit-message "archive: $(date -u +%F)"
+          uvx --from "$HF_CLI" hf upload "$HF_ARCHIVE_DATASET" archive . \
+            --repo-type dataset --exclude "*.part" \
+            --commit-message "archive: $(date -u +%F)"

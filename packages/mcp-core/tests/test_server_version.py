@@ -4,9 +4,9 @@
 """The server reports OhMyWind's version, not the MCP SDK's.
 
 Directories and clients show serverInfo.version. Left to the SDK it read
-1.27.2, the version of ``mcp``. The release process bumps one number, in
-packages/web/package.json (docs/releases.md); this is the check that the
-server reports that one.
+1.27.2, the version of ``mcp``, and since ``mcp`` 2 it would read nothing. The
+release process bumps one number, in packages/web/package.json
+(docs/releases.md); this is the check that the server reports that one.
 """
 
 from __future__ import annotations
@@ -26,9 +26,8 @@ def _release() -> str:
 
 def test_server_reports_the_release_version() -> None:
     server = build_server(adapter=object())
-    options = server._mcp_server.create_initialization_options()
-    assert options.server_name == "ohmywind"
-    assert options.server_version == _release()
+    assert server.name == "ohmywind"
+    assert server.version == _release()
 
 
 def test_registry_entry_carries_the_release_version() -> None:

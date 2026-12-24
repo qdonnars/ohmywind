@@ -9,7 +9,7 @@ OhMyWind is an open source sailing passage planner, usable anywhere in the world
 - [The data sources](#the-data-sources)
   - [Wind: multi-model cascade](#wind-multi-model-cascade)
   - [Waves and sea level](#waves-and-sea-level)
-  - [Currents: the global SMOC product](#currents-the-global-smoc-product)
+  - [Currents: the sum of three parts](#currents-the-sum-of-three-parts)
   - [Tidal currents](/methodologie/courants) (page of its own)
 - [How a passage is estimated](#how-a-passage-is-estimated)
   - [1. Choosing the reference boat](#1-choosing-the-reference-boat)
@@ -36,32 +36,34 @@ Every wind forecast comes through the **Open-Meteo Forecast API** (API = Applica
 - **ECMWF IFS** (European Centre for Medium-Range Weather Forecasts, Integrated Forecasting System, 25 km) covers the 10-day horizon.
 - **GFS** (Global Forecast System, NOAA = National Oceanic and Atmospheric Administration, the American ocean and atmosphere agency, 25 km) acts as a safety net out to 16 days.
 
+When Open-Meteo stops answering, the last forecast received still serves for six hours at most, and a warning gives its time.
+
 Speeds always in knots. Directions always in the meteorological **TWD** convention (True Wind Direction, "where the wind is coming from").
 
 ### Waves and sea level
 
-**Open-Meteo Marine API**, a keyless redistribution of the WaveWatch III wave model (NOAA) and of the Copernicus model for sea level:
+**Open-Meteo Marine API**, a keyless redistribution of wave models (among them the one of Météo-France, distributed by Copernicus) and of the Copernicus model for sea level:
 
 - Height, period and direction of the total sea, plus the split into wind waves and swell.
 - Sea level relative to MSL (Mean Sea Level), signed values.
 
 Enough for open-water planning and for most of the Mediterranean.
 
-### Currents: the global SMOC product
+### Currents: the sum of three parts
 
-Currents come from the **SMOC product** (Surface Merged Ocean Currents) distributed by the Copernicus Marine Service and exposed through Open-Meteo. SMOC is a physical sum of three components computed at 1/12° resolution (about 8 km):
+The current is the sum of three parts: the tide, the general current and the wave drift. The tide comes from the best source known at each place. The other two come from the **SMOC product** (Surface Merged Ocean Currents) distributed by the Copernicus Marine Service. In the Mediterranean, the general current comes from a more accurate regional model by Copernicus. These two parts count according to weights set on drifting buoys, which change from place to place, and fade out near the coast and in enclosed water. The calculation and its evidence are described on the **[Currents](/methodologie/courants#the-three-parts-of-the-current)** page. SMOC gives its parts at 1/12° resolution (about 8 km):
 
 - The tidal stream predicted by harmonic modelling.
-- The general circulation (from the global Mercator NEMO model = Nucleus for European Modelling of the Ocean, at 1/12°, assimilating satellite SST (Sea Surface Temperature), altimetry and Argo floats).
+- The general circulation, wind included (from the global Mercator NEMO model = Nucleus for European Modelling of the Ocean, at 1/12°, assimilating satellite SST (Sea Surface Temperature), altimetry and Argo floats).
 - The Stokes drift induced by the waves.
 
 Academic reference: **Lellouche, J.-M. et al. (2018)**. *Recent updates to the Copernicus Marine Service global ocean monitoring and forecasting real-time 1/12° high-resolution system*. Ocean Science, 14, 1093 to 1126. [doi.org/10.5194/os-14-1093-2018](https://doi.org/10.5194/os-14-1093-2018)
 
-A limitation we accept: 8 km is enough offshore but stays too coarse for the narrow passes of the French Atlantic coast, where we switch to the tidal atlases described on the [Tidal currents](/methodologie/courants) page.
+A limitation we accept: 8 km is enough offshore but stays too coarse for the narrow passes of the French Atlantic coast, where the tide comes from the atlases described on the [Currents](/methodologie/courants) page.
 
 ### Tidal currents
 
-Near the coast, SMOC at 8 km is not enough: OhMyWind serves tidal currents from a cascade of harmonic atlases (SHOM, MARC, BSH, Copernicus), chosen point by point. The sources, the priority rule, the precision of each, the coverage map and how the current is computed at a point are described on a page of their own: **[Tidal currents](/methodologie/courants)**.
+Near the coast, SMOC at 8 km is not enough: OhMyWind serves tidal currents from a cascade of harmonic atlases (SHOM, MARC, BSH, Copernicus), chosen point by point. The sources, the priority rule, the precision of each, the coverage map and how the current is computed at a point are described on a page of their own: **[Currents](/methodologie/courants)**.
 
 ## How a passage is estimated
 
@@ -93,9 +95,11 @@ In practice: an 8-mile leg stays whole (1 segment, wind taken in the middle). A 
 
 ### 3. Wind at the middle of each sub-segment
 
-For each sub-segment, we first estimate a time of passage using a heuristic speed of 6 knots. We then fetch the wind at the **geographic middle** (the midpoint on the great circle) and at the **middle in time** of the window. The actual speed is then computed from the interpolated polar.
+For each sub-segment, we read the wind and the sea at the **geographic middle** (the midpoint on the great circle) and at **the time the boat is there**. The actual speed is then computed from the interpolated polar. The current changes within a mile in a race: where a tidal atlas answers, it is read **every half mile along the route**, at the time the boat is there. On a very long route, the readings are spaced further apart. Elsewhere, it is the global model's, at the middle of the sub-segment.
 
-This is a non-iterative approximation (a single pass, no iteration to convergence). The bias is bounded, because the wind window we miss is offset by a few hours at worst, which stays within the temporal correlation length of the forecast.
+That time depends on the duration of the sub-segment, which itself depends on the wind and the current of the moment. So OhMyWind moves forward one sub-segment at a time: it computes the duration in the wind of an assumed hour, works out the time of passage, and starts again if the wind at that time is not the same. The next sub-segment starts from the time obtained this way, so the error does not build up along the route. For a chosen arrival, the same calculation runs back from the arrival to the departure.
+
+The wind and the waves are those of the closest hour of the forecast. The current can reverse within an hour in a tidal race, so it is followed hour by hour all along the sub-segment (see [step 6](#6-speed-over-the-ground-sog-current-and-duration)). If the passage lasts longer than the wind model's forecast, its last hours are kept for the end of the route.
 
 ### 4. Polar, wind angle and upwind tactics
 
@@ -162,21 +166,35 @@ This model is deliberately simple: no fuel management, no threshold per wind ang
 
 ### 6. Speed over the ground (SOG), current and duration
 
-Speed over the ground (**SOG** = Speed Over Ground, speed relative to the seabed) adds the projection of the current onto the heading:
+Speed over the ground (**SOG** = Speed Over Ground, speed relative to the seabed) comes from the current triangle. The current has two effects: one part sets along the route, the other across it. To stay on the drawn route, the boat offsets the part across by correcting its heading, and what it spends on that no longer moves it forward:
 
 $$
-\text{SOG} = \text{STW} + V_{\text{current}} \cdot \cos(\text{heading} - \theta_{\text{current}})
+\text{SOG} = \sqrt{\text{STW}^2 - V_{\text{across}}^2} + V_{\text{along}}
 $$
 
-The current direction $\theta_{\text{current}}$ is in the oceanographic convention ("where it sets towards"), so a current aligned with the heading adds to the speed and an opposing one subtracts from it. SOG is floored at a minimum of $0.5$ knot, to avoid an infinite duration when the current is strongly foul.
-
-The duration of the sub-segment is then simply:
-
 $$
-\text{duration} = \frac{\text{distance}_{\text{segment}}}{\text{SOG}}
+V_{\text{along}} = V_{\text{current}} \cdot \cos(\text{route} - \theta_{\text{current}})
 $$
 
-and the total duration of the passage is the sum of the durations of the sub-segments.
+$$
+V_{\text{across}} = V_{\text{current}} \cdot \sin(\text{route} - \theta_{\text{current}})
+$$
+
+The current direction $\theta_{\text{current}}$ is in the oceanographic convention ("where it sets towards"): a current along the route adds to the speed, an opposing one subtracts from it, a current across always slows the boat. At $5$ knots through the water, $3$ knots of current square across leave $4$ knots over the ground.
+
+- **When beating**, the boat sails faster through the water than it makes good towards its destination. It offsets the current across by making one tack longer and the other shorter, at no cost in time, up to what its tacks allow.
+- **Under engine**, the speed through the water is the motoring speed you have set.
+- **If the current is stronger than the boat**, no heading keeps it on the drawn route. A warning says so, with the figures. The duration there is approximate: SOG is what the current gives along the route, with a minimum of $0.5$ knot to avoid an infinite duration.
+
+The current changes while the boat is moving. So OhMyWind sails the sub-segment in steps of one hour, each with the current of the moment, interpolated between two hours of the forecast, until the distance is covered. A foul current that turns on the way first slows the boat, then helps it. The duration of the sub-segment is the sum of those steps, such that:
+
+$$
+\sum \text{SOG}(t) \cdot \Delta t = \text{distance}
+$$
+
+**The duration is prudent when a current across the route turns on the way.** The calculation assumes the boat stays on the route at every moment, so it offsets the current one way, then the other. On a long crossing, a crew can let the boat drift and let the two tides cancel out: it then arrives earlier, away from the drawn route.
+
+The speed over the ground shown is the mean over the sub-segment, the current shown is that of the middle of the passage. The warnings take the strongest current met on the way into account. The total duration of the passage is the sum of the durations of the sub-segments.
 
 ## How complexity is rated
 
@@ -202,7 +220,9 @@ Two distinct signals then **raise the level by +1** (capped at 5) when the sea i
 
 The two signals can coexist on the same passage, but they **share a single bump** (+1 in total): they describe the same physical phenomenon of a broken sea, and they do not stack.
 
-The warnings (strong wind, rough sea, wind against tide, short chop) are attached to the stretch of route concerned and reported as they are. The sea state of each step of the route (its band, a chop, a wind against tide) is decided once, by the server: the app and the assistant read the same decision, in the same words.
+**Gusts** are stated, not scored: the wind band stays that of the mean wind. When the forecast gives them and they exceed the mean wind, they appear in the wind warning, and from 34 knots (force 8) they get a warning of their own, whatever the size of the boat.
+
+The warnings (strong wind, strong gusts, rough sea, wind against tide, short chop) are attached to the stretch of route concerned and reported as they are. The sea state of each step of the route (its band, a chop, a wind against tide) is decided once, by the server: the app and the assistant read the same decision, in the same words.
 
 ## The conventions of the domain
 
@@ -216,7 +236,9 @@ The server normalises explicitly when it compares wind and current (wind-against
 On sea levels:
 
 - In the Mediterranean and offshore, the display stays in MSL.
-- In the MARC area (Atlantic), we compute a local **chart datum** (the minimum of a 19-year prediction, per cell) to line up with the French convention.
+- In the MARC area (Atlantic, Channel), the height of water is given above **chart datum**. The atlas gives a first value (the lowest tide predicted over 19 years), adjusted to the levels the Shom publishes port by port. Out of reach of those ports, the atlas value stands as it is.
+- At the back of a harbour, the atlas cells that dry out hold a cut tide. The height is then read in the nearest cell whose tide is whole, 5 km away at most. Where there is none, OhMyWind answers that the height is unknown. The current is still read as close as possible.
+- Expect about 30 cm of difference with a tide table, and more in the Arcachon basin and the Gironde, where the atlas underestimates the range. Wind and pressure, which raise or lower the sea, are not included.
 
 ## What OhMyWind does not do
 
@@ -228,21 +250,30 @@ By design:
 
 Limitations of the data that we accept:
 
-- **MARC only captures the tide and a mean 2008-2009 residual**, over the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
+- **MARC only captures the tide**: the general current and the wave drift come from other models. It serves the critical passes of the French Atlantic coast (Channel, Finistère, south Brittany, Aquitaine) where tidal ranges often exceed 5 m and currents can exceed 5 knots in the narrow passes. It is this high-precision tidal data that justifies the MARC → SMOC cascade. A storm surge (a non-periodic atmospheric component) will not be modelled.
 - **Open-Meteo SMOC at 8 km** is not sufficient in the narrow passes of the Atlantic coast. This is flagged explicitly in the output.
 - **MARC atlases frozen in 2013.** The harmonic amplitudes are stable over time (millimetre-scale variation over 10 years), but no update is carried out.
 
 ## Sources and licences
 
-| Source                        | Licence                                              | Citation                                                        |
-|-------------------------------|------------------------------------------------------|-----------------------------------------------------------------|
-| Open-Meteo Forecast / Marine  | CC BY 4.0                                            | open-meteo.com                                                  |
-| AROME (via Open-Meteo)        | Open Etalab 2.0                                      | Météo-France                                                    |
-| SHOM Atlas C2D                | Licence Ouverte Etalab 2.0                           | SHOM, via data.gouv.fr                                          |
-| MARC PREVIMER atlases         | Undertaking not to redistribute the raw NetCDF       | Pineau-Guillou (2013)                                           |
-| REFMAR tide gauges            | Free to use, source must be credited                 | REFMAR, dx.doi.org/10.17183/REFMAR#RONIM                        |
-| Shoreline (route repair)      | ODbL 1.0                                             | © OpenStreetMap contributors                                    |
-| OhMyWind code                 | AGPL-3.0-or-later, excluding the name and visual identity | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+<div class="methodo-credits">
+
+| Source | Licence | Credit and link |
+|---|---|---|
+| Open-Meteo (wind, waves, sea level, currents of the global model) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Weather data by Open-Meteo.com](https://open-meteo.com/) |
+| AROME (via Open-Meteo) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Météo-France |
+| SHOM Atlas C2D, 2005 edition | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | SHOM, [Courants de marée des côtes de France, produit numérique](https://www.data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-atlantique-produit-numerique-1). Data modified by OhMyWind: interpolated in time and by tidal coefficient. Not to be used for navigation. |
+| Shom maritime altimetric references (port levels) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Shom, 2025, [doi.org/10.17183/MAREE_COURANTS_RAM](https://doi.org/10.17183/MAREE_COURANTS_RAM) |
+| MARC PREVIMER (Ifremer, SHOM) | Redistribution of the original files not allowed | [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) |
+| BSH, current forecasts (German Bight, Elbe) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0. Data modified by OhMyWind: harmonic analysis of the forecasts, only the tide is kept. |
+| Copernicus Marine, regional current models | [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information: North-West European Shelf (NWS) [doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), Iberia, Biscay and Ireland (IBI) [doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), Mediterranean (MED) [doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359). Data modified by OhMyWind: harmonic analysis, only the tide is kept; in the Mediterranean the general current is computed too, forecast less tide. |
+| Copernicus Marine, global models (via Open-Meteo) | [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information: currents and sea level [doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016), waves [doi.org/10.48670/moi-00017](https://doi.org/10.48670/moi-00017) |
+| REFMAR tide gauges (validation) | Free, source must be cited | REFMAR, [doi.org/10.17183/REFMAR#RONIM](https://doi.org/10.17183/REFMAR#RONIM) |
+| Shoreline (route repair) | ODbL 1.0 | © OpenStreetMap contributors |
+| OhMyWind code | AGPL-3.0-or-later, except the name and visual identity | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+
+</div>
+
 
 Academic reference for MARC: Pineau-Guillou Lucia (2013). PREVIMER, Validation des atlas de composantes harmoniques de hauteurs et courants de marée. Ifremer report, 89 pp. [archimer.ifremer.fr/doc/00157/26801](http://archimer.ifremer.fr/doc/00157/26801/)
 

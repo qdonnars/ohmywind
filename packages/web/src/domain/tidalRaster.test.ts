@@ -2,73 +2,116 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { CALM_COLOR, RAMP_STOPS, RasterGrid, decodePixel, isDeadCoastal, isWeakCoarse, maxCurrentAt, rampColor, rampGradient, weakTideAt, type RasterEntry } from "./tidalRaster";
+import { closeSeams, decodePixel, isUnknown, rampGradient, servedExtent, speedRgb, worldNeeded, type RasterEntry } from "./tidalRaster";
 
-describe("ramp", () => {
-  it("is calm under 0.5 kt, darkens up to 5 kt and clamps above", () => {
-    expect(rampColor(0.2)).toBe(CALM_COLOR);
-    expect(rampColor(0.5)).toBe(RAMP_STOPS[0][1]);
-    expect(rampColor(5)).toBe(RAMP_STOPS[RAMP_STOPS.length - 1][1]);
-    expect(rampColor(9)).toBe(rampColor(5));
-    // Between two stops the colour is between the two, component by component.
-    const mid = rampColor(1.25);
-    expect(mid).not.toBe(rampColor(1));
-    expect(mid).not.toBe(rampColor(1.5));
-    expect(rampGradient()).toContain("linear-gradient(");
+const entry = (over: Partial<RasterEntry>): RasterEntry => ({
+  atlas: "FINIS",
+  file: "raster/finis.png",
+  bounds: [[47, -6], [49, -4]],
+  scale: 40,
+  ...over,
+});
+
+describe("the speed ramp", () => {
+  it("goes from pale to dark in the light theme, and from dark to bright in the dark one", () => {
+    expect(speedRgb(0, "light")).toEqual([0xea, 0xec, 0xf4]);
+    expect(speedRgb(5, "light")).toEqual([0x35, 0x24, 0x7a]);
+    expect(speedRgb(0, "dark")).toEqual([0x12, 0x16, 0x1f]);
+    expect(speedRgb(5, "dark")).toEqual([0xcf, 0xc6, 0xff]);
+  });
+
+  it("is continuous between two stops, and holds its last colour above 5 kt", () => {
+    expect(speedRgb(1, "light")).toEqual([0xb4, 0xae, 0xdd]);
+    expect(speedRgb(4, "light")).toEqual([0x47, 0x36, 0x90]);
+    expect(speedRgb(9, "light")).toEqual(speedRgb(5, "light"));
+  });
+
+  it("gives the legend the same stops, on a scale from 0 to 5 kt", () => {
+    expect(rampGradient("light")).toContain("#eaecf4 0%");
+    expect(rampGradient("light")).toContain("#b4aedd 20%");
+    expect(rampGradient("light")).toContain("#35247a 100%");
   });
 });
 
-describe("pixels and grids", () => {
-  const entry: RasterEntry = { atlas: "T", label: "test", resolution_m: 250, file: "raster/t.png", bounds: [[48, -5], [49, -4]], scale: 40, cells: 4 };
-  // 2 x 2 image: north row = [no cell, 2.0 kt], south row = [0.5 kt, 6 kt]
-  const grid = new RasterGrid(entry, 2, 2, new Uint8Array([0, 81, 21, 241]));
-
-  it("decodes the value and finds the pixel under a point, Mercator rows included", () => {
+describe("what an image says", () => {
+  it("reads a pixel as knots, and zero as no cell", () => {
     expect(decodePixel(0, 40)).toBeNull();
-    expect(decodePixel(81, 40)).toBe(2);
-    expect(grid.valueAt(48.75, -4.25)).toBe(2);
-    expect(grid.valueAt(48.75, -4.75)).toBeNull();
-    expect(grid.valueAt(48.25, -4.75)).toBe(0.5);
-    expect(grid.valueAt(48.25, -4.25)).toBe(6);
-    expect(grid.valueAt(50, -4.5)).toBeNull();
+    expect(decodePixel(1, 40)).toBe(0);
+    expect(decodePixel(201, 40)).toBe(5);
   });
 
-  it("prefers the finest atlas that has a cell", () => {
-    const coarse: RasterEntry = { ...entry, atlas: "C", resolution_m: 2000 };
-    const coarseGrid = new RasterGrid(coarse, 1, 1, new Uint8Array([41]));
-    expect(maxCurrentAt(48.75, -4.25, [coarseGrid, grid])?.entry.atlas).toBe("T");
-    expect(maxCurrentAt(48.75, -4.75, [coarseGrid, grid])).toEqual({ kt: 1, entry: coarse });
+  it("tells a current nobody knows, in a coastal atlas alone", () => {
+    expect(isUnknown(entry({ rank: 2 }), 0)).toBe(true);
+    expect(isUnknown(entry({ rank: 2 }), 0.1)).toBe(false);
+    expect(isUnknown(entry({ rank: 1 }), 0)).toBe(false);
+    expect(isUnknown(entry({ atlas: "smoc" }), 0)).toBe(false);
   });
 });
 
-describe("the weak-tide rule, as the server applies it", () => {
-  const atlne: RasterEntry = { atlas: "ATLNE", label: "ATLNE 2 km", resolution_m: 2000, rank: 1, file: "raster/atlne.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
-  const nws: RasterEntry = { atlas: "CMEMS_NWS", label: "NWS 1,5 km", resolution_m: 1500, rank: 0, file: "raster/nws.png", bounds: [[46, -13], [48, -11]], scale: 40, cells: 1 };
-  const finis: RasterEntry = { ...atlne, atlas: "FINIS", label: "FINIS 250 m", resolution_m: 250, rank: 2 };
+describe("the seams between two atlases", () => {
+  // Six cells of 1° beside, from 3.5°E, a finer atlas of half a degree: the
+  // fourth cell was left out for being touched, half of it is in neither.
+  const make = (coarse: number[], fineFrom: number) => {
+    const bounds = (west: number, east: number): RasterEntry["bounds"] => [[0, west], [1, east]];
+    return [
+      { bounds: bounds(0, 6), width: 6, height: 1, values: Uint8Array.from(coarse) },
+      { bounds: bounds(fineFrom, fineFrom + 2.5), width: 5, height: 1, values: new Uint8Array(5).fill(90) },
+    ];
+  };
 
-  it("passes an open-sea atlas under 0.2 kt to the next source, keeps a coastal one", () => {
-    expect(isWeakCoarse(atlne, 0.08)).toBe(true);
-    expect(isWeakCoarse(atlne, 0.2)).toBe(false);
-    expect(isWeakCoarse(finis, 0.05)).toBe(false);
-    // MANGA, 700 m but a shelf atlas: in the deep Bay of Biscay its 0.06 kt passes too.
-    expect(isWeakCoarse({ ...atlne, atlas: "MANGA", resolution_m: 700 }, 0.06)).toBe(true);
-    // 1 + round(0.08 * 40) = 4; 1 + round(0.45 * 40) = 19.
-    const weak = new RasterGrid(atlne, 1, 1, new Uint8Array([4]));
-    const strong = new RasterGrid(nws, 1, 1, new Uint8Array([19]));
-    expect(maxCurrentAt(47, -12, [weak, strong])?.entry.atlas).toBe("CMEMS_NWS");
-    expect(maxCurrentAt(47, -12, [weak])).toBeNull();
-    expect(weakTideAt(47, -12, [weak])?.entry.atlas).toBe("ATLNE");
+  it("gives the gap the value of the next cell of its own atlas, never a mix", () => {
+    const rasters = make([10, 20, 30, 0, 0, 0], 3.5);
+    closeSeams(rasters);
+    expect(rasters[0].values[3]).toBe(30);
+    expect([...rasters[1].values]).toEqual([90, 90, 90, 90, 90]);
+  });
+
+  it("leaves what no finer atlas touches as it is: the source stops there", () => {
+    const rasters = make([10, 20, 0, 0, 0, 0], 4.6);
+    closeSeams(rasters);
+    expect([...rasters[0].values]).toEqual([10, 20, 0, 0, 0, 0]);
   });
 });
 
-describe("dead water of a coastal atlas", () => {
-  const mane: RasterEntry = { atlas: "MANE", label: "MANE 250 m", resolution_m: 250, rank: 2, file: "raster/mane.png", bounds: [[49, 0], [50, 1]], scale: 40, cells: 1 };
-  it("is drawn as nothing and never answers a click, a weak but living cell still does", () => {
-    expect(isDeadCoastal(mane, 0)).toBe(true);
-    expect(isDeadCoastal(mane, 0.025)).toBe(false);
-    expect(isDeadCoastal({ ...mane, rank: 1 }, 0)).toBe(false);
-    // 1 + round(0 * 40) = 1: a zero cell, as Rouen in MARC MANE.
-    expect(maxCurrentAt(49.5, 0.5, [new RasterGrid(mane, 1, 1, new Uint8Array([1]))])).toBeNull();
-    expect(maxCurrentAt(49.5, 0.5, [new RasterGrid(mane, 1, 1, new Uint8Array([3]))])?.kt).toBe(0.05);
+describe("servedExtent", () => {
+  const entry = { atlas: "CMEMS_MED", file: "", bounds: [[30, 0], [40, 10]] as [[number, number], [number, number]], scale: 40, rank: 2 };
+  const image = (cells: [number, number, number][]) => {
+    const values = new Uint8Array(100 * 100);
+    for (const [row, col, kt] of cells) values[row * 100 + col] = 1 + kt * 40;
+    return { entry, bounds: entry.bounds, width: 100, height: 100, values };
+  };
+
+  it("names the places of a source that only answers in a few narrows", () => {
+    const { box, places } = servedExtent(image([[10, 10, 2], [10, 11, 2], [80, 90, 1.5], [50, 50, 0]]));
+    // A cell of dead water, where no current is known: neither place nor box.
+    expect(places).toHaveLength(2);
+    expect(places[0][1]).toBeCloseTo(1.1, 5);
+    expect(places[0][0]).toBeGreaterThan(38);
+    expect(box![0][1]).toBeCloseTo(1.05, 5);
+    expect(box![1][1]).toBeCloseTo(9.05, 5);
+  });
+
+  it("leaves a wide source without marks, and an empty one without a box", () => {
+    const wide = Array.from({ length: 900 }, (_, i): [number, number, number] => [Math.floor(i / 30), i % 30, 2]);
+    expect(servedExtent(image(wide)).places).toEqual([]);
+    expect(servedExtent(image([]))).toEqual({ box: null, places: [] });
+  });
+});
+
+describe("worldNeeded", () => {
+  const part = (file: string, bounds: RasterEntry["bounds"]) => entry({ file, bounds });
+  const world = [part("europe", [[20, -45], [75, 45]]), part("west", [[-75, -180], [80, 0]]), part("east", [[-75, 0], [80, 180]])];
+  const files = (view: RasterEntry["bounds"]) => worldNeeded(world, view).map((e) => e.file);
+
+  it("reads Europe alone while the view stays there", () => {
+    expect(files([[35, -10], [60, 20]])).toEqual(["europe"]);
+  });
+  it("adds the half of the world the view goes to", () => {
+    expect(files([[38, -76], [42, -70]])).toEqual(["europe", "west"]);
+    expect(files([[-42, 172], [-36, 178]])).toEqual(["europe", "east"]);
+    expect(files([[-60, -170], [70, 170]])).toEqual(["europe", "west", "east"]);
+  });
+  it("needs nothing without the manifest", () => {
+    expect(worldNeeded([], [[35, -10], [60, 20]])).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { nowParisHourPrefix } from "./domain/datetime";
+import { currentAtPresent } from "./domain/marineNow";
 import { useT } from "./i18n";
 import type { Spot, ModelForecast, MarineHourly, MetricView } from "./types";
 import {
@@ -14,11 +15,13 @@ import { fetchIsLand, withoutSea } from "./api/land";
 import { useCustomSpots } from "./hooks/useCustomSpots";
 import { MapTopBar } from "./components/MapTopBar";
 import { WindTable } from "./components/WindTable";
+import { ForecastCredit } from "./components/ForecastCredit";
 import { MarineTable } from "./components/MarineTable";
 import { MetricPills } from "./components/MetricPills";
 import { TideChart } from "./components/TideChart";
 import { SpotMap } from "./components/SpotMap";
-import { Onboarding } from "./components/Onboarding";
+import { PlanButton } from "./components/PlanButton";
+import { WelcomeCard } from "./components/WelcomeCard";
 import { LocateButton } from "./components/LocateButton";
 import { useSeamarks } from "./hooks/useSeamarks";
 import { useGeolocation } from "./hooks/useGeolocation";
@@ -27,10 +30,15 @@ import { useMapView } from "./hooks/useMapView";
 import { parseMapView, mapViewQuery } from "./utils/mapViewParams";
 import { hasDeclinedGeolocation } from "./config/geolocPreference";
 import { loadLastSpot, saveLastSpot } from "./config/lastSpot";
+import { endFirstVisit, isFirstVisit } from "./config/firstVisit";
+import { focusSearch } from "./compare/focusSearch";
+import { clearExplorerView, readExplorerView } from "./config/currentsLinks";
+import { useNow } from "./hooks/useNow";
 import { useOnline } from "./hooks/useOnline";
-import { loadSpotForecast } from "./offline/spotForecast";
+import { isRefreshDue } from "./offline/refresh";
+import { loadSpotForecast, type SpotForecast } from "./offline/spotForecast";
 import { notifyOffline } from "./offline/offlineNotice";
-import { ForecastStamp } from "./components/ForecastStamp";
+import { ForecastStamp, SeaStatus } from "./components/ForecastStamp";
 import { usePointerWording } from "./hooks/usePointerWording";
 import { useAppliedModelOrder } from "./settings/useAppliedModelOrder";
 
@@ -85,10 +93,11 @@ function EmptyState() {
 
 
 function App() {
+  const { t } = useT();
   const { customSpots, addSpot, removeSpot, renameSpot } = useCustomSpots();
   // New users (no saved spots, nothing consulted yet) land with no active
   // spot — no auto-loaded forecasts, no wind arrows on the map. The
-  // onboarding tour invites them to drop their first one. Returning users
+  // welcome card says where to start. Returning users
   // resume on the last spot they looked at (issue #301), falling back to
   // their first favorite if nothing was recorded yet (e.g. cleared storage).
   const [spot, setSpot] = useState<Spot | null>(() => loadLastSpot() ?? customSpots[0] ?? null);
@@ -129,9 +138,29 @@ function App() {
   // fetched (offline, issue #537): the epoch ms of their fetch, which the
   // panel shows. Null for a forecast fresh from the network.
   const [cachedAt, setCachedAt] = useState<number | null>(null);
+  // When they were fetched, wherever they were read from.
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
+  // The weather service did not answer for this spot (as opposed to a point
+  // it has no data for), and the button that asks again.
+  const [windFailed, setWindFailed] = useState(false);
+  const [retrySeq, setRetrySeq] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const [sea, setSea] = useState<Pick<SpotForecast, "sea" | "seaCachedAt">>({ sea: "ready", seaCachedAt: null });
+  // The panel keeps what it shows while it is asked again; an empty one goes
+  // back to its skeleton.
+  const refreshForecast = useCallback(() => setRetrySeq((n) => n + 1), []);
+  const retryForecast = useCallback(() => {
+    setRetrying(true);
+    refreshForecast();
+  }, [refreshForecast]);
+  const retryEmpty = useCallback(() => {
+    setLoadedSpotKey(null);
+    refreshForecast();
+  }, [refreshForecast]);
   // Read in the fetch effect, which must not re-run when the panel loads.
   const loadedSpotKeyRef = useRef<string | null>(null);
   const askedSpotRef = useRef<Spot | null>(null);
+  const askedAtRef = useRef(0);
   const savedSpotsRef = useRef(customSpots);
   useEffect(() => {
     loadedSpotKeyRef.current = loadedSpotKey;
@@ -139,17 +168,24 @@ function App() {
   }, [loadedSpotKey, customSpots]);
   const online = useOnline();
   const [selectedHour, setSelectedHour] = useState<string | null>(null);
-  const [view, setView] = useState<MetricView>("wind");
+  const [view, setView] = useState<MetricView>(readExplorerView);
+  useEffect(clearExplorerView, []);
   // Whether the forecast panel counts as a layer the back button should
   // close. Only a deliberate pick does: a spot restored from the last visit
   // (issue #301) or previewed from the first-visit fix is this session's
   // starting point, and back must leave the app from there rather than
   // stopping on an empty map (issue #300).
   const [spotIsLayer, setSpotIsLayer] = useState(false);
+  const [welcome, setWelcome] = useState(isFirstVisit);
+  const endWelcome = useCallback(() => {
+    endFirstVisit();
+    setWelcome(false);
+  }, []);
   const selectSpot = useCallback((next: Spot) => {
     setSpot(next);
     setSpotIsLayer(true);
-  }, []);
+    endWelcome();
+  }, [endWelcome]);
   const clearSpot = useCallback(() => {
     setSpot(null);
     setSpotIsLayer(false);
@@ -157,6 +193,7 @@ function App() {
     setMarine(null);
     setLoadedSpotKey(null);
     setCachedAt(null);
+    setFetchedAt(null);
     setSelectedHour(null);
   }, []);
   useBackDismiss(spotIsLayer, clearSpot);
@@ -168,6 +205,22 @@ function App() {
     () => (onLand && marine ? withoutSea(marine) : marine),
     [onLand, marine],
   );
+  // The clock, kept true while the page stays open and when it comes back:
+  // the current of « Maint. » follows it to the minute, and so does the hour
+  // picked by default. An hour the reader picked stays where it is.
+  const now = useNow();
+  const marineNow = useMemo(
+    () => shownMarine && currentAtPresent(shownMarine, now),
+    [shownMarine, now],
+  );
+  const nowHour = nowParisHourPrefix(now);
+  const [lastNowHour, setLastNowHour] = useState(nowHour);
+  if (lastNowHour !== nowHour) {
+    setLastNowHour(nowHour);
+    if (selectedHour?.startsWith(lastNowHour)) {
+      setSelectedHour(forecasts[0]?.hourly.time.find((h) => h.startsWith(nowHour)) ?? selectedHour);
+    }
+  }
   const isLoading = activeSpotKey != null && loadedSpotKey !== activeSpotKey;
   // Re-run when the network comes back, so a forecast read from the device
   // is refreshed in the background and its date goes. Losing the network
@@ -187,20 +240,18 @@ function App() {
       if (asked) notifyOffline();
       return;
     }
+    askedAtRef.current = Date.now();
     let cancelled = false;
-    loadSpotForecast(spot, { online, savedSpots: savedSpotsRef.current }).then(({ models: data, marine: marineData, cachedAt: at }) => {
+    // Already on screen: a refresh, which only shows once it is complete.
+    const refresh = loadedSpotKeyRef.current === key;
+    const show = ({ models: data, marine: marineData, fetchedAt: of, cachedAt: at, sea, seaCachedAt, failed }: SpotForecast) => {
       if (!cancelled) {
-        // Asked for without a network (a point tapped, the app opened on its
-        // last spot): say once that nothing new could come, whether the
-        // device had this point or not. A forecast it had shows with its
-        // date (ForecastStamp); without one the panel stays empty.
-        if (!online) notifyOffline();
-        // A refresh that got nothing back must not empty a panel that the
-        // device had filled: keep what is shown, with its date.
-        if (data.length === 0 && loadedSpotKeyRef.current === key) return;
         setForecasts(data);
         setMarine(marineData);
+        setFetchedAt(of);
         setCachedAt(at);
+        setSea({ sea, seaCachedAt });
+        setWindFailed(failed);
         setLoadedSpotKey(key);
         // Preserve the previously-selected hour across spot changes so users
         // don't have to scroll the timeline back to e.g. "tomorrow 14h" every
@@ -221,11 +272,35 @@ function App() {
           );
         });
       }
+    };
+    loadSpotForecast(spot, {
+      online,
+      savedSpots: savedSpotsRef.current,
+      onProgress: refresh ? undefined : show,
+      isCurrent: () => askedSpotRef.current === spot,
+    }).then((answer) => {
+      setRetrying(false);
+      // Asked for without a network (a point tapped, the app opened on its
+      // last spot): say once that nothing new could come, whether the
+      // device had this point or not. A forecast it had shows with its
+      // date (ForecastStamp); without one the panel stays empty.
+      if (!cancelled && !online) notifyOffline();
+      // A refresh that got nothing back must not empty a panel that the
+      // device had filled: keep what is shown, with its date.
+      if (refresh && answer.models.length === 0) return;
+      show(answer);
     });
     return () => {
       cancelled = true;
     };
-  }, [spot, online, modelOrder]);
+  }, [spot, online, modelOrder, retrySeq]);
+  // Asked again by itself while it is on screen, once old enough to have
+  // changed (`isRefreshDue`): at each minute, and when the app comes back.
+  const seaMissing = !onLand && (sea.sea === "failed" || sea.seaCachedAt !== null || marine?.atlas_unreachable === true);
+  useEffect(() => {
+    if (!activeSpotKey || isLoading || !online || document.visibilityState === "hidden") return;
+    if (isRefreshDue({ now, fetchedAt, askedAt: askedAtRef.current, seaMissing })) refreshForecast();
+  }, [now, activeSpotKey, isLoading, online, fetchedAt, seaMissing, refreshForecast]);
   useEffect(() => {
     if (!spot) return;
     let cancelled = false;
@@ -275,7 +350,7 @@ function App() {
         setFlyToStamp(fix.stamp);
         // Not selectSpot: nobody asked for this spot, so back must not have
         // to dismiss it before leaving the app.
-        setSpot(previewSpot(fix.lat, fix.lon));
+        setSpot({ ...previewSpot(fix.lat, fix.lon), located: true });
       }
     });
   // Run once on mount; the customSpots check covers the returning-user case.
@@ -307,9 +382,6 @@ function App() {
   };
   const effectiveView: MetricView = relevant[view] ? view : "wind";
 
-  // The navigation menu's trigger, for the onboarding card to point at.
-  // Mounted once, in the bar over the map (MapTopBar).
-  const navRef = useRef<HTMLButtonElement>(null);
   // The bar itself, which covers the top of the map: a point the camera
   // centres lands in the middle of what the bar and the tables leave.
   const topBarRef = useRef<HTMLDivElement>(null);
@@ -330,7 +402,8 @@ function App() {
           top (MapTopBar). Pills + table are an overlay floating above its
           bottom edge so the map keeps showing through the gaps around the
           data cells. */}
-      <div className="flex-1 min-h-0 relative">
+      <main className="flex-1 min-h-0 relative">
+        <h1 className="sr-only">{t("common.siteTitle")}</h1>
         <SpotMap
           current={spot}
           customSpots={customSpots}
@@ -347,7 +420,7 @@ function App() {
           onRemoveSpot={(s) => { removeSpot(s); if (spot?.latitude === s.latitude && spot?.longitude === s.longitude) clearSpot(); }}
           onRenameSpot={(s, name) => { renameSpot(s, name); if (spot?.latitude === s.latitude && spot?.longitude === s.longitude) setSpot({ ...s, name }); }}
           forecasts={forecasts}
-          marine={shownMarine}
+          marine={marineNow}
           metric={effectiveView}
           selectedHour={selectedHour}
           showSeamarks={seamarks}
@@ -368,12 +441,25 @@ function App() {
         <MapTopBar
           current="explore"
           mapQuery={mapViewQuery(mapView)}
-          navRef={navRef}
           barRef={topBarRef}
           onSelectSpot={selectSpot}
           nearLat={userPosition?.lat ?? mapView?.lat ?? spot?.latitude ?? null}
           nearLon={userPosition?.lon ?? mapView?.lon ?? spot?.longitude ?? null}
           savedSpots={customSpots}
+          under={
+            welcome && (
+              <WelcomeCard
+                mapQuery={mapViewQuery(mapView)}
+                // Storage only: the link leaves the page by itself.
+                onPlan={endFirstVisit}
+                onForecast={() => {
+                  focusSearch();
+                  endWelcome();
+                }}
+                onClose={endWelcome}
+              />
+            )
+          }
         />
 
         {/* Bottom overlay: pills (fixed at top of overlay) + scrollable table
@@ -383,7 +469,7 @@ function App() {
             ``thead.sticky top-0`` collides with the same container that
             scrolls (otherwise the hour row drifts away when the user scrolls
             down through GFS/ECMWF rows). */}
-        <div className="ow-explorer-sheet absolute left-0 right-0 bottom-0 z-[400] flex flex-col">
+        <div className="ow-explorer-sheet absolute left-0 right-0 bottom-0 z-[400] flex flex-col" style={spot ? undefined : { pointerEvents: "none" }}>
           {/* Locate FAB — anchored to the overlay rather than to the map, so
               it rides up and down as the data panel grows and shrinks
               instead of ending up buried under it. The 16 px offset is
@@ -391,7 +477,11 @@ function App() {
               which is transparent over the map: the button straddles the
               pills and keeps the same gap to the panel as on /plan. Out of
               flow, so it does not push the pills around. */}
-          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate} className="-top-4 ow-chrome-right" />
+          <LocateButton status={geolocStatus} attempt={geolocAttempt} onClick={handleLocate}
+            className="bottom-[calc(100%-32px)] ow-chrome-right pointer-events-none *:pointer-events-auto"
+            // The welcome says it in full: one way to the planner at a time.
+            above={!welcome && <PlanButton mapQuery={mapViewQuery(mapView)} />}
+          />
           {spot ? (
             <>
               {/* The right padding keeps the scrolling row clear of the
@@ -416,13 +506,33 @@ function App() {
                   convention sortait par le bas quand la table du vent
                   affichait quatre modeles. */}
               <div ref={dataPanelRef} className="flex-1 min-h-0 overflow-hidden flex flex-col">
-                {cachedAt != null && !isLoading && <ForecastStamp key={cachedAt} fetchedAt={cachedAt} />}
-                {effectiveView === "wind" || !shownMarine ? (
+                {cachedAt != null && !isLoading && (
+                  <ForecastStamp
+                    key={cachedAt}
+                    fetchedAt={cachedAt}
+                    onRetry={online ? retryForecast : undefined}
+                    retrying={retrying}
+                  />
+                )}
+                {forecasts.length > 0 && !isLoading && online && !onLand && (
+                  <SeaStatus
+                    sea={sea.sea}
+                    seaCachedAt={sea.seaCachedAt}
+                    onRetry={retryForecast}
+                    retrying={retrying}
+                    // Without the row of pills the locate button comes down
+                    // to this line.
+                    className={showWaves || showTides || showCurrents ? "" : "pr-16 lg:pr-[72px]"}
+                  />
+                )}
+                {effectiveView === "wind" || !shownMarine || !marineNow ? (
                   <WindTable
                     forecasts={forecasts}
                     isLoading={isLoading}
                     selectedHour={selectedHour}
                     onSelectHour={setSelectedHour}
+                    failed={windFailed}
+                    onRetry={retryEmpty}
                   />
                 ) : effectiveView === "tides" ? (
                   <TideChart
@@ -434,12 +544,14 @@ function App() {
                 ) : (
                   <MarineTable
                     metric={effectiveView}
-                    marine={shownMarine}
+                    marine={marineNow}
+                    point={{ lat: spot.latitude, lon: spot.longitude }}
                     forecasts={forecasts}
                     selectedHour={selectedHour}
                     onSelectHour={setSelectedHour}
                   />
                 )}
+                {forecasts.length > 0 && <ForecastCredit fetchedAt={cachedAt === null ? fetchedAt : null} />}
               </div>
               {/* The strip the system draws over (the buttons of an Android
                   phone, the iPhone's home indicator): the panel's surface
@@ -447,12 +559,12 @@ function App() {
               <div aria-hidden="true" className="ow-safe-bottom-strip shrink-0" />
             </>
           ) : (
-            <EmptyState />
+            // Nothing to add under the welcome: the height the locate button
+            // needs to stand 16 px above the bottom of the screen.
+            welcome ? <div style={{ height: "calc(48px + var(--ow-sheet-inset-bottom))" }} /> : <EmptyState />
           )}
         </div>
-      </div>
-
-      <Onboarding fabRef={navRef} />
+      </main>
     </div>
   );
 }

@@ -37,14 +37,18 @@ import httpx
 from openwind_data.adapters.base import MarineDataAdapter
 from openwind_data.adapters.budget import UpstreamBudget
 from openwind_data.adapters.openmeteo import OpenMeteoAdapter
+from openwind_data.compute import ComputeGate
+from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 from openwind_data.currents.router import compose_marine_adapter
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.routing.auto_route.dispatch import RepairPool
 from openwind_data.routing.auto_route.land_tiles import LandTiles, largest_archive
 from openwind_data.routing.auto_route.repair import resolve_grids_dir
 
+from openwind_api.reports import FileReportStore, ReportDesk, ReportStore
 from openwind_api.settings import Settings
 
 _logger = logging.getLogger(__name__)
@@ -112,6 +116,9 @@ class Services:
     # cleared from it; empty when the dataset lacks it.
     land: LandMask = field(default_factory=LandMask.empty)
     weather: OpenMeteoAdapter | None = None
+    # The global model's current in its parts, added to every tide. The same
+    # object as in ``marine``; None when the deployment keeps none.
+    parts: GlobalParts | None = None
     budget: UpstreamBudget | None = None
     # The worker that repairs a route crossing land, None unless the
     # deployment turned the repair on (off by default, so nothing is built
@@ -122,9 +129,26 @@ class Services:
     # The land tiles handed to the web app, which retraces its routes itself:
     # served whether this server repairs or not.
     shoreline: Shoreline = field(default_factory=lambda: Shoreline(None))
+    # The revision of the atlases above, None when there are none or when the
+    # deployment does not say.
+    atlas_version: str | None = None
+    # Where every calculation of the process runs, a few at a time. The
+    # deployment hands it to the MCP server too.
+    compute: ComputeGate = field(default_factory=ComputeGate)
+    # Where sailors' reports on the currents go, None when nowhere.
+    reports: ReportDesk | None = None
+    # The same atlases, set against each other: what a point's confidence reads.
+    sources: Sources = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sources", Sources(self.marc, self.shom))
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> Services:
+    def from_settings(cls, settings: Settings, *, reports: ReportStore | None = None) -> Services:
+        """Build them all. ``reports`` is the deployment's own store of current
+        reports; without one they go to ``settings.reports_dir``, if any."""
+        if reports is None and settings.reports_dir is not None:
+            reports = FileReportStore(settings.reports_dir)
         marc = MarcAtlasRegistry.from_directory(settings.marc_atlas_dir)
         shom = ShomC2dRegistry.from_directory(settings.shom_c2d_dir)
         land = load_land_mask(
@@ -137,26 +161,36 @@ class Services:
         # lifespan closes it.
         http = httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT_S, limits=_POOL_LIMITS)
         budget = settings.upstream_budget()
+        parts = GlobalParts(settings.global_parts_dir) if settings.global_parts_dir else None
         weather = OpenMeteoAdapter(http, budget=budget)
         return cls(
             marc=marc,
             shom=shom,
             http=http,
-            marine=compose_marine_adapter(weather, marc, shom),
+            marine=compose_marine_adapter(weather, marc, shom, parts),
             land=land,
             weather=weather,
+            parts=parts,
             budget=budget,
             repair=(
                 RepairPool(settings.route_grids_dir) if settings.route_repair != "off" else None
             ),
             shoreline=Shoreline(settings.route_grids_dir),
+            atlas_version=(settings.atlas_version or None) if marc.atlases else None,
+            reports=None if reports is None else ReportDesk(reports),
         )
 
     async def aclose(self) -> None:
-        """Release the shared connection pool and the repair worker. Called by the app's lifespan."""
+        """Release the connection pool, the threads and the repair worker.
+
+        Called by the app's lifespan.
+        """
         await self.http.aclose()
+        self.compute.close()
         if self.repair is not None:
             self.repair.close()
+        if self.reports is not None:
+            self.reports.close()
 
     async def warm_atlas_coverage(self) -> None:
         """Compute the MARC coverage rectangles once, in a worker thread.

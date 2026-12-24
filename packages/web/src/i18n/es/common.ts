@@ -4,6 +4,8 @@
 import type { common as frCommon } from "../fr/common";
 
 export const common: Record<keyof typeof frCommon, string> = {
+  // Title of the tab, and heading of the map
+  "common.siteTitle": "OhMyWind: meteorología marina y travesías a vela",
   "common.loading": "Cargando…",
   "common.close": "Cerrar",
   "common.cancel": "Cancelar",
@@ -16,6 +18,7 @@ export const common: Record<keyof typeof frCommon, string> = {
 
   // Forecasts kept on the device (offline): their date, and the warning.
   "common.forecast.dateAtTime": "{day} a las {time}",
+  "common.forecast.credit": "Previsiones: <om>Open-Meteo.com</om>",
   "common.forecast.from": "Previsiones del {when}",
   "common.forecast.stale":
     "Previsiones de hace más de {hours} h: actualícelas en cuanto vuelva la conexión.",
@@ -32,7 +35,7 @@ export const common: Record<keyof typeof frCommon, string> = {
   "common.nav.compare.desc": "Mis favoritos lado a lado",
   "common.nav.settings": "Ajustes",
   "common.nav.sourcesNote":
-    "Previsiones de Open-Meteo (CC BY 4.0). No son observaciones: escuche el boletín antes de salir.",
+    "Previsiones de <om>Open-Meteo</om> (<cc>CC BY 4.0</cc>). No son observaciones: escuche el boletín antes de salir.",
 
   "common.version": "Versión {version}",
   "common.nav.whatsNew.title": "Novedades",

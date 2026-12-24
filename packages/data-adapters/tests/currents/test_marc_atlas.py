@@ -19,6 +19,7 @@ import pytest
 
 from openwind_data.currents.harmonic import predict as schureman_predict
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.port_levels import chart_datum_shift_m
 
 
 @pytest.fixture
@@ -117,7 +118,8 @@ def test_cell_at_pulls_constants(fixture_atlas: Path) -> None:
     assert cell.atlas_name == "FINIS"
     assert cell.lat == pytest.approx(48.35)
     assert cell.lon == pytest.approx(-4.80)
-    assert cell.z0_hydro_m == pytest.approx(-3.85)
+    # The atlas's lowest tide, brought to the chart datum of the ports around.
+    assert cell.z0_hydro_m == pytest.approx(-3.85 - chart_datum_shift_m(48.35, -4.80))
     assert cell.h_constants == {"M2": (2.05, 108.0)}
     assert cell.u_constants == {"M2": (0.5, 80.0)}
     assert cell.v_constants == {"M2": (0.3, 120.0)}
@@ -889,6 +891,73 @@ def test_gibraltar_is_cut_out_of_the_copernicus_tide(tmp_path: Path) -> None:
     assert atlas is not None and atlas.source_label == "cmems_ibi_3000m"
 
 
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(51.3, -3.4), (51.4, -3.1), (51.21, -4.11), (50.56, -4.98), (50.83, -4.56)],
+    ids=["Minehead", "Weston", "Ilfracombe", "Padstow", "Bude"],
+)
+def test_manga_gives_way_in_the_bristol_channel(tmp_path: Path, lat: float, lon: float) -> None:
+    """The Channel model ends there with a tenth of the stream: the coarser
+    Atlantic atlas, which sees the tide of the channel, answers instead."""
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    _write_single_cell_atlas(tmp_path, "ATLNE", _meta("ATLNE", 1, 2000), lat, lon)
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    atlas = registry.covers(lat, lon)
+    assert atlas is not None and atlas.name == "ATLNE"
+    assert [(d.atlas.name, d.reason, d.box) for d in registry.declined_at(lat, lon)] == [
+        ("MANGA", "excluded", "bristol")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(50.12, -5.50), (50.14, -5.03), (50.32, -4.60), (50.30, -4.15), (50.60, -3.40), (50.7, -2.9)],
+    ids=["Penzance", "Falmouth", "Fowey", "Plymouth", "Exmouth", "Lyme Regis"],
+)
+def test_manga_keeps_the_south_coast(tmp_path: Path, lat: float, lon: float) -> None:
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    atlas = MarcAtlasRegistry.from_directory(tmp_path).covers(lat, lon)
+    assert atlas is not None and atlas.name == "MANGA"
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "keeps_height"),
+    [
+        (51.40, 3.56, True),
+        (51.34, 3.82, True),
+        (51.62, 3.90, True),
+        (51.43, 4.00, False),
+        (51.38, 4.16, False),
+        (51.66, 4.10, False),
+    ],
+    ids=["Breskens", "Terneuzen", "Zierikzee", "Hansweert", "Bath", "Oosterschelde east"],
+)
+def test_manga_gives_way_in_the_scheldts(
+    tmp_path: Path, lat: float, lon: float, keeps_height: bool
+) -> None:
+    """The model ends there: too weak a stream, and the wrong way at Hansweert.
+    Its height stays as far as the gauges agree with it."""
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    _write_single_cell_atlas(tmp_path, "CMEMS_NWS", _meta("CMEMS_NWS", 1, 1500), lat, lon)
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    atlas = registry.covers(lat, lon)
+    assert atlas is not None and atlas.name == "CMEMS_NWS"
+    assert [(d.box, d.keeps_height) for d in registry.declined_at(lat, lon)] == [
+        ("scheldt", keeps_height)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(51.38, 3.18), (51.52, 3.44), (51.62, 3.66), (51.25, 2.92)],
+    ids=["Zeebrugge", "Westkapelle", "Outside the barrier", "Ostend"],
+)
+def test_manga_keeps_the_sea_off_zeeland(tmp_path: Path, lat: float, lon: float) -> None:
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    atlas = MarcAtlasRegistry.from_directory(tmp_path).covers(lat, lon)
+    assert atlas is not None and atlas.name == "MANGA"
+
+
 def _meta(name: str, rank: int, resolution_m: int) -> dict:
     return {
         "atlas": name,
@@ -1053,6 +1122,25 @@ def test_a_river_beyond_the_model_is_dead_water(tmp_path: Path) -> None:
     assert (
         registry.predict_current_series(49.440, 0.400, [datetime(2026, 1, 1, tzinfo=UTC)]) is None
     )
+
+
+def test_dead_water_is_dead_in_an_atlas_without_heights_too(tmp_path: Path) -> None:
+    """The BSH atlases hold no height: nothing but the current says the point is served."""
+    nan = float("nan")
+    _write_rows(
+        tmp_path,
+        "MANE",
+        _COASTAL,
+        [
+            {"lat": 49.300, "lon": 0.300, "h": nan, "u": 0.6, "v": 0.2},
+            {"lat": 49.440, "lon": 0.400, "h": nan, "u": 0.0, "v": 0.0},
+        ],
+    )
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    cell = registry.cell_at(49.440, 0.400)
+    assert cell is not None and cell.current_dead
+    alone = registry.current_constants_at(49.440, 0.400)
+    assert alone is not None and alone.dead
 
 
 def test_explain_tells_the_decision_of_every_atlas_holding_the_point(tmp_path: Path) -> None:

@@ -16,8 +16,9 @@
  *   slot.
  */
 
-import type { PassageReport, PassageWindow } from "../types";
+import type { ComplexityScore, PassageReport, PassageWindow } from "../types";
 import { toNaiveLocal } from "../../domain/datetime";
+import { nightAlerts } from "../night";
 import { SWEEP_HORIZON_DAYS } from "../validateSweep";
 import { t } from "../../i18n";
 
@@ -156,9 +157,10 @@ export function motorShare(passage: PassageReport | undefined): number | null {
   return Math.round((motor / total) * 100);
 }
 
-/** The server already folds the complexity warnings into `warnings`. */
-export function alertCount(w: PassageWindow): number {
-  return w.warnings?.length ?? 0;
+/** The server already folds the complexity warnings into `warnings`; the
+    night is the reader's to ask for, and counts as it does in the plan. */
+export function alertCount(w: PassageWindow, avoidNight: boolean): number {
+  return (w.warnings?.length ?? 0) + (avoidNight ? nightAlerts(w.passage).length : 0);
 }
 
 /** Whether a slot is the plan's own departure, the one already on screen. */
@@ -166,4 +168,16 @@ export function isPlanDeparture(w: PassageWindow, departure: string): boolean {
   const at = new Date(w.departure);
   if (Number.isNaN(at.getTime())) return false;
   return toNaiveLocal(at) === departure;
+}
+
+/** The passage the sweep computed for `departure`, or null when it is off
+    its grid or came without the per-window detail. */
+export function passageAt(
+  windows: PassageWindow[],
+  departure: string,
+): { passage: PassageReport; complexity: ComplexityScore } | null {
+  const own = windows.find((w) => isPlanDeparture(w, departure));
+  return own?.passage && own.complexity_full
+    ? { passage: own.passage, complexity: own.complexity_full }
+    : null;
 }

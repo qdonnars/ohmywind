@@ -18,11 +18,13 @@ from openwind_data.adapters.base import (
     ForecastHorizonError,
     MarineDataAdapter,
     PrewarmingAdapter,
+    SweepableAdapter,
 )
 from openwind_data.adapters.openmeteo import AUTO_FALLBACK_CHAIN, AUTO_MODEL
 from openwind_data.routing.archetypes import BoatPolar
 from openwind_data.routing.geometry import Point, midpoint, segment_route
 from openwind_data.routing.passage.constants import (
+    MAX_DEPARTURE_SPAN,
     MAX_SWEEP_SIMULATIONS,
     MAX_SWEEP_WINDOWS,
     PREWARM_MIN_SPEED_KN,
@@ -34,6 +36,21 @@ from openwind_data.routing.passage.sampling import (
     resolve_fetch_adapter,
 )
 from openwind_data.routing.passage.single import estimate_passage
+
+
+def check_departure_span(earliest: datetime, latest: datetime) -> None:
+    """Refuse a range of departures longer than a comparison can answer.
+
+    Public because ``check_passage`` holds to the same limit without running
+    a sweep.
+    """
+    span = latest - earliest
+    if span > MAX_DEPARTURE_SPAN:
+        raise ValueError(
+            f"departure range too long: latest_departure is {span.total_seconds() / 86400:.0f} "
+            f"days after departure, at most {MAX_DEPARTURE_SPAN.days} days are compared. "
+            "Bring latest_departure closer"
+        )
 
 
 def resolve_sweep_interval(
@@ -105,7 +122,8 @@ async def estimate_passage_windows(
 
     Raises:
         ValueError: if datetimes are naive, earliest > latest, interval < 1, or
-            the sweep would exceed ``MAX_SWEEP_WINDOWS`` windows.
+            the sweep would exceed ``MAX_SWEEP_WINDOWS`` windows or
+            ``MAX_DEPARTURE_SPAN``.
         ForecastHorizonError: if no model covers the full sweep horizon.
     """
     if earliest_departure.tzinfo is None or latest_departure.tzinfo is None:
@@ -124,6 +142,7 @@ async def estimate_passage_windows(
             f"sweep would produce {n_windows} windows, exceeding the {MAX_SWEEP_WINDOWS} cap "
             f"(14 d x 24 h). Reduce the sweep range or increase sweep_interval_hours."
         )
+    check_departure_span(earliest_utc, latest_utc)
 
     # Resolve once so the prewarm samples the same mid-points the per-window
     # estimates will hit. _resolve_segment_length is idempotent so the nested
@@ -144,6 +163,10 @@ async def estimate_passage_windows(
     )
 
     fetch_adapter = resolve_fetch_adapter(adapter)
+    # The tidal atlases answer the same at a point whatever the departure:
+    # read them once per point rather than once per window.
+    if isinstance(fetch_adapter, SweepableAdapter):
+        fetch_adapter = fetch_adapter.for_sweep()
     # Simulate the first window to resolve the model (needed before prewarm).
     first = await estimate_passage(
         waypoints,
@@ -163,11 +186,14 @@ async def estimate_passage_windows(
     # Prewarm cache for the entire sweep horizon so all remaining calls are
     # hits. One batched multi-coordinate call when the adapter supports it
     # (all points in ~2 HTTP requests), else the per-point gather.
+    # From half a fetch window before the first departure, as the estimates do,
+    # so that a departure just after midnight UTC does not ask for a day more.
+    prewarm_start = earliest_utc - WIND_FETCH_WINDOW / 2
     prewarm_end = latest_utc + timedelta(hours=route_nm / PREWARM_MIN_SPEED_KN) + WIND_FETCH_WINDOW
     if isinstance(fetch_adapter, PrewarmingAdapter):
         await fetch_adapter.prewarm_batch(
             [(pt.lat, pt.lon) for pt in seg_mid_points],
-            earliest_utc,
+            prewarm_start,
             prewarm_end,
             [resolved_model],
         )
@@ -175,7 +201,7 @@ async def estimate_passage_windows(
         await asyncio.gather(
             *[
                 fetch_adapter.fetch(
-                    pt.lat, pt.lon, earliest_utc, prewarm_end, models=[resolved_model]
+                    pt.lat, pt.lon, prewarm_start, prewarm_end, models=[resolved_model]
                 )
                 for pt in seg_mid_points
             ]

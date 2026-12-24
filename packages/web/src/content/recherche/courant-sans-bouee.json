@@ -1,0 +1,1317 @@
+{
+ "removed": {
+  "buoys": 287,
+  "hours": 104136,
+  "mean_kt": 0.47,
+  "shore_km": 183,
+  "tide_alone": {
+   "error": 0.425,
+   "change": 12.6,
+   "change95": [
+    8.3,
+    17.8
+   ],
+   "wrong": 31.4,
+   "peaks": 12
+  },
+  "global_model": {
+   "error": 0.377,
+   "change": 0.0,
+   "change95": [
+    0.0,
+    0.0
+   ],
+   "wrong": 6.9,
+   "peaks": 89
+  },
+  "unweighted": {
+   "error": 0.374,
+   "change": -0.9,
+   "change95": [
+    -2.4,
+    0.8
+   ],
+   "wrong": 5.6,
+   "peaks": 94
+  },
+  "own_weights": {
+   "error": 0.306,
+   "change": -18.9,
+   "change95": [
+    -20.7,
+    -17.1
+   ],
+   "wrong": 4.1,
+   "peaks": 68
+  },
+  "worse_than_model_pct": 23,
+  "rows": [
+   {
+    "km": 0,
+    "error": 0.336,
+    "change": -11.0,
+    "change95": [
+     -12.7,
+     -9.2
+    ],
+    "wrong": 5.1,
+    "peaks": 65,
+    "one_each": -0.6,
+    "scaled_model": {
+     "error": 0.354,
+     "change": -6.2,
+     "change95": [
+      -7.4,
+      -4.8
+     ],
+     "wrong": 6.9,
+     "peaks": 62
+    },
+    "against_scaled": {
+     "error": 0.336,
+     "change": -5.1,
+     "change95": [
+      -6.6,
+      -3.5
+     ],
+     "wrong": 5.1,
+     "peaks": 65
+    }
+   },
+   {
+    "km": 50,
+    "error": 0.337,
+    "change": -10.6,
+    "change95": [
+     -12.4,
+     -8.8
+    ],
+    "wrong": 5.3,
+    "peaks": 64,
+    "one_each": -0.3,
+    "scaled_model": {
+     "error": 0.354,
+     "change": -6.2,
+     "change95": [
+      -7.4,
+      -4.8
+     ],
+     "wrong": 6.9,
+     "peaks": 62
+    },
+    "against_scaled": {
+     "error": 0.337,
+     "change": -4.7,
+     "change95": [
+      -6.2,
+      -3.3
+     ],
+     "wrong": 5.3,
+     "peaks": 64
+    }
+   },
+   {
+    "km": 100,
+    "error": 0.339,
+    "change": -10.3,
+    "change95": [
+     -12.1,
+     -8.6
+    ],
+    "wrong": 5.3,
+    "peaks": 64,
+    "one_each": 0.0,
+    "scaled_model": {
+     "error": 0.354,
+     "change": -6.2,
+     "change95": [
+      -7.4,
+      -4.7
+     ],
+     "wrong": 6.9,
+     "peaks": 62
+    },
+    "against_scaled": {
+     "error": 0.339,
+     "change": -4.4,
+     "change95": [
+      -5.8,
+      -3.0
+     ],
+     "wrong": 5.3,
+     "peaks": 64
+    }
+   },
+   {
+    "km": 200,
+    "error": 0.339,
+    "change": -10.3,
+    "change95": [
+     -12.1,
+     -8.5
+    ],
+    "wrong": 5.3,
+    "peaks": 64,
+    "one_each": 0.0,
+    "scaled_model": {
+     "error": 0.354,
+     "change": -6.2,
+     "change95": [
+      -7.4,
+      -4.7
+     ],
+     "wrong": 6.9,
+     "peaks": 62
+    },
+    "against_scaled": {
+     "error": 0.339,
+     "change": -4.4,
+     "change95": [
+      -5.8,
+      -2.9
+     ],
+     "wrong": 5.3,
+     "peaks": 64
+    }
+   },
+   {
+    "km": 400,
+    "error": 0.339,
+    "change": -10.2,
+    "change95": [
+     -12.1,
+     -8.4
+    ],
+    "wrong": 5.3,
+    "peaks": 64,
+    "one_each": -0.0,
+    "scaled_model": {
+     "error": 0.354,
+     "change": -6.1,
+     "change95": [
+      -7.3,
+      -4.7
+     ],
+     "wrong": 6.9,
+     "peaks": 62
+    },
+    "against_scaled": {
+     "error": 0.339,
+     "change": -4.4,
+     "change95": [
+      -5.9,
+      -2.9
+     ],
+     "wrong": 5.3,
+     "peaks": 64
+    }
+   },
+   {
+    "km": 800,
+    "error": 0.34,
+    "change": -9.8,
+    "change95": [
+     -11.8,
+     -7.9
+    ],
+    "wrong": 5.4,
+    "peaks": 63,
+    "one_each": -0.0,
+    "scaled_model": {
+     "error": 0.355,
+     "change": -5.9,
+     "change95": [
+      -7.2,
+      -4.4
+     ],
+     "wrong": 6.9,
+     "peaks": 61
+    },
+    "against_scaled": {
+     "error": 0.34,
+     "change": -4.2,
+     "change95": [
+      -5.7,
+      -2.7
+     ],
+     "wrong": 5.4,
+     "peaks": 63
+    }
+   }
+  ],
+  "groups": {
+   "atlantic_north": {
+    "buoys": 249,
+    "hours": 82781,
+    "global_model": {
+     "error": 0.39,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 7.2,
+     "peaks": 90
+    },
+    "scaled_model": {
+     "error": 0.365,
+     "change": -6.5,
+     "change95": [
+      -7.9,
+      -5.0
+     ],
+     "wrong": 7.2,
+     "peaks": 62
+    },
+    "ours": {
+     "error": 0.342,
+     "change": -12.3,
+     "change95": [
+      -14.2,
+      -10.2
+     ],
+     "wrong": 5.0,
+     "peaks": 65
+    }
+   },
+   "mediterranean": {
+    "buoys": 38,
+    "hours": 21355,
+    "global_model": {
+     "error": 0.326,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 5.0,
+     "peaks": 87
+    },
+    "scaled_model": {
+     "error": 0.311,
+     "change": -4.8,
+     "change95": [
+      -7.8,
+      -1.9
+     ],
+     "wrong": 5.0,
+     "peaks": 61
+    },
+    "ours": {
+     "error": 0.311,
+     "change": -4.8,
+     "change95": [
+      -7.6,
+      -2.1
+     ],
+     "wrong": 5.0,
+     "peaks": 63
+    }
+   },
+   "0-0.5 kt": {
+    "buoys": 286,
+    "hours": 66567,
+    "global_model": {
+     "error": 0.328,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": null,
+     "peaks": 117
+    },
+    "scaled_model": {
+     "error": 0.269,
+     "change": -18.0,
+     "change95": [
+      -18.9,
+      -17.1
+     ],
+     "wrong": null,
+     "peaks": 82
+    },
+    "ours": {
+     "error": 0.265,
+     "change": -19.2,
+     "change95": [
+      -20.4,
+      -17.8
+     ],
+     "wrong": null,
+     "peaks": 84
+    }
+   },
+   "0.5-1 kt": {
+    "buoys": 284,
+    "hours": 30953,
+    "global_model": {
+     "error": 0.417,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 6.6,
+     "peaks": 83
+    },
+    "scaled_model": {
+     "error": 0.438,
+     "change": 5.0,
+     "change95": [
+      3.3,
+      6.7
+     ],
+     "wrong": 6.6,
+     "peaks": 58
+    },
+    "ours": {
+     "error": 0.416,
+     "change": -0.1,
+     "change95": [
+      -2.6,
+      2.4
+     ],
+     "wrong": 4.5,
+     "peaks": 59
+    }
+   },
+   "1-9 kt": {
+    "buoys": 192,
+    "hours": 6616,
+    "global_model": {
+     "error": 0.689,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 7.0,
+     "peaks": 72
+    },
+    "scaled_model": {
+     "error": 0.818,
+     "change": 18.7,
+     "change95": [
+      15.2,
+      21.8
+     ],
+     "wrong": 7.0,
+     "peaks": 50
+    },
+    "ours": {
+     "error": 0.672,
+     "change": -2.3,
+     "change95": [
+      -8.5,
+      3.9
+     ],
+     "wrong": 3.6,
+     "peaks": 55
+    }
+   },
+   "2021": {
+    "buoys": 65,
+    "hours": 13457,
+    "global_model": {
+     "error": 0.493,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 9.2,
+     "peaks": 91
+    },
+    "scaled_model": {
+     "error": 0.459,
+     "change": -6.9,
+     "change95": [
+      -9.0,
+      -4.7
+     ],
+     "wrong": 9.2,
+     "peaks": 63
+    },
+    "ours": {
+     "error": 0.395,
+     "change": -19.8,
+     "change95": [
+      -24.1,
+      -15.3
+     ],
+     "wrong": 4.4,
+     "peaks": 69
+    }
+   },
+   "2022": {
+    "buoys": 65,
+    "hours": 20104,
+    "global_model": {
+     "error": 0.385,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 6.1,
+     "peaks": 94
+    },
+    "scaled_model": {
+     "error": 0.353,
+     "change": -8.2,
+     "change95": [
+      -11.5,
+      -4.7
+     ],
+     "wrong": 6.1,
+     "peaks": 65
+    },
+    "ours": {
+     "error": 0.329,
+     "change": -14.4,
+     "change95": [
+      -18.0,
+      -10.2
+     ],
+     "wrong": 4.5,
+     "peaks": 72
+    }
+   },
+   "2023": {
+    "buoys": 52,
+    "hours": 14425,
+    "global_model": {
+     "error": 0.369,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 6.5,
+     "peaks": 92
+    },
+    "scaled_model": {
+     "error": 0.334,
+     "change": -9.5,
+     "change95": [
+      -12.4,
+      -6.2
+     ],
+     "wrong": 6.5,
+     "peaks": 64
+    },
+    "ours": {
+     "error": 0.326,
+     "change": -11.6,
+     "change95": [
+      -14.7,
+      -8.3
+     ],
+     "wrong": 6.2,
+     "peaks": 65
+    }
+   },
+   "2024": {
+    "buoys": 45,
+    "hours": 14680,
+    "global_model": {
+     "error": 0.368,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 7.5,
+     "peaks": 90
+    },
+    "scaled_model": {
+     "error": 0.345,
+     "change": -6.2,
+     "change95": [
+      -9.1,
+      -3.1
+     ],
+     "wrong": 7.5,
+     "peaks": 62
+    },
+    "ours": {
+     "error": 0.333,
+     "change": -9.5,
+     "change95": [
+      -13.6,
+      -5.1
+     ],
+     "wrong": 6.5,
+     "peaks": 66
+    }
+   },
+   "2025": {
+    "buoys": 46,
+    "hours": 18480,
+    "global_model": {
+     "error": 0.325,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 3.1,
+     "peaks": 86
+    },
+    "scaled_model": {
+     "error": 0.318,
+     "change": -2.3,
+     "change95": [
+      -6.2,
+      1.3
+     ],
+     "wrong": 3.1,
+     "peaks": 60
+    },
+    "ours": {
+     "error": 0.308,
+     "change": -5.3,
+     "change95": [
+      -11.4,
+      -0.5
+     ],
+     "wrong": 1.9,
+     "peaks": 63
+    }
+   },
+   "2026": {
+    "buoys": 63,
+    "hours": 22990,
+    "global_model": {
+     "error": 0.357,
+     "change": 0.0,
+     "change95": [
+      0.0,
+      0.0
+     ],
+     "wrong": 6.3,
+     "peaks": 84
+    },
+    "scaled_model": {
+     "error": 0.341,
+     "change": -4.4,
+     "change95": [
+      -7.0,
+      -2.0
+     ],
+     "wrong": 6.3,
+     "peaks": 58
+    },
+    "ours": {
+     "error": 0.338,
+     "change": -5.2,
+     "change95": [
+      -7.6,
+      -2.7
+     ],
+     "wrong": 6.0,
+     "peaks": 59
+    }
+   }
+  }
+ },
+ "halves": {
+  "buoys": 201,
+  "own_first_half": {
+   "error": 0.318,
+   "change": -9.0,
+   "change95": [
+    -12.0,
+    -6.2
+   ],
+   "wrong": 4.8,
+   "peaks": 62
+  },
+  "maps_without_it": {
+   "error": 0.321,
+   "change": -8.1,
+   "change95": [
+    -10.4,
+    -5.7
+   ],
+   "wrong": 4.2,
+   "peaks": 63
+  }
+ },
+ "future": [
+  {
+   "year": 2024,
+   "fitted_on": 146,
+   "judged_on": 89,
+   "weights_before": [
+    0.63,
+    0.56
+   ],
+   "weights_after": [
+    0.59,
+    0.89
+   ],
+   "past": {
+    "error": 0.349,
+    "change": -5.0,
+    "change95": [
+     -8.7,
+     -1.2
+    ],
+    "wrong": 5.0,
+    "peaks": 57
+   },
+   "all_others": {
+    "error": 0.343,
+    "change": -6.5,
+    "change95": [
+     -9.7,
+     -3.1
+    ],
+    "wrong": 4.8,
+    "peaks": 60
+   }
+  },
+  {
+   "year": 2025,
+   "fitted_on": 187,
+   "judged_on": 58,
+   "weights_before": [
+    0.6,
+    0.59
+   ],
+   "weights_after": [
+    0.66,
+    0.93
+   ],
+   "past": {
+    "error": 0.343,
+    "change": -4.3,
+    "change95": [
+     -9.7,
+     1.0
+    ],
+    "wrong": 3.6,
+    "peaks": 55
+   },
+   "all_others": {
+    "error": 0.338,
+    "change": -5.6,
+    "change95": [
+     -10.4,
+     -0.9
+    ],
+    "wrong": 3.4,
+    "peaks": 58
+   }
+  }
+ ],
+ "plugged": {
+  "all": {
+   "buoys": 142,
+   "hours": 26623,
+   "before": {
+    "error": 0.412,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 6.6,
+    "peaks": 77
+   },
+   "after": {
+    "error": 0.359,
+    "change": -13.0,
+    "change95": [
+     -16.2,
+     -9.4
+    ],
+    "wrong": 3.4,
+    "peaks": 86
+   },
+   "refitted": {
+    "error": 0.359,
+    "change": -12.9,
+    "change95": [
+     -16.2,
+     -9.3
+    ],
+    "wrong": 3.3,
+    "peaks": 86
+   }
+  },
+  "strong": {
+   "buoys": 79,
+   "hours": 6861,
+   "before": {
+    "error": 0.493,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 3.6,
+    "peaks": 87
+   },
+   "after": {
+    "error": 0.361,
+    "change": -26.7,
+    "change95": [
+     -31.9,
+     -21.9
+    ],
+    "wrong": 0.2,
+    "peaks": 98
+   },
+   "refitted": {
+    "error": 0.362,
+    "change": -26.5,
+    "change95": [
+     -31.8,
+     -21.7
+    ],
+    "wrong": 0.2,
+    "peaks": 99
+   }
+  },
+  "cmems_nws": {
+   "buoys": 113,
+   "hours": 19713,
+   "before": {
+    "error": 0.395,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 8.0,
+    "peaks": 70
+   },
+   "after": {
+    "error": 0.37,
+    "change": -6.3,
+    "change95": [
+     -10.3,
+     -3.2
+    ],
+    "wrong": 5.2,
+    "peaks": 81
+   },
+   "refitted": {
+    "error": 0.37,
+    "change": -6.3,
+    "change95": [
+     -10.3,
+     -3.3
+    ],
+    "wrong": 5.1,
+    "peaks": 81
+   }
+  },
+  "marc": {
+   "buoys": 21,
+   "hours": 3802,
+   "before": {
+    "error": 0.333,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 1.2,
+    "peaks": 95
+   },
+   "after": {
+    "error": 0.277,
+    "change": -16.9,
+    "change95": [
+     -25.1,
+     -6.8
+    ],
+    "wrong": 0.8,
+    "peaks": 98
+   },
+   "refitted": {
+    "error": 0.279,
+    "change": -16.2,
+    "change95": [
+     -24.7,
+     -6.5
+    ],
+    "wrong": 0.8,
+    "peaks": 99
+   }
+  },
+  "bsh": {
+   "buoys": 17,
+   "hours": 2776,
+   "before": {
+    "error": 0.595,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 3.9,
+    "peaks": 88
+   },
+   "after": {
+    "error": 0.378,
+    "change": -36.5,
+    "change95": [
+     -39.9,
+     -33.4
+    ],
+    "wrong": 0.3,
+    "peaks": 93
+   },
+   "refitted": {
+    "error": 0.377,
+    "change": -36.5,
+    "change95": [
+     -39.9,
+     -33.5
+    ],
+    "wrong": 0.3,
+    "peaks": 93
+   }
+  },
+  "shom": {
+   "buoys": 13,
+   "hours": 332,
+   "before": {
+    "error": 0.8,
+    "change": 0.0,
+    "change95": [
+     0.0,
+     0.0
+    ],
+    "wrong": 1.4,
+    "peaks": 111
+   },
+   "after": {
+    "error": 0.436,
+    "change": -45.6,
+    "change95": [
+     -57.2,
+     12.2
+    ],
+    "wrong": 0.0,
+    "peaks": 109
+   },
+   "refitted": {
+    "error": 0.437,
+    "change": -45.3,
+    "change95": [
+     -57.2,
+     15.4
+    ],
+    "wrong": 0.0,
+    "peaks": 110
+   }
+  }
+ },
+ "oceans": {
+  "all": {
+   "buoys": 1402,
+   "error": 0.434,
+   "change": -4.7,
+   "change95": [
+    -5.2,
+    -4.1
+   ],
+   "wrong": 5.6,
+   "peaks": 66,
+   "against_scaled": {
+    "error": 0.434,
+    "change": 0.0,
+    "change95": [
+     -0.1,
+     0.1
+    ],
+    "wrong": 5.6,
+    "peaks": 66
+   }
+  },
+  "outside_europe": {
+   "buoys": 1081,
+   "error": 0.448,
+   "change": -3.8,
+   "change95": [
+    -4.5,
+    -3.1
+   ],
+   "wrong": 5.2,
+   "peaks": 64,
+   "against_scaled": {
+    "error": 0.448,
+    "change": 0.1,
+    "change95": [
+     -0.0,
+     0.2
+    ],
+    "wrong": 5.2,
+    "peaks": 64
+   }
+  },
+  "aiguilles": {
+   "buoys": 93,
+   "error": 0.608,
+   "change": -4.0,
+   "change95": [
+    -5.9,
+    -1.9
+   ],
+   "wrong": 3.0,
+   "peaks": 69,
+   "against_scaled": {
+    "error": 0.608,
+    "change": 0.1,
+    "change95": [
+     0.0,
+     0.1
+    ],
+    "wrong": 3.0,
+    "peaks": 69
+   }
+  },
+  "asie_sud_est": {
+   "buoys": 97,
+   "error": 0.545,
+   "change": -2.0,
+   "change95": [
+    -3.9,
+    -0.2
+   ],
+   "wrong": 6.8,
+   "peaks": 53,
+   "against_scaled": {
+    "error": 0.545,
+    "change": 0.0,
+    "change95": [
+     -0.1,
+     0.1
+    ],
+    "wrong": 6.8,
+    "peaks": 53
+   }
+  },
+  "australie_est": {
+   "buoys": 62,
+   "error": 0.453,
+   "change": -2.5,
+   "change95": [
+    -4.8,
+    -0.2
+   ],
+   "wrong": 4.8,
+   "peaks": 62,
+   "against_scaled": {
+    "error": 0.453,
+    "change": 0.4,
+    "change95": [
+     -0.1,
+     1.1
+    ],
+    "wrong": 4.8,
+    "peaks": 62
+   }
+  },
+  "australie_ouest": {
+   "buoys": 60,
+   "error": 0.415,
+   "change": -5.5,
+   "change95": [
+    -7.4,
+    -3.3
+   ],
+   "wrong": 11.7,
+   "peaks": 70,
+   "against_scaled": {
+    "error": 0.415,
+    "change": 0.0,
+    "change95": [
+     -0.0,
+     0.1
+    ],
+    "wrong": 11.7,
+    "peaks": 70
+   }
+  },
+  "bresil": {
+   "buoys": 81,
+   "error": 0.401,
+   "change": -1.2,
+   "change95": [
+    -3.6,
+    1.7
+   ],
+   "wrong": 4.4,
+   "peaks": 61,
+   "against_scaled": {
+    "error": 0.401,
+    "change": 0.2,
+    "change95": [
+     0.1,
+     0.3
+    ],
+    "wrong": 4.4,
+    "peaks": 61
+   }
+  },
+  "californie": {
+   "buoys": 113,
+   "error": 0.309,
+   "change": -11.4,
+   "change95": [
+    -12.8,
+    -9.9
+   ],
+   "wrong": 10.2,
+   "peaks": 73,
+   "against_scaled": {
+    "error": 0.309,
+    "change": -0.0,
+    "change95": [
+     -0.1,
+     0.0
+    ],
+    "wrong": 10.2,
+    "peaks": 73
+   }
+  },
+  "caraibes": {
+   "buoys": 75,
+   "error": 0.401,
+   "change": -6.7,
+   "change95": [
+    -8.6,
+    -4.7
+   ],
+   "wrong": 7.2,
+   "peaks": 69,
+   "against_scaled": {
+    "error": 0.401,
+    "change": -0.0,
+    "change95": [
+     -0.1,
+     0.1
+    ],
+    "wrong": 7.2,
+    "peaks": 69
+   }
+  },
+  "europe_nord": {
+   "buoys": 182,
+   "error": 0.409,
+   "change": -5.9,
+   "change95": [
+    -7.2,
+    -4.7
+   ],
+   "wrong": 7.2,
+   "peaks": 76,
+   "against_scaled": {
+    "error": 0.409,
+    "change": -0.4,
+    "change95": [
+     -1.2,
+     0.7
+    ],
+    "wrong": 7.2,
+    "peaks": 76
+   }
+  },
+  "gulf_stream": {
+   "buoys": 89,
+   "error": 0.487,
+   "change": -6.9,
+   "change95": [
+    -9.3,
+    -4.7
+   ],
+   "wrong": 7.7,
+   "peaks": 69,
+   "against_scaled": {
+    "error": 0.487,
+    "change": 0.0,
+    "change95": [
+     -0.1,
+     0.2
+    ],
+    "wrong": 7.7,
+    "peaks": 69
+   }
+  },
+  "iberie_canaries": {
+   "buoys": 73,
+   "error": 0.304,
+   "change": -7.9,
+   "change95": [
+    -10.1,
+    -6.0
+   ],
+   "wrong": 6.5,
+   "peaks": 66,
+   "against_scaled": {
+    "error": 0.304,
+    "change": 0.0,
+    "change95": [
+     -0.0,
+     0.1
+    ],
+    "wrong": 6.5,
+    "peaks": 66
+   }
+  },
+  "inde": {
+   "buoys": 39,
+   "error": 0.517,
+   "change": -5.1,
+   "change95": [
+    -7.8,
+    -2.5
+   ],
+   "wrong": 7.4,
+   "peaks": 66,
+   "against_scaled": {
+    "error": 0.517,
+    "change": 0.1,
+    "change95": [
+     -0.0,
+     0.1
+    ],
+    "wrong": 7.4,
+    "peaks": 66
+   }
+  },
+  "kuroshio": {
+   "buoys": 97,
+   "error": 0.533,
+   "change": -3.3,
+   "change95": [
+    -5.7,
+    -1.1
+   ],
+   "wrong": 3.7,
+   "peaks": 60,
+   "against_scaled": {
+    "error": 0.533,
+    "change": 0.0,
+    "change95": [
+     -0.1,
+     0.1
+    ],
+    "wrong": 3.7,
+    "peaks": 60
+   }
+  },
+  "large": {
+   "buoys": 265,
+   "error": 0.398,
+   "change": -0.4,
+   "change95": [
+    -2.6,
+    1.6
+   ],
+   "wrong": 2.2,
+   "peaks": 62,
+   "against_scaled": {
+    "error": 0.398,
+    "change": 0.0,
+    "change95": [
+     -0.5,
+     0.3
+    ],
+    "wrong": 2.2,
+    "peaks": 62
+   }
+  },
+  "mediterranee_est": {
+   "buoys": 46,
+   "error": 0.41,
+   "change": -8.9,
+   "change95": [
+    -10.6,
+    -6.9
+   ],
+   "wrong": 17.5,
+   "peaks": 72,
+   "against_scaled": {
+    "error": 0.41,
+    "change": -0.1,
+    "change95": [
+     -0.1,
+     -0.1
+    ],
+    "wrong": 17.5,
+    "peaks": 72
+   }
+  },
+  "mediterranee_ouest": {
+   "buoys": 76,
+   "error": 0.391,
+   "change": -11.2,
+   "change95": [
+    -12.8,
+    -9.4
+   ],
+   "wrong": 14.7,
+   "peaks": 81,
+   "against_scaled": {
+    "error": 0.391,
+    "change": -0.1,
+    "change95": [
+     -0.2,
+     -0.1
+    ],
+    "wrong": 14.7,
+    "peaks": 81
+   }
+  },
+  "mozambique": {
+   "buoys": 79,
+   "error": 0.459,
+   "change": -0.3,
+   "change95": [
+    -3.3,
+    3.4
+   ],
+   "wrong": 1.6,
+   "peaks": 61,
+   "against_scaled": {
+    "error": 0.459,
+    "change": 0.1,
+    "change95": [
+     0.1,
+     0.2
+    ],
+    "wrong": 1.6,
+    "peaks": 61
+   }
+  },
+  "nouvelle_zelande": {
+   "buoys": 64,
+   "error": 0.354,
+   "change": -6.0,
+   "change95": [
+    -7.5,
+    -4.3
+   ],
+   "wrong": 7.0,
+   "peaks": 69,
+   "against_scaled": {
+    "error": 0.354,
+    "change": 0.0,
+    "change95": [
+     -0.4,
+     0.3
+    ],
+    "wrong": 7.0,
+    "peaks": 69
+   }
+  }
+ }
+}

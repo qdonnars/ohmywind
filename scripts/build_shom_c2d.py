@@ -12,10 +12,10 @@ Dataset alongside MARC:
   13 (hour offsets ``-6h..+6h`` relative to the reference port's PM/BM).
 
 - ``shom_c2d_ref_ports.json`` — mapping ``ref_port_key`` → ``{"display_name",
-  "lat", "lon", "ref_tide", "constants"}`` where ``constants`` is the
-  M2/S2/N2/K1/O1/M4 amp+phase pair extracted from MARC at that port's
-  coordinates. The runtime uses these ~6 constituents to find the nearest
-  PM/BM event without depending on MARC at runtime — making the SHOM
+  "lat", "lon", "ref_tide", "constants"}`` where ``constants`` holds the
+  amp+phase pair of every height constituent of MARC at that port's
+  coordinates. The runtime uses them to find the nearest PM/BM event
+  without depending on MARC at runtime — making the SHOM
   adapter fully autonomous and cleanly independent if MARC is later
   removed.
 
@@ -44,11 +44,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_C2D_DONNEES = REPO_ROOT / "build" / "c2d" / "C2D" / "CD_COURANTS2D" / "DONNEES"
 DEFAULT_MARC_DIR = REPO_ROOT / "build" / "marc"
 OUT_DIR = REPO_ROOT / "build" / "shom_c2d"
-
-# Constituents we extract from MARC at each reference port for the runtime
-# tide-event predictor. M2 + S2 alone capture > 95 % of the semi-diurnal
-# tide at French ports; the others trim the residual phase error.
-REF_CONSTITUENTS: tuple[str, ...] = ("M2", "S2", "N2", "K1", "O1", "M4")
 
 # Approximate WGS84 coordinates of every reference port that appears in the
 # SHOM C2D file headers (lat in °N, lon in °E). The keys must match the
@@ -87,30 +82,21 @@ def _normalise_port(raw: str) -> str:
     return raw.strip().upper().replace(" ", "_").replace("-", "_")
 
 
-def _extract_marc_constants(
-    marc: MarcAtlasRegistry, lat: float, lon: float, names: tuple[str, ...]
-) -> dict[str, list[float]]:
-    """Pull harmonic constants for ``names`` at (lat, lon) from MARC.
+def port_constants(marc: MarcAtlasRegistry, lat: float, lon: float) -> dict[str, list[float]]:
+    """The tide of the port at (lat, lon): ``{constituent: [amp_m, phase_g_deg]}``.
 
-    Returns ``{name: [amp_m, phase_g_deg]}`` for each constituent that has
-    a finite value at the chosen cell. Constituents missing from the cell
-    are silently dropped — the harmonic predictor copes with subsets.
+    Every constituent the atlas holds there. Six of them (M2, S2, N2, K1, O1,
+    M4) used to be kept, on the ground that M2 and S2 make most of the height.
+    The hour of high water is another matter: against the gauges (TICON-4,
+    every hour of 2026), it was off by more than 30 to 80 min one hour in
+    twenty depending on the port, and is by more than 10 to 35 with all of them.
     """
     cell = marc.cell_at(lat, lon)
     if cell is None or not cell.h_constants:
         raise RuntimeError(
             f"MARC has no cell near ({lat}, {lon}) — cannot extract ref-port constants"
         )
-    out: dict[str, list[float]] = {}
-    for canonical in names:
-        # MARC files spell some constituents with title case (Mu2, La2). The
-        # harmonic predictor's alias table normalises both forms; here we
-        # only need to find a matching key in the cell's stored constants.
-        for raw_name, (amp, phase) in cell.h_constants.items():
-            if raw_name.upper() == canonical.upper():
-                out[canonical] = [float(amp), float(phase)]
-                break
-    return out
+    return {name: [float(amp), float(phase)] for name, (amp, phase) in cell.h_constants.items()}
 
 
 def main() -> None:
@@ -146,7 +132,7 @@ def main() -> None:
             )
         lat, lon, display = REF_PORT_COORDS[key]
         try:
-            constants = _extract_marc_constants(marc, lat, lon, REF_CONSTITUENTS)
+            constants = port_constants(marc, lat, lon)
         except RuntimeError as exc:
             print(f"  WARN: {key} — {exc}; skipping constants")
             constants = {}

@@ -46,7 +46,7 @@ export function DurationPill({ children }: { children: string }) {
       className="justify-self-start max-w-full inline-flex items-center gap-[3px] rounded-md px-[5px] py-px text-xs font-semibold tabular-nums whitespace-nowrap"
       style={{ border: "1px solid var(--ow-line-2)", color: "var(--ow-fg-0)" }}
     >
-      <span className="inline-flex shrink-0" style={{ color: "var(--ow-fg-1)" }}>
+      <span className="ow-duration-clock inline-flex shrink-0" style={{ color: "var(--ow-fg-1)" }}>
         <ClockIcon size={10} />
       </span>
       {children}

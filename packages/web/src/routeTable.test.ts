@@ -12,10 +12,13 @@ describe("matchRoute", () => {
     expect(matchRoute("/config")).toBe("config");
     expect(matchRoute("/methodologie")).toBe("methodologie");
     expect(matchRoute("/methodologie/courants")).toBe("methodologie-courants");
+    expect(matchRoute("/courants/retour")).toBe("current-report");
     expect(matchRoute("/confidentialite")).toBe("confidentialite");
     expect(matchRoute("/conditions")).toBe("conditions");
     expect(matchRoute("/terms")).toBe("conditions");
     expect(matchRoute("/libramer")).toBe("libramer");
+    expect(matchRoute("/libramer/recherche")).toBe("research");
+    expect(matchRoute("/libramer/recherche/courant-sans-bouee")).toBe("research-buoys");
     expect(matchRoute("/presse")).toBe("press");
     expect(matchRoute("/a-propos")).toBe("about");
     expect(matchRoute("/a-propos/nouveautes")).toBe("whats-new");

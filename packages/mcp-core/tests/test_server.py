@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 from openwind_data.adapters.base import (
     ForecastBundle,
@@ -19,6 +20,7 @@ from openwind_data.adapters.base import (
 )
 
 from openwind_mcp_core import build_server
+from openwind_mcp_core import server as server_module
 from openwind_mcp_core.server import PASSAGE_DISCLAIMER
 
 
@@ -59,16 +61,10 @@ class StubAdapter:
         )
 
 
-async def _call(server: FastMCP, name: str, args: dict) -> object:
+async def _call(server: MCPServer, name: str, args: dict) -> object:
     result = await server.call_tool(name, args)
-    # FastMCP.call_tool returns (content, structured_or_dict), or the
-    # CallToolResult itself when the tool builds one: plan_passage does, to
-    # carry a _meta for its widget.
-    if isinstance(result, CallToolResult):
-        return result.structuredContent
-    if isinstance(result, tuple):
-        return result[1]
-    return result
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
 _BASE_PLAN_ARGS: dict = {
@@ -79,9 +75,9 @@ _BASE_PLAN_ARGS: dict = {
 
 
 class TestBuildServer:
-    def test_returns_fastmcp(self) -> None:
+    def test_returns_an_mcp_server(self) -> None:
         server = build_server(adapter=StubAdapter())
-        assert isinstance(server, FastMCP)
+        assert isinstance(server, MCPServer)
 
     async def test_lists_five_tools(self) -> None:
         # Four functional tools + read_me for methodology Q&A.
@@ -93,6 +89,7 @@ class TestBuildServer:
         names = {t.name for t in tools}
         assert names == {
             "read_me",
+            "check_passage",
             "list_boat_archetypes",
             "get_marine_forecast",
             "get_tidal_stream",
@@ -203,14 +200,13 @@ class TestPlanPassage:
         assert loaded <= declared
 
     async def test_widget_placeholders_are_all_substituted(self) -> None:
-        # A placeholder left in the page is a widget reading the wrong _meta
-        # key or loading tiles from "__TILE_URL__", silently.
-        from openwind_mcp_core.server import PLAN_UI_LEGS_META_KEY, PLAN_UI_RESOURCE_URI
+        # A placeholder left in the page is a widget loading tiles from
+        # "__TILE_URL__", silently.
+        from openwind_mcp_core.server import PLAN_UI_RESOURCE_URI
 
         server = build_server(adapter=StubAdapter())
         html = next(iter(await server.read_resource(PLAN_UI_RESOURCE_URI))).content
         assert re.search(r"__[A-Z_]+__", html) is None
-        assert f'"{PLAN_UI_LEGS_META_KEY}"' in html
 
     async def test_widget_says_when_the_plan_is_unavailable(self) -> None:
         # A failed call reaches the view as a result with isError and no
@@ -224,31 +220,28 @@ class TestPlanPassage:
         assert "result.isError" in html
         assert "app.ontoolcancelled" in html
 
-    async def test_widget_declares_fullscreen_before_asking_for_it(self) -> None:
-        # MCP Apps: a host may refuse a display mode the view did not declare
-        # at initialisation, and the view must check the host offers it.
-        from openwind_mcp_core.server import PLAN_UI_RESOURCE_URI
-
-        server = build_server(adapter=StubAdapter())
-        html = next(iter(await server.read_resource(PLAN_UI_RESOURCE_URI))).content
-        assert 'availableDisplayModes: ["inline", "fullscreen"]' in html
-        assert 'requestDisplayMode({ mode: "fullscreen" })' in html
-        assert '.includes("fullscreen")' in html
-
     async def test_still_declares_an_output_schema(self) -> None:
         # plan_passage returns a CallToolResult to carry its _meta; clients
         # must still get the schema they validate structuredContent against.
         server = build_server(adapter=StubAdapter())
         tool = next(t for t in await server.list_tools() if t.name == "plan_passage")
-        assert tool.outputSchema is not None
+        assert tool.output_schema is not None
 
-    async def test_single_mode_needs_no_meta(self) -> None:
-        # The passage already carries its segments; only a sweep needs _meta.
-        # The text block is still the payload the model has always read.
+    async def test_text_block_is_the_payload_and_meta_the_card_facts(self) -> None:
+        # The text block is the payload the model reads; what only the card
+        # draws stays in _meta.
+        from openwind_mcp_core.server import PLAN_UI_FACTS_META_KEY
+
         server = build_server(adapter=StubAdapter())
+        for args in (_BASE_PLAN_ARGS, _SWEEP_ARGS):
+            result = await server.call_tool("plan_passage", args)
+            assert set(result.meta) == {PLAN_UI_FACTS_META_KEY}
+            assert PLAN_UI_FACTS_META_KEY not in result.content[0].text
+            assert json.loads(result.content[0].text) == result.structured_content
         result = await server.call_tool("plan_passage", _BASE_PLAN_ARGS)
-        assert result.meta is None
-        assert json.loads(result.content[0].text) == result.structuredContent
+        [route] = result.meta[PLAN_UI_FACTS_META_KEY]["routes"]
+        departure = result.structured_content["passage"]["departure_time"]
+        assert list(route["by_departure"]) == [departure]
 
     async def test_waypoints_echoed_for_the_map(self) -> None:
         # The widget's map marks the model's own waypoints, not the 10 nm
@@ -334,51 +327,6 @@ class TestPlanPassageSweep:
         out = await _call(server, "plan_passage", _SWEEP_ARGS)
         assert "meta_notices" not in out
         assert all("notices" not in w for w in out["windows"])
-
-    async def test_sweep_legs_travel_in_meta_for_the_widget(self) -> None:
-        # The widget colours the map and fills the per-leg table of the
-        # selected window from _meta. The model reads the same compact rows as
-        # before: the legs stay out of its context.
-        from openwind_mcp_core.server import PLAN_UI_LEGS_META_KEY
-
-        server = build_server(adapter=StubAdapter())
-        result = await server.call_tool("plan_passage", _SWEEP_ARGS)
-        out = result.structuredContent
-        legs = result.meta[PLAN_UI_LEGS_META_KEY]
-        assert json.loads(result.content[0].text) == out
-        assert PLAN_UI_LEGS_META_KEY not in result.content[0].text
-        assert legs["fields"] == [
-            "end_time",
-            "tws_kn",
-            "twa_deg",
-            "hs_m",
-            "boat_speed_kn",
-            "current_kn",
-            "current_to_deg",
-        ]
-        assert legs["geometry"][0] == [43.30, 5.35]
-        assert legs["geometry"][-1] == [43.00, 6.20]
-        assert len(legs["windows"]) == len(out["windows"])
-        for w, rows in zip(out["windows"], legs["windows"], strict=True):
-            assert len(rows) == len(legs["geometry"]) - 1
-            assert rows[-1][0] == w["arrival"]
-
-    async def test_target_eta_keeps_legs_aligned_with_windows(self) -> None:
-        # The filter drops windows after the legs are built: each window must
-        # still get its own rows, not its neighbour's.
-        from openwind_mcp_core.server import PLAN_UI_LEGS_META_KEY
-
-        server = build_server(adapter=StubAdapter())
-        args = {
-            **_BASE_PLAN_ARGS,
-            "latest_departure": datetime(2026, 5, 1, 12, 0, tzinfo=UTC).isoformat(),
-            "sweep_interval_hours": 3,
-            "target_eta": datetime(2026, 5, 1, 14, 0, tzinfo=UTC).isoformat(),
-        }
-        result = await server.call_tool("plan_passage", args)
-        windows = result.structuredContent["windows"]
-        rows = result.meta[PLAN_UI_LEGS_META_KEY]["windows"]
-        assert [r[-1][0] for r in rows] == [w["arrival"] for w in windows]
 
     async def test_sweep_echoes_waypoints_once(self) -> None:
         # Every window sails the same line: the route travels once, at the top.
@@ -477,7 +425,7 @@ class TestPlanPassageSweep:
             await _call(server, "plan_passage", args)
             raise AssertionError("expected an exception for oversized sweep")
         except Exception as exc:
-            assert "336" in str(exc) or "cap" in str(exc).lower() or "windows" in str(exc).lower()
+            assert "at most 14 days" in str(exc)
 
 
 _FORECAST_ARGS: dict = {
@@ -567,7 +515,7 @@ class TestGetMarineForecast:
         assert isinstance(result, CallToolResult)
         text = result.content[0].text
         assert "\n" not in text
-        assert json.loads(text) == result.structuredContent
+        assert json.loads(text) == result.structured_content
 
     async def test_common_model_names_are_understood(self) -> None:
         server = build_server(adapter=StubAdapter())
@@ -583,7 +531,10 @@ class TestGetMarineForecast:
             await server.call_tool("get_marine_forecast", _FORECAST_ARGS | {"models": ["harmonie"]})
         assert adapter.fetch_calls == 0
 
-    async def test_auto_keeps_arome_and_adds_the_model_that_reaches_the_end(self) -> None:
+    async def test_auto_keeps_arome_and_adds_the_model_that_reaches_the_end(
+        self, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(server_module, "_now", lambda: datetime.now(UTC))
         # A window from now to day 4: AROME's detail for the first two days,
         # ICON-EU after, rather than two days of nulls.
         server = build_server(adapter=StubAdapter())
@@ -600,7 +551,8 @@ class TestGetMarineForecast:
         )
         assert list(out["wind"]) == ["meteofrance_arome_france", "icon_eu"]
 
-    async def test_auto_skips_arome_for_a_window_it_does_not_reach(self) -> None:
+    async def test_auto_skips_arome_for_a_window_it_does_not_reach(self, monkeypatch) -> None:
+        monkeypatch.setattr(server_module, "_now", lambda: datetime.now(UTC))
         server = build_server(adapter=StubAdapter())
         start = datetime.now(UTC) + timedelta(days=6)
         out = await _call(
@@ -672,20 +624,16 @@ class TestAlternatives:
         assert list(out)[-2:] == ["disclaimer", "end_your_answer_with"]
 
     async def test_sweep_gives_each_route_the_same_departures(self) -> None:
-        from openwind_mcp_core.server import PLAN_UI_ALT_LEGS_META_KEY
-
         server = build_server(adapter=StubAdapter())
         result = await server.call_tool(
             "plan_passage",
             {**_SWEEP_ARGS, "alternatives": [{"waypoints": _SOUTH_OF_THE_ISLAND}]},
         )
-        out = result.structuredContent
+        out = result.structured_content
         [alt] = out["alternatives"]
         assert alt["label"] == "Variante B"
         assert out["route_label"] == "Variante A"
         assert [w["departure"] for w in alt["windows"]] == [w["departure"] for w in out["windows"]]
-        [alt_legs] = result.meta[PLAN_UI_ALT_LEGS_META_KEY]
-        assert len(alt_legs["windows"]) == len(alt["windows"])
 
     async def test_without_alternatives_nothing_changes(self) -> None:
         server = build_server(adapter=StubAdapter())
@@ -787,6 +735,171 @@ class TestSweepBudget:
         assert not any("élargi" in w for w in out["meta_warnings"])
 
 
+class _ShortForecastAdapter(StubAdapter):
+    """A forecast that stops: no wind point after ``until``."""
+
+    def __init__(self, until: datetime) -> None:
+        super().__init__()
+        self._until = until
+
+    async def fetch(self, lat, lon, start, end, models=None) -> ForecastBundle:
+        return await super().fetch(lat, lon, start, min(end, self._until), models)
+
+
+class TestSkippedDepartures:
+    """A departure past the end of the forecast has no row. Unsaid, the reader
+    takes the last row for the last departure asked."""
+
+    # 6 h apart from 06:00; the passage takes about 8 h, and the forecast
+    # stops at noon the next day: the last two of seven are out of reach.
+    _ARGS = {  # noqa: RUF012
+        **_BASE_PLAN_ARGS,
+        "latest_departure": datetime(2026, 5, 2, 18, 0, tzinfo=UTC).isoformat(),
+        "sweep_interval_hours": 6,
+    }
+
+    @staticmethod
+    def _server() -> MCPServer:
+        return build_server(adapter=_ShortForecastAdapter(datetime(2026, 5, 2, 12, 0, tzinfo=UTC)))
+
+    async def test_the_plan_says_how_many_and_how_many_are_left(self) -> None:
+        out = await _call(self._server(), "plan_passage", self._ARGS)
+        kept = out["sweep"]["window_count"]
+        assert 0 < kept < 7
+        [said] = [w for w in out["meta_warnings"] if "ignorée" in w]
+        assert said.startswith(f"{7 - kept} fenêtre(s) ignorée(s)")
+        assert f"{kept} restantes" in said
+
+    async def test_a_target_arrival_does_not_count_as_skipped(self) -> None:
+        # The rows a target arrival leaves out were computed.
+        out = await _call(
+            build_server(adapter=StubAdapter()),
+            "plan_passage",
+            self._ARGS | {"target_eta": datetime(2026, 5, 1, 14, 0, tzinfo=UTC).isoformat()},
+        )
+        assert out["sweep"]["window_count"] < 7
+        assert not any("ignorée" in w for w in out["meta_warnings"])
+
+    async def test_each_alternative_says_its_own(self) -> None:
+        out = await _call(
+            self._server(),
+            "plan_passage",
+            self._ARGS
+            | {
+                "alternatives": [
+                    {
+                        "label": "Par le large",
+                        "waypoints": [
+                            {"lat": 43.30, "lon": 5.35},
+                            {"lat": 42.50, "lon": 5.70},
+                            {"lat": 43.00, "lon": 6.20},
+                        ],
+                    }
+                ]
+            },
+        )
+        [other] = out["alternatives"]
+        kept = len(other["windows"])
+        assert kept < out["sweep"]["window_count"]
+        [said] = other["meta_warnings"]
+        assert said.startswith(f"{7 - kept} fenêtre(s) ignorée(s)")
+
+    async def test_nothing_is_said_when_every_departure_is_there(self) -> None:
+        out = await _call(build_server(adapter=StubAdapter()), "plan_passage", self._ARGS)
+        assert out["sweep"]["window_count"] == 7
+        assert not any("ignorée" in w for w in out["meta_warnings"])
+
+
+class _WeatherServiceDown(StubAdapter):
+    """The weather service does not answer: its last forecast, three hours old."""
+
+    async def fetch(self, *args, **kwargs) -> ForecastBundle:
+        return replace(
+            await super().fetch(*args, **kwargs),
+            outdated=True,
+            requested_at=datetime(2026, 5, 1, 2, 40, tzinfo=UTC),
+        )
+
+
+class TestOutdatedForecast:
+    """The figures look like any others: the model has to be told their age."""
+
+    SAID = "la dernière prévision reçue, à 02:40 UTC"
+
+    async def test_a_sweep_says_it_once(self) -> None:
+        latest = datetime(2026, 5, 1, 12, 0, tzinfo=UTC).isoformat()
+        out = await _call(
+            build_server(adapter=_WeatherServiceDown()),
+            "plan_passage",
+            _BASE_PLAN_ARGS | {"latest_departure": latest},
+        )
+        assert sum(self.SAID in w for w in out["meta_warnings"]) == 1
+        assert not any(self.SAID in x for w in out["windows"] for x in w["warnings"])
+
+    async def test_one_passage(self) -> None:
+        server = build_server(adapter=_WeatherServiceDown())
+        out = await _call(server, "plan_passage", _BASE_PLAN_ARGS)
+        assert any(self.SAID in w for w in out["passage"]["warnings"])
+
+    @pytest.mark.parametrize("down", [True, False])
+    async def test_the_forecast_at_a_point(self, down: bool) -> None:
+        out = await _call(
+            build_server(adapter=_WeatherServiceDown() if down else StubAdapter()),
+            "get_marine_forecast",
+            {
+                "lat": 43.3,
+                "lon": 5.35,
+                "start": "2026-05-01T08:00:00+02:00",
+                "end": "2026-05-01T12:00:00+02:00",
+            },
+        )
+        assert ("last forecast received" in out.get("warning", "")) is down
+        if down:
+            assert out["requested_at"] == "2026-05-01T04:40+02:00"
+
+
+class _LightWindAdapter(_ShortForecastAdapter):
+    """3 kn of wind, for a boat far slower than the hours were laid out for."""
+
+    async def fetch(self, lat, lon, start, end, models=None) -> ForecastBundle:
+        bundle = await super().fetch(lat, lon, start, end, models)
+        return replace(
+            bundle,
+            wind_by_model={
+                m: replace(s, points=tuple(replace(p, speed_kn=3.0) for p in s.points))
+                for m, s in bundle.wind_by_model.items()
+            },
+        )
+
+
+class TestWindPastTheForecast:
+    """The boat outlasts the forecast: its last hours carry on, and it is said.
+
+    11 h of passage, in a forecast that stops after seven.
+    """
+
+    SAID = "s'arrête avant la fin"
+
+    async def test_one_passage(self) -> None:
+        server = build_server(adapter=_LightWindAdapter(datetime(2026, 5, 1, 13, 0, tzinfo=UTC)))
+        out = await _call(server, "plan_passage", _BASE_PLAN_ARGS)
+        assert any(self.SAID in w for w in out["passage"]["warnings"])
+
+    async def test_only_the_departures_it_concerns(self) -> None:
+        server = build_server(adapter=_LightWindAdapter(datetime(2026, 5, 2, 13, 0, tzinfo=UTC)))
+        out = await _call(
+            server,
+            "plan_passage",
+            _BASE_PLAN_ARGS
+            | {
+                "latest_departure": datetime(2026, 5, 2, 6, 0, tzinfo=UTC).isoformat(),
+                "sweep_interval_hours": 24,
+            },
+        )
+        said = [any(self.SAID in x for x in w["warnings"]) for w in out["windows"]]
+        assert said == [False, True]
+
+
 def _mask_with_a_cape() -> object:
     """Sea from 42.9 N to 43.4 N and 5.3 E to 6.3 E, a block of land from
     43.10 N to 43.20 N and 5.70 E to 5.80 E, right across the direct line of
@@ -827,6 +940,14 @@ class TestLandCheck:
         server = build_server(adapter=StubAdapter(), land_mask=_mask_with_a_cape())
         out = await _call(server, "plan_passage", _SWEEP_ARGS | {"waypoints": _ROUND_THE_CAPE})
         assert out["mode"] == "multi_window"
+
+    async def test_the_check_gives_no_duration_straight_through_land(self) -> None:
+        server = build_server(adapter=StubAdapter(), land_mask=_mask_with_a_cape())
+        trip = {k: _BASE_PLAN_ARGS[k] for k in ("waypoints", "departure")}
+        out = await _call(server, "check_passage", trip)
+        assert "estimate_h" not in out and "crosses land" in out["estimate_notice"]
+        out = await _call(server, "check_passage", trip | {"waypoints": _ROUND_THE_CAPE})
+        assert out["estimate_h"] > 0 and "estimate_notice" not in out
 
     async def test_an_alternative_over_land_is_named(self) -> None:
         server = build_server(adapter=StubAdapter(), land_mask=_mask_with_a_cape())

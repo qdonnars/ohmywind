@@ -62,7 +62,7 @@ export function syncSpotArrowLayer(
   const html = arrowsSvg(items);
   if (!html) return;
 
-  layerRef.current = L.marker([current.latitude, current.longitude], {
+  const marker = L.marker([current.latitude, current.longitude], {
     icon: L.divIcon({
       html,
       className: "",
@@ -71,5 +71,10 @@ export function syncSpotArrowLayer(
     }),
     interactive: false,
     pane: ARROW_PANE,
+    // Neither a stop for the keyboard nor a thing to announce: the table says
+    // the same hour in figures.
+    keyboard: false,
   }).addTo(map);
+  marker.getElement()?.setAttribute("aria-hidden", "true");
+  layerRef.current = marker;
 }

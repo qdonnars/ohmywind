@@ -46,12 +46,14 @@ describe("transfer policy", () => {
       "ow_seamarks_plan_v1",
       "ow_seamarks_explore_v1",
       "ow_steps_swipe_hint_v1",
+      "ow_avoid_night",
     ]);
     const skipped = Object.values(LOCAL_STORAGE_KEYS).filter((k) => !TRANSFERABLE_KEYS.includes(k));
     expect(skipped.sort()).toEqual(
       [
         "ow_geoloc_declined_v1",
         "ow_install_invite_v1",
+        "ow_report_queue_v1",
         "ow_last_simulation_v1",
         "ow_last_view_v1",
         "ow_marc_coverage_v1",

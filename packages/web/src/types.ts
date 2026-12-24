@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
+import type { CurrentConfidence } from "./domain/currentConfidence";
+import type { UnknownCurrent } from "./domain/unknownCurrent";
+
 export interface Spot {
   name: string;
   latitude: number;
   longitude: number;
   country?: string;
   admin1?: string;
+  /** The point is the reader's own position, taken from the geolocation: what
+      leaves the device about it is rounded (config/locatedPoint.ts). */
+  located?: true;
 }
 
 export interface HourlyData {
@@ -53,32 +59,35 @@ export interface MarineHourly {
   // (e.g. ``shom_c2d_558_morbihan``) when a SHOM Atlas C2D point lies within
   // 500 m. Absent on the plain Open-Meteo path: the web never sees the
   // ``"openmeteo_smoc"`` label, which only the passage engine emits per leg.
-  // Read by the caption under the currents table (domain/currentSource).
+  // Named in the line under the currents table (domain/currentSource).
   current_source?: string;
-  // Distance in km to the SHOM C2D point actually sampled, when SHOM is the
-  // source (always ≤ 0.5 by the cascade rule). Shown in the caption so the
-  // user knows how far the value was taken from.
-  shom_nearest_km?: number;
   // Resolution in metres of the MARC atlas used (when MARC is the source).
   // Not populated when SHOM is the source — SHOM C2D resolution varies per
   // cartouche and isn't surfaced at this level.
   marc_resolution_m?: number;
-  // The tidal gap the spot sits in, when its currents come from the global
-  // model or a coarse atlas: the small print under the currents table then
-  // warns that the values are probably wrong. Absent everywhere else.
-  tidal_gap?: { zone: string; kind: "pass" | "mask"; max_spring_kt: number | null };
+  // Revision of the atlas set the currents were read in, when the server says it.
+  // A sailor's report carries it.
+  atlas_version?: string;
+  // The atlases were asked and did not answer: what is shown is the global
+  // model, where a finer source may exist. The tables say so.
+  atlas_unreachable?: true;
   // Set where we know that we do not know (domain/unknownCurrent): a
   // documented zone such as the Rance basin, or a pass the source cannot
   // see. The listed fields are blanked and the currents table says why.
-  current_unknown?: {
-    zone: string;
-    reason: "managed" | "unresolved" | "non_tidal" | "model_edge";
-    fields: ("current" | "tide")[];
-  };
+  current_unknown?: UnknownCurrent;
   // National tidal coefficient at the start of the displayed window
   // (Brest-anchored, integer in [20, 120]). Surfaced whenever the SHOM
   // registry is loaded on the server side. Null otherwise.
   tide_coefficient?: number | null;
+  // The pass next to the spot that its source, fine or coarse, reads far
+  // under the published spring current (``ratio``, 0 to 0.6). The values stay
+  // on screen and the currents panel gives the published figure. Never set
+  // together with ``current_unknown``, which says more.
+  underestimated?: { zone: string; max_spring_kt: number; ratio: number };
+  // How far the current here can be trusted, as the server judged it
+  // (domain/currentConfidence). Absent where nothing was assessed, and with
+  // a withheld current. Never worked out in the browser.
+  confidence?: CurrentConfidence;
 }
 
 export type MetricView = "wind" | "waves" | "tides" | "currents";

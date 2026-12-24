@@ -126,20 +126,25 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   departure: "2026-09-10T08:00",
   timeAnchor: "departure",
   mode: "single",
+  compareAxis: "slots",
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,
+  fromCompareLink: false,
+  tracks: [],
+  tracksStale: false,
   passage: null,
   complexity: null,
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: null,
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,
   link: null,
   urlError: null,
-  mount: { rewriteUrl: false, fetch: false },
+  mount: { rewriteUrl: false, fetch: null },
   sources: { route: "url", boat: "url", departure: "url" },
   ...over,
 });
@@ -403,6 +408,51 @@ describe("usePlanSession", () => {
     expect(result.current.state.retry).toBeNull();
   }, 12000);
 
+  it("gives a silent server the time to wake up, then says it does not answer", async () => {
+    // Only the signal ends the request, as on a link that carries nothing.
+    fetchPassage.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+    );
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => usePlanSession(session({ passage: passage(), complexity: complexity() })));
+      act(() => result.current.actions.compute());
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      expect(result.current.isLoading).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.state.apiError).toMatch(/^traduit/);
+      // What was on screen is still there.
+      expect(result.current.state.passage).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks for an option again by itself while the backend wakes up", async () => {
+    fetchPassage
+      .mockRejectedValueOnce(new ApiError("backend temporarily unavailable", "upstream_unavailable", 1))
+      .mockResolvedValue({
+        passage: passage(),
+        complexity: complexity(),
+        forecast_updated_at: "2026-09-09T06:00:00Z",
+      });
+    const track = {
+      id: "v1", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "",
+      passage: null, complexity: null, forecastUpdatedAt: null, error: null,
+    };
+    const { result } = renderHook(() =>
+      usePlanSession(session({ mode: "compare", compareAxis: "tracks", tracks: [track] })),
+    );
+    act(() => result.current.actions.computeTrack("v1"));
+    await waitFor(() => expect(fetchPassage).toHaveBeenCalledTimes(1));
+    // Still computing, not failed.
+    expect(result.current.state.tracks[0].error).toBeNull();
+    await waitFor(() => expect(result.current.state.tracks[0].passage).not.toBeNull(), { timeout: 4000 });
+    expect(fetchPassage).toHaveBeenCalledTimes(2);
+  });
+
   it("does not retry a failure that waiting will not fix", async () => {
     fetchPassage.mockRejectedValue(new ApiError("rate limit exceeded", "rate_limited", 30));
     const { result } = renderHook(() => usePlanSession(session()));
@@ -477,6 +527,21 @@ describe("usePlanSession", () => {
     const cached = JSON.parse(localStorage.getItem("ow_last_simulation_v1")!);
     expect(cached.compare.windows).toHaveLength(1);
     expect(cached.mode).toBe("single");
+  });
+
+  it("compares from the coming hour when the plan has left", async () => {
+    fetchPassageWindows.mockReturnValue(new Promise(() => {}));
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-09-12T10:20").getTime());
+    const { result } = renderHook(() =>
+      usePlanSession(session({ passage: passage(), complexity: complexity(), windows: [aWindow()] })),
+    );
+    // Windows all behind us are not an answer: they are computed again.
+    act(() => result.current.actions.openCompare("slots"));
+    await waitFor(() => expect(fetchPassageWindows).toHaveBeenCalledTimes(1));
+    expect(fetchPassageWindows.mock.calls[0][0].earliest).toBe(toTzAware("2026-09-12T11:00"));
+    // The plan itself does not move.
+    expect(result.current.state.departure).toBe("2026-09-10T08:00");
+    expect(result.current.state.passage).not.toBeNull();
   });
 
   it("falls back to computing when the picked window carries no detail", async () => {
@@ -641,16 +706,20 @@ describe("the comparison's history entry", () => {
   });
 
   it("sits above the address bar rewritten at mount when the comparison is restored from the cache", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-09-10T07:00").getTime());
     window.history.pushState(null, "", "/plan");
     const initial = session({
       mode: "compare",
       windows: [windowWithDetail()],
-      mount: { rewriteUrl: true, fetch: false },
+      mount: { rewriteUrl: true, fetch: null },
       sources: { route: "cache", boat: "cache", departure: "cache" },
     });
     const { result } = renderHook(() => useSessionWithCompareLayer(initial));
-    const planUrl = here();
-    expect(planUrl).toContain("wpts=43.29000,5.37000;43.00000,6.20000");
+    // The address says the comparison while it is on screen, and only then.
+    const comparison = `&compare=slots&from=${encodeURIComponent(toTzAware("2026-09-10T08:00"))}&to=${encodeURIComponent(toTzAware("2026-09-12T08:00"))}&step=3`;
+    expect(here()).toContain("wpts=43.29000,5.37000;43.00000,6.20000");
+    expect(here().endsWith(comparison)).toBe(true);
+    const planUrl = here().replace(comparison, "");
     // Seed: the rewrite used to run after the layer had pushed its entry, so
     // it landed on that entry and wiped its token: `history.state` was null
     // right after mount, and « ‹ Plan » could not pop the entry.
@@ -667,6 +736,7 @@ describe("the comparison's history entry", () => {
     // « ‹ Plan » on the comparison reopened: same outcome, from the inside.
     act(() => result.current.actions.openCompare("slots"));
     expect(isLayerEntry(window.history.state)).toBe(true);
+    expect(here()).toBe(planUrl + comparison);
     act(() => result.current.actions.closeCompare());
     await settle();
     expect(window.history.state).toBeNull();
@@ -747,6 +817,11 @@ describe("the settings a link carries", () => {
     expect(own.motor_speed_kn).toBe(5);
     expect(resolveEfficiency(effOnly, cfg)).toBe(0.9);
     expect(resolveEfficiency(null, cfg)).toBe(cfg.coefficient);
+  });
+
+  it("keeps the computed plan when all the link says is the night", () => {
+    expect(currentConfigFingerprint({ motor: null, efficiency: null, avoidNight: true })).toBe(currentConfigFingerprint());
+    expect(currentConfigFingerprint(LINK)).not.toBe(currentConfigFingerprint());
   });
 
   it("goes back to the reader's settings: parameters out of the address bar, plan recomputed", async () => {

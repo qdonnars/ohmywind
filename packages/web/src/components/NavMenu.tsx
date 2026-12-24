@@ -8,14 +8,14 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { openSettings } from "../config/openSettings";
 import { rememberAboutReturnPath } from "../config/returnPath";
 import { useWhatsNewDot } from "../config/whatsNewSeen";
 import { useBackDismiss } from "../hooks/useBackDismiss";
-import { useT, type Key } from "../i18n";
+import { rich, useT, type Key } from "../i18n";
+import { CompassIcon } from "./CompassIcon";
 
 /**
  * Where the reader is in the app. The three destinations the menu offers,
@@ -43,17 +43,6 @@ const WindIcon = (
     <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
     <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
     <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
-  </svg>
-);
-
-// The planner keeps the pair of dividers the floating button carried before
-// the menu existed (public/compass.png), redrawn as strokes: the image has
-// wide margins of its own and vanished once shrunk into the badge. The view
-// box is cropped to the drawing so it fills whatever box it is given.
-const CompassIcon = (
-  <svg viewBox="3 1.6 18 19.4" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="4.6" r="1.9" />
-    <path d="M11 6.4 6.3 19.6M13 6.4l4.7 13.2M5 16.5h3.4M15.6 16.5H19" />
   </svg>
 );
 
@@ -89,7 +78,7 @@ const DESTINATIONS: readonly Destination[] = [
     href: (query) => `/plan${query}`,
     title: "common.nav.plan.title",
     description: "common.nav.plan.desc",
-    icon: CompassIcon,
+    icon: <CompassIcon />,
   },
   {
     id: "compare",
@@ -116,8 +105,6 @@ interface NavMenuProps {
    */
   variant: "map" | "floating";
   className?: string;
-  /** The trigger, for the onboarding card that points at it. */
-  triggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -130,15 +117,14 @@ interface NavMenuProps {
  * backdrop, which makes it a stacking context and the containing block of
  * any fixed descendant, so a drawer rendered in place would be clipped to it.
  */
-export function NavMenu({ current, mapQuery = "", variant, className = "", triggerRef }: NavMenuProps) {
+export function NavMenu({ current, mapQuery = "", variant, className = "" }: NavMenuProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   // A release this browser has not read about yet. The trigger carries the
   // dot the « i » of the header used to: the drawer is now the way to the
   // release log, on every page.
   const whatsNewDot = useWhatsNewDot();
-  const ownRef = useRef<HTMLButtonElement>(null);
-  const buttonRef = triggerRef ?? ownRef;
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => setOpen(false), []);
   // The back button (the browser's, or the phone's in the app) closes the
@@ -152,7 +138,7 @@ export function NavMenu({ current, mapQuery = "", variant, className = "", trigg
   useEffect(() => {
     if (wasOpen.current && !open) buttonRef.current?.focus();
     wasOpen.current = open;
-  }, [open, buttonRef]);
+  }, [open]);
 
   const active = DESTINATIONS.find((d) => d.id === current) ?? DESTINATIONS[0];
   const isMap = variant === "map";
@@ -251,6 +237,15 @@ interface NavDrawerProps {
  * Left to the router, the page change unmounts the drawer and the cleanup
  * finds its entry already gone.
  */
+/** A credit of the menu's last line, in a new tab: the page stays open. */
+function SourceLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      {children}
+    </a>
+  );
+}
+
 function NavDrawer({ current, mapQuery, onClose }: NavDrawerProps) {
   const { t } = useT();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -443,7 +438,10 @@ function NavDrawer({ current, mapQuery, onClose }: NavDrawerProps) {
         </nav>
 
         <p className="mt-auto text-xs leading-normal" style={{ padding: "16px 10px 0", color: "var(--ow-fg-1)" }}>
-          {t("common.nav.sourcesNote")}
+          {rich(t("common.nav.sourcesNote"), {
+            om: (c) => <SourceLink href="https://open-meteo.com/">{c}</SourceLink>,
+            cc: (c) => <SourceLink href="https://creativecommons.org/licenses/by/4.0/">{c}</SourceLink>,
+          })}
         </p>
       </div>
     </div>

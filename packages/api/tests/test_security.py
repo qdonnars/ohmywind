@@ -16,6 +16,8 @@ Run from this package:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from openwind_api import security
@@ -444,6 +446,33 @@ def test_bucket_id_ignores_a_spoofed_prefix() -> None:
     plain = security.bucket_id(_scope(**{"x-forwarded-for": "203.0.113.7"}))
     spoofed = security.bucket_id(_scope(**{"x-forwarded-for": "9.9.9.9, 203.0.113.7"}))
     assert plain == spoofed
+
+
+def test_the_log_names_a_caller_the_same_all_day_and_not_the_day_after(monkeypatch) -> None:
+    now = datetime(2026, 12, 24, 0, 1, tzinfo=UTC)
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+
+    monkeypatch.setattr(security, "datetime", _Clock)
+    log = security.DailyFingerprint()
+    one = _scope(**{"x-forwarded-for": "203.0.113.7"})
+    other = _scope(**{"x-forwarded-for": "203.0.113.8"})
+    morning = log.of(one)
+    assert log.of(other) != morning
+    now = datetime(2026, 12, 24, 23, 59, tzinfo=UTC)
+    assert log.of(one) == morning
+    now = datetime(2026, 12, 25, 0, 1, tzinfo=UTC)
+    assert log.of(one) != morning
+
+
+def test_the_log_fingerprint_cannot_be_recomputed_from_the_address() -> None:
+    # Unlike ``bucket_id``, whose 32 bits give an IPv4 address back.
+    scope = _scope(**{"x-forwarded-for": "203.0.113.7"})
+    seen = security.DailyFingerprint().of(scope)
+    assert seen not in (security.bucket_id(scope), security.DailyFingerprint().of(scope))
 
 
 def test_forwarded_hop_count() -> None:

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { ComplexityScore, PassageReport } from "../types";
 import { computeLegSegmentRanges, focusedSegmentIndex } from "../aggregateLegs";
 import { TimeAnchorToggle } from "../ModeToggle";
 import { RecapButton, HeroStats } from "../PlanStates";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { ResetButton } from "./ResetButton";
 import { CompareDoor } from "../CompareDoor";
 import { Warnings } from "./Warnings";
@@ -19,7 +20,10 @@ import { RepairStats } from "./RepairStats";
 import { RouteRepairRow } from "./RouteRepairRow";
 import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StalePlaceholder } from "./parts";
 import { DepartureRow } from "./DepartureRow";
+import { DepartureWater } from "./WaterLevel";
 import { isRouteStale } from "../session/reducer";
+import { hasDeparted } from "../session/underWay";
+import { useNow } from "../../hooks/useNow";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
 import { useT } from "../../i18n";
@@ -41,10 +45,13 @@ export function SingleResults({
   passage,
   complexity,
   boatLabel,
+  notice,
 }: {
   passage: PassageReport;
   complexity: ComplexityScore;
   boatLabel: string;
+  /** Where the computation of newer figures is, over the ones on screen. */
+  notice?: ReactNode;
 }) {
   const { t } = useT();
   const { state, actions, compute, isLoading } = usePlan();
@@ -76,11 +83,9 @@ export function SingleResults({
     [actions, focusedSegmentIdx, legRanges],
   );
 
-  // Both lists are guarded rather than read straight: `parse.ts` checks the
-  // shape of a live response, but a passage restored from `ow_last_simulation_v1`
-  // was written by whatever build the reader had last week.
-  const hasWarnings =
-    (complexity.warnings?.length ?? 0) > 0 || (passage.warnings?.length ?? 0) > 0;
+  const avoidNight = useAvoidNight();
+  const now = useNow();
+  const { ends } = passage;
 
   return (
     <div className="animate-fade-in">
@@ -89,6 +94,7 @@ export function SingleResults({
           Recalculer, filled in accent once the route was edited, and the
           trash. On a phone, the departure alone (see the doc above). */}
       <ResultsAnchor />
+      {notice && <div className="px-4 pt-3 pb-3.5">{notice}</div>}
       {isDesktop ? (
         <>
           <RecapButton
@@ -99,6 +105,8 @@ export function SingleResults({
               { day: capitalise(fmtDay(departure)), time: fmtClock(departure) },
             )}
             secondary={boatLabel}
+            // The departure's water, on the departure as computed only.
+            note={!isStale && <DepartureWater ends={ends} timeAnchor={timeAnchor} className="basis-full px-4 pb-2.5 -mt-1" />}
             isOpen={isEditingParams}
             onClick={() => setIsEditingParams((v) => !v)}
             trailing={
@@ -129,8 +137,22 @@ export function SingleResults({
               the totals, and the drawer folds to it (PlanPage); the
               departure comes under it, reached by pulling the drawer up. */}
           {routeStale && <RouteChangedBanner onRecompute={compute} busy={isLoading} />}
-          <DepartureRow boatLabel={boatLabel} />
+          <DepartureRow
+            boatLabel={boatLabel}
+            note={!isStale && <DepartureWater ends={ends} timeAnchor={timeAnchor} className="pl-[44px] pr-4 pb-2 -mt-1" />}
+          />
         </>
+      )}
+
+      {/* Under way: said, never replaced by a coming date. Recomputing stays
+          the reader's own gesture. */}
+      {!isStale && hasDeparted(passage, now) && (
+        <p
+          className="px-4 py-2 text-[12.5px] leading-snug"
+          style={{ background: "var(--ow-bg-2)", color: "var(--ow-fg-1)", borderBottom: "1px solid var(--ow-line)" }}
+        >
+          {t("panel.results.departed")}
+        </p>
       )}
 
       {/* The link's engine and efficiency, when this plan runs on them. */}
@@ -159,9 +181,7 @@ export function SingleResults({
 
       {/* The alerts belong to the passage as computed: once the route moved
           they describe a plan that is gone, like the legs below. */}
-      {hasWarnings && !isStale && (
-        <Warnings alerts={alertsOf(passage, complexity)} />
-      )}
+      {!isStale && <Warnings alerts={alertsOf(passage, complexity, avoidNight)} />}
 
       {/* Legs. Click any row to see the build-up.
           Hidden while the plan is stale: re-mapping old segments to a freshly
@@ -195,6 +215,9 @@ export function SingleResults({
               {t("panel.results.forecastUpdated", { when: formatForecastWhen(forecastUpdatedAt) })}
             </p>
             <ForecastStaleNote fetchedAt={forecastUpdatedAt} className="mt-1" />
+            <p className={isDesktop ? "text-[10px]" : "text-[11.5px]"} style={{ color: "var(--ow-fg-2)" }}>
+              {t("panel.results.decisionAid")}
+            </p>
           </div>
           {/* The same computation on the same route, for newer forecasts:
               the one way to ask for it on a phone while the route is

@@ -7,14 +7,15 @@ PR 2.4 rewrote ``ShomC2dRegistry.predict_current_series`` from a Python loop
 over instants into one harmonic evaluation for the whole series. That is a
 rewrite of the thing that decides how fast the water is running in the Raz de
 Sein, so "it looks about right" is not a test. ``_reference_predict`` below is
-the pre-2.4 implementation, copied verbatim; the two must agree. One rule has
+the pre-2.4 implementation, copied verbatim; the two must agree. Two rules have
 changed in both since, the same way: the tide event is the nearest high water,
-no longer the highest one in the window (2026-10, see ``_nearest_events``).
+no longer the highest one in the window (2026-10, see ``_nearest_events``), and
+the coefficient is the semi-diurnal amplitude at Brest, no longer the largest
+range of the 25 h around (2026-12, see ``_coefficients``).
 
 They agree exactly, and the reason is worth stating: the vectorised version
 does not approximate the old scan, it *is* the old scan. Both sample the tide
-on the same 5-minute grid and the coefficient window on the same 30-minute
-grid; the rewrite only stopped re-evaluating the overlapping parts. Same
+on the same 5-minute grid; the rewrite only stopped re-evaluating the overlapping parts. Same
 inputs to ``harmonic.predict``, in the same order, so the same doubles come
 back. The assertions below allow zero difference on purpose: a tolerance would
 hide the day someone changes the grid and calls it a rounding artefact.
@@ -22,6 +23,7 @@ hide the day someone changes the grid and calls it a rounding artefact.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 from datetime import UTC, datetime, timedelta
@@ -33,7 +35,7 @@ import pytest
 
 from openwind_data.currents.harmonic import predict as harmonic_predict
 from openwind_data.currents.shom_c2d_registry import (
-    _BREST_MEAN_RANGE_M,
+    _BREST_UNIT_HEIGHT_M,
     _HOUR_OFFSETS,
     _TIDE_SCAN_HALFWINDOW,
     _TIDE_SCAN_STEP_MIN,
@@ -86,11 +88,14 @@ def _reference_coefficient(
         target_t = target_t.replace(tzinfo=UTC)
     brest = registry.ref_ports.get("BREST")
     anchor = brest if brest is not None else port
-    offsets_min = np.linspace(-12.5 * 60, 12.5 * 60, 51)
-    scan_times = [target_t + timedelta(minutes=float(m)) for m in offsets_min]
-    heights = harmonic_predict(scan_times, anchor.constants)
-    rng = float(heights.max() - heights.min())
-    coef = 100.0 * rng / _BREST_MEAN_RANGE_M
+    twice_daily = ("2N2", "MU2", "N2", "NU2", "M2", "LAM2", "LA2", "L2", "T2", "S2", "R2", "K2")
+    semi = {n: c for n, c in anchor.constants.items() if n.upper() in twice_daily}
+    # Inferred from S2 only where the table has none, as in the synthetic one.
+    semi.setdefault("K2", (0.272 * semi["S2"][0], semi["S2"][1]))
+    now = float(harmonic_predict([target_t], semi)[0])
+    later = {n: (amp, phase + 90.0) for n, (amp, phase) in semi.items()}
+    quarter = float(harmonic_predict([target_t], later)[0])
+    coef = 100.0 * math.hypot(now, quarter) / _BREST_UNIT_HEIGHT_M
     return max(20.0, min(120.0, coef))
 
 
@@ -255,7 +260,71 @@ def test_unsorted_instants_keep_their_own_answers(registry) -> None:
     _assert_identical(registry, SYNTHETIC_POINT, times)
 
 
-def test_the_tide_coefficient_is_unchanged(registry) -> None:
+def _coefficient_with(registry: ShomC2dRegistry, constants: dict, t: datetime) -> int:
+    brest = dataclasses.replace(registry.ref_ports["BREST"], constants=constants)
+    return dataclasses.replace(registry, ref_ports={"BREST": brest}).tide_coefficient(t)
+
+
+def test_the_coefficient_counts_the_semi_diurnal_tide_alone(registry) -> None:
+    """SHOM's definition: the diurnal and quarter-diurnal tides, which do move
+    the range of a day, have no part in it."""
+    semi = {"M2": (2.05, 105.0), "S2": (0.77, 146.0), "N2": (0.41, 86.0)}
+    others = {"K1": (0.3, 68.0), "O1": (0.3, 328.0), "M4": (0.2, 86.0)}
+    for hour in range(0, 15 * 24, 7):
+        t = T0 + timedelta(hours=hour)
+        assert _coefficient_with(registry, semi, t) == _coefficient_with(
+            registry, {**semi, **others}, t
+        )
+
+
+def test_the_coefficient_falls_as_soon_as_the_tide_does(registry) -> None:
+    """The day after the peak is lower than the peak: the old 25 h window kept
+    the best tide of the day before and read a plateau."""
+    hours = [T0 + timedelta(hours=12.42 * k) for k in range(-2, 32)]
+    values = [registry.tide_coefficient(t) for t in hours]
+    top = values.index(max(values))
+    after = values[top : top + 8]
+    assert after == sorted(after, reverse=True)
+    assert after[0] - after[2] >= 2
+
+
+# Published coefficients of December 2026 and of the springs of early 2027,
+# morning and evening high water at Brest (maree.info, read on 2026-12-22).
+PUBLISHED = {
+    "2026-12-05": (59, 62),
+    "2026-12-09": (74, 74),
+    "2026-12-12": (69, 67),
+    "2026-12-15": (55, 52),
+    "2026-12-18": (44, 45),
+    "2026-12-22": (72, 77),
+    "2026-12-24": (91, 95),
+    "2026-12-26": (99, 98),
+    "2026-12-28": (89, 84),
+    "2026-12-31": (55, 51),
+    "2027-01-24": (106, 107),
+    "2027-02-22": (110, 110),
+}
+
+
+@pytest.mark.real_atlas
+def test_the_coefficient_follows_the_published_table() -> None:
+    registry = ShomC2dRegistry.from_directory(real_atlas.shom_dir())
+    brest = registry.ref_ports["BREST"]
+    errors = []
+    for day, published in PUBLISHED.items():
+        start = datetime.fromisoformat(day).replace(tzinfo=UTC) - timedelta(hours=1)
+        times = [start + timedelta(minutes=10 * i) for i in range(150)]
+        h = harmonic_predict(times, brest.constants)
+        highs = [times[i] for i in range(1, len(h) - 1) if h[i - 1] < h[i] and h[i] >= h[i + 1]]
+        errors += [
+            registry.tide_coefficient(t) - want for t, want in zip(highs, published, strict=False)
+        ]
+    assert len(errors) == 2 * len(PUBLISHED)
+    assert np.mean(np.abs(errors)) < 3.0
+    assert np.max(np.abs(errors)) <= 6
+
+
+def test_the_tide_coefficient_is_the_reference_one(registry) -> None:
     port = registry.ref_ports["BREST"]
     for day in range(0, 30, 3):
         t = T0 + timedelta(days=day)

@@ -92,21 +92,35 @@ def test_a_leg_between_two_coarse_shom_points_is_served_by_marc(client) -> None:
     assert sources == {"marc_morbi_250m"}
 
 
-def test_the_same_request_off_the_browser_cache_keeps_the_browser_provenance(client) -> None:
-    """The other door, unchanged and deliberately so.
+def test_the_same_request_off_the_browser_cache_follows_the_atlas_too(client) -> None:
+    """The door the web app comes through.
 
-    A ``forecast_cache`` is the browser's own sampling, overlaid client-side
-    with whatever ``/api/v1/marine/marc`` gave it. The server does not
-    second-guess it: reading the atlases again here would cost the CPU the
-    payload exists to save, and would silently disagree with what the user is
-    looking at on the map.
+    A ``forecast_cache`` holds one current per corridor point, a few miles
+    apart: the race between two of them is in none. The weather is the
+    browser's, the current along the route is the atlases', as it is live.
     """
     axis = hourly_axis(DEPARTURE, DEPARTURE.replace(hour=18))
     payload = browser_cache_payload([(47.50, -2.90), (47.506, -2.894)], axis)
     resp = client.post("/api/v1/passage", json=_body(forecast_cache=payload))
     assert resp.status_code == 200, resp.text
     sources = {seg["current_source"] for seg in resp.json()["passage"]["segments"]}
-    assert sources == {"openmeteo_smoc"}
+    assert sources == {"shom_c2d_558_test_zone"}
+    live = client.post("/api/v1/passage", json=_body()).json()["passage"]
+    cached = resp.json()["passage"]
+    assert [s["current_max_kn"] for s in cached["segments"]] == pytest.approx(
+        [s["current_max_kn"] for s in live["segments"]], abs=1e-3
+    )
+
+
+def test_the_browser_cache_stands_where_no_atlas_answers(client) -> None:
+    axis = hourly_axis(DEPARTURE, DEPARTURE.replace(hour=18))
+    offshore = [[45.00, -9.00], [45.01, -8.99]]
+    payload = browser_cache_payload([(p[0], p[1]) for p in offshore], axis)
+    resp = client.post("/api/v1/passage", json=_body(waypoints=offshore, forecast_cache=payload))
+    assert resp.status_code == 200, resp.text
+    (leg,) = resp.json()["passage"]["segments"]
+    assert leg["current_source"] == "openmeteo_smoc"
+    assert leg["current_max_kn"] is None
 
 
 def test_the_atlases_are_loaded_once_for_the_whole_process(client) -> None:

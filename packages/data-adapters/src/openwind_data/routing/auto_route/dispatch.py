@@ -21,6 +21,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import multiprocessing
+import os
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -28,6 +30,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
+from openwind_data.compute import at_home
 from openwind_data.routing.auto_route.repair import (
     FineLand,
     Repair,
@@ -39,9 +42,9 @@ from openwind_data.routing.geometry import Point
 logger = logging.getLogger(__name__)
 
 # ``OPENWIND_ROUTE_REPAIR``: what a server does with a route that crosses land
-# where a shoreline grid holds it. ``off`` (the default) repairs nothing, the
-# MCP server falls back to its coarse land check and REST plans the route as
-# drawn. A repair costs up to two seconds of the server's processor, and a
+# where a shoreline grid holds it. ``off`` (the default) repairs nothing: REST
+# plans the route as drawn, and the MCP server refuses it, with a route at sea
+# from this same worker unless ``OPENWIND_LAND_CHECK`` says otherwise. A repair costs up to two seconds of the server's processor, and a
 # repaired route is planned on the server's Open-Meteo quota rather than the
 # browser's forecast cache: a deployment turns it on deliberately.
 # ``compute`` plans the repaired route and says what changed; ``suggest`` (MCP
@@ -85,8 +88,22 @@ def parse_repair_mode(raw: str | None) -> str:
 _worker_fine: FineLand | None = None
 
 
+def _exit_with_the_server() -> None:
+    """Leave when the server does, however it ends.
+
+    uvicorn re-raises the signal that stops it and a crash runs nothing: no
+    exit hook of the server is sure to stop the worker, which would keep its
+    100 MB for nobody.
+    """
+    server = multiprocessing.parent_process()
+    if server is not None:
+        server.join()
+        os._exit(0)
+
+
 def _worker_init(grids_dir: str | None) -> None:
     global _worker_fine
+    threading.Thread(target=_exit_with_the_server, daemon=True).start()
     _worker_fine = FineLand.from_directory(grids_dir)
 
 
@@ -144,6 +161,9 @@ class RepairPool:
         is replaced on the next call). The caller then does what it does
         without a grid. A route answered once is answered from memory after.
         """
+        return await at_home(lambda: self._repair(points))
+
+    async def _repair(self, points: Sequence[Point]) -> Repair | None:
         if self._fine is None:
             # Read once, off the event loop.
             await asyncio.to_thread(lambda: self.fine)

@@ -25,7 +25,7 @@ export const explore = {
   "explore.infoPanel.project.link": "Découvrir l'association Libramer",
   "explore.infoPanel.privacy.title": "Vos données",
   "explore.infoPanel.privacy.body":
-    "Aucun tracking, aucun compte, aucun fichier vous concernant. Vos spots et vos réglages restent sur votre appareil ; les requêtes météo et les calculs de trajet partent vers les services listés dans la politique de confidentialité.",
+    "Aucun tracking, aucun compte. Vos spots et vos réglages restent sur votre appareil ; un retour sur les courants ne part que si vous l'envoyez ; les requêtes météo et les calculs de trajet partent vers les services listés dans la politique de confidentialité.",
   "explore.infoPanel.privacy.link": "Lire la politique de confidentialité",
   "explore.infoPanel.privacy.termsLink": "Lire les conditions d'utilisation",
   "explore.infoPanel.sources.title": "Sources des données et méthodologie",
@@ -45,8 +45,6 @@ export const explore = {
   "explore.infoPanel.support.cta": "Soutenir sur Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Fonds de carte : <osm>© les contributeurs OpenStreetMap</osm> (données sous licence ODbL), tuiles <ofm>OpenFreeMap</ofm> sur le schéma <omt>© OpenMapTiles</omt>. Amers (bouées, balises, phares, feux) : <seamap>© les contributeurs OpenSeaMap</seamap>, tuiles sous licence CC BY-SA sur données OpenStreetMap. Cette couche est une aide à la préparation, pas un document de navigation : elle ne remplace pas les cartes officielles du SHOM ni les avis aux navigateurs. Recherche de lieux : <photon>Photon</photon> et Open-Meteo Geocoding, tous deux sur données OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Sondes sous les points de route : <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), rapportées au zéro hydrographique comme sur une carte marine. La grille fait environ 115 m : elle répond bien à « combien d'eau sur ce bord », et elle est aveugle au caillou isolé entre deux nœuds. À ne pas utiliser pour la navigation.",
 
   // Onglets de métrique
   "explore.pills.groupLabel": "Type de prévision",
@@ -58,6 +56,10 @@ export const explore = {
 
   // Table du vent
   "explore.windTable.empty": "Aucune donnée disponible pour ce point.",
+  "explore.windTable.unavailable": "Le service météo ne répond pas. Vérifiez votre connexion, puis réessayez.",
+  "explore.sea.pending": "Vagues, marées et courants en cours de chargement.",
+  "explore.sea.failed": "Vagues, marées et courants : pas de réponse.",
+  "explore.sea.from": "Vagues, marées et courants du {when}",
   "explore.windTable.fallbackTitle":
     "{description} (affiché à la place de {model}, qui ne couvre pas ce point).",
   "explore.windTable.fallbackBadge": "fallback depuis {model}",
@@ -66,6 +68,7 @@ export const explore = {
   "explore.windTable.meanDirection": "Direction moyenne des modèles, venant de {dir}°",
   "explore.windTable.spread": "Modèles en désaccord : écart {deg}°",
   "explore.timeline.now": "Maint.",
+  "explore.timeline.keys": "Prévisions heure par heure. Flèches gauche et droite pour changer d'heure.",
 
   // Cellule de vent
   "explore.windCell.aria.speed": "{speed} nœuds",
@@ -91,38 +94,33 @@ export const explore = {
   "explore.marineTable.aria.tideFalling": "Marée {value} {unit}, descendante",
   "explore.marineTable.aria.current": "Courant {value} kn",
 
-  // Légende sous le tableau des courants : la source et le chiffre qui la qualifie
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Courants probablement faux ici · {zone} · maille de {size}",
-  "explore.marineTable.caveat.tidalGapZone": "Courants probablement faux ici · maille de {size}",
   "explore.marineTable.caveat.unknownAt": "Courant inconnu ici · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Courant inconnu ici · {zone} · jusqu'à {kt} kn",
+  "explore.marineTable.unreachable.current": "Nos atlas de marée ne répondent pas. Courant du modèle global, souvent trop faible près des côtes : réessayez dans une minute.",
+  "explore.marineTable.unreachable.tide": "Nos atlas de marée ne répondent pas. Hauteur du modèle global, autour du niveau moyen de la mer : réessayez dans une minute.",
   "explore.marineTable.caveat.unknown": "Courant inconnu ici",
   "explore.marineTable.caveat.method": "Comment les courants sont calculés",
-  "explore.marineTable.tidalGap.pass": "Attention : les courants annoncés ici sont probablement faux. {zone} est une zone de fort courant de marée et le calcul ne dispose ici que d'une maille de {size}, qui ne la voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
-  "explore.marineTable.tidalGap.zone": "Attention : les courants annoncés ici sont probablement faux. Le courant de marée y dépasse 1,5 kt et le calcul ne dispose ici que d'une maille de {size}, qui ne le voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
+  "explore.marineTable.caveat.underestimated": "Courant plus fort qu'annoncé ici · {zone} · jusqu'à {kt} kn",
+  "explore.marineTable.underestimated": "{zone} : notre source voit ce courant trop faible. Le courant réel est plus fort que les valeurs affichées, surtout en vive-eau. Consultez les instructions nautiques ou les tables de courant locales.",
   "explore.marineTable.unknown.managed": "Courant inconnu ici ({zone}) : un ouvrage y règle les courants et le niveau, pas la marée, et aucune de nos sources ne le décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez l'exploitant de l'ouvrage et les instructions nautiques.",
-  "explore.marineTable.unknown.unresolved": "Courant inconnu ici : {zone} est un passage de fort courant que la maille de nos sources ne voit pas. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les tables de courant locales ou les instructions nautiques.",
+  "explore.marineTable.unknown.unresolved": "Courant inconnu ici : {zone} est un passage de fort courant que nos sources ne sont pas assez fines pour voir. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les tables de courant locales ou les instructions nautiques.",
+  "explore.marineTable.unknown.too_weak": "Courant inconnu ici : {zone} est un passage de fort courant, et notre source ne le voit presque pas. Plutôt qu'un chiffre bien trop faible, nous n'affichons rien. Consultez les tables de courant locales ou les instructions nautiques.",
   "explore.marineTable.unknown.non_tidal": "Courant inconnu ici ({zone}) : le courant y dépend d'autre chose que la marée (débit, vent), qu'aucune de nos sources ne décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les instructions nautiques.",
   "explore.marineTable.unknown.model_edge": "Courant inconnu ici : le modèle de marée ne décrit pas cette eau (rivière en amont de son domaine, bassin, écluse), et aucune autre de nos sources ne la voit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les instructions nautiques ou les tables locales.",
-  "explore.marineTable.currentSource.smoc":
-    "Courant maille 8 km : marée, circulation et vagues confondues, trop grossier pour les passes.",
-  "explore.marineTable.currentSource.marc": "Courant de marée seul, maille {res} : vent ignoré.",
-  "explore.marineTable.currentSource.shom": "Courant de marée seul, relevé à {m} m : vent ignoré.",
-  "explore.marineTable.currentSource.shomClose": "Courant de marée seul, relevé sur place : vent ignoré.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Courant de marée seul, relevé au point le plus proche : vent ignoré.",
 
   // Courbe de marée
   "explore.tideChart.curve": "Courbe de marée",
   "explore.tideChart.datum.zh": "Hauteurs au-dessus du zéro des cartes marines (ZH), pas des profondeurs : à ajouter à la sonde.",
   "explore.tideChart.datum.msl": "Hauteurs par rapport au niveau moyen de la mer (MSL), pas des profondeurs.",
 
-  // Onboarding
-  "explore.onboarding.title": "Planifier une route ?",
-  "explore.onboarding.body":
-    "Pour tracer un trajet entre deux spots et estimer la durée, ouvrez le menu et choisissez Planifier.",
-  "explore.onboarding.dismiss": "Compris",
+  // Première visite
+  "explore.welcome.promise":
+    "Quand partir à la voile, et par où : vent, mer et courants sur votre trajet. Sans abonnement.",
+  "explore.welcome.plan": "Planifier un trajet",
+  "explore.welcome.forecast": "Voir la météo d'un lieu",
+  "explore.welcome.close": "Fermer la présentation",
 
   // Recherche de spot
   "explore.spotSearch.label": "Rechercher un lieu",

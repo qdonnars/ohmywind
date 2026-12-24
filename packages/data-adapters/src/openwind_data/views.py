@@ -19,7 +19,8 @@ Each shell keeps the fields only it has, and adds them *after* the shared ones
 so the recorded order survives:
 
 - REST adds ``forecast_updated_at`` to every envelope, ``passage`` and
-  ``complexity_full`` to every sweep window, and ``eta`` on the by-ETA route;
+  ``complexity_full`` to every sweep window, ``eta`` on the by-ETA route, and
+  ``daylight_view`` to every passage and every window;
 - MCP adds ``openwind_url`` and ``disclaimer``.
 
 Nothing here knows about HTTP, about MCP, or about the clock.
@@ -28,11 +29,17 @@ Nothing here knows about HTTP, about MCP, or about the clock.
 from __future__ import annotations
 
 import dataclasses
-from datetime import UTC, datetime, timedelta
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
 from openwind_data.routing.notices import Notice, notice
-from openwind_data.routing.passage import build_conditions_summary
+from openwind_data.routing.passage import (
+    PassageReport,
+    build_conditions_summary,
+    resolve_sweep_interval,
+)
+from openwind_data.sun import night_arrival, night_departure, sun_times
 
 # How far a window's arrival may sit from a requested ``target_eta`` and still
 # be kept. Two hours is generous on purpose: the caller is picking a departure
@@ -88,7 +95,9 @@ def repaired_route_view(points: Any, added: Any, notices: Any) -> dict[str, Any]
 
 def passage_view(report: Any) -> dict[str, Any]:
     """The full per-segment timing report: distances, times, wind, sea, motor."""
-    return to_json(report)
+    view = to_json(report)
+    view.pop("outdated_since", None)
+    return view
 
 
 def complexity_view(score: Any) -> dict[str, Any]:
@@ -101,6 +110,33 @@ def passage_envelope(report: Any, score: Any) -> dict[str, Any]:
     return {
         "passage": passage_view(report),
         "complexity": complexity_view(score),
+    }
+
+
+def daylight_view(report: Any, tz: tzinfo) -> dict[str, Any]:
+    """The sun at both ends of a passage, and which end is at night.
+
+    ``sun`` gives sunrise and sunset at the departure point on the day of the
+    departure and at the arrival point on the day of the arrival, ``null``
+    for an end where the sun does not rise or does not set that day (then
+    ``night`` tells the polar night from the midnight sun). ``tz`` is the zone
+    whose calendar those days are read in and the times are written in: the
+    caller's, since a sweep's report carries its times in UTC.
+
+    Not part of ``window_view`` nor of ``passage_envelope``: both go as they
+    are to an assistant, who pays for every key. A shell adds it if it wants.
+    """
+    start, end = report.segments[0].start, report.segments[-1].end
+    departure, arrival = report.departure_time.astimezone(tz), report.arrival_time.astimezone(tz)
+    return {
+        "sun": {
+            "departure": to_json(sun_times(start.lat, start.lon, departure.date(), tz)),
+            "arrival": to_json(sun_times(end.lat, end.lon, arrival.date(), tz)),
+        },
+        "night": {
+            "departure": night_departure(start.lat, start.lon, departure),
+            "arrival": night_arrival(end.lat, end.lon, arrival),
+        },
     }
 
 
@@ -180,6 +216,33 @@ def widened_interval_warning(
 def skipped_windows_warning(skipped_count: int, kept_count: int) -> Notice:
     """Say that some windows fell past the forecast horizon."""
     return notice("sweep.skipped_windows", skipped=skipped_count, kept=kept_count)
+
+
+def sweep_outcome(
+    reports: Sequence[PassageReport],
+    earliest: datetime,
+    latest: datetime,
+    requested_interval_h: int,
+) -> tuple[int, list[Notice]]:
+    """The interval a sweep really ran at, and what to say of it.
+
+    Counted on the reports, before any ``target_eta`` filter: a departure left
+    out for its arrival was computed, it is not a skipped one. And counted
+    against the interval the engine used, not the one asked for: against the
+    request, the departures never meant to be run would read as lost to a short
+    forecast.
+    """
+    span_h = (latest.astimezone(UTC) - earliest.astimezone(UTC)).total_seconds() / 3600
+    interval_h, expected = requested_interval_h, int(span_h / requested_interval_h) + 1
+    notices: list[Notice] = []
+    if reports:
+        n_segments = len(reports[0].segments)
+        interval_h, expected = resolve_sweep_interval(span_h, requested_interval_h, n_segments)
+        if interval_h != requested_interval_h:
+            notices.append(widened_interval_warning(interval_h, requested_interval_h, n_segments))
+    if expected > len(reports):
+        notices.append(skipped_windows_warning(expected - len(reports), len(reports)))
+    return interval_h, notices
 
 
 def filter_windows_by_target_eta(

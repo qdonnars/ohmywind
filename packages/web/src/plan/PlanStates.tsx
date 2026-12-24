@@ -7,7 +7,8 @@
 import type { PassageReport, SegmentReport } from "./types";
 import { beaufortLevel, windSoftVar } from "../domain/thresholds";
 import { fmtSpanSafe, num1 } from "./format";
-import { capitalise, fmtClock, fmtDay, parisDayDelta } from "../domain/datetime";
+import { capitalise, fmtClock, fmtDay, localDayDelta } from "../domain/datetime";
+import { WaterLevel } from "./sidebar/WaterLevel";
 import { useT } from "../i18n";
 import { usePointerWording } from "../hooks/usePointerWording";
 
@@ -73,6 +74,7 @@ export function EmptyState() {
 function HeroCell({
   label,
   value,
+  sign,
   unit,
   note,
   tone,
@@ -80,6 +82,8 @@ function HeroCell({
 }: {
   label: string;
   value: string;
+  /** A small mark before the value. */
+  sign?: string;
   unit?: string;
   /** A line under the value: the day of an arrival that is not the
       departure's. */
@@ -100,6 +104,11 @@ function HeroCell({
         {label}
       </div>
       <div className="flex items-baseline gap-1">
+        {sign && (
+          <span className={`${large ? "text-sm" : "text-xs"} font-bold -mr-0.5`} style={{ color }}>
+            {sign}
+          </span>
+        )}
         <span
           className={`${large ? "text-[28px]" : "text-xl"} font-bold tabular-nums`}
           style={{ color, letterSpacing: large ? "-0.03em" : "-0.02em", lineHeight: 1, fontFamily: "var(--ow-font-mono)" }}
@@ -128,11 +137,17 @@ function passageDuration(passage: PassageReport): string {
   return fmtSpanSafe(passage.departure_time, passage.arrival_time);
 }
 
+/** « ≈ » before the arrival's hour where the current was stronger than the boat
+    on the way: the time spent there is not one a boat can hold. */
+function arrivalSign(passage: PassageReport): string | undefined {
+  return passage.segments.some((s) => s.overpowered) ? "≈" : undefined;
+}
+
 /** The arrival's day, in the departure's short form (« Dim. 12 oct. »), when
     the passage ends on another Paris day than it starts: alone, « 08:07 »
     read as the morning of the departure. */
 function arrivalDay(passage: PassageReport): string | undefined {
-  return parisDayDelta(passage.departure_time, passage.arrival_time) !== 0
+  return localDayDelta(passage.departure_time, passage.arrival_time) !== 0
     ? capitalise(fmtDay(passage.arrival_time))
     : undefined;
 }
@@ -242,8 +257,9 @@ export function HeroStats({
       <div className="grid grid-cols-3 gap-3 mb-3">
         <HeroCell label={t("plan.hero.distance")} value={num1(passage.distance_nm)} unit="nm" />
         <HeroCell label={t("plan.hero.duration")} value={passageDuration(passage)} />
-        <HeroCell label={t("plan.hero.arrival")} value={fmtClock(passage.arrival_time)} note={arrivalDay(passage)} />
+        <HeroCell label={t("plan.hero.arrival")} value={fmtClock(passage.arrival_time)} sign={arrivalSign(passage)} note={arrivalDay(passage)} />
       </div>
+      <WaterLevel tide={passage.ends?.arrival.tide} className="text-right -mt-1 mb-2.5" />
       <SegmentBar
         segments={passage.segments}
         legRanges={legRanges}
@@ -267,20 +283,26 @@ export function StatBand({ passage }: { passage: PassageReport }) {
   const { t } = useT();
   const divider = { borderLeft: "1px solid var(--ow-line)" };
   return (
-    <div className="grid grid-cols-3 px-4 pt-0.5 pb-3.5" style={{ borderBottom: "1px solid var(--ow-line)" }}>
-      <HeroCell size="lg" label={t("plan.hero.distance")} value={num1(passage.distance_nm)} unit="nm" />
-      <div className="pl-3.5" style={divider}>
-        <HeroCell size="lg" label={t("plan.hero.duration")} value={passageDuration(passage)} />
+    <div className="px-4 pt-0.5 pb-3.5" style={{ borderBottom: "1px solid var(--ow-line)" }}>
+      <div className="grid grid-cols-3">
+        <HeroCell size="lg" label={t("plan.hero.distance")} value={num1(passage.distance_nm)} unit="nm" />
+        <div className="pl-3.5" style={divider}>
+          <HeroCell size="lg" label={t("plan.hero.duration")} value={passageDuration(passage)} />
+        </div>
+        <div className="pl-3.5" style={divider}>
+          <HeroCell
+            size="lg"
+            tone="accent"
+            label={t("plan.hero.arrival")}
+            value={fmtClock(passage.arrival_time)}
+            sign={arrivalSign(passage)}
+            note={arrivalDay(passage)}
+          />
+        </div>
       </div>
-      <div className="pl-3.5" style={divider}>
-        <HeroCell
-          size="lg"
-          tone="accent"
-          label={t("plan.hero.arrival")}
-          value={fmtClock(passage.arrival_time)}
-          note={arrivalDay(passage)}
-        />
-      </div>
+      {/* The water at the arrival: the width of the band, on the arrival's
+          side, since its own column is a third of a phone. */}
+      <WaterLevel tide={passage.ends?.arrival.tide} className="text-right mt-2 -mb-1" />
     </div>
   );
 }
@@ -297,12 +319,16 @@ export function StatBand({ passage }: { passage: PassageReport }) {
 export function RecapButton({
   primary,
   secondary,
+  note,
   isOpen,
   onClick,
   trailing,
 }: {
   primary: string;
   secondary: string;
+  /** A line of its own under the row (`basis-full`): the water at the
+      departure. */
+  note?: React.ReactNode;
   isOpen: boolean;
   onClick: () => void;
   trailing?: React.ReactNode;
@@ -310,7 +336,7 @@ export function RecapButton({
   const { t } = useT();
   return (
     <div
-      className="flex items-stretch"
+      className="flex flex-wrap items-stretch"
       style={{
         background: "var(--ow-bg-2)",
         borderTop: "1px solid var(--ow-line)",
@@ -359,6 +385,7 @@ export function RecapButton({
           {trailing}
         </div>
       )}
+      {note}
     </div>
   );
 }

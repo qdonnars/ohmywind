@@ -9,13 +9,15 @@ name: CI
 on:
   pull_request:
   push:
-    # fix/** et claude/** : branches poussées par l'agent Claude. Sa PR est
-    # créée avec le GITHUB_TOKEN par défaut, dont les événements ne
-    # déclenchent aucun workflow — mais ses pushes viennent de l'app Claude
-    # et déclenchent, et les check runs posés sur le SHA de tête satisfont
-    # les required status checks de la PR.
-    branches: [main, dev, "fix/**", "claude/**"]
+    branches: [main, dev]
   workflow_call:
+  # Lancé par claude-fix.yml sur sa branche : un push fait avec le jeton d'un
+  # workflow n'en déclenche aucun autre, sauf ainsi. Les checks se posent sur
+  # le commit de tête, là où la PR les attend.
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 # A branch pushed twice in a row only needs its latest state verified.
 concurrency:
@@ -33,38 +35,51 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Pinned to an exact version: setup-uv only publishes a floating major
       # tag up to v7, so `@v9` does not resolve at all.
       - name: Install uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
 
       # Each package is its own uv project with its own lockfile, so they are
       # synced and run separately rather than from a workspace root.
-      # `--frozen` makes a stale lockfile a failure instead of a silent
-      # resolution, which is the whole point of committing them.
+      # `--locked` makes a stale lockfile a failure (`--frozen` would install
+      # it without a word). The Space's image installs from the one of
+      # hf-space: a dependency added to a local package without `uv lock`
+      # there would be missing in production.
       - name: Sync data-adapters
         working-directory: packages/data-adapters
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync api
         working-directory: packages/api
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync mcp-core
         working-directory: packages/mcp-core
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Sync hf-space
         working-directory: packages/hf-space
-        run: uv sync --extra dev --frozen
+        run: uv sync --extra dev --locked
 
       - name: Lint
         run: |
           uvx ruff check packages/data-adapters packages/api packages/mcp-core packages/hf-space
           uvx ruff format --check packages/data-adapters packages/api packages/mcp-core packages/hf-space
+
+      # Les scripts des workflows, des hooks de Claude Code et de l'archive BSH, et les fautes de sécurité
+      # classiques des workflows eux-mêmes (droits trop larges, texte d'un
+      # inconnu injecté dans un shell, action tierce non figée).
+      - name: Workflows (tests et sécurité)
+        run: |
+          uvx ruff check --line-length 100 .github/scripts .claude scripts/archive_bsh_currents.py
+          uvx --with pytest==8.4.2 pytest -q .github/scripts/tests .claude
+          uvx zizmor@1.33.1 --offline --no-progress .github
 
       # Informatif, jamais bloquant. Ces règles mesurent la taille et le
       # nombre de branches d'une fonction : utile comme thermomètre entre
@@ -114,6 +129,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:

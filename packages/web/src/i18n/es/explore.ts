@@ -24,7 +24,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "Conocer la asociación Libramer",
   "explore.infoPanel.privacy.title": "Sus datos",
   "explore.infoPanel.privacy.body":
-    "Sin rastreo, sin cuenta, sin ningún fichero sobre usted. Sus spots y ajustes se quedan en su dispositivo; las peticiones meteorológicas y los cálculos de ruta van a los servicios indicados en la política de privacidad.",
+    "Sin rastreo, sin cuenta. Sus spots y ajustes se quedan en su dispositivo; un aviso sobre las corrientes solo sale si usted lo envía; las peticiones meteorológicas y los cálculos de ruta van a los servicios indicados en la política de privacidad.",
   "explore.infoPanel.privacy.link": "Leer la política de privacidad",
   "explore.infoPanel.privacy.termsLink": "Leer las condiciones de uso",
   "explore.infoPanel.sources.title": "Fuentes de datos y metodología",
@@ -44,8 +44,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Apoyar en Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Mapas base: <osm>© los colaboradores de OpenStreetMap</osm> (datos con licencia ODbL), teselas <ofm>OpenFreeMap</ofm> sobre el esquema <omt>© OpenMapTiles</omt>. Balizamiento (boyas, balizas, faros, luces): <seamap>© los colaboradores de OpenSeaMap</seamap>, teselas con licencia CC BY-SA sobre datos de OpenStreetMap. Esta capa es una ayuda a la preparación, no un documento de navegación: no sustituye ni a las cartas oficiales del SHOM ni a los avisos a los navegantes. Búsqueda de lugares: <photon>Photon</photon> y Open-Meteo Geocoding, ambos sobre datos de OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Sondas bajo los waypoints: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), referidas al cero hidrográfico como en una carta náutica. La retícula mide unos 115 m: responde bien a «cuánta agua hay en este tramo», y es ciega a la piedra aislada entre dos nodos. No debe utilizarse para la navegación.",
 
   // Metric pills
   "explore.pills.groupLabel": "Tipo de previsión",
@@ -57,6 +55,10 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // Wind table
   "explore.windTable.empty": "No hay datos disponibles para este punto.",
+  "explore.windTable.unavailable": "El servicio meteorológico no responde. Compruebe su conexión y vuelva a intentarlo.",
+  "explore.sea.pending": "Cargando olas, mareas y corrientes.",
+  "explore.sea.failed": "Olas, mareas y corrientes: sin respuesta.",
+  "explore.sea.from": "Olas, mareas y corrientes del {when}",
   "explore.windTable.fallbackTitle":
     "{description} (mostrado en lugar de {model}, que no cubre este punto).",
   "explore.windTable.fallbackBadge": "fallback desde {model}",
@@ -65,6 +67,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Dirección media de los modelos, desde {dir}°",
   "explore.windTable.spread": "Modelos en desacuerdo: {deg}° de diferencia",
   "explore.timeline.now": "Ahora",
+  "explore.timeline.keys": "Previsión hora por hora. Flechas izquierda y derecha para cambiar de hora.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} nudos",
@@ -90,38 +93,33 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Marea {value} {unit}, vaciante",
   "explore.marineTable.aria.current": "Corriente {value} kn",
 
-  // Nota bajo la tabla de corrientes: la fuente y la cifra que la matiza
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Corrientes probablemente falsas aquí · {zone} · malla de {size}",
-  "explore.marineTable.caveat.tidalGapZone": "Corrientes probablemente falsas aquí · malla de {size}",
   "explore.marineTable.caveat.unknownAt": "Corriente desconocida aquí · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Corriente desconocida aquí · {zone} · hasta {kt} kn",
+  "explore.marineTable.unreachable.current": "Nuestros atlas de marea no responden. Corriente del modelo global, a menudo demasiado débil cerca de la costa: vuelva a intentarlo en un minuto.",
+  "explore.marineTable.unreachable.tide": "Nuestros atlas de marea no responden. Altura del modelo global, en torno al nivel medio del mar: vuelva a intentarlo en un minuto.",
   "explore.marineTable.caveat.unknown": "Corriente desconocida aquí",
   "explore.marineTable.caveat.method": "Cómo se calculan las corrientes",
-  "explore.marineTable.tidalGap.pass": "Atención: las corrientes indicadas aquí son probablemente falsas. {zone} es una zona de fuerte corriente de marea y el cálculo solo dispone aquí de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
-  "explore.marineTable.tidalGap.zone": "Atención: las corrientes indicadas aquí son probablemente falsas. La corriente de marea supera aquí 1,5 kn y el cálculo solo dispone de una malla de {size}, que no la ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
+  "explore.marineTable.caveat.underestimated": "Corriente más fuerte de lo previsto aquí · {zone} · hasta {kt} kn",
+  "explore.marineTable.underestimated": "{zone}: nuestra fuente ve esta corriente demasiado débil. La corriente real es más fuerte que los valores mostrados, sobre todo en mareas vivas. Consulte el derrotero o las tablas de corrientes locales.",
   "explore.marineTable.unknown.managed": "Corriente desconocida aquí ({zone}): una obra regula las corrientes y el nivel, no la marea, y ninguna de nuestras fuentes la describe. En lugar de una cifra falsa, no mostramos nada. Consulte al operador de la obra y el derrotero.",
-  "explore.marineTable.unknown.unresolved": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente que la malla de nuestras fuentes no ve. En lugar de una cifra falsa, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",
+  "explore.marineTable.unknown.unresolved": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente que nuestras fuentes no son lo bastante finas para ver. En lugar de una cifra falsa, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",
+  "explore.marineTable.unknown.too_weak": "Corriente desconocida aquí: {zone} es un paso de fuerte corriente y nuestra fuente apenas lo ve. En lugar de una cifra demasiado baja, no mostramos nada. Consulte las tablas de corrientes locales o el derrotero.",
   "explore.marineTable.unknown.non_tidal": "Corriente desconocida aquí ({zone}): la corriente depende de algo distinto de la marea (caudal, viento), que ninguna de nuestras fuentes describe. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero.",
   "explore.marineTable.unknown.model_edge": "Corriente desconocida aquí: el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa) y ninguna de nuestras otras fuentes las ve. En lugar de una cifra falsa, no mostramos nada. Consulte el derrotero o las tablas locales.",
-  "explore.marineTable.currentSource.smoc":
-    "Corriente en malla de 8 km: marea, circulación y olas mezcladas, demasiado gruesa para los pasos.",
-  "explore.marineTable.currentSource.marc": "Solo corriente de marea, malla {res}: viento ignorado.",
-  "explore.marineTable.currentSource.shom": "Solo corriente de marea, tomada a {m} m: viento ignorado.",
-  "explore.marineTable.currentSource.shomClose": "Solo corriente de marea, tomada en el punto: viento ignorado.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Solo corriente de marea, tomada en el punto más cercano del atlas: viento ignorado.",
 
   // Tide curve
   "explore.tideChart.curve": "Curva de marea",
   "explore.tideChart.datum.zh": "Alturas sobre el cero hidrográfico (ZH), no profundidades: súmelas a la sonda de la carta.",
   "explore.tideChart.datum.msl": "Alturas respecto al nivel medio del mar (MSL), no profundidades.",
 
-  // Onboarding
-  "explore.onboarding.title": "¿Planificar una ruta?",
-  "explore.onboarding.body":
-    "Para trazar un trayecto entre dos spots y estimar la duración, abra el menú y elija Planificar.",
-  "explore.onboarding.dismiss": "Entendido",
+  // First visit
+  "explore.welcome.promise":
+    "Cuándo zarpar y por dónde: viento, mar y corrientes en su trayecto. Sin suscripción.",
+  "explore.welcome.plan": "Planificar una ruta",
+  "explore.welcome.forecast": "Ver la previsión",
+  "explore.welcome.close": "Cerrar la presentación",
 
   // Spot search
   "explore.spotSearch.label": "Buscar un lugar",

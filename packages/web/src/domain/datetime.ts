@@ -162,6 +162,11 @@ export function parisIsoToUtcMs(parisNaive: string): number {
   return naiveAsUtcMs(parisNaive) - parisOffsetMinAt(parisNaive) * 60000;
 }
 
+/** The Paris wall clock of an instant, "YYYY-MM-DDTHH:MM": the inverse. */
+export function utcMsToParisIso(utcMs: number): string {
+  return new Date(utcMs + parisOffsetMinForInstant(utcMs) * 60000).toISOString().slice(0, 16);
+}
+
 // Hoisted for the same reason as PARIS_PARTS_DTF: `nowParisHourPrefix` is
 // called once per table render, and the constructor dominated its cost.
 const PARIS_HOUR_PREFIX_DTF = new Intl.DateTimeFormat("en-US", {
@@ -175,35 +180,29 @@ const PARIS_HOUR_PREFIX_DTF = new Intl.DateTimeFormat("en-US", {
 
 /** "YYYY-MM-DDTHH" for the current moment in Europe/Paris time. The heatmap
     timeline is keyed in Paris time, so "now" must be expressed there too. */
-export function nowParisHourPrefix(): string {
-  const parts = PARIS_HOUR_PREFIX_DTF.formatToParts(new Date());
+export function nowParisHourPrefix(now: number = Date.now()): string {
+  const parts = PARIS_HOUR_PREFIX_DTF.formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const h = get("hour");
   return `${get("year")}-${get("month")}-${get("day")}T${h === "24" ? "00" : h}`;
 }
 
-const PARIS_DAY_DTF = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Paris",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** The Paris calendar date of an instant, as UTC midnight milliseconds. */
-function parisDayMs(when: Date | string): number {
-  const parts = PARIS_DAY_DTF.formatToParts(asDate(when));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  return Date.UTC(get("year"), get("month") - 1, get("day"));
+/** The calendar date of an instant on the reader's clock, as UTC midnight
+    milliseconds. */
+function localDayMs(when: Date | string): number {
+  const d = asDate(when);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 /**
- * Calendar days from `from` to `to`, both read on the Paris wall clock: 0 on
- * the same day, 1 on the next, -1 on the day before, whatever their hours.
- * Not a count of 24 h spans: tomorrow 08:00 seen from today 20:00 is twelve
- * hours away and still tomorrow, and yesterday is never today.
+ * Calendar days from `from` to `to`, on the clock the dates beside it are
+ * written in (`fmtDay`, `fmtClock`): 0 on the same day, 1 on the next, -1 on
+ * the day before, whatever their hours. Not a count of 24 h spans: tomorrow
+ * 08:00 seen from today 20:00 is twelve hours away and still tomorrow, and
+ * yesterday is never today.
  */
-export function parisDayDelta(from: Date | string, to: Date | string): number {
-  return Math.round((parisDayMs(to) - parisDayMs(from)) / 86_400_000);
+export function localDayDelta(from: Date | string, to: Date | string): number {
+  return Math.round((localDayMs(to) - localDayMs(from)) / 86_400_000);
 }
 
 // ── French display formatters ────────────────────────────────────────────────

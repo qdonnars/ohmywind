@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-"""FastMCP server factory.
+"""MCP server factory.
 
-`build_server()` returns a `FastMCP` instance with all tools registered. It is
+`build_server()` returns an `MCPServer` instance with all tools registered. It is
 cloud-agnostic: no Gradio, no `huggingface_hub`. The HF Spaces wrapper, the
 local stdio runner, and any future deployment all import this same factory.
 
@@ -14,7 +14,7 @@ Tools exposed (V1):
 2. ``get_marine_forecast`` — wind+sea around a point/window for one or more models,
    with current and tide where they matter.
 3. ``get_tidal_stream`` — tidal stream and tide at a point, from the tidal
-   atlases alone: no weather request.
+   atlases and the global model held here: no weather request.
 4. ``plan_passage`` — single-shot end-to-end: timing along the polyline,
    1-5 complexity score, rendered MCP App widget, and ohmywind.fr deep-link.
 
@@ -22,8 +22,8 @@ Tools exposed (V1):
 
 ``plan_passage`` declares ``_meta.ui.resourceUri`` pointing at
 ``ui://openwind/plan-passage`` — a sandboxed HTML resource that renders the
-plan inline: the figures, a map of the route the model drew, and the per-leg
-table. Hosts that support the MCP Apps spec (Claude,
+plan inline: the routes and departures compared, the figures of the one chosen
+and a map of the route the model drew. Hosts that support the MCP Apps spec (Claude,
 Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman, MCPJam — see the
 `extension client matrix`_) render the widget inline. Hosts that do NOT
 support MCP Apps (Cursor, Le Chat, terminal, …) silently fall back to the
@@ -39,7 +39,9 @@ by design (see PR #74 for the full reasoning).
 from __future__ import annotations
 
 import functools
+import itertools
 import json
+import logging
 import math
 import os
 import re
@@ -50,10 +52,12 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from importlib.metadata import version as distribution_version
 from typing import Annotated, Any, TypedDict
 
-from mcp.server.fastmcp import FastMCP
+from mcp.extensions.skills.server import Skills
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from openwind_data.adapters.base import (
     CURRENT_RELEVANCE_THRESHOLD_KN,
+    GLOBAL_CURRENT_SOURCE,
     TIDE_RANGE_RELEVANCE_THRESHOLD_M,
     ForecastBundle,
     MarineDataAdapter,
@@ -66,20 +70,30 @@ from openwind_data.adapters.openmeteo import (
     OpenMeteoAdapter,
     auto_chain_from,
 )
+from openwind_data.compute import ComputeGate
 from openwind_data.currents.land_mask import LandMask, load_land_mask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
-from openwind_data.currents.narrow_pass import confidence_for_point, source_confidence
-from openwind_data.currents.router import CompositeMarineAdapter, compose_marine_adapter
+from openwind_data.currents.narrow_pass import confidence_for_point
+from openwind_data.currents.pass_verdict import UnknownCurrent, passes_at
+from openwind_data.currents.router import (
+    CompositeMarineAdapter,
+    answering_source,
+    compose_marine_adapter,
+    is_tide_only,
+)
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
-from openwind_data.currents.tidal_gaps import unknown_pass_along
-from openwind_data.currents.tide_facts import TideCurve, curve_times, tide_reading
+from openwind_data.currents.tidal_gaps import (
+    UnderestimatedPass,
+    known_passes_near,
+)
+from openwind_data.currents.tide_curve import TideUnknown, tide_ends, tide_fields
+from openwind_data.currents.tide_facts import TideCurve
 from openwind_data.currents.unknown_zones import UNKNOWN_CURRENT_SOURCE
 from openwind_data.routing import (
     BoatPolar,
     get_polar,
     list_archetypes,
     parse_waypoints,
-    resolve_sweep_interval,
     validate_motor,
     validate_point,
 )
@@ -99,30 +113,53 @@ from openwind_data.routing.custom_polar import (
     POLAR_MAX_TWS_ENTRIES,
     parse_polar,
 )
-from openwind_data.routing.geometry import Point
-from openwind_data.routing.land_check import land_crossings, waypoints_ashore
+from openwind_data.routing.geometry import Point, haversine_distance
+from openwind_data.routing.land_check import LandFaults, coarse_land_faults, fine_land_faults
 from openwind_data.routing.notices import Notice
+from openwind_data.sun import night_arrival, night_departure, sun_times
 from openwind_data.views import (
     filter_windows_by_target_eta,
     passage_envelope,
     route_points_view,
+    sweep_outcome,
     sweep_view,
-    widened_interval_warning,
     window_view,
 )
 from pydantic import ConfigDict, Field
 
+from .access import HarbourAccess, parse_access, parse_draught
+from .check import TIDE_NOTICE, End, check_view, cruise_speed_kn, little_tide
+from .dates import (
+    check_forecast_window,
+    check_target_eta,
+    read_departures,
+    read_window,
+)
+from .facts import stream_side
 from .guards import guarded, tool_timeout_from_env
+from .passage_facts import (
+    HOW_TO_READ,
+    RouteFacts,
+    TripLimits,
+    route_facts,
+    single_payload,
+    tide_matters,
+)
+from .plan_card import PLAN_CARD_HTML
 from .render import (
     DEFAULT_EFFICIENCY,
     WEB_BASE,
-    WEB_HOST,
+    Slots,
+    Tracks,
     build_explore_url,
     build_ohmywind_url,
 )
+from .skill import SKILLS_DIR
+
+logger = logging.getLogger(__name__)
 
 # MCP Apps UI resource URI for plan_passage. The host fetches this resource
-# and renders it in a sandboxed iframe (see ``_PLAN_WIDGET_HTML`` for why it
+# and renders it in a sandboxed iframe (see ``PLAN_CARD_HTML`` for why it
 # renders the plan itself rather than iframing ohmywind.fr/plan).
 #
 # The URI keeps its pre-rebrand ``openwind`` segment on purpose: it is an
@@ -132,13 +169,13 @@ PLAN_UI_RESOURCE_URI = "ui://openwind/plan-passage"
 PLAN_UI_MIME = "text/html;profile=mcp-app"
 
 # The name clients display for this server. Named rather than inlined into the
-# FastMCP() call so a test can assert it: the cosmetic rebrand shipped with this
+# MCPServer() call so a test can assert it: the cosmetic rebrand shipped with this
 # value still on the old brand, because the sweep that renamed everything else
 # matched "OpenWind" and "openwind.fr" and this one is lowercase and bare.
 SERVER_NAME = "ohmywind"
 
 # The version clients and directories display. Left unset, the SDK reports
-# its own (``mcp`` 1.27.2 is what the directories showed). OhMyWind has one
+# none (its own before mcp 2: the directories showed 1.27.2). OhMyWind has one
 # version for the site and this server, bumped in packages/web/package.json
 # only (docs/releases.md); hatchling builds this package under that version,
 # so the package metadata is where it is read, never a second copy.
@@ -158,18 +195,27 @@ mistral eases, the thermal breeze, whether the models agree): \
 get_marine_forecast.
 - When to be at a pass, slack water, high or low water, the tidal \
 coefficient: get_tidal_stream. It costs no weather request.
-- A trip from A to B (does it go, how long, which departure): plan_passage, \
-comparing departures unless the user pins a time. A day out and back is two \
-trips: plan the return as well.
+- A trip from A to B (does it go, how long, which departure): check_passage \
+first, then plan_passage, comparing departures unless the user pins a time. A \
+day out and back is two trips: plan the return as well. The same trip at \
+another hour goes straight to plan_passage.
 - Two ways to go (north or south of an island, two destinations): one \
 plan_passage call with alternatives.
 - A cruise of several days (a week out of Biograd, a loop of the islands) is \
 not one passage: read the days ahead at the cruising area with one \
 get_marine_forecast call, and plan only the next leg.
 - How OhMyWind computes: read_me.
+check_passage costs no weather request: it gives the tide at both harbours \
+and the daylight, and names what to look up and what to ask before computing. \
+OhMyWind holds no harbour rule. Where the tide can close a harbour, search the \
+web for its sill, gate or lock and pass the rule with its source to \
+plan_passage (departure_access, arrival_access); never make one up, and ask \
+the user when nothing is found. Ask only what can change the departure, two \
+questions at most in one message (draught, night), and not again what the user \
+already said: pass it back on every call, the server remembers nothing.
 Don't call OhMyWind's tools for questions that are not about weather, sea \
 or tide (gear, \
-regulations, marinas, formalities), nor for typical seasonal weather beyond \
+regulations, berths and prices, formalities), nor for typical seasonal weather beyond \
 about 16 days (the meltem in July): no forecast reaches that far.
 Send every time with the user's UTC offset: the answers come back in that \
 offset, so read them as the user's clock, and each departure carries its \
@@ -186,8 +232,8 @@ CROSS bulletin on VHF, the national weather service). Reliability falls \
 with lead time: AROME up to two days, ICON-EU to five, ECMWF to ten, GFS \
 beyond; past five days they show a trend, not a plan.
 Reuse a result already in the conversation rather than asking again for the \
-same place and dates, and for a quick question compare departures every \
-three to six hours, not every hour.
+same place and dates. Compare departures hour by hour where the tide matters \
+at either end, every three hours elsewhere.
 End every answer that gives a passage plan with one sentence asking the user \
 to study the route on the map before relying on the timings: the route is a \
 draft, drawn by an assistant and, when the plan carries route_changes, \
@@ -294,6 +340,15 @@ END_ANSWER_WITH = (
 )
 
 
+def _tide_notice(body: dict[str, Any]) -> dict[str, str]:
+    """The warning on water heights, for an answer that gives one."""
+    parts = [body, *body.get("windows", ())]
+    for other in body.get("alternatives", ()):
+        parts += [other, *other.get("windows", ())]
+    given = any("departure_tide" in p or "arrival_tide" in p for p in parts)
+    return {"tide_notice": TIDE_NOTICE} if given else {}
+
+
 def _closing(route_changes: list[str], polar_notice: str | None = None) -> dict[str, str]:
     return {
         "route_notice": _route_notice(route_changes),
@@ -326,1415 +381,16 @@ OSM_TILE_URL = OSM_TILE_ORIGIN + "/{z}/{x}/{y}.png"
 # the route map.
 PLAN_UI_RESOURCE_DOMAINS = ["https://unpkg.com", OSM_TILE_ORIGIN]
 
-# Where the widget finds the legs of each sweep window: in the tool result's
-# ``_meta``, which MCP Apps hands to the widget and keeps out of the model's
-# context. A sweep row is compact on purpose (see ``window_view``): the legs of
-# every window would put up to 336 times the segment count in front of the
-# model, for a table only the widget draws.
-PLAN_UI_LEGS_META_KEY = "ohmywind.fr/legs"
-# The same, one entry per alternative route, in the order of ``alternatives``.
-PLAN_UI_ALT_LEGS_META_KEY = "ohmywind.fr/alternatives_legs"
+# What the card draws of each departure, composed by ``facts.card_view``: the
+# word under the duration, the water at both ends, the banner. One entry per
+# route, the main one first. In ``_meta`` because the model already reads the
+# same facts in the payload.
+PLAN_UI_FACTS_META_KEY = "ohmywind.fr/facts"
 
 # Routes compared in one plan_passage call besides the main one. Two is the
 # question sailors ask ("north or south of the Fromveur", "Ré or Aix"); each
 # route costs its own requests, so the cap also bounds the call.
 MAX_ALTERNATIVES = 2
-_LEG_FIELDS = (
-    "end_time",
-    "tws_kn",
-    "twa_deg",
-    "hs_m",
-    "boat_speed_kn",
-    "current_kn",
-    "current_to_deg",
-)
-
-# Body of the MCP Apps UI resource. Uses the official @modelcontextprotocol/
-# ext-apps SDK from unpkg for the handshake (same pattern as qr-server /
-# say-server / threejs-server reference examples in the ext-apps repo).
-#
-# Why we render the content INLINE rather than via a nested iframe to
-# ohmywind.fr/plan: Claude.ai (as of 2026-05) does not honour the
-# ``frameDomains`` CSP field — the inner iframe is blocked even when our
-# resource declares ``_meta.ui.csp.frameDomains: ["https://ohmywind.fr"]``.
-# Inspect with the network tab: ``mcp_apps?resource-src=https://unpkg.com``
-# shows our ``resourceDomains`` got mapped to ``resource-src``, but no
-# corresponding ``frame-src`` is added → the ohmywind.fr load gets a CSP
-# refusal. Until that's fixed in the host, render the data directly. The
-# CTA still links to ohmywind.fr (target="_blank") for the full app.
-_PLAN_WIDGET_HTML = """<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>OhMyWind</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <style>
-    /* Two layers of tokens. --ow-* are OhMyWind's own values, copied from
-       packages/web/src/design/tokens.css (the view stands alone, nothing is
-       imported). --c-* are what the rules use: the host's standard MCP Apps
-       variable when it sends one, OhMyWind's value otherwise, so the view
-       looks like its host in Claude and still reads in a host that sends
-       nothing. Data colours (CX_COLORS, alerts) are fixed on purpose. */
-    :root{
-      --ow-bg:#ffffff;--ow-fg:#0d1117;--ow-fg2:#6b7280;--ow-line:rgba(13,17,23,.13);
-      --ow-accent:#0f766e;--ow-on-accent:#ffffff;--ow-soft:rgba(15,118,110,.08);
-      --ow-neutral:rgba(13,17,23,.05);--ow-skel:rgba(13,17,23,.07);
-      --ow-warn-fg:#8a5200;--ow-warn-bg:rgba(251,191,36,.14);
-      --ow-red-fg:#9b1c0c;--ow-red-bg:rgba(232,65,24,.10);
-      --ow-sea:#dfe8ea;--ow-casing:#ffffff;--ow-ink:#4b5563;
-      --ow-tiles:grayscale(.72) contrast(.94) brightness(1.03);
-    }
-    @media (prefers-color-scheme:dark){
-      :root:not([data-theme="light"]){
-        --ow-bg:#0d1117;--ow-fg:#e8eaf0;--ow-fg2:#8b95a8;--ow-line:rgba(232,234,240,.14);
-        --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-soft:rgba(45,212,191,.10);
-        --ow-neutral:rgba(232,234,240,.06);--ow-skel:rgba(232,234,240,.08);
-        --ow-warn-fg:#F2C94C;--ow-warn-bg:rgba(242,201,76,.10);
-        --ow-red-fg:#FFA397;--ow-red-bg:rgba(232,65,24,.14);
-        --ow-sea:#17212a;--ow-casing:#0d1117;--ow-ink:#b9bfcc;
-        --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.82) contrast(.88);
-      }
-    }
-    :root[data-theme="dark"]{
-      --ow-bg:#0d1117;--ow-fg:#e8eaf0;--ow-fg2:#8b95a8;--ow-line:rgba(232,234,240,.14);
-      --ow-accent:#2dd4bf;--ow-on-accent:#062925;--ow-soft:rgba(45,212,191,.10);
-      --ow-neutral:rgba(232,234,240,.06);--ow-skel:rgba(232,234,240,.08);
-      --ow-warn-fg:#F2C94C;--ow-warn-bg:rgba(242,201,76,.10);
-      --ow-red-fg:#FFA397;--ow-red-bg:rgba(232,65,24,.14);
-      --ow-sea:#17212a;--ow-casing:#0d1117;--ow-ink:#b9bfcc;
-      --ow-tiles:invert(1) hue-rotate(180deg) grayscale(.55) brightness(.82) contrast(.88);
-    }
-    :root{
-      --c-bg:var(--color-background-primary,var(--ow-bg));
-      --c-fg:var(--color-text-primary,var(--ow-fg));
-      --c-fg2:var(--color-text-secondary,var(--ow-fg2));
-      --c-line:var(--color-border-primary,var(--ow-line));
-      --c-font:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
-      --c-radius:var(--border-radius-md,10px);
-      --c-accent:var(--ow-accent);--c-on-accent:var(--ow-on-accent);
-      --barmax:74px;--strip:132px;
-    }
-    [hidden]{display:none !important}
-    *{box-sizing:border-box}
-    /* iOS enlarges the text it judges too small, paragraphs but not the
-       rest: the view sets its own sizes. */
-    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-    /* ext-apps 0.4.0 measures the page at width:fit-content before telling
-       the host its height: an ellipsised label then widens the page to its
-       full text, and the height sent is the one of that wider, shorter
-       page. Capped at the frame's width, the measure is the real one. */
-    html{max-width:100vw}
-    /* Inline, nothing scrolls vertically inside the view: a document taller
-       than its frame would keep the finger that should scroll the chat. */
-    html,body{margin:0;background:transparent;color:var(--c-fg);overflow:hidden;
-      font:14px/1.4 var(--c-font);font-variant-numeric:tabular-nums}
-    body{padding:16px}
-    button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-    :focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
-    h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
-    svg{flex:none}
-
-    .card{display:flex;flex-direction:column;gap:12px}
-    .colL,.colR{display:flex;flex-direction:column;gap:12px;min-width:0}
-    .colR .alertbox{order:-1}
-    .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-    .aside{font-size:13px;color:var(--c-fg2);white-space:nowrap}
-    .metaw{display:flex;gap:6px;align-items:flex-start;margin-top:-4px;font-size:12.5px;
-      line-height:1.35;color:var(--c-fg2)}
-    .metaw svg{margin-top:1px}
-    .legend{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--c-fg2)}
-    .legend span:first-child{white-space:nowrap}
-    .legend span:last-child{text-align:right}
-    .segs + .legend{margin-top:12px}
-
-    /* Departures strip: one column per departure, the whole column is the
-       target. Beyond nine, fixed 36 px columns that scroll sideways. */
-    .strip{display:flex;align-items:stretch;height:var(--strip);margin-top:10px;overflow-x:auto;
-      overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
-    .strip.scroll{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
-      mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-    .strip.scroll.at-end{-webkit-mask-image:none;mask-image:none}
-    .strip::-webkit-scrollbar{display:none}
-    .col{flex:1 0 36px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;
-      padding:0 0 6px;border:0;border-radius:8px;background:transparent}
-    .col[aria-checked="true"]{background:var(--ow-soft)}
-    .col .day{align-self:flex-start;flex:none;height:14px;padding-left:3px;font-size:10.5px;
-      color:var(--c-fg2);white-space:nowrap;overflow:visible}
-    .col .zone{flex:1 1 0;position:relative;width:100%}
-    .col .bar{position:absolute;left:50%;bottom:0;margin-left:-10px;width:20px;border-radius:5px;
-      height:calc(14px + var(--barmax) * var(--r));display:flex;align-items:flex-end;justify-content:center;
-      padding-bottom:2px;color:#10261a;font-size:11px;font-weight:700}
-    .col[aria-checked="true"] .bar{box-shadow:0 0 0 2px var(--c-bg),0 0 0 4px var(--c-accent)}
-    .col .tick{position:absolute;left:50%;margin-left:-15px;width:30px;height:4px;border-radius:2px;
-      bottom:calc(12px + var(--barmax) * var(--r));box-shadow:0 0 0 1.5px var(--c-bg)}
-    .col .t{flex:none;font-size:11px;font-weight:500;color:var(--c-fg2)}
-    .col[aria-checked="true"] .t{font-weight:700;color:var(--c-fg)}
-    .shortbars{--barmax:42px;--strip:100px}
-
-    /* Routes: rows (one departure) or segments (with a strip below). */
-    .routes{display:flex;flex-direction:column;gap:8px}
-    .segs{display:flex;gap:8px}
-    .rrow,.seg{display:flex;align-items:center;gap:8px;text-align:left;border-radius:10px;
-      border:1.5px solid var(--c-line);background:transparent;padding:6px 10px;min-width:0}
-    .rrow{min-height:52px}
-    .seg{flex:1 1 0;min-height:48px}
-    .segs.three{gap:6px}
-    .segs.three .seg{padding:6px;gap:6px}
-    .rrow[aria-checked="true"],.seg[aria-checked="true"]{border-color:var(--c-accent);background:var(--ow-soft)}
-    .chip{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px solid var(--c-fg2);
-      display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
-    [aria-checked="true"] > .chip{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent)}
-    .rtxt{flex:1;min-width:0}
-    .rtxt b,.rtxt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .rtxt b{font-size:13.5px;font-weight:600}
-    .rtxt small{font-size:12px;color:var(--c-fg2)}
-    .lvl{flex:none;width:22px;height:22px;border-radius:11px;display:inline-flex;align-items:center;
-      justify-content:center;color:#10261a;font-size:12px;font-weight:700}
-    .lvl.sm{width:18px;height:18px;font-size:11px}
-
-    /* Summary of the chosen departure. */
-    .sum{padding-top:12px;border-top:1px solid var(--c-line)}
-    .card.kind-A .sum{padding-top:0;border-top:0}
-    .sumhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px}
-    .sumhead .what{min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;
-      text-overflow:ellipsis}
-    .badge{flex:none;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
-      border-radius:13px;border:1px solid;font-size:12.5px;font-weight:600;white-space:nowrap}
-    .badge i{width:8px;height:8px;border-radius:4px}
-    .vals{display:grid;grid-template-columns:.8fr 1.1fr 1fr 1.15fr;gap:8px;margin-top:10px}
-    .vals div{min-width:0}
-    .vals .l{font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--c-fg2)}
-    .vals .v{margin-top:2px;font-size:16px;font-weight:600;white-space:nowrap}
-    .vals .u{font-size:11px;font-weight:400;color:var(--c-fg2)}
-    .cmp{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:var(--c-fg2)}
-    .cmp + .cmp{margin-top:4px}
-    .cmp .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .cmp .when{flex:none;white-space:nowrap}
-
-    /* One alert zone; the others fold behind "+N". */
-    .alert{width:100%;display:flex;gap:8px;align-items:flex-start;min-height:44px;padding:10px;border:0;
-      border-radius:10px;background:var(--ow-warn-bg);color:var(--ow-warn-fg);font-size:13px;
-      line-height:1.35;text-align:left}
-    .alert.red{background:var(--ow-red-bg);color:var(--ow-red-fg)}
-    .alert.none{background:var(--ow-neutral);color:var(--c-fg2);padding:12px 10px}
-    .alert svg{margin-top:1px}
-    .alert .txt{flex:1;min-width:0}
-    .alert .txt span{display:block}
-    .alert .txt span + span{padding-top:8px}
-    .alert .more{flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:9px;
-      border:1px solid currentColor;font-size:12px;font-weight:700;line-height:18px;opacity:.85}
-    .alert[aria-expanded="true"] .more svg{transform:rotate(180deg)}
-
-    /* Mini-map: inert, the whole of it one target. */
-    .minimap{position:relative;display:block;width:100%;border-radius:10px;overflow:hidden}
-    div.minimap[role="button"]{cursor:pointer}
-    .map{height:104px;background:var(--ow-sea);pointer-events:none}
-    .card.kind-A .map{height:150px}
-    .card.kind-D .map{height:92px}
-    .expand{position:absolute;right:6px;top:6px;z-index:500;width:26px;height:26px;border-radius:8px;
-      background:var(--c-bg);border:1px solid var(--c-line);display:flex;align-items:center;justify-content:center}
-    .remind{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;font-size:12px;line-height:1.35;
-      color:var(--ow-warn-fg)}
-    .remind svg{margin-top:1px}
-    .alerts-open .mapslot,.nomap .mapslot{display:none}
-    .alerts-open .remind,.nomap .remind{margin-top:0}
-    .mapcol{display:flex;flex-direction:column}
-
-    .actions{display:flex;gap:8px}
-    .btn{flex:1 1 0;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;gap:7px;
-      border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--c-line);
-      background:transparent;color:var(--c-fg)}
-    .btn.primary{border-color:var(--c-accent);background:var(--c-accent);color:var(--c-on-accent)}
-    /* Under 380 px two labelled buttons do not fit at equal widths: each takes
-       the width of its label and the text shrinks a notch. */
-    @media (max-width:379px){
-      .actions{gap:6px}
-      .actions .btn{flex:1 1 auto;font-size:13px;gap:5px;padding:0 6px}
-    }
-    .empty{font-size:13px;color:var(--c-fg2);margin:0}
-
-    /* Waiting, failure. */
-    .wait{display:flex;flex-direction:column;gap:12px;min-height:var(--reserve,560px)}
-    .wait p,.failed p{margin:0;font-size:13px;color:var(--c-fg2)}
-    .sk{border-radius:10px;background:var(--ow-skel)}
-    .failed{display:flex;flex-direction:column;gap:8px}
-    .failed .errmsg{font-size:12px;display:-webkit-box;-webkit-box-orient:vertical;
-      -webkit-line-clamp:2;overflow:hidden}
-    .failed .btn{flex:none;margin-top:6px}
-
-    /* Leaflet, muted so the coloured legs read first; dark tiles are the
-       light OSM ones inverted, another provider would be another origin. */
-    .map.leaflet-container{background:var(--ow-sea);font:inherit}
-    .map .leaflet-tile-pane{filter:var(--ow-tiles)}
-    /* Leaflet blends tiles with plus-lighter against seams; inside the
-       filtered pane that draws light hairlines at fractional zooms. */
-    .map img.leaflet-tile{mix-blend-mode:normal}
-    .map .leaflet-control-attribution{background:color-mix(in srgb,var(--c-bg) 75%,transparent);
-      color:var(--c-fg2);font-size:9px;line-height:1.3;padding:0 4px}
-    .map .leaflet-control-attribution a{color:inherit}
-    .map .ow-icon{background:none;border:0}
-    .mchip{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9px;
-      font-size:11px;font-weight:700;border:1px solid var(--c-line);background:var(--c-bg);color:var(--c-fg)}
-    .mchip.on{background:var(--c-accent);color:var(--c-on-accent);border-color:var(--c-accent)}
-    .map .leaflet-tooltip.ow-tip{background:var(--c-bg);color:var(--c-fg);border:1px solid var(--c-line);
-      box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600;font-size:11px;padding:1px 6px;border-radius:6px}
-    .map .leaflet-tooltip.ow-tip::before{display:none}
-
-    /* From 600 px (Claude on a computer): two columns, the map on the right. */
-    @media (min-width:600px){
-      .card{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;row-gap:16px}
-      .colL{grid-column:1}
-      .colR{grid-column:2}
-      .colR .alertbox{order:2}
-      .map,.card.kind-A .map,.card.kind-D .map{height:196px}
-      .alerts-open:not(.nomap) .mapslot{display:block}
-      .alerts-open:not(.nomap) .remind{margin-top:6px}
-      .actions{grid-column:1 / span 2;justify-content:flex-end}
-      .actions .btn{flex:0 0 204px}
-    }
-    /* Fullscreen (a side panel on a computer): the map fixed on top and
-       live, the detail scrolling under it, the way to the app at the
-       bottom. The panel is the only thing that scrolls. */
-    html.full,html.full body{height:100%}
-    html.full body{padding:0;background:var(--c-bg)}
-    .fs{display:flex;flex-direction:column;height:100vh;
-      padding:var(--sa-t,0px) var(--sa-r,0px) 0 var(--sa-l,0px)}
-    .fs.kind-A .sum{padding-top:0;border-top:0}
-    .fsmap{flex:none;position:relative;height:min(40vh,280px)}
-    .fsmap .map{height:100%;pointer-events:auto}
-    .legback{position:absolute;left:8px;bottom:8px;z-index:800;height:44px;padding:0 14px;border-radius:22px;
-      border:1px solid var(--c-line);background:var(--c-bg);font-size:13px;font-weight:600;white-space:nowrap}
-    .fspanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 20px;
-      border-top:1px solid var(--c-line);display:flex;flex-direction:column;gap:12px}
-    .fsbar{flex:none;padding:10px 16px calc(10px + var(--sa-b,0px));border-top:1px solid var(--c-line)}
-    .fsbar .btn{width:100%;height:48px;border-radius:12px;font-size:15px}
-    .sec{margin:8px 0 -4px;font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--c-fg2)}
-    .sail{margin:8px 0 0;font-size:13px;color:var(--c-fg2)}
-    .alerts{padding:2px 10px;border-radius:10px;background:var(--ow-warn-bg);color:var(--ow-warn-fg);
-      font-size:13.5px;line-height:1.4}
-    .alerts.red{background:var(--ow-red-bg);color:var(--ow-red-fg)}
-    .alerts div{display:flex;gap:8px;padding:8px 0}
-    .alerts svg,.notice svg{margin-top:1px}
-    .notice{display:flex;gap:8px;padding:10px;border-radius:10px;font-size:13.5px;line-height:1.4;
-      border:1px solid color-mix(in srgb,var(--ow-warn-fg) 40%,transparent)}
-    .notice > svg{color:var(--ow-warn-fg)}
-    .legs{--cols:24px 46px minmax(0,1fr) 44px 44px 48px}
-    .legs.cur{--cols:24px 46px minmax(0,1fr) 40px 40px 44px 56px}
-    .lhead,.lrow{display:grid;grid-template-columns:var(--cols);gap:0 6px;align-items:center;padding:0 2px}
-    .lhead span{white-space:nowrap}
-    .lhead{padding-bottom:6px;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--c-fg2)}
-    .lrow{width:100%;min-height:44px;border:0;border-top:1px solid var(--c-line);background:transparent;
-      text-align:left;font-size:14px}
-    .lrow[aria-pressed="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
-    .lrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .num{width:20px;height:20px;border-radius:10px;color:#10261a;font-size:11px;font-weight:700;
-      display:flex;align-items:center;justify-content:center}
-    .ra{text-align:right}
-    .curarr{display:inline-block;margin-left:2px}
-    .dayh{padding:12px 2px 6px;font-size:12px;font-weight:600;color:var(--c-fg2)}
-    .drow{width:100%;min-height:56px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:0;
-      border-top:1px solid var(--c-line);background:transparent;text-align:left}
-    .drow[aria-checked="true"]{background:var(--ow-soft);box-shadow:inset 3px 0 0 var(--c-accent)}
-    .radio{flex:none;width:16px;height:16px;border-radius:8px;border:2px solid var(--c-fg2);
-      display:flex;align-items:center;justify-content:center}
-    [aria-checked="true"] > .radio{border-color:var(--c-accent)}
-    [aria-checked="true"] > .radio::after{content:"";width:6px;height:6px;border-radius:3px;background:var(--c-accent)}
-    .dtxt{flex:1;min-width:0}
-    .dtxt b{display:block;font-size:15px;font-weight:600}
-    .dtxt small{display:block;margin-top:1px;font-size:12.5px;color:var(--c-fg2);white-space:nowrap;
-      overflow:hidden;text-overflow:ellipsis}
-    .mx{display:grid;gap:6px;align-items:center}
-    .mx .mh{font-size:11px;color:var(--c-fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .mx .dayh{grid-column:1 / -1;padding:6px 0 0}
-    .mx .mt{font-size:14px}
-    .cell{height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;
-      border-radius:10px;border:1.5px solid transparent;background:var(--ow-neutral);font-size:14px;min-width:0}
-    .cell[aria-checked="true"]{border-color:var(--c-accent);background:var(--ow-soft)}
-    .mapnum{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;
-      color:#10261a;font-weight:700;font-size:11px;border:2px solid var(--ow-casing);
-      box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer;transition:transform .12s,opacity .12s}
-    .mapnum.dim{opacity:.35}
-    .mapnum.hl{transform:scale(1.3)}
-    @media (hover:hover){
-      .lrow:hover,.drow:hover,.cell:hover{background:var(--ow-soft)}
-      .btn:hover{filter:brightness(1.06)}
-      .col:hover .bar,.rrow:hover,.seg:hover{filter:brightness(1.06)}
-    }
-    @media (prefers-reduced-motion:reduce){*{transition:none !important;scroll-behavior:auto !important}}
-  </style>
-</head>
-<body>
-  <div id="root" class="root">
-    <div class="wait" role="status">
-      <p>Calcul du plan en cours…</p>
-      <div class="sk" style="height:18px;width:55%"></div>
-      <div class="sk" style="height:132px"></div>
-      <div class="sk" style="height:56px"></div>
-      <div class="sk" style="height:104px"></div>
-      <div class="sk" style="height:44px"></div>
-    </div>
-  </div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script type="module">
-    import { App, applyDocumentTheme, applyHostStyleVariables }
-      from "https://unpkg.com/@modelcontextprotocol/ext-apps@0.4.0/app-with-deps";
-
-    const CX_COLORS = {1:"#2dc97a",2:"#8fcc30",3:"#e8c432",4:"#e87a18",5:"#e84118"};
-    const CX_WORDS = {1:"facile",2:"modéré",3:"soutenu",4:"exigeant",5:"dangereux"};
-    const WEB_PLAN = "__WEB_BASE__/plan";
-    const LEGS_META_KEY = "__LEGS_META_KEY__";
-    const ALT_LEGS_META_KEY = "__ALT_LEGS_META_KEY__";
-    const TILE_URL = "__TILE_URL__";
-    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const LETTERS = "ABC";
-
-    const svg = (d, size, sw) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-    const ICON = {
-      warn: s => svg('<path d="M12 4 2.8 20h18.4L12 4z"/><path d="M12 10v4.5M12 17.6v.1"/>', s, 2),
-      info: s => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>', s, 2),
-      expand: s => svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', s, 2.2),
-      ext: s => svg('<path d="M8 6h10v10M18 6 6 18"/>', s, 2.2),
-      chev: s => svg('<path d="M5 9l7 7 7-7"/>', s, 3),
-    };
-
-    // ---- Formatting: French, decimal comma, knots and nautical miles ----
-    function escapeHtml(s){
-      return String(s).replace(/[&<>"']/g, c=>({
-        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-      }[c]));
-    }
-    const comma = (x, d) => x.toFixed(d).replace(".", ",");
-    function fmtTime(iso){
-      try{return new Date(iso).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});}
-      catch(e){return iso;}
-    }
-    // "jeu. 26"
-    function fmtDay(iso){
-      try{return new Date(iso).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"});}
-      catch(e){return "";}
-    }
-    // "jeu. 26 nov.", for the labels read aloud
-    function fmtDayLong(iso){
-      try{return new Date(iso).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}
-      catch(e){return "";}
-    }
-    function fmtDur(h){
-      if(h==null) return "?";
-      // Rounded on the minutes, so 5,995 h reads 6h, not 5h60.
-      const total=Math.round(h*60), hh=Math.floor(total/60), mm=total%60;
-      return mm>0 ? `${hh}h${String(mm).padStart(2,"0")}` : `${hh}h`;
-    }
-    // Calendar days between two instants, in the viewer's zone: a 20 h
-    // passage lands at "02:27", and the time alone hides that it is the
-    // next day.
-    function dayShift(a, b){
-      const day = iso => { const d = new Date(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
-      return Math.round((day(b) - day(a)) / 864e5);
-    }
-    const plusDays = r => { const n = dayShift(r.departure, r.arrival); return n > 0 ? `+${n} j` : ""; };
-    const plusDaysSpoken = r => {
-      const n = dayShift(r.departure, r.arrival);
-      return n === 1 ? " le lendemain" : n > 1 ? ` ${n} jours plus tard` : "";
-    };
-    function cxLevel(tws){
-      if(tws<10)return 1; if(tws<15)return 2; if(tws<20)return 3; if(tws<25)return 4; return 5;
-    }
-    function range(a, b, fmt){
-      if(a == null && b == null) return "?";
-      if(a == null || b == null) return fmt(a == null ? b : a);
-      const x = fmt(a), y = fmt(b);
-      return x === y ? x : `${x}&ndash;${y}`;
-    }
-    const lvlOf = r => (r.complexity && r.complexity.level) || 3;
-    const wordOf = r => (r.complexity && r.complexity.label) || CX_WORDS[lvlOf(r)] || "";
-
-    // ---- One shape for every result ----
-    // A run is one departure and its legs: a pinned departure gives one, a
-    // sweep one per window. Everything under the choice reads the selected
-    // run, so the four displays render through the same code.
-
-    // The routes of a result: the main one, then each alternative the model
-    // asked to compare, each with its own runs. Without alternatives, one.
-    function routesOf(sc, meta){
-      const multi = sc.mode === "multi_window";
-      const altLegs = (meta && meta[ALT_LEGS_META_KEY]) || [];
-      const main = {label: sc.route_label || "Variante A", pts: routePoints(sc),
-        runs: runsOf(sc, meta && meta[LEGS_META_KEY], multi)};
-      return [main].concat((sc.alternatives || []).map((a,k)=>({
-        label: a.label || `Variante ${String.fromCharCode(66 + k)}`, pts: routePoints(a),
-        runs: runsOf(a, altLegs[k], multi),
-      })));
-    }
-
-    function runsOf(sc, m, multi){
-      if(!multi){
-        const p = sc.passage || {};
-        const cx = sc.complexity || {};
-        return [{
-          departure: p.departure_time, arrival: p.arrival_time, duration_h: p.duration_h,
-          distance_nm: p.distance_nm || 0, model: p.model, complexity: cx, url: sc.openwind_url,
-          // What makes the passage hard first, light wind and model notes after.
-          warnings: (cx.warnings||[]).map(w=>w.message||w).concat(p.warnings||[]),
-          legs: (p.segments||[]).map(s=>({ll:[[s.start.lat, s.start.lon], [s.end.lat, s.end.lon]],
-            end_time:s.end_time, tws:s.tws_kn, twa:s.twa_deg, hs:s.hs_m, bs:s.boat_speed_kn,
-            cur:s.current_speed_kn, curTo:s.current_direction_to_deg})),
-        }];
-      }
-      // Sweep windows carry no legs: they come in the result's _meta, kept
-      // out of the model's context. A host that drops _meta still gets the
-      // departures and the route, without per-departure colours or detail.
-      const g = m && m.geometry;
-      const at = k => m.fields.indexOf(k);
-      return (sc.windows||[]).map((w,i)=>{
-        const rows = m && m.windows && m.windows[i];
-        const legs = g && rows && rows.length === g.length - 1
-          ? rows.map((r,j)=>({ll:[g[j], g[j+1]], end_time:r[at("end_time")], tws:r[at("tws_kn")],
-              twa:r[at("twa_deg")], hs:r[at("hs_m")], bs:r[at("boat_speed_kn")],
-              cur:at("current_kn") < 0 ? null : r[at("current_kn")],
-              curTo:at("current_to_deg") < 0 ? null : r[at("current_to_deg")]}))
-          : null;
-        return {
-          departure: w.departure, arrival: w.arrival, duration_h: w.duration_h,
-          distance_nm: w.distance_nm || 0, complexity: w.complexity || {}, url: w.openwind_url,
-          warnings: difficultyFirst(w), summary: w.conditions_summary || {}, legs,
-        };
-      });
-    }
-
-    // A sweep window's warnings come passage first (light wind, model
-    // fallback), then the difficulty. Its notices carry the codes that say
-    // which is which, so the difficulty can lead.
-    function difficultyFirst(w){
-      const notices = w.notices || [];
-      if(notices.length !== (w.warnings || []).length) return w.warnings || [];
-      const hard = notices.filter(n=>String(n.code).startsWith("complexity."));
-      const rest = notices.filter(n=>!String(n.code).startsWith("complexity."));
-      return hard.concat(rest).map(n=>n.message);
-    }
-
-    function routePoints(sc){
-      if(Array.isArray(sc.waypoints) && sc.waypoints.length > 1)
-        return sc.waypoints.map(w=>[w.lat, w.lon]);
-      // A payload from before ``waypoints``: the segment ends draw the same
-      // line, with the 10 nm subdivisions marked as if they were waypoints.
-      const segs = (sc.passage && sc.passage.segments) || [];
-      if(!segs.length) return null;
-      return [[segs[0].start.lat, segs[0].start.lon]].concat(segs.map(s=>[s.end.lat, s.end.lon]));
-    }
-
-    // Wind and sea of a run: the sweep's summary, or, for a pinned
-    // departure that has none, the lowest and highest of its legs.
-    function envelope(r){
-      const s = r.summary;
-      if(s && (s.tws_max_kn != null || s.hs_max_m != null))
-        return {tws:[s.tws_min_kn, s.tws_max_kn], hs:[s.hs_min_m, s.hs_max_m]};
-      const legs = r.legs || [];
-      const span = k => {
-        const v = legs.map(l=>l[k]).filter(x=>x != null);
-        return v.length ? [Math.min(...v), Math.max(...v)] : [null, null];
-      };
-      return {tws: span("tws"), hs: span("hs")};
-    }
-
-    // ---- State ----
-    // Nothing is picked as the best: the first departure and the first
-    // route are selected to start with.
-    let SC = null, ROUTES = [], KIND = "A", sel = 0, selRoute = 0, alertsOpen = false;
-    // The leg zoomed on in fullscreen, and the display mode drawn.
-    let legSel = null, mode = "inline";
-    const root = document.getElementById("root");
-    // The view declares the modes it can draw; the host offers fullscreen
-    // only to a view that declares it (MCP Apps, "Display Modes").
-    const app = new App({ name: "OhMyWind Plan", version: "1.0.0" },
-      { availableDisplayModes: ["inline", "fullscreen"] });
-    // The SDK keeps the host context up to date (initialisation, then every
-    // host-context-changed): read it there, never from a copy.
-    const host = () => app.getHostContext() || {};
-
-    const runs = () => (ROUTES[selRoute] && ROUTES[selRoute].runs) || [];
-    const cur = () => runs()[sel];
-    const multiRoute = () => ROUTES.length > 1;
-    const canFullscreen = () => (host().availableDisplayModes || []).includes("fullscreen");
-    const isFull = () => mode === "fullscreen";
-
-    function maxHeight(){
-      const d = host().containerDimensions || {};
-      return typeof d.maxHeight === "number" && d.maxHeight > 0 ? d.maxHeight : null;
-    }
-
-    // ---- Blocks ----
-    function title(){
-      const n = runs().length;
-      const deps = `${n} départ${n > 1 ? "s" : ""}`;
-      if(KIND === "A") return "Plan de passage";
-      if(KIND === "B") return `${deps} comparé${n > 1 ? "s" : ""}`;
-      if(KIND === "C") return `${ROUTES.length} routes comparées`;
-      return `${ROUTES.length} routes, ${deps}`;
-    }
-    function aside(){
-      const route = ROUTES[0];
-      if(KIND === "A" || KIND === "B"){
-        const r = cur() || route.runs[0];
-        const pts = route.pts ? ` · ${route.pts.length} points` : "";
-        return r ? `${comma(r.distance_nm, 1)} nm${pts}` : "";
-      }
-      if(KIND === "C"){
-        const r = cur();
-        return r ? `départ ${fmtDay(r.departure)} · ${fmtTime(r.departure)}` : "";
-      }
-      const step = SC.sweep && SC.sweep.interval_hours;
-      return step ? `toutes les ${step} h` : "";
-    }
-    function metaBlock(){
-      return (SC.meta_warnings || []).map(m=>
-        `<p class="metaw">${ICON.info(14)}<span>${escapeHtml(m)}</span></p>`).join("");
-    }
-
-    function ariaRun(r, prefix){
-      return `${prefix}Départ ${fmtDayLong(r.departure)} ${fmtTime(r.departure)}, durée ${fmtDur(r.duration_h)}, `
-        + `arrivée ${fmtTime(r.arrival)}${plusDaysSpoken(r)}, difficulté ${lvlOf(r)} sur 5, ${wordOf(r)}`;
-    }
-
-    // The bars: duration as height, difficulty as colour and number. With
-    // several routes, the bars are the chosen route and a dash per other
-    // route marks its duration at the same departure.
-    function stripBlock(){
-      const rs = runs();
-      const others = ROUTES.filter((_,k)=>k !== selRoute);
-      const max = Math.max(...ROUTES.flatMap(route=>route.runs.map(r=>r.duration_h || 0)), 0.01);
-      const legendR = !multiRoute() ? "chiffre : difficulté sur 5"
-        : `barres : route ${LETTERS[selRoute]} · tirets : ${others.length > 1 ? "autres routes" : "route " + LETTERS[ROUTES.indexOf(others[0])]}`;
-      let lastDay = null;
-      const cols = rs.map((r,i)=>{
-        const day = fmtDay(r.departure);
-        const dayLabel = day !== lastDay ? day : "";
-        lastDay = day;
-        const on = i === sel;
-        const ticks = others.map(o=>{
-          const x = o.runs.find(y=>y.departure === r.departure);
-          return x ? `<span class="tick" style="--r:${(x.duration_h||0)/max};background:${CX_COLORS[lvlOf(x)]}"></span>` : "";
-        }).join("");
-        const otherWords = others.map(o=>{
-          const x = o.runs.find(y=>y.departure === r.departure);
-          return x ? ` ; route ${LETTERS[ROUTES.indexOf(o)]} ${fmtDur(x.duration_h)}, difficulté ${lvlOf(x)} sur 5` : "";
-        }).join("");
-        const prefix = multiRoute() ? `Route ${LETTERS[selRoute]}, ` : "";
-        return `<button type="button" class="col" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
-            data-act="dep" data-i="${i}" aria-label="${escapeHtml(ariaRun(r, prefix) + otherWords)}">
-          <span class="day" aria-hidden="true">${escapeHtml(dayLabel)}</span>
-          <span class="zone" aria-hidden="true"><span class="bar" style="--r:${(r.duration_h||0)/max};background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>${ticks}</span>
-          <span class="t" aria-hidden="true">${fmtTime(r.departure)}</span>
-        </button>`;
-      }).join("");
-      return `<div class="legend"><span>Durée par départ</span><span>${legendR}</span></div>
-        <div class="strip" role="radiogroup" aria-label="Départs comparés">${cols}</div>`;
-    }
-
-    function routeRowsBlock(){
-      return `<div class="routes" role="radiogroup" aria-label="Routes comparées">${ROUTES.map((route,j)=>{
-        const r = route.runs[0];
-        if(!r) return "";
-        const on = j === selRoute;
-        const plus = plusDays(r);
-        return `<button type="button" class="rrow" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
-            data-act="route" data-j="${j}" aria-label="${escapeHtml(`Route ${LETTERS[j]}, ${route.label}, ${comma(r.distance_nm,1)} milles, ` + ariaRun(r, ""))}">
-          <span class="chip" aria-hidden="true">${LETTERS[j]}</span>
-          <span class="rtxt" aria-hidden="true"><b>${escapeHtml(route.label)}</b>
-            <small>${comma(r.distance_nm,1)} nm · ${fmtDur(r.duration_h)} · arrivée ${fmtTime(r.arrival)}${plus ? " " + plus : ""}</small></span>
-          <span class="lvl" aria-hidden="true" style="background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>
-        </button>`;
-      }).join("")}</div>`;
-    }
-
-    function segmentsBlock(){
-      return `<div class="segs${ROUTES.length > 2 ? " three" : ""}" role="radiogroup" aria-label="Routes comparées">${ROUTES.map((route,j)=>{
-        const on = j === selRoute;
-        const r = route.runs[0];
-        const nm = r ? `${comma(r.distance_nm,1)} nm` : "";
-        return `<button type="button" class="seg" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
-            data-act="route" data-j="${j}" aria-label="${escapeHtml(`Route ${LETTERS[j]}, ${route.label}${r ? ", " + comma(r.distance_nm,1) + " milles" : ""}`)}">
-          <span class="chip" aria-hidden="true">${LETTERS[j]}</span>
-          <span class="rtxt" aria-hidden="true"><b>${escapeHtml(route.label)}</b><small>${nm}</small></span>
-        </button>`;
-      }).join("")}</div>`;
-    }
-
-    function choiceBlock(){
-      if(KIND === "B") return stripBlock();
-      if(KIND === "C") return routeRowsBlock();
-      if(KIND === "D") return segmentsBlock() + stripBlock();
-      return "";
-    }
-
-    function summaryBlock(){
-      const r = cur();
-      if(!r) return "";
-      const lvl = lvlOf(r), c = CX_COLORS[lvl];
-      const letter = LETTERS[selRoute];
-      const what = KIND === "C" ? `${letter} · ${escapeHtml(ROUTES[selRoute].label)}`
-        : `Départ ${KIND === "D" ? letter + " · " : ""}${fmtDay(r.departure)} · ${fmtTime(r.departure)}`;
-      const env = envelope(r);
-      const plus = plusDays(r);
-      const v = (l, val, unit) => `<div><div class="l">${l}</div><div class="v">${val}${unit ? `<span class="u"> ${unit}</span>` : ""}</div></div>`;
-      return `<div class="sumhead"><div class="what">${what}</div>
-          <span class="badge" style="background:${c}26;border-color:${c}66"><i style="background:${c}"></i>${lvl}/5 · ${escapeHtml(wordOf(r))}</span></div>
-        <div class="vals">
-          ${v("Durée", fmtDur(r.duration_h))}
-          ${v("Arrivée", fmtTime(r.arrival), plus)}
-          ${v("Vent", range(env.tws[0], env.tws[1], x=>String(Math.round(x))), "kn")}
-          ${v("Mer", range(env.hs[0], env.hs[1], x=>comma(x,1)), "m")}
-        </div>`;
-    }
-
-    // Case D: the other routes at the same departure, one line each.
-    function compareBlock(){
-      if(KIND !== "D") return "";
-      const r = cur();
-      if(!r) return "";
-      return ROUTES.map((route,j)=>{
-        if(j === selRoute) return "";
-        const x = route.runs.find(y=>y.departure === r.departure);
-        if(!x) return "";
-        return `<div class="cmp"><span class="who">${LETTERS[j]} · ${escapeHtml(route.label)}</span><span class="when">au même départ&nbsp;: ${fmtDur(x.duration_h)}</span>
-          <span class="lvl sm" style="background:${CX_COLORS[lvlOf(x)]}" aria-label="difficulté ${lvlOf(x)} sur 5">${lvlOf(x)}</span></div>`;
-      }).join("");
-    }
-
-    // The hardest alert shows; the others unfold in place of the mini-map.
-    function alertBlock(){
-      const r = cur();
-      if(!r) return "";
-      const list = r.warnings || [];
-      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
-      const red = lvlOf(r) >= 5 ? " red" : "";
-      if(list.length === 1)
-        return `<div class="alert${red}" role="note">${ICON.warn(16)}<span class="txt"><span>${escapeHtml(list[0])}</span></span></div>`;
-      const shown = alertsOpen ? list : list.slice(0, 1);
-      return `<button type="button" class="alert${red}" data-act="alerts" aria-expanded="${alertsOpen}"
-          aria-label="${alertsOpen ? "Replier les alertes" : `Voir les ${list.length} alertes de ce départ`}">
-        ${ICON.warn(16)}<span class="txt">${shown.map(w=>`<span>${escapeHtml(w)}</span>`).join("")}</span>
-        <span class="more" aria-hidden="true">${alertsOpen ? "" : "+" + (list.length - 1)}${ICON.chev(10)}</span>
-      </button>`;
-    }
-
-    function remindText(){
-      const r = cur();
-      if(multiRoute()) return "Tracés proposés par l'assistant&nbsp;: à vérifier sur la carte.";
-      if(r && !(r.legs && r.legs.length))
-        return "Tracé proposé par l'assistant, le même pour tous les départs&nbsp;: à vérifier sur la carte.";
-      return "Tracé proposé par l'assistant&nbsp;: à vérifier sur la carte.";
-    }
-
-    function mapBlock(){
-      const has = typeof L !== "undefined" && ROUTES.some(route=>route.pts);
-      const label = multiRoute() ? `Carte des ${ROUTES.length} routes proposées` : "Carte du tracé proposé";
-      const inner = `<div class="map" id="ow-map" role="img" aria-label="${label}"></div>`;
-      const slot = !has ? "" : canFullscreen()
-        ? `<div class="minimap" role="button" tabindex="0" data-act="full" aria-label="Voir la carte et le détail en plein écran">${inner}<span class="expand" aria-hidden="true">${ICON.expand(13)}</span></div>`
-        : `<div class="minimap">${inner}</div>`;
-      return `<div class="mapcol"><div class="mapslot">${slot}</div>
-        <p class="remind" id="ow-remind">${ICON.warn(14)}<span>${remindText()}</span></p></div>`;
-    }
-
-    function actionsBlock(){
-      const open = `<button type="button" class="btn${canFullscreen() ? "" : " primary"}" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>`;
-      return canFullscreen()
-        ? `<button type="button" class="btn primary" data-act="full">${ICON.expand(15)}Détail et carte</button>${open}`
-        : open;
-    }
-
-    function renderInline(){
-      const r = cur();
-      root.innerHTML = `<article class="card kind-${KIND}${alertsOpen ? " alerts-open" : ""}" aria-label="Plan de passage OhMyWind">
-        <div class="colL">
-          <header class="head"><h2>${title()}</h2><span class="aside" id="ow-aside">${aside()}</span></header>
-          ${metaBlock()}
-          ${KIND === "A" ? "" : `<div id="ow-choice">${choiceBlock()}</div>`}
-          ${r ? `<section class="sum" id="ow-sum" aria-live="polite">${summaryBlock()}${compareBlock()}</section>`
-              : `<p class="empty">Aucun départ à comparer pour ces dates.</p>`}
-        </div>
-        <div class="colR">
-          ${r ? `<div class="alertbox" id="ow-alert">${alertBlock()}</div>` : ""}
-          ${mapBlock()}
-        </div>
-        <div class="actions">${actionsBlock()}</div>
-      </article>`;
-      keepSelectedInView(false);
-    }
-
-    // ---- Fullscreen blocks ----
-    const SAIL = {pres:"Près",travers:"Travers",largue:"Largue",portant:"Portant"};
-    function pointOfSail(twa){
-      const a = Math.abs(twa); // already 0..180 from server
-      if(a<60)return "Près"; if(a<100)return "Travers";
-      if(a<150)return "Largue"; return "Portant";
-    }
-    // The sweep says which point of sail dominates; a pinned departure has
-    // only its legs, so the most frequent one among them.
-    function sailOf(r){
-      const k = r.summary && r.summary.predominant_sail_angle;
-      if(k) return SAIL[k] || k;
-      const n = {};
-      (r.legs || []).forEach(l=>{ if(l.twa != null){ const p = pointOfSail(l.twa); n[p] = (n[p] || 0) + 1; } });
-      const best = Object.keys(n).sort((a,b)=>n[b] - n[a])[0];
-      return best || "";
-    }
-
-    function alertsFull(){
-      const r = cur();
-      const list = r.warnings || [];
-      if(!list.length) return `<div class="alert none">Aucune alerte sur ce départ.</div>`;
-      return `<h3 class="sec">${list.length} alerte${list.length > 1 ? "s" : ""}</h3>
-        <div class="alerts${lvlOf(r) >= 5 ? " red" : ""}" role="note">${list.map(w=>
-          `<div>${ICON.warn(16)}<span>${escapeHtml(w)}</span></div>`).join("")}</div>`;
-    }
-
-    function noticeFull(){
-      return `<div class="notice" role="note">${ICON.warn(16)}<span><strong>Tracé proposé par l'assistant, pas par OhMyWind.</strong>
-        Vérifiez caps, îles, hauts-fonds et détours sur la carte.</span></div>`;
-    }
-
-    // One row per leg; a row or its number on the map zooms on the leg.
-    // The current gets a column only where it matters (0,3 kn, as
-    // everywhere in OhMyWind): most Mediterranean legs never show it.
-    function legsFull(){
-      const legs = cur().legs;
-      if(!legs || !legs.length) return "";
-      const showCur = legs.some(l=>l.cur != null && l.cur >= 0.3);
-      const n = legs.length;
-      const rows = legs.map((l,k)=>{
-        const c = CX_COLORS[cxLevel(l.tws||0)];
-        const tws = l.tws != null ? Math.round(l.tws) : "?";
-        return `<button type="button" class="lrow" data-act="leg" data-k="${k}" aria-pressed="${legSel === k}"
-            aria-label="Tronçon ${k + 1}, ${tws} nœuds, voir sur la carte">
-          <span class="num" aria-hidden="true" style="background:${c}">${k + 1}</span>
-          <span>${fmtTime(l.end_time)}</span>
-          <span>${l.twa != null ? pointOfSail(l.twa) : "?"}</span>
-          <span class="ra">${tws}</span>
-          <span class="ra">${l.hs != null ? comma(l.hs, 1) : "?"}</span>
-          <span class="ra">${l.bs != null ? comma(l.bs, 1) : "?"}</span>
-          ${showCur ? `<span class="ra">${l.cur != null ? comma(l.cur, 1) : "?"}${l.cur != null && l.curTo != null
-            ? `<span class="curarr" style="transform:rotate(${l.curTo}deg)" aria-label="vers ${Math.round(l.curTo)}°">↑</span>` : ""}</span>` : ""}
-        </button>`;
-      }).join("");
-      return `<h3 class="sec">${n} tronçon${n > 1 ? "s" : ""} · touchez une ligne pour la voir sur la carte</h3>
-        ${showCur ? `<p class="sail" style="margin:0">Vent, vitesse et courant en kn, mer en m.</p>` : ""}
-        <div class="legs${showCur ? " cur" : ""}">
-          <div class="lhead" aria-hidden="true"><span></span><span>Fin</span><span>Allure</span>${showCur
-            ? `<span class="ra">Vent</span><span class="ra">Mer</span><span class="ra">Vit.</span><span class="ra">Cour.</span>`
-            : `<span class="ra">Vent kn</span><span class="ra">Mer m</span><span class="ra">Vit. kn</span>`}</div>
-          ${rows}
-        </div>`;
-    }
-
-    // Every departure, two lines each, a heading per day. With several
-    // routes, a table: a column per route, the duration and difficulty in
-    // each cell, the cell picks route and departure at once.
-    function departuresFull(){
-      if(KIND === "D") return matrixFull();
-      if(KIND !== "B" || runs().length < 2) return "";
-      let lastDay = null;
-      const rows = runs().map((r,i)=>{
-        const day = fmtDayLong(r.departure);
-        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
-        lastDay = day;
-        const env = envelope(r), plus = plusDays(r), on = i === sel;
-        const sail = sailOf(r);
-        return `${head}<button type="button" class="drow" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
-            data-act="dep" data-i="${i}" data-top="1" aria-label="${escapeHtml(ariaRun(r, ""))}">
-          <span class="radio" aria-hidden="true"></span>
-          <span class="dtxt" aria-hidden="true"><b>${fmtTime(r.departure)} → ${fmtTime(r.arrival)}${plus ? " " + plus : ""}</b>
-            <small>${fmtDur(r.duration_h)}${sail ? " · " + escapeHtml(sail) : ""} · ${range(env.tws[0], env.tws[1], x=>String(Math.round(x)))} kn · ${range(env.hs[0], env.hs[1], x=>comma(x,1))} m</small></span>
-          <span class="lvl" aria-hidden="true" style="width:24px;height:24px;border-radius:12px;background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span>
-        </button>`;
-      }).join("");
-      return `<h3 class="sec">Tous les départs</h3><div role="radiogroup" aria-label="Tous les départs">${rows}</div>`;
-    }
-
-    function matrixFull(){
-      const deps = [...new Set(ROUTES.flatMap(route=>route.runs.map(x=>x.departure)))].sort();
-      const cols = `52px repeat(${ROUTES.length}, minmax(0,1fr))`;
-      let lastDay = null;
-      const body = deps.map(d=>{
-        const day = fmtDayLong(d);
-        const head = day !== lastDay ? `<div class="dayh" aria-hidden="true">${escapeHtml(day)}</div>` : "";
-        lastDay = day;
-        const cells = ROUTES.map((route,j)=>{
-          const i = route.runs.findIndex(x=>x.departure === d);
-          if(i < 0) return `<span></span>`;
-          const r = route.runs[i], on = j === selRoute && i === sel;
-          return `<button type="button" class="cell" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}"
-              data-act="cell" data-j="${j}" data-i="${i}" data-top="1"
-              aria-label="${escapeHtml(ariaRun(r, `Route ${LETTERS[j]}, `))}">
-            <span>${fmtDur(r.duration_h)}</span><span class="lvl sm" style="background:${CX_COLORS[lvlOf(r)]}">${lvlOf(r)}</span></button>`;
-        }).join("");
-        return `${head}<span class="mt">${fmtTime(d)}</span>${cells}`;
-      }).join("");
-      return `<h3 class="sec">Tous les départs, par route</h3>
-        <div class="mx" role="radiogroup" aria-label="Départs par route" style="grid-template-columns:${cols}">
-          <span></span>${ROUTES.map((route,j)=>`<span class="mh">${LETTERS[j]} · ${escapeHtml(route.label)}</span>`).join("")}
-          ${body}
-        </div>`;
-    }
-
-    function panelFull(){
-      const r = cur();
-      if(!r) return `${choiceBlock()}<p class="empty">Aucun départ à comparer pour ces dates.</p>`;
-      const sail = sailOf(r);
-      return `${KIND === "A" ? "" : `<div id="ow-choice">${choiceBlock()}</div>`}
-        <section class="sum" aria-live="polite">${summaryBlock()}${sail ? `<p class="sail">Allure dominante&nbsp;: ${escapeHtml(sail)}</p>` : ""}${compareBlock()}</section>
-        ${alertsFull()}
-        ${noticeFull()}
-        ${legsFull()}
-        ${departuresFull()}`;
-    }
-
-    function legBackLabel(){
-      return legSel == null ? "" : `Tronçon ${legSel + 1} · voir tout le tracé`;
-    }
-
-    function renderFull(){
-      const label = multiRoute() ? `Carte des ${ROUTES.length} routes proposées` : "Carte du tracé proposé";
-      root.innerHTML = `<div class="fs kind-${KIND}" aria-label="Plan de passage OhMyWind, détail">
-        <div class="fsmap">${typeof L !== "undefined" ? `<div class="map" id="ow-map" role="img" aria-label="${label}"></div>` : ""}
-          <button type="button" class="legback" data-act="legall" hidden></button></div>
-        <div class="fspanel" id="ow-panel">${panelFull()}</div>
-        <div class="fsbar"><button type="button" class="btn primary" data-act="open">Modifier dans OhMyWind${ICON.ext(14)}</button></div>
-      </div>`;
-      keepSelectedInView(false);
-    }
-
-    // After a pick: rewrite what depends on it, keep the map and its tiles,
-    // the strip's scroll position and the keyboard focus.
-    function update(toTop){
-      if(isFull()) return updateFull(toTop);
-      const card = root.querySelector(".card");
-      if(!card) return;
-      const focusAct = document.activeElement && document.activeElement.dataset
-        ? document.activeElement.dataset.act : null;
-      const strip = root.querySelector(".strip");
-      const left = strip ? strip.scrollLeft : 0;
-      const choice = document.getElementById("ow-choice");
-      if(choice) choice.innerHTML = choiceBlock();
-      const s2 = root.querySelector(".strip");
-      if(s2) s2.scrollLeft = left;
-      const sum = document.getElementById("ow-sum");
-      if(sum) sum.innerHTML = summaryBlock() + compareBlock();
-      const alert = document.getElementById("ow-alert");
-      if(alert) alert.innerHTML = alertBlock();
-      document.getElementById("ow-aside").textContent = aside();
-      const remind = document.getElementById("ow-remind");
-      if(remind) remind.querySelector("span").innerHTML = remindText();
-      card.classList.toggle("alerts-open", alertsOpen);
-      if(mapApi) mapApi.show();
-      if(focusAct === "dep" || focusAct === "route"){
-        const next = root.querySelector(`[data-act="${focusAct}"][aria-checked="true"]`);
-        if(next) next.focus({preventScroll:true});
-      } else if(focusAct === "alerts"){
-        const a = root.querySelector('[data-act="alerts"]');
-        if(a) a.focus({preventScroll:true});
-      }
-      keepSelectedInView(true);
-      fitHeight();
-    }
-
-    function updateFull(toTop){
-      const panel = document.getElementById("ow-panel");
-      if(!panel) return;
-      const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
-      const top = panel.scrollTop;
-      const strip = panel.querySelector(".strip");
-      const left = strip ? strip.scrollLeft : 0;
-      panel.innerHTML = panelFull();
-      const s2 = panel.querySelector(".strip");
-      if(s2) s2.scrollLeft = left;
-      panel.scrollTop = toTop ? 0 : top;
-      if(mapApi) mapApi.show();
-      const back = root.querySelector(".legback");
-      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
-      if(focus.act && !toTop){
-        const q = focus.act === "leg" ? `[data-act="leg"][data-k="${focus.k}"]`
-          : `[data-act="${focus.act}"][aria-checked="true"]`;
-        const next = panel.querySelector(q);
-        if(next) next.focus({preventScroll:true});
-      }
-      keepSelectedInView(true);
-    }
-
-    // Columns are 36 px at least: beyond what the width holds (nine at
-    // 390 px) the strip scrolls sideways, faded on the right until its end.
-    // Bring the chosen departure into view, without scrolling anything else.
-    function keepSelectedInView(smooth){
-      const strip = root.querySelector(".strip");
-      if(!strip) return;
-      strip.classList.toggle("scroll", strip.scrollWidth > strip.clientWidth + 1);
-      const col = strip.querySelector('[aria-checked="true"]');
-      const atEnd = ()=>strip.classList.toggle("at-end", strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2);
-      strip.onscroll = atEnd;
-      if(col){
-        const l = col.offsetLeft - strip.offsetLeft, w = col.offsetWidth;
-        if(l < strip.scrollLeft || l + w > strip.scrollLeft + strip.clientWidth)
-          strip.scrollTo({left: Math.max(0, l - (strip.clientWidth - w) / 2), behavior: smooth && !REDUCED ? "smooth" : "auto"});
-      }
-      atEnd();
-    }
-
-    // The host caps the height (undocumented): past the cap, the mini-map
-    // goes first (its reminder stays), then the strip shrinks.
-    function fitHeight(){
-      const card = root.querySelector(".card");
-      if(!card || isFull()) return;
-      card.classList.remove("nomap", "shortbars");
-      const max = maxHeight();
-      if(!max) return;
-      const tall = ()=>document.body.getBoundingClientRect().height > max;
-      if(tall()) card.classList.add("nomap");
-      if(tall()) card.classList.add("shortbars");
-      if(mapApi) mapApi.refit();
-    }
-
-    // A new width (rotation, the side panel resized) changes what the strip
-    // holds and how tall the view is. Height changes are the host following
-    // the view, nothing to redo.
-    let lastWidth = innerWidth;
-    addEventListener("resize", ()=>{
-      if(innerWidth === lastWidth) return;
-      lastWidth = innerWidth;
-      keepSelectedInView(false);
-      fitHeight();
-    });
-
-    // ---- Picks ----
-    // A new pick in fullscreen leaves the zoomed leg: back to the whole route.
-    function unzoom(had){ if(had != null && mapApi && mapApi.focusLeg) mapApi.focusLeg(null); }
-    function pickDeparture(i, toTop){
-      if(i === sel || !runs()[i]) return;
-      const had = legSel;
-      sel = i; alertsOpen = false; legSel = null;
-      update(toTop);
-      unzoom(had);
-    }
-    // Another route keeps the departure time when that route has it.
-    function pickRoute(j, toTop){
-      if(j === selRoute || !ROUTES[j]) return;
-      const dep = cur() && cur().departure;
-      selRoute = j;
-      const k = runs().findIndex(r=>r.departure === dep);
-      sel = k >= 0 ? k : Math.min(sel, Math.max(runs().length - 1, 0));
-      const had = legSel;
-      alertsOpen = false; legSel = null;
-      update(toTop);
-      unzoom(had);
-    }
-    // A table cell: its route and its departure at once.
-    function pickCell(j, i){
-      if(!ROUTES[j] || !ROUTES[j].runs[i] || (j === selRoute && i === sel)) return;
-      const had = legSel;
-      selRoute = j; sel = i; alertsOpen = false; legSel = null;
-      update(true);
-      unzoom(had);
-    }
-    // A leg in fullscreen: zoom on it, light its row; again, or "voir tout
-    // le tracé", back to the whole route.
-    function pickLeg(k){
-      legSel = legSel === k ? null : k;
-      if(mapApi && mapApi.focusLeg) mapApi.focusLeg(legSel);
-      root.querySelectorAll('[data-act="leg"]').forEach(b=>b.setAttribute("aria-pressed", String(Number(b.dataset.k) === legSel)));
-      const back = root.querySelector(".legback");
-      if(back){ back.hidden = legSel == null; back.textContent = legBackLabel(); }
-    }
-
-    function openUrl(url){
-      // Sandboxed iframes silently drop window.open / target=_blank without
-      // `allow-popups`. The MCP Apps spec exposes a host-mediated open via
-      // app.openLink: works even inside a strict sandbox.
-      if(!url) return;
-      app.openLink({ url }).catch(err => {
-        console.error('[ohmywind] openLink failed', err);
-        try { window.open(url, '_blank', 'noopener'); } catch(e) {}
-      });
-    }
-
-    root.addEventListener("click", e=>{
-      const t = e.target.closest && e.target.closest("[data-act]");
-      if(!t) return;
-      const act = t.dataset.act;
-      if(act === "dep") pickDeparture(Number(t.dataset.i), !!t.dataset.top);
-      else if(act === "route") pickRoute(Number(t.dataset.j));
-      else if(act === "cell") pickCell(Number(t.dataset.j), Number(t.dataset.i));
-      else if(act === "leg") pickLeg(Number(t.dataset.k));
-      else if(act === "legall") pickLeg(legSel);
-      else if(act === "alerts"){ alertsOpen = !alertsOpen; update(); }
-      else if(act === "open"){ const r = cur(); openUrl((r && r.url) || SC && SC.openwind_url || WEB_PLAN); }
-      else if(act === "home") openUrl(WEB_PLAN);
-      else if(act === "full") openFullscreen();
-    });
-    // Radio groups: arrows move the choice, Home and End jump to the ends.
-    root.addEventListener("keydown", e=>{
-      const t = e.target;
-      if(t.dataset && t.dataset.act === "full" && (e.key === "Enter" || e.key === " ")){
-        e.preventDefault(); openFullscreen(); return;
-      }
-      if(!t.getAttribute || t.getAttribute("role") !== "radio") return;
-      const group = [...t.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
-      const k = group.indexOf(t);
-      let n = null;
-      if(e.key === "ArrowRight" || e.key === "ArrowDown") n = Math.min(k + 1, group.length - 1);
-      else if(e.key === "ArrowLeft" || e.key === "ArrowUp") n = Math.max(k - 1, 0);
-      else if(e.key === "Home") n = 0;
-      else if(e.key === "End") n = group.length - 1;
-      if(n == null || n === k) return;
-      e.preventDefault();
-      group[n].click();
-    });
-
-    // Asked from inside the click, as the host wants a user gesture. A
-    // host that declines answers with the mode it keeps: nothing changes.
-    function openFullscreen(){
-      if(!canFullscreen()) return;
-      app.requestDisplayMode({ mode: "fullscreen" })
-        .then(r=>{ if(r && r.mode) setMode(r.mode); })
-        .catch(e=>console.error('[ohmywind] fullscreen refused', e));
-    }
-
-    // Draw the view for a display mode, keeping every pick. The host's bar
-    // closes the fullscreen; the choice made there stays in the chat.
-    function setMode(m){
-      if(!m || m === mode) return;
-      mode = m;
-      legSel = null;
-      if(SC && ROUTES.length) renderView();
-    }
-
-    // ---- Route map ----
-    // Draws the polylines the model sent, so the user sees what the figures
-    // were computed along and can catch a leg drawn wrong. Leaflet and the
-    // tiles come from the two origins the resource's CSP declares: if the
-    // host drops Leaflet the plan renders without a map, if it drops only
-    // the tiles the route is drawn on a plain sea background. In the chat
-    // the map is inert: no drag, no zoom, no buttons, no pointer events.
-    // In fullscreen it is live: one finger drags, two pinch, each leg has
-    // its number, and a leg can be zoomed on.
-    let map = null, mapObserver = null, mapApi = null;
-
-    function teardownMap(){
-      if(mapObserver){ mapObserver.disconnect(); mapObserver = null; }
-      if(map){ map.remove(); map = null; }
-      mapApi = null;
-    }
-
-    function buildMap(el, live){
-      const all = ROUTES.filter(route=>route.pts);
-      if(!el || !all.length) return;
-      const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-      // Frame every route compared, so switching route keeps the view.
-      const bounds = L.latLngBounds([].concat(...all.map(route=>route.pts)));
-      // Room for the departure and arrival labels: the computer layout's
-      // map, not the phone's strip of map.
-      const wide = () => el.clientWidth >= 280 && el.clientHeight >= 180;
-      map = L.map(el, live
-        ? {zoomControl:false, zoomSnap:.25, maxZoom:16, maxBounds:bounds.pad(1),
-           fadeAnimation:!REDUCED, zoomAnimation:!REDUCED}
-        : {zoomControl:false, dragging:false, touchZoom:false, doubleClickZoom:false,
-           scrollWheelZoom:false, boxZoom:false, keyboard:false, inertia:false, zoomSnap:.25,
-           maxZoom:16, fadeAnimation:!REDUCED, zoomAnimation:false});
-      map.attributionControl.setPrefix(false);
-      L.tileLayer(TILE_URL, {maxZoom:16,
-        attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-      const layer = L.layerGroup().addTo(map);
-      let ends = [], segs = [];
-
-      function fit(animate){
-        if(!el.clientWidth) return;
-        const p = wide() ? 28 : 12;
-        map.fitBounds(bounds, {padding:[p, p], animate:!!animate && !REDUCED});
-      }
-      const chip = (latlng, text, on) => L.marker(latlng, {keyboard:false, interactive:false,
-        icon:L.divIcon({className:'ow-icon', iconSize:[18,18], iconAnchor:[9,9],
-          html:`<div class="mchip${on ? " on" : ""}">${text}</div>`})});
-
-      // Redraw the routes for the current pick: the chosen one coloured by
-      // the wind of each leg (one colour without legs), the others as grey
-      // dashes, each named by its letter when there are several.
-      function show(){
-        layer.clearLayers();
-        const casing = tok('--ow-casing'), accent = tok('--c-accent'), ink = tok('--ow-ink');
-        const run = cur();
-        ROUTES.forEach((route,k)=>{
-          if(k === selRoute || !route.pts) return;
-          L.polyline(route.pts, {color:ink, weight:2.5, opacity:.8, dashArray:'5 5', interactive:false}).addTo(layer);
-        });
-        const route = ROUTES[selRoute];
-        if(route && route.pts){
-          const legs = run && run.legs;
-          segs = [];
-          if(legs && legs.length){
-            const halos = legs.map(l=>L.polyline(l.ll, {color:casing, weight:7, opacity:.95, lineCap:'round', interactive:false}).addTo(layer));
-            segs = legs.map((l,i)=>({ll:l.ll, halo:halos[i],
-              line:L.polyline(l.ll, {color:CX_COLORS[cxLevel(l.tws||0)], weight:4, lineCap:'round', interactive:live}).addTo(layer)}));
-          } else {
-            L.polyline(route.pts, {color:casing, weight:7, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
-            L.polyline(route.pts, {color:accent, weight:4, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer);
-          }
-        }
-        // Fullscreen: the waypoints as sent, and a number per leg, the
-        // same as its row in the table.
-        if(live && route && route.pts) route.pts.slice(1, -1).forEach(p=>
-          L.circleMarker(p, {radius:3.5, color:ink, weight:1.5, fillColor:'#ffffff', fillOpacity:1, interactive:false}).addTo(layer));
-        if(live) segs.forEach((s,i)=>{
-          const c = CX_COLORS[cxLevel((run.legs[i] && run.legs[i].tws) || 0)];
-          const mid = [(s.ll[0][0]+s.ll[1][0])/2, (s.ll[0][1]+s.ll[1][1])/2];
-          s.bubble = L.marker(mid, {keyboard:false, icon:L.divIcon({className:'ow-icon', iconSize:[20,20],
-            iconAnchor:[10,10], html:`<div class="mapnum" style="background:${c}">${i+1}</div>`})}).addTo(layer);
-          [s.line, s.bubble].forEach(l=>l.on('click', ()=>pickLeg(i)));
-        });
-        if(multiRoute()) ROUTES.forEach((route,k)=>{
-          if(!route.pts) return;
-          chip(route.pts[Math.floor((route.pts.length - 1) / 2)], LETTERS[k], k === selRoute).addTo(layer);
-        });
-        if(route && route.pts){
-          const a = route.pts[0], b = route.pts[route.pts.length - 1];
-          ends = [
-            L.circleMarker(a, {radius:5, color:accent, weight:3, fillColor:'#ffffff', fillOpacity:1, interactive:false}),
-            L.circleMarker(b, {radius:5, color:'#ffffff', weight:2, fillColor:accent, fillOpacity:1, interactive:false}),
-          ];
-          ends.forEach(m=>m.addTo(layer));
-          if(wide() && run){
-            const plus = plusDays(run);
-            ends[0].bindTooltip(`Dép. ${fmtTime(run.departure)}`, {permanent:true, direction:'right', offset:[8,0], className:'ow-tip'});
-            ends[1].bindTooltip(`Arr. ${fmtTime(run.arrival)}${plus ? " " + plus : ""}`, {permanent:true, direction:'right', offset:[8,0], className:'ow-tip'});
-            placeLabels();
-          }
-        }
-        if(live){ highlight(legSel); declutter(); }
-      }
-
-      // Short legs crowd their numbers together at the overview zoom: show a
-      // number only when it clears the last one shown. Zooming in brings the
-      // others back.
-      function declutter(){
-        let last = null;
-        segs.forEach((s,i)=>{
-          const node = s.bubble && s.bubble.getElement();
-          if(!node) return;
-          const pt = map.latLngToContainerPoint(s.bubble.getLatLng());
-          const show = i === legSel || !last || pt.distanceTo(last) >= 24;
-          node.style.visibility = show ? '' : 'hidden';
-          if(show) last = pt;
-        });
-      }
-      // One leg lit, the others faded; none: all as drawn.
-      function highlight(i){
-        segs.forEach((s,j)=>{
-          const on = i == null || i === j;
-          s.line.setStyle({opacity:on ? 1 : .3, weight:i === j ? 7 : 4});
-          s.halo.setStyle({opacity:on ? .95 : .3, weight:i === j ? 11 : 7});
-          const b = s.bubble && s.bubble.getElement() && s.bubble.getElement().querySelector('.mapnum');
-          if(b){ b.classList.toggle('dim', !on); b.classList.toggle('hl', i === j); }
-          if(i === j){ s.halo.bringToFront(); s.line.bringToFront(); }
-          if(s.bubble) s.bubble.setZIndexOffset(i === j ? 1000 : 0);
-        });
-        ends.forEach(m=>m.bringToFront());
-      }
-      function focusLeg(i){
-        highlight(i);
-        if(i == null || !segs[i]){ fit(true); return; }
-        map.flyToBounds(L.latLngBounds(segs[i].ll), {padding:[48,48], maxZoom:13,
-          animate:!REDUCED, duration:.6});
-      }
-
-      // The two labels stay inside the frame: each one points to the side of
-      // the map with more room, then slides back in if it still overflows.
-      function placeLabels(){
-        const size = map.getSize();
-        if(!size.x) return;
-        const frame = el.getBoundingClientRect();
-        const view = map.getBounds();
-        ends.forEach(m=>{
-          const tip = m.getTooltip();
-          if(!tip) return;
-          // An end out of view (zoomed on a leg) keeps no label at the edge.
-          const out = !view.contains(m.getLatLng());
-          if(tip.getElement()) tip.getElement().style.visibility = out ? 'hidden' : '';
-          if(out) return;
-          const right = map.latLngToContainerPoint(m.getLatLng()).x < size.x / 2;
-          tip.options.direction = right ? 'right' : 'left';
-          tip.options.offset = L.point(right ? 8 : -8, 0);
-          tip.update();
-          const node = tip.getElement();
-          if(!node) return;
-          const box = node.getBoundingClientRect(), pad = 4;
-          const dx = Math.max(0, frame.left + pad - box.left) - Math.max(0, box.right - frame.right + pad);
-          const dy = Math.max(0, frame.top + pad - box.top) - Math.max(0, box.bottom - frame.bottom + pad);
-          if(dx || dy){ tip.options.offset = tip.options.offset.add([dx, dy]); tip.update(); }
-        });
-      }
-
-      fit();
-      show();
-      // Hosts size the iframe after the first paint, and the layout moves
-      // the map between widths: refit on every size change.
-      mapObserver = new ResizeObserver(()=>{
-        if(!map || !el.clientWidth) return;
-        map.invalidateSize();
-        if(live && legSel != null && segs[legSel]) map.fitBounds(L.latLngBounds(segs[legSel].ll), {padding:[48,48], maxZoom:13});
-        else fit();
-        show();
-      });
-      if(live) map.on('zoomend moveend', ()=>{ declutter(); placeLabels(); });
-      mapObserver.observe(el);
-      // Leaflet stops click propagation on its controls, so catch the
-      // attribution link on the way down and open it through the host.
-      el.addEventListener('click', e=>{
-        const a = e.target.closest && e.target.closest('.leaflet-control-attribution a');
-        if(a){ e.preventDefault(); openUrl(a.href); }
-      }, true);
-
-      mapApi = {show, focusLeg, refit: ()=>{ map.invalidateSize(); fit(); }};
-    }
-
-    // ---- Results ----
-    // The text the tool sent back, without the prefix the MCP server puts in
-    // front of an exception's message.
-    function toolText(result){
-      const blocks = (result && Array.isArray(result.content)) ? result.content : [];
-      return blocks.filter(b=>b && b.type === "text" && b.text).map(b=>b.text).join(" ")
-        .replace(/^Error executing tool [A-Za-z_]+: /, "").trim();
-    }
-
-    // The plan: structuredContent, or, from a host that forwards only the
-    // text block, the same JSON read back from it (the tool writes one as the
-    // other, see _tool_result).
-    function planOf(result){
-      if(!result || result.isError) return null;
-      let sc = result.structuredContent;
-      if(!sc){
-        try { sc = JSON.parse(toolText(result)); } catch(e) { sc = null; }
-      }
-      if(!sc || typeof sc !== "object") return null;
-      return (sc.mode === "multi_window" || sc.passage) ? sc : null;
-    }
-
-    // The tool failed, was cancelled, or the host sent nothing to draw: say
-    // so, and leave the way to the app. The message comes from the tool,
-    // written for the model: two lines at most, the rest in its title.
-    function renderFailure(lead, message){
-      teardownMap();
-      ROUTES = [];
-      root.innerHTML = `<div class="failed" role="status">
-          <h2>Plan indisponible</h2>
-          <p>${escapeHtml(lead)}</p>
-          ${message ? `<p class="errmsg" lang="en" title="${escapeHtml(message)}">${escapeHtml(message)}</p>` : ""}
-          <button type="button" class="btn primary" data-act="home">Ouvrir OhMyWind${ICON.ext(14)}</button>
-        </div>`;
-    }
-
-    function render(result){
-      const sc = planOf(result);
-      if(!sc){
-        renderFailure("Le calcul n'a pas abouti. L'assistant peut réessayer en corrigeant sa demande.",
-          toolText(result));
-        return;
-      }
-      SC = sc;
-      try {
-        ROUTES = routesOf(sc, result._meta);
-        const multi = sc.mode === "multi_window";
-        KIND = ROUTES.length > 1 ? (multi ? "D" : "C") : (multi ? "B" : "A");
-        sel = 0; selRoute = 0; alertsOpen = false; legSel = null;
-        mode = host().displayMode === "fullscreen" ? "fullscreen" : "inline";
-      } catch(e) {
-        console.error('[ohmywind] render failed', e);
-        renderBroken();
-        return;
-      }
-      renderView();
-    }
-
-    function renderBroken(){
-      teardownMap();
-      ROUTES = [];
-      document.documentElement.classList.remove("full");
-      root.innerHTML = `<div class="failed" role="status">
-        <h2>Plan de passage</h2>
-        <p>Impossible d'afficher le plan ici.</p>
-        <button type="button" class="btn primary" data-act="open">Ouvrir OhMyWind${ICON.ext(14)}</button>
-      </div>`;
-    }
-
-    // The same picks, drawn for the mode the host shows the view in.
-    function renderView(){
-      teardownMap();
-      document.documentElement.classList.toggle("full", isFull());
-      try {
-        if(isFull()) renderFull(); else renderInline();
-      } catch(e) {
-        console.error('[ohmywind] render failed', e);
-        renderBroken();
-        return;
-      }
-      // The map sits on top of a plan that stands without it: if it fails,
-      // drop it and keep the rest, the reminder included.
-      try { if(typeof L !== "undefined") buildMap(document.getElementById('ow-map'), isFull()); }
-      catch(e) {
-        console.error('[ohmywind] route map failed', e);
-        teardownMap();
-        const slot = root.querySelector('.mapslot, .fsmap');
-        if(slot) slot.innerHTML = "";
-      }
-      fitHeight();
-    }
-
-    // ---- Host ----
-    function applyContext(ctx){
-      if(!ctx) return;
-      if(ctx.theme) applyDocumentTheme(ctx.theme);
-      if(ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
-      // The phone's notch and home bar, for the fullscreen's edges.
-      const sa = ctx.safeAreaInsets;
-      if(sa) ["top","right","bottom","left"].forEach(k=>
-        document.documentElement.style.setProperty(`--sa-${k[0]}`, `${Number(sa[k]) || 0}px`));
-    }
-
-    // While the tool runs, the waiting frame takes about the height the
-    // result will, so the conversation does not jump when it lands.
-    app.ontoolinput = p=>{
-      const a = (p && p.arguments) || {};
-      const multi = !!a.latest_departure, alt = Array.isArray(a.alternatives) && a.alternatives.length > 0;
-      const h = alt ? (multi ? 660 : 560) : (multi ? 580 : 520);
-      const w = root.querySelector(".wait");
-      if(w) w.style.setProperty("--reserve", `${h - 32}px`);
-    };
-    app.ontoolresult = render;
-    // A call that never completes (cancelled by the user, or a protocol
-    // error the host turns into a cancellation) sends this instead.
-    app.ontoolcancelled = ()=>{
-      if(!SC) renderFailure("Le calcul a été interrompu avant d'aboutir. L'assistant peut le relancer.", "");
-    };
-    app.onhostcontextchanged = ctx=>{
-      applyContext(ctx);
-      if(!SC || !ROUTES.length) return;
-      if(ctx.displayMode && ctx.displayMode !== mode) setMode(ctx.displayMode);
-      else if(ctx.availableDisplayModes && !isFull()) renderView();
-      else {
-        if(ctx.containerDimensions) fitHeight();
-        if((ctx.theme || ctx.styles) && mapApi) mapApi.show();
-      }
-    };
-    try {
-      await app.connect();
-      applyContext(app.getHostContext());
-    }
-    catch (e) { console.error('[ohmywind] MCP App connect failed', e); }
-  </script>
-</body>
-</html>
-"""
 
 
 def _archetype_lines(indent: str) -> str:
@@ -1771,6 +427,20 @@ def _archetype_summary(p: Any) -> dict[str, Any]:
 # this deployment applies it: the route repair is off unless
 # ``OPENWIND_ROUTE_REPAIR`` turns it on, and a model told that a route over
 # land gets repaired would stop rounding the headlands itself.
+_METHODOLOGY_LAND_FINE = """\
+- A land check before any forecast request. Where an OpenStreetMap
+  shoreline at about 45 m covers the whole route (France and the coasts
+  around it, from Lisbon to Rotterdam and to Naples, the south coast of
+  England included), a route with more than about 300 m over land is
+  refused; a departure or an arrival within 3 km of open water counts as a
+  harbour. Elsewhere the check is coarse: a route whose legs run a couple of
+  kilometres over land, or a waypoint inland, is refused (Natural Earth
+  10 m, about 1 km, coast widened by 2 km; water a fine current atlas
+  resolves counts as sea), and a narrow island or a leg shaving a headland
+  passes. The polyline is timed exactly as drawn, and keeping it off the
+  coast is still the caller's job. No obstacle check (shoals, marks, traffic
+  schemes)."""
+
 _METHODOLOGY_LAND_COARSE = """\
 - A coarse land check only: a route whose legs run a couple of
   kilometres over land, or a waypoint inland, is refused before any
@@ -1795,6 +465,25 @@ _METHODOLOGY_LAND_REPAIR = """\
   about 4 km or a leg shaving a headland passes: the polyline is timed
   exactly as drawn, and keeping it off the coast is still the caller's job. No obstacle check (shoals, marks, traffic
   schemes)."""
+
+# {detour} is ``_PLAN_LAND_DETOUR`` where the server searches a route at sea.
+_PLAN_LAND_FINE = """\
+This server checks the route against the land before any forecast
+request, and refuses one that runs over it, with each leg and
+waypoint named.{detour}
+
+Where its fine shoreline (about 45 m) covers the whole route (France
+and the coasts around it, from Lisbon to Rotterdam and to Naples),
+it sees islands and spits: more than about 300 m over land is
+refused. Give the harbours where they are, they count as sea.
+Elsewhere the check is coarse (about 1 km): a narrow island, or a
+leg that shaves a headland, passes and is timed as drawn, too short,
+too fast, and scored on conditions the boat would never meet.
+
+So the route is still yours to draw."""
+
+_PLAN_LAND_DETOUR = """ When
+it can, the refusal gives a route at sea: send that one back."""
 
 _PLAN_LAND_COARSE = """\
 This server runs a coarse land check before anything else: a leg
@@ -1893,25 +582,36 @@ uses unless overridden by tool parameters.
   models analysed over one year of hourly currents (NWS 1.5 km from the
   Channel to Shetland and Ireland, IBI 3 km for Iberia, Morocco and the
   Canaries, MED 4.2 km for the Mediterranean straits, confined to the
-  Mediterranean, kept only where the tide reaches 0.2 kt, and never in
-  the Strait of Gibraltar, where the
-  tide alone would erase the Atlantic inflow) when the waypoint falls
-  inside a covered emprise; otherwise Open-Meteo Marine (SMOC, 8 km
-  global, tide plus general circulation, tides from FES2014). Norway and
+  Mediterranean, and never in
+  the Strait of Gibraltar and its eastern approach, where the
+  tide alone would miss the Atlantic inflow) when the waypoint falls
+  inside a covered emprise; otherwise the tide of the global model
+  (Copernicus SMOC, 8 km, tides from FES2014). Norway and
   Iceland answer from SMOC: atlases exist for both, but they are out of
   the French-coast scope and the Norwegian one erased the coastal current.
   Priority between atlases is explicit in their metadata (rank, then
   resolution): a validated atlas (MARC, BSH) beats a Copernicus one. An
   open-sea atlas (rank 0 basin or 1 shelf: ATLNE, MANGA, BSH 926 m,
-  Copernicus) answers only where its spring tidal current reaches 0.2 kt:
-  below, the general current matters more than the tide, and the global
-  model, which holds it, answers. Coastal and pass atlases keep every cell.
+  Copernicus) answers only where its spring tidal current reaches 0.2 kt,
+  1 kt for those that face the ocean or the Mediterranean (ATLNE, IBI,
+  MED), scored against coastal radars:
+  below, the global model's own tide is enough. Coastal and pass atlases
+  keep every cell.
+- The rest of the current is added to that tide, the same way everywhere:
+  current = tide + A x general current + B x wave drift. The wave drift
+  is SMOC's; the general current is that of the model the buoys prefer in
+  each sea: Copernicus MED (4.2 km) in the Mediterranean, SMOC elsewhere.
+  A and B change smoothly inside a sea, fitted on 287 surface drifting
+  buoys in European waters: about 0.5 to 0.8 and 0.3 to 0.8 offshore, looser by the
+  coasts, with B near zero in the Mediterranean; the tide is never altered. The two parts fade out near the shore
+  and are zero in enclosed water (Rade de Brest, Golfe du Morbihan), which
+  the 8 km grid does not see. They cover European waters, nine days ahead:
+  beyond, the tide alone where an atlas answers, and SMOC's total read
+  through Open-Meteo elsewhere.
   Each leg surfaces a ``current_source`` field so the caller knows which
   product applied (e.g. ``marc_finis_250m``, ``bsh_db_926m``,
   ``cmems_nws_1500m``, ``openmeteo_smoc``, ``unknown``).
-  MARC delivers harmonic prediction (tidal + 2008-2009 mean residual)
-  and excludes short-term wind-driven surge, which Open-Meteo SMOC
-  captures globally. Even the MARC atlases do not replace a SHOM tide
+  It names the source of the tide. Even the MARC atlases do not replace a SHOM tide
   atlas or paper chart for fine navigation in a narrow pass.
 
 - Current confidence (``current_confidence`` per leg): qualitative tag
@@ -1923,23 +623,24 @@ uses unless overridden by tool parameters.
 
 - Unknown current (``current_source: "unknown"``, speed and direction
   ``None``): we say we do not know rather than quote a number nobody
-  should trust. Two cases. A documented zone where no source describes the
+  should trust. Three cases. A documented zone where no source describes the
   real stream (the Rance above its tidal power plant, whose basin follows
-  EDF's operating orders, not the tide); and a leg passing within 3 km of a
+  EDF's operating orders, not the tide); a leg passing within 3 km of a
   known pass its source cannot see (a fine atlas measured blind there, or
-  any coarse source at a pass no fine source serves). The leg's ETA is
-  computed without current, and a ``currents.unknown`` notice names the
-  places once per passage: the sailor must use local tables or sailing
-  directions there. A third case has no name: dead water in a
+  any coarse source at a pass no fine source serves); and the mile around a
+  pass whose current the source holds at less than a quarter (the Étel bar:
+  0.1 kt where 6 run). No current is counted there, and a
+  ``currents.unknown`` notice names the places once per passage, with the
+  published spring stream when it was compared ("Barre d'Étel 6 kt"): quote
+  it, and send the sailor to local tables or sailing directions. The tide
+  height there is still good. A fourth case has no name: dead water in a
   coastal atlas (a river beyond the tidal model, such as the Seine above
   Tancarville, a basin, a lock), where the atlas holds a zero current; it
   is withheld the same way and raises ``currents.unknown_water`` with the
   number of legs.
-  A ``currents.tidal_gap`` notice is raised when a leg whose current is
-  not from a fine source crosses a zone where tidal streams are probably
-  strong (a known race within 15 km, or more than 1.5 kt reconstructed
-  with no fine atlas): the value is kept but probably too weak, and the
-  notice names the places.
+- A ``currents.underestimated`` notice names the passes crossed with a value
+  known to be far too weak, and the published spring stream: quote it.
+  Where nothing was compared, the source is trusted and no notice is raised.
 
 - Minimum boat speed / SOG: 0.5 kn floor to avoid blow-up in extreme
   stalls or strongly opposing currents.
@@ -2022,14 +723,31 @@ but the underlying complexity is unchanged.
 
 ## Data attributions
 
-- Wind: Open-Meteo Forecast API (CC BY 4.0). AROME by Meteo-France.
-- Sea state and global currents: Open-Meteo Marine API (Mercator SMOC).
+- Wind, waves, sea level and global currents: Weather data by
+  Open-Meteo.com (https://open-meteo.com/, CC BY 4.0). AROME by
+  Meteo-France. Marine data generated using E.U. Copernicus Marine
+  Service Information, https://doi.org/10.48670/moi-00016 and
+  https://doi.org/10.48670/moi-00017.
+- Tidal streams, French coasts: SHOM Atlas C2D, 2005 edition (Licence
+  Ouverte 2.0). Model output, not to be used for navigation.
 - High-resolution French tide / current atlases: PREVIMER MARC project
   (Ifremer + SHOM cofinancement EU). Cite when republishing predictions
   derived from MARC: Pineau-Guillou Lucia (2013), "PREVIMER -
   Validation des atlas de composantes harmoniques de hauteurs et
   courants de maree", Rapport Ifremer, 89 p.
   http://archimer.ifremer.fr/doc/00157/26801/
+- Tidal streams, German Bight and Elbe: Data provided by Bundesamt für
+  Seeschifffahrt und Hydrographie (BSH), CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+- Tidal streams, British Isles, Iberia and Mediterranean: Generated using
+  E.U. Copernicus Marine Service Information,
+  https://doi.org/10.48670/moi-00054, https://doi.org/10.48670/moi-00027
+  and https://doi.org/10.48670/mds-00359.
+- The tidal streams are modified by OhMyWind: our own tidal analysis, to
+  which a share of the general current and wave drift of Copernicus
+  models is added (Generated using E.U. Copernicus Marine Service
+  Information, https://doi.org/10.48670/moi-00016 and, in the
+  Mediterranean, https://doi.org/10.48670/mds-00359).
 - Shoreline of the route repair: © OpenStreetMap contributors, ODbL 1.0
   (https://www.openstreetmap.org/copyright).
 
@@ -2051,24 +769,22 @@ def _window_with_link(
     score: Any,
     waypoints_raw: list[dict[str, float]],
     *,
-    efficiency: float = DEFAULT_EFFICIENCY,
-    motor_threshold_kn: float | None = None,
-    motor_speed_kn: float | None = None,
+    tz: tzinfo | None,
+    **settings: Any,
 ) -> dict[str, Any]:
     """A sweep row, plus the deep-link only this shell can build.
 
     Appended after the shared fields rather than woven in: the key order is
-    what the goldens record, on both shells. The link carries the engine
-    settings the window was computed with, so the site recomputes this one.
+    what the goldens record, on both shells. The link carries the settings
+    the window was computed with, so the site recomputes this one, and its
+    departure in the caller's offset, like the one they sent.
     """
     window = window_view(report, score)
     window["openwind_url"] = build_ohmywind_url(
         waypoints_raw,
-        window["departure"],
+        report.departure_time.astimezone(tz).isoformat(),
         report.archetype,
-        motor_threshold_kn=motor_threshold_kn,
-        motor_speed_kn=motor_speed_kn,
-        efficiency=efficiency,
+        **settings,
     )
     return window
 
@@ -2086,6 +802,42 @@ def _route_view(points: list[Any], added: Sequence[int] = ()) -> list[dict[str, 
     return route_points_view(points, added)
 
 
+TideEnds = tuple[TideCurve | None, TideCurve | None]
+
+
+def _known(curves: tuple[TideCurve | TideUnknown, TideCurve | TideUnknown]) -> TideEnds:
+    """The curves alone: for the facts, an unknown height is no height, whatever the reason."""
+    start, end = (None if isinstance(c, TideUnknown) else c for c in curves)
+    return start, end
+
+
+# Beside the step of a sweep wider than an hour, for the assistant to weigh.
+STEP_NOTE = (
+    "marnage de 2 m ou plus au départ ou à l'arrivée : la hauteur d'eau change beaucoup "
+    "entre deux départs de ce pas"
+)
+
+
+def _facts_of_sweep(
+    reports: list[Any],
+    windows: list[dict[str, Any]],
+    route: list[Point],
+    curves: TideEnds,
+    limits: TripLimits,
+    dep: datetime,
+) -> RouteFacts:
+    """The facts of the windows kept, matched to their report by departure."""
+    by_departure = {r.departure_time.isoformat(): r for r in reports}
+    return route_facts(
+        [by_departure[w["departure"]] for w in windows],
+        [{**w, "level": w["complexity"]["level"]} for w in windows],
+        route,
+        curves=curves,
+        limits=limits,
+        first_departure=dep,
+    )
+
+
 async def _sweep_one_route(
     route_pts: list[Point],
     route_raw: list[dict[str, float]],
@@ -2101,10 +853,9 @@ async def _sweep_one_route(
     polar_override: BoatPolar | None,
     max_hs_m: float | None,
     target_eta: str | None,
-    motor_threshold_kn: float | None = None,
-    motor_speed_kn: float | None = None,
-) -> tuple[list[Any], list[dict[str, Any]], int, list[Notice]]:
-    """One route's compare-windows sweep: reports, window rows, interval, notices.
+    link_settings: dict[str, Any],
+) -> tuple[list[Any], list[dict[str, Any]], int, list[Notice], TideEnds]:
+    """One route's compare-windows sweep: reports, window rows, interval, notices, tides.
 
     The main route and each alternative go through here, so a variant is
     swept exactly as the route it is compared with.
@@ -2126,116 +877,183 @@ async def _sweep_one_route(
             r,
             _score_complexity(r, max_hs_m=max_hs_m),
             route_raw,
-            efficiency=efficiency,
-            motor_threshold_kn=motor_threshold_kn,
-            motor_speed_kn=motor_speed_kn,
+            tz=dep.tzinfo,
+            **link_settings,
         )
         for r in reports
     ]
-    meta_notices: list[Notice] = []
-    # The engine widens the interval when windows x segments would blow the
-    # simulation budget, so report what the sweep actually did rather than
-    # what was asked for.
-    effective_interval = sweep_interval_hours
-    if reports:
-        effective_interval, _ = resolve_sweep_interval(
-            (latest_dep.astimezone(UTC) - dep.astimezone(UTC)).total_seconds() / 3600,
-            sweep_interval_hours,
-            len(reports[0].segments),
-        )
-        if effective_interval != sweep_interval_hours:
-            meta_notices.append(
-                widened_interval_warning(
-                    effective_interval, sweep_interval_hours, len(reports[0].segments)
-                )
-            )
+    # What the sweep actually did rather than what was asked for: the step the
+    # engine kept, and the departures no forecast reaches.
+    effective_interval, meta_notices = sweep_outcome(reports, dep, latest_dep, sweep_interval_hours)
     if target_eta is not None:
         windows, unmatched = filter_windows_by_target_eta(
             windows, datetime.fromisoformat(target_eta), target_eta
         )
         if unmatched is not None:
             meta_notices.append(unmatched)
+    curves: TideEnds = (None, None)
     if reports:
-        curves = _tide_ends(
+        found = tide_ends(
             adapter,
             route_pts,
             min(r.departure_time for r in reports),
             max(r.arrival_time for r in reports),
         )
-        if curves != (None, None):
-            for w in windows:
-                w.update(
-                    _tide_fields(
-                        adapter,
-                        curves,
-                        datetime.fromisoformat(w["departure"]),
-                        datetime.fromisoformat(w["arrival"]),
-                        dep.tzinfo,
-                    )
+        curves = _known(found)
+        for w in windows:
+            w.update(
+                tide_fields(
+                    adapter,
+                    found,
+                    datetime.fromisoformat(w["departure"]),
+                    datetime.fromisoformat(w["arrival"]),
+                    dep.tzinfo,
                 )
-    return reports, windows, effective_interval, meta_notices
+            )
+    return reports, windows, effective_interval, meta_notices, curves
 
 
-def _land_refusal(routes: list[tuple[str | None, list[Point]]], mask: LandMask) -> str | None:
+# ``OPENWIND_LAND_CHECK``: how far ``plan_passage`` looks for land under a
+# route, and the way back if the server suffers from it (set it on the
+# deployment and restart). ``detour`` (the default): the fine shoreline where
+# it holds the route, a few milliseconds, and a refusal that carries a route
+# at sea, searched in the repair worker (a second of processor, about 100 MB
+# held once it has started). ``fine``: the same check, no search. ``coarse``:
+# the 1 km mask alone, which does not see an island narrower than 4 km.
+# Not ``OPENWIND_ROUTE_REPAIR``, which plans another route than the one sent.
+LAND_CHECK_ENV = "OPENWIND_LAND_CHECK"
+LAND_CHECKS = ("detour", "fine", "coarse")
+
+
+def _land_check_from_env() -> str:
+    raw = os.environ.get(LAND_CHECK_ENV, "").strip().lower()
+    if raw and raw not in LAND_CHECKS:
+        logger.warning("%s=%r is not one of %s", LAND_CHECK_ENV, raw, "|".join(LAND_CHECKS))
+    return raw if raw in LAND_CHECKS else LAND_CHECKS[0]
+
+
+def _name_faults(pts: list[Point], faults: LandFaults) -> list[str]:
+    """Each waypoint and leg on land. Counted from 1, as the model reads its own list."""
+    said = []
+    for w in faults.ashore:
+        p = pts[w.index]
+        text = f"waypoint {w.index + 1} ({p.lat:.3f}, {p.lon:.3f}) is inland"
+        if w.sea is not None and w.distance_m is not None:
+            text += (
+                f" (the nearest open water is at {w.sea.lat:.4f}, {w.sea.lon:.4f}, "
+                f"{w.distance_m:.0f} m away)"
+            )
+        said.append(text)
+    said += [
+        f"leg {c.leg + 1} (waypoint {c.leg + 1} to {c.leg + 2}) runs about "
+        f"{c.land_nm:g} nm over land from {c.lat:.3f}, {c.lon:.3f}"
+        for c in faults.crossings
+    ]
+    return said
+
+
+def _land_refusal(
+    routes: list[tuple[str | None, list[Point]]],
+    faults: Sequence[LandFaults | None],
+    detours: Sequence[list[Point] | None],
+) -> str | None:
     """Why a route has to be redrawn before anything is computed, or None.
 
     Checked before the first forecast request: a leg across the Cotentin
     used to come back as a quiet 11 h 40 passage, scored on wind over
-    fields, and the user found the error on the map. Waypoints count from 1,
-    as the model reads its own list; a route is named only when there are
-    several.
+    fields, and the user found the error on the map. A route is named only
+    when there are several. ``detours`` holds, route by route, the route at
+    sea the server found in place of the one refused.
     """
     found: list[str] = []
-    for label, pts in routes:
+    ready: list[str] = []
+    redraw = False
+    for (label, pts), fault, detour in zip(routes, faults, detours, strict=True):
+        if not fault:
+            continue
         prefix = f'route "{label}": ' if label else ""
-        found += [
-            f"{prefix}waypoint {i + 1} ({pts[i].lat:.3f}, {pts[i].lon:.3f}) is inland"
-            for i in waypoints_ashore(pts, mask)
-        ]
-        found += [
-            f"{prefix}leg {c.leg + 1} (waypoint {c.leg + 1} to {c.leg + 2}) runs about "
-            f"{c.land_nm:g} nm over land from {c.lat:.3f}, {c.lon:.3f}"
-            for c in land_crossings(pts, mask)
-        ]
+        found += [prefix + text for text in _name_faults(pts, fault)]
+        if detour is None:
+            redraw = True
+            continue
+        dropped = [str(w.index + 1) for w in fault.ashore]
+        without = (
+            f" (without waypoint {', '.join(dropped)}: put back in open water a stop the user wants)"
+            if dropped
+            else ""
+        )
+        ready.append(
+            f" {prefix[:1].upper() + prefix[1:]}{'a' if prefix else 'A'} route at sea is "
+            f"ready{without}, send it as waypoints: " + waypoints_json(detour) + "."
+        )
     if not found:
         return None
-    return (
-        "This route crosses land, so no forecast was requested: "
-        + "; ".join(found)
-        + ". Redraw it at sea: keep the first and last waypoints where the user leaves "
-        "and arrives (a harbour is at sea for this check) and add waypoints between "
-        "them to go round the headland, peninsula or island each leg cuts, then call "
-        "plan_passage again. A route over land is not one the boat can sail; never move "
+    text = "This route crosses land, so no forecast was requested: " + "; ".join(found) + "."
+    if ready:
+        text += (
+            "".join(ready) + " It clears the land, not the rocks and shoals: "
+            "the user still has to study it on the map."
+        )
+    if redraw:
+        text += (
+            " Redraw it at sea: keep the first and last waypoints where the user leaves "
+            "and arrives (a harbour is at sea for this check) and add waypoints between "
+            "them to go round the headland, peninsula or island each leg cuts, then call "
+            "plan_passage again."
+        )
+    return text + (
+        " A route over land is not one the boat can sail; never move "
         "the departure or the arrival to get past this check."
     )
 
 
+async def _detour(pool: RepairPool, pts: list[Point], faults: LandFaults) -> list[Point] | None:
+    """The route at sea to hand back with a refusal, None when the search gives none.
+
+    Searched without the waypoints ashore, which the repair refuses. None
+    too when the worker is busy or late (``RepairPool.repair``): the refusal
+    then goes out with the legs to redraw. Never raises, an answer without a
+    route is still the right answer.
+    """
+    dropped = {w.index for w in faults.ashore}
+    if not faults.fine or dropped & {0, len(pts) - 1}:
+        return None
+    try:
+        rep = await pool.repair([p for i, p in enumerate(pts) if i not in dropped])
+    except Exception:
+        logger.exception("no route at sea to hand back")
+        return None
+    return rep.points if rep is not None and rep.refusal is None else None
+
+
 def _land_gate(
     routes: list[tuple[str | None, list[Point]]],
-    land: LandMask,
+    faults: Sequence[LandFaults | None],
     repairs: Sequence[Repair | None],
     mode: str,
+    detours: Sequence[list[Point] | None] | None = None,
 ) -> tuple[list[list[Point]], list[list[int]], list[str]]:
     """The routes to plan, the server's waypoints in each and what it changed.
 
     ``repairs`` holds, route by route, what ``RepairPool.repair`` returned
     (None where no fine shoreline grid holds the route, and for every route
     in ``off`` mode). ``mode`` is ``OPENWIND_ROUTE_REPAIR``. ``off``: a route
-    the coarse mask puts over land is refused (``_land_refusal``).
-    ``compute``: a repaired route is planned in place of the one sent. ``suggest``: repaired the same way, but a
-    route with a leg retraced is refused with the repaired waypoints, for the
-    caller to send back. A route no fine grid holds is checked as in ``off``.
-    Raises ValueError on a refusal.
+    over land (``faults``) is refused (``_land_refusal``), with the route at
+    sea found in its place if any (``detours``). ``compute``: a repaired
+    route is planned in place of the one sent. ``suggest``: repaired the same
+    way, but a route with a leg retraced is refused with the repaired
+    waypoints, for the caller to send back. A route that came back unrepaired
+    is checked as in ``off``. Raises ValueError on a refusal.
     """
     out: list[list[Point]] = []
     added: list[list[int]] = []
     changes: list[str] = []
     refusals: list[str] = []
-    coarse: list[tuple[str | None, list[Point]]] = []
-    for (label, pts), rep in zip(routes, repairs, strict=True):
+    checked: list[LandFaults | None] = []
+    for (label, pts), rep, fault in zip(routes, repairs, faults, strict=True):
         prefix = f'Route "{label}": ' if label else ""
+        checked.append(fault if rep is None else None)
         if rep is None:
-            coarse.append((label, pts))
             out.append(pts)
             added.append([])
         elif rep.refusal:
@@ -2253,7 +1071,7 @@ def _land_gate(
             out.append(rep.points)
             added.append(rep.added)
             changes += [prefix + c for c in rep.changes]
-    refusal = _land_refusal(coarse, land) if coarse else None
+    refusal = _land_refusal(routes, checked, detours or [None] * len(routes))
     if refusal or refusals:
         raise ValueError(" ".join([*refusals, *([refusal] if refusal else [])]))
     return out, added, changes
@@ -2276,6 +1094,11 @@ def _parse_alternatives(raw: Any) -> list[tuple[str, list[Point]]]:
         label = str(alt.get("label") or f"Variante {chr(ord('B') + k)}").strip()[:40]
         out.append((label, parse_waypoints(alt["waypoints"])))
     return out
+
+
+def _now() -> datetime:
+    """The present, one name for the tests and the evaluation to set."""
+    return datetime.now(UTC)
 
 
 def _auto_forecast_models(start: datetime, end: datetime) -> list[str]:
@@ -2356,9 +1179,60 @@ def _in_zone(obj: Any, tz: tzinfo | None) -> Any:
     return obj
 
 
-# A warning about the route rather than the departure: the same line on every
-# window of a sweep. Said once, in ``meta_warnings``.
-_ROUTE_LEVEL_NOTICES = ("passage.long_route",)
+# A warning about the route or the forecast rather than the departure: the same
+# line on every window of a sweep. Said once, in ``meta_warnings``.
+_ROUTE_LEVEL_NOTICES = ("passage.long_route", "passage.outdated_forecast")
+
+
+# "Vent contre courant : ..." is written from the wind. The facts say the same
+# sea from the boat, and side by side the two were read as a foul stream.
+_TOLD_FROM_THE_WIND = "complexity.current"
+
+
+def _told_from_the_boat(complexity: dict[str, Any]) -> dict[str, Any]:
+    """The difficulty without its sentence written from the wind (the facts have it)."""
+    out = dict(complexity)
+    out["rationale"] = out["rationale"].replace("vent contre courant", "mer hachée")
+    if "warnings" in out:
+        out["warnings"] = [w for w in out["warnings"] if w.get("code") != _TOLD_FROM_THE_WIND]
+    return out
+
+
+# The engine writes "vent faible : vitesse mini 2.8 kn". Under the word wind,
+# assistants read the boat's speed as a wind of 2.8 kn.
+_SLOWEST = re.compile(r"vitesse mini (\S+) kn")
+
+
+def _boat_speed_named(warnings: Sequence[str]) -> list[str]:
+    """The warnings, with the boat's slowest speed said to be the boat's."""
+    return [_SLOWEST.sub(r"le bateau avance à \1 kn au plus lent", w) for w in warnings]
+
+
+def _model_passage(report: Any, score: Any) -> dict[str, Any]:
+    """One passage as the model reads it: each leg says whose side the stream is on.
+
+    The middle of the leg and its strongest value each carry their own side:
+    over a leg of hours the stream can turn, foul in the middle and fair at
+    its peak, and one side for both would be wrong for one of them.
+    """
+    out = passage_envelope(report, score)
+    legs = []
+    for leg in out["passage"]["segments"]:
+        sides = {}
+        for speed_key, to_key, side_key in (
+            ("current_speed_kn", "current_direction_to_deg", "current_side"),
+            ("current_max_kn", "current_max_direction_to_deg", "current_max_side"),
+        ):
+            speed, sets_to = leg[speed_key], leg[to_key]
+            if speed is None or sets_to is None or speed < CURRENT_RELEVANCE_THRESHOLD_KN:
+                continue
+            sides[side_key] = stream_side(sets_to, leg["bearing_deg"])
+        legs.append(leg | sides)
+    return {
+        "passage": out["passage"]
+        | {"segments": legs, "warnings": _boat_speed_named(out["passage"].get("warnings", []))},
+        "complexity": _told_from_the_boat(out["complexity"]),
+    }
 
 
 def _model_windows(
@@ -2372,6 +1246,22 @@ def _model_windows(
     a small model the calendar sum that announced a Monday departure as a
     Saturday one.
     """
+    # As a rule the same on every departure, but a late one can be alone past the
+    # end of the general current's forecast.
+    everywhere = (
+        set.intersection(
+            *(
+                {
+                    n["message"]
+                    for n in w.get("notices") or []
+                    if n.get("code") == "currents.tide_only"
+                }
+                for w in windows
+            )
+        )
+        if windows
+        else set()
+    )
     out = []
     for w in windows:
         w = dict(w)
@@ -2381,14 +1271,17 @@ def _model_windows(
             hard, soft = [], []
             for n in notices:
                 code = str(n.get("code"))
-                if code in _ROUTE_LEVEL_NOTICES:
+                if code == _TOLD_FROM_THE_WIND:
+                    continue
+                if code in _ROUTE_LEVEL_NOTICES or n["message"] in everywhere:
                     if n["message"] not in route_notes:
                         route_notes.append(n["message"])
                 elif code.startswith("complexity."):
                     hard.append(n["message"])
                 else:
                     soft.append(n["message"])
-            w["warnings"] = hard + soft
+            w["warnings"] = _boat_speed_named(hard + soft)
+        w["complexity"] = _told_from_the_boat(w["complexity"])
         departure = datetime.fromisoformat(w["departure"])
         if tz is not None:
             departure = departure.astimezone(tz)
@@ -2405,20 +1298,166 @@ def _drop_notices(obj: Any) -> Any:
     return obj
 
 
-def _material_current_and_tide(points: Any) -> dict[str, Any]:
+_COMPASS = (
+    "north north-north-east north-east east-north-east east east-south-east south-east "
+    "south-south-east south south-south-west south-west west-south-west west west-north-west "
+    "north-west north-north-west"
+).split()
+# No step of a period flows further than this from the direction it is given.
+_SAME_WAY_DEG = 60.0
+
+
+# Sent when no heading was given. With the right table written, an assistant
+# still added "so the best window is", for a way nobody had named, and that
+# sentence is where it got the stream backwards.
+_WHICH_WAY = (
+    "No heading was given. Say which periods carry the user one way and which the other, copied "
+    "from periods, and ask which way they are going. Do not name a best hour before they answer."
+)
+
+
+def _compass(deg: float) -> str:
+    return _COMPASS[round(deg / 22.5) % 16]
+
+
+def _mean_direction(steps: Sequence[tuple[datetime, float, float]]) -> float:
+    """The way these steps flow together, the strong ones weighing more."""
+    east = math.fsum(v * math.sin(math.radians(d)) for _, v, d in steps)
+    north = math.fsum(v * math.cos(math.radians(d)) for _, v, d in steps)
+    return math.degrees(math.atan2(east, north)) % 360
+
+
+def _one_way(steps: Sequence[tuple[datetime, float, float]]) -> bool:
+    mean = _mean_direction(steps)
+    return all(abs((d - mean + 180) % 360 - 180) <= _SAME_WAY_DEG for _, _, d in steps)
+
+
+def _stream_periods(
+    times: Sequence[datetime], speeds: Sequence[float | None], dirs: Sequence[float | None]
+) -> list[dict[str, Any]]:
+    """The stream told as periods: from when to when, which way, for whom.
+
+    A model given hours of slack and degrees works out the rest by itself, and
+    gets it backwards: at the Fromveur it wrote the right table, then sent the
+    boat off at the opposite turn. So each period says which heading it
+    carries and which it slows. A stream that rotates without stopping is cut
+    so that every step stays within ``_SAME_WAY_DEG`` of its period.
+    """
+    periods: list[list[tuple[datetime, float, float]]] = []
+    running = False
+    for t, speed, to in zip(times, speeds, dirs, strict=True):
+        if speed is None or to is None or speed < CURRENT_RELEVANCE_THRESHOLD_KN:
+            running = False
+            continue
+        step = (t, speed, to)
+        if running and _one_way([*periods[-1], step]):
+            periods[-1].append(step)
+        else:
+            periods.append([step])
+        running = True
+    out = []
+    for steps in periods:
+        # A single step is the edge of the window or the turn itself.
+        if len(steps) < 2:
+            continue
+        to = _mean_direction(steps)
+        peak_at, peak, _ = max(steps, key=lambda s: s[1])
+        out.append(
+            {
+                "start": steps[0][0].isoformat(),
+                "end": steps[-1][0].isoformat(),
+                "flows_to": _compass(to),
+                "carries_boats_heading": _compass(to),
+                "slows_boats_heading": _compass(to + 180),
+                "peak_kn": round(peak, 2),
+                "peak_at": peak_at.isoformat(),
+            }
+        )
+    return out
+
+
+# Said where no source answers at all: a documented zone, the dead water of an atlas.
+_NO_SOURCE = (
+    "unknown current: no source describes the real stream in this water (behind a dam or a "
+    "lock, or a river beyond the tidal models)"
+)
+
+
+def _unknown_text(u: UnknownCurrent) -> str:
+    """Why no current is given beside a pass, and the one figure there is to give."""
+    nm = u.distance_km / 1.852
+    off = f" ({nm:.1f} nm from this point)" if nm >= 0.1 else ""
+    why = (
+        "The source here holds less than a quarter of the real stream, so its value is withheld"
+        if u.reason == "too_weak"
+        else "No source here sees this pass, so no value is given"
+    )
+    published = (
+        f"the published spring stream reaches {u.max_spring_kt:g} kt"
+        if u.max_spring_kt
+        else "no spring stream is published for it"
+    )
+    return (
+        f"{u.zone}{off}: unknown current. {why}; {published}. "
+        "Send the sailor to local tables or sailing directions"
+    )
+
+
+TIDE_ONLY = (
+    "The tide alone: the general current and the wave drift, a few tenths of a knot, are not "
+    "available at the moment."
+)
+OUTDATED_FORECAST = (
+    "The weather service is not answering: this is the last forecast received, at "
+    "requested_at. Tell the user its time, and that a newer one will come later."
+)
+
+
+def _too_low_text(p: UnderestimatedPass) -> str:
+    """Beside a value served although it is known to be too low."""
+    return (
+        f"{p.zone}: the source here holds about {p.ratio:.0%} of the published spring "
+        f"stream, {p.max_spring_kt:g} kt; the real stream is stronger than these values"
+    )
+
+
+def _material_current_and_tide(
+    adapter: MarineDataAdapter, lat: float, lon: float, points: Any
+) -> dict[str, Any]:
     """The current and the tide at a point, only where they matter.
 
     Same rule as everywhere else in OhMyWind: a current under 0.3 kt or a
     tidal range under 0.5 m is noise, which covers most of the
     Mediterranean. The values are those the composite adapter already put on
     the sea series (an atlas where one covers the point, Open-Meteo Marine
-    otherwise): no extra request.
+    otherwise): no extra request. A current withheld is said, not left out:
+    its absence would read as slack water. So is one known to be too low,
+    however weak it reads.
     """
     out: dict[str, Any] = {}
     currents = [p for p in points if p.current_speed_kn is not None]
-    if currents and max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN:
+    source = next((p.current_source for p in points if p.current_source), None)
+    withheld = source == UNKNOWN_CURRENT_SOURCE
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon) if withheld else source)
+    low = verdict.underestimated
+    if verdict.unknown is not None:
+        out["current_unknown"] = _unknown_text(verdict.unknown)
+        currents = []
+    elif withheld:
+        out["current_unknown"] = _NO_SOURCE
+    if currents and (
+        low is not None
+        or max(p.current_speed_kn for p in currents) >= CURRENT_RELEVANCE_THRESHOLD_KN
+    ):
         out["current"] = {
             "source": next((p.current_source for p in currents if p.current_source), None),
+            **({"warning": _too_low_text(low)} if low is not None else {}),
+            **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, points[0].time) else {}),
+            "periods": _stream_periods(
+                [p.time for p in currents],
+                [p.current_speed_kn for p in currents],
+                [p.current_direction_to_deg for p in currents],
+            ),
         } | _table(
             ["time", "speed_kn", "direction_to_deg"],
             [
@@ -2533,100 +1572,122 @@ def _bare_bundle(lat: float, lon: float, times: list[datetime]) -> ForecastBundl
     )
 
 
-def _tide_curve(
-    adapter: MarineDataAdapter, lat: float, lon: float, start: datetime, end: datetime
-) -> TideCurve | None:
-    """The atlas tide curve at a point, framing ``start`` to ``end``, or None.
-
-    Same cascade as ``get_tidal_stream``, no weather request. Chart datum
-    where the MARC cell carries its ``z0_hydro_m`` and the height is MARC's;
-    around mean sea level otherwise. None outside every atlas (most of the
-    Mediterranean) and in a documented zone where no source is trusted.
-    """
-    if not isinstance(adapter, CompositeMarineAdapter):
-        return None
-    times = curve_times(start.astimezone(UTC), end.astimezone(UTC))
-    points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
-    source = next((p.current_source for p in points if p.current_source), None)
-    if source is None or source == UNKNOWN_CURRENT_SOURCE:
-        return None
-    heights: list[float | None] = [p.tide_height_m for p in points]
-    from_marc = source.startswith("marc_")
-    if any(h is None for h in heights):
-        # SHOM C2D carries the current, not the height: MARC still has it.
-        predicted = adapter.marc.predict_height_series(lat, lon, times)
-        atlas = adapter.marc.covers(lat, lon)
-        if predicted is None or atlas is None:
-            return None
-        heights = [float(v) for v in predicted[0]]
-        source, from_marc = atlas.source_label, True
-    cell = adapter.marc.cell_at(lat, lon) if from_marc else None
-    return TideCurve.build(
-        times,
-        heights,
-        source=source,
-        z0_hydro_m=cell.z0_hydro_m if cell is not None else None,
-    )
-
-
-def _tide_ends(
-    adapter: MarineDataAdapter,
-    route: list[Point],
-    first_departure: datetime,
-    last_arrival: datetime,
-) -> tuple[TideCurve | None, TideCurve | None]:
-    """The tide curves at the route's first and last waypoints, over the whole sweep."""
-    start, end = route[0], route[-1]
-    return (
-        _tide_curve(adapter, start.lat, start.lon, first_departure, last_arrival),
-        _tide_curve(adapter, end.lat, end.lon, first_departure, last_arrival),
-    )
-
-
-def _tide_fields(
-    adapter: MarineDataAdapter,
-    curves: tuple[TideCurve | None, TideCurve | None],
-    departure: datetime,
-    arrival: datetime,
-    tz: tzinfo | None,
-) -> dict[str, Any]:
-    """``departure_tide`` and ``arrival_tide`` where an atlas covers each end.
-
-    Facts only: the height, its datum, the trend, the high and low water
-    around it and the scale of the day. Whether that is water enough for a
-    harbour is the harbour's soundings against the boat's draught, which
-    this server does not know. An end no atlas covers gets no key.
-    """
-    out: dict[str, Any] = {}
-    for key, curve, t in (
-        ("departure_tide", curves[0], departure),
-        ("arrival_tide", curves[1], arrival),
-    ):
-        if curve is None:
-            continue
-        local = t.astimezone(tz) if tz is not None else t
-        coefficient = None
-        if (
-            curve.source.startswith(("shom_c2d", "marc_"))
-            and isinstance(adapter, CompositeMarineAdapter)
-            and adapter.shom is not None
-            and adapter.shom.ref_ports
-        ):
-            coefficient = adapter.shom.tide_coefficient(t)
-        reading = tide_reading(curve, local, coefficient=coefficient)
-        if reading is not None:
-            out[key] = reading
-    return out
-
-
 def _single_tide(
     adapter: MarineDataAdapter, route: list[Point], report: Any, tz: tzinfo | None
-) -> dict[str, Any]:
-    """The tide fields of one passage (single mode)."""
-    curves = _tide_ends(adapter, route, report.departure_time, report.arrival_time)
-    if curves == (None, None):
-        return {}
-    return _tide_fields(adapter, curves, report.departure_time, report.arrival_time, tz)
+) -> tuple[dict[str, Any], TideEnds]:
+    """The tide fields of one passage (single mode), and the curves they come from."""
+    found = tide_ends(adapter, route, report.departure_time, report.arrival_time)
+    fields = tide_fields(adapter, found, report.departure_time, report.arrival_time, tz)
+    return fields, _known(found)
+
+
+def _single_facts(
+    adapter: MarineDataAdapter,
+    route: list[Point],
+    report: Any,
+    score: Any,
+    limits: TripLimits,
+    dep: datetime,
+) -> tuple[dict[str, Any], RouteFacts]:
+    """The tide fields and the facts of one passage (single mode)."""
+    tide, curves = _single_tide(adapter, route, report, dep.tzinfo)
+    notices = [{"code": n.code, "message": n.message} for n in report.notices]
+    notices += [{"code": w.code, "message": w.message} for w in score.warnings]
+    facts = route_facts(
+        [report],
+        [{"level": score.level, "notices": notices} | tide],
+        route,
+        curves=curves,
+        limits=limits,
+        first_departure=dep,
+    )
+    return tide, facts
+
+
+def _tide_turns(times: list[datetime], heights: list[float | None]) -> dict[str, Any]:
+    """The high and low waters of a height series."""
+    return {
+        key: [
+            {"time": t.isoformat(), "height_m": round(v, 2)}
+            for t, v in _turning_points(times, heights, highest=highest)
+        ]
+        for key, highest in (("high_waters", True), ("low_waters", False))
+    }
+
+
+# How far around the point a stronger stream is looked for, and every how much.
+_NEARBY_NM = 2.0
+_NEARBY_STEP_NM = 0.5
+
+
+def _stronger_nearby(
+    adapter: CompositeMarineAdapter, lat: float, lon: float, start: datetime
+) -> str | None:
+    """A note when the stream runs much harder close to the point asked for.
+
+    An assistant places a pass from memory, often a mile beside it: at
+    Port-Navalo it read 1.2 kn and gave it for the entrance, where 5 run. The
+    values served stay those of the point; this only says what they are not.
+    Compared over one tidal day, whatever the window asked for: at slack
+    water every point is weak.
+    """
+    day = [start + timedelta(hours=h) for h in range(25)]
+
+    def peak(at_lat: float, at_lon: float) -> float:
+        sea = adapter.apply_atlases(_bare_bundle(at_lat, at_lon, day), at_lat, at_lon).sea
+        return max((p.current_speed_kn or 0.0 for p in sea.points), default=0.0)
+
+    rings = int(_NEARBY_NM / _NEARBY_STEP_NM)
+    # Closest first: of two places as strong, the nearest is named.
+    around = sorted(
+        (
+            (north * _NEARBY_STEP_NM, east * _NEARBY_STEP_NM)
+            for north in range(-rings, rings + 1)
+            for east in range(-rings, rings + 1)
+            if 0 < math.hypot(north, east) <= rings
+        ),
+        key=lambda place: math.hypot(*place),
+    )
+    here = peak(lat, lon)
+    best, there = here, None
+    for north, east in around:
+        at_lat = lat + north / 60
+        at_lon = lon + east / 60 / math.cos(math.radians(lat))
+        found = peak(at_lat, at_lon)
+        if found > best:
+            best, there = found, (north, east, at_lat, at_lon)
+    # Under a knot more, or half as much again, it is the same stream.
+    if there is None or best < here + 1.0 or best < 1.5 * here:
+        return None
+    north, east, at_lat, at_lon = there
+    way = _compass(math.degrees(math.atan2(east, north)))
+    return (
+        f"these values are those of this point only, {here:.1f} kn at most that day. "
+        f"{math.hypot(north, east):.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}, the "
+        f"stream reaches {best:.1f} kn. The stream changes a lot over this distance: check on the "
+        "chart which of the two is on the route"
+    )
+
+
+def _unknown_nearby(adapter: CompositeMarineAdapter, lat: float, lon: float) -> str | None:
+    """A note when a pass close by has a stream we cannot give.
+
+    Beside :func:`_stronger_nearby`, which compares served values and so stays
+    silent there: a mile off the Étel bar the answer is a weak stream, and
+    nothing would say that 6 kt may run on the bar.
+    """
+    for name, at_lat, at_lon in known_passes_near(lat, lon, _NEARBY_NM * 1.852):
+        here = passes_at(at_lat, at_lon, answering_source(adapter, at_lat, at_lon)).unknown
+        if here is None or here.zone != name:
+            continue
+        north = at_lat - lat
+        east = (at_lon - lon) * math.cos(math.radians(lat))
+        way = _compass(math.degrees(math.atan2(east, north)))
+        return (
+            f"{math.hypot(north, east) * 60:.1f} nm to the {way}, at {at_lat:.4f}, {at_lon:.4f}: "
+            f"{_unknown_text(here)}"
+        )
+    return None
 
 
 def _tidal_stream_view(
@@ -2639,9 +1700,10 @@ def _tidal_stream_view(
     """The atlas prediction at a point, without a single weather request.
 
     Runs the cascade ``plan_passage`` applies leg by leg (unknown zones, SHOM
-    up close, then the harmonic atlases) on a bare series of times, so a pass
-    reads here exactly as it does in a plan. Outside every atlas the answer
-    is "not covered", not the global model: that one costs a request, and
+    up close, then the harmonic atlases, with the rest of the current added)
+    on a bare series of times, so a pass reads here exactly as it does in a
+    plan. Where neither an atlas nor the global model's parts answer it is
+    "not covered": Open-Meteo's total costs a request, and
     ``get_marine_forecast`` already returns it where it matters.
     """
     link = build_explore_url(lat, lon)
@@ -2653,22 +1715,48 @@ def _tidal_stream_view(
         }
     points = adapter.apply_atlases(_bare_bundle(lat, lon, times), lat, lon).sea.points
     source = next((p.current_source for p in points if p.current_source), None)
+    # What would have answered, the global model included: at Cordemais it holds a
+    # fifth of the stream, at the Swellies nothing of it, and sending the caller to
+    # it would be no better.
+    verdict = passes_at(lat, lon, answering_source(adapter, lat, lon))
+    if verdict.unknown is not None:
+        heights = [p.tide_height_m for p in points]
+        return {
+            "covered": False,
+            "reason": _unknown_text(verdict.unknown),
+            **(_tide_turns(times, heights) if any(h is not None for h in heights) else {}),
+            "openwind_url": link,
+        }
     if source == UNKNOWN_CURRENT_SOURCE:
         return {
             "covered": False,
-            "reason": "a documented zone where no source describes the real stream",
+            "reason": _NO_SOURCE,
             "openwind_url": link,
         }
+    heights = [p.tide_height_m for p in points]
     if source is None:
+        # Set aside on purpose (a weak tide, or a box the global model reads
+        # better): the current is real, and the tide often still an atlas's.
+        has_height = any(h is not None for h in heights)
+        set_aside = has_height or any(
+            d.reason in ("weak_tide", "excluded") for d in adapter.marc.declined_at(lat, lon)
+        )
+        unknown_near = _unknown_nearby(adapter, lat, lon)
         return {
             "covered": False,
-            "reason": "no tidal atlas covers this point (most of the Mediterranean, the open "
-            "sea); get_marine_forecast reports the global model's current where it matters",
+            **({"unknown_nearby": unknown_near} if unknown_near else {}),
+            "reason": (
+                "the global model reads the current better than the tidal atlases here: call "
+                "get_marine_forecast for its strength and direction"
+                if set_aside
+                else "no tidal atlas covers this point (most of the Mediterranean, the open "
+                "sea); get_marine_forecast reports the global model's current where it matters"
+            ),
+            **(_tide_turns(times, heights) if has_height else {}),
             "openwind_url": link,
         }
     speeds = [p.current_speed_kn for p in points]
     dirs = [p.current_direction_to_deg for p in points]
-    heights = [p.tide_height_m for p in points]
     if all(h is None for h in heights):
         # SHOM C2D primes on the current and carries no height; MARC still has
         # the height at that point, as the web's tide chart shows it.
@@ -2702,6 +1790,9 @@ def _tidal_stream_view(
         if "height_m" in columns:
             row.append(r2(heights[i]))
         rows.append(row)
+    stronger = _stronger_nearby(adapter, lat, lon, times[0])
+    unknown_near = _unknown_nearby(adapter, lat, lon)
+    strongest = max((s for s in speeds if s is not None), default=0.0)
     out: dict[str, Any] = {
         "lat": lat,
         "lon": lon,
@@ -2709,6 +1800,11 @@ def _tidal_stream_view(
         "source": source,
         "confidence": confidence_for_point(lat, lon, source),
         "heading_deg": heading_deg,
+        **({"stronger_nearby": stronger} if stronger else {}),
+        **({"unknown_nearby": unknown_near} if unknown_near else {}),
+        "periods": _stream_periods(times, speeds, dirs),
+        **({"which_way": _WHICH_WAY} if heading_deg is None else {}),
+        **({"note": TIDE_ONLY} if is_tide_only(adapter, lat, lon, times[0]) else {}),
         "points": _table(columns, rows),
         # Slack: the dips where the stream nearly stops. A pass with a
         # double-humped flood also dips to 2 kt mid-tide, which is no slack:
@@ -2717,31 +1813,20 @@ def _tidal_stream_view(
         "slack": [
             {"time": t.isoformat(), "speed_kn": round(v, 2)}
             for t, v in _turning_points(times, speeds, highest=False)
-            if v <= max(0.5, 0.25 * max((s for s in speeds if s is not None), default=0.0))
+            if v <= max(0.5, 0.25 * strongest)
+            # A current of the open sea never turns: its dips are no slack.
+            and (source != GLOBAL_CURRENT_SOURCE or strongest > 1.0)
         ],
     }
     if any(h is not None for h in heights):
-        out["high_waters"] = [
-            {"time": t.isoformat(), "height_m": round(v, 2)}
-            for t, v in _turning_points(times, heights, highest=True)
-        ]
-        out["low_waters"] = [
-            {"time": t.isoformat(), "height_m": round(v, 2)}
-            for t, v in _turning_points(times, heights, highest=False)
-        ]
+        out |= _tide_turns(times, heights)
     if along is not None:
-        out["favourable"] = _runs(times, along, lambda v: v >= CURRENT_RELEVANCE_THRESHOLD_KN)
-        out["adverse"] = _runs(times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN)
-    # Same blind spot as a plan: a coarse source is blind to every pass on
-    # file (Messina under the 4.2 km Mediterranean atlas reads 1 kt where
-    # 5 kt run), a fine one only to the passes it was measured missing.
-    gap = unknown_pass_along(lat, lon, lat, lon, source, fine=source_confidence(source) == "high")
-    if gap is not None:
-        spring = f", published spring stream {gap.max_spring_kt:g} kt" if gap.max_spring_kt else ""
-        out["warning"] = (
-            f"{gap.zone}: the atlas does not resolve this pass{spring}; "
-            "the real stream is stronger than these values"
+        out["stream_with_you"] = _runs(times, along, lambda v: v >= CURRENT_RELEVANCE_THRESHOLD_KN)
+        out["stream_against_you"] = _runs(
+            times, along, lambda v: v <= -CURRENT_RELEVANCE_THRESHOLD_KN
         )
+    if verdict.underestimated is not None:
+        out["warning"] = _too_low_text(verdict.underestimated)
     if (
         source.startswith(("shom_c2d", "marc_"))
         and adapter.shom is not None
@@ -2752,51 +1837,16 @@ def _tidal_stream_view(
     return out
 
 
-def _legs_meta(reports: list[Any], windows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The legs of every listed sweep window, for the widget only.
-
-    The geometry travels once: every window sails the same polyline, cut into
-    the same segments. The rows follow ``windows``, after any target-ETA
-    filter, matched on the departure each window reports.
-    """
-    first = reports[0].segments if reports else ()
-    if not first:
-        return None
-    by_departure = {
-        r.departure_time.isoformat(): [
-            [
-                s.end_time.isoformat(),
-                round(s.tws_kn, 1),
-                round(s.twa_deg),
-                None if s.hs_m is None else round(s.hs_m, 2),
-                round(s.boat_speed_kn, 2),
-                None if s.current_speed_kn is None else round(s.current_speed_kn, 2),
-                None if s.current_direction_to_deg is None else round(s.current_direction_to_deg),
-            ]
-            for s in r.segments
-        ]
-        for r in reports
-    }
-    return {
-        PLAN_UI_LEGS_META_KEY: {
-            "geometry": [[first[0].start.lat, first[0].start.lon]]
-            + [[s.end.lat, s.end.lon] for s in first],
-            "fields": list(_LEG_FIELDS),
-            "windows": [by_departure[w["departure"]] for w in windows],
-        }
-    }
-
-
 def _tool_result(
     structured: dict[str, Any],
     meta: dict[str, Any] | None = None,
     *,
     tz: tzinfo | None = None,
 ) -> CallToolResult:
-    """The result FastMCP would build from ``structured``, compact, plus a ``_meta``.
+    """The result the SDK would build from ``structured``, compact, plus a ``_meta``.
 
     Every instant goes out in ``tz``, the offset the caller sent (see
-    ``_in_zone``). The text block is the JSON without FastMCP's two-space
+    ``_in_zone``). The text block is the JSON without the SDK's two-space
     indent, a third of the characters the model reads; the ``_meta`` goes to
     the widget.
     """
@@ -2804,7 +1854,7 @@ def _tool_result(
     meta = _in_zone(meta, tz) if meta else meta
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(structured, ensure_ascii=False))],
-        structuredContent=structured,
+        structured_content=structured,
         _meta=meta,
     )
 
@@ -2815,8 +1865,9 @@ def build_server(
     land_mask: LandMask | None = None,
     tool_timeout_s: float | None = None,
     repair_pool: RepairPool | None = None,
-) -> FastMCP:
-    """Build a FastMCP server with all OhMyWind tools registered.
+    compute: ComputeGate | None = None,
+) -> MCPServer:
+    """Build an MCP server with all OhMyWind tools registered.
 
     Args:
         adapter: optional `MarineDataAdapter` used by data-fetching tools.
@@ -2843,39 +1894,32 @@ def build_server(
         tool_timeout_s: the deadline of every tool call, in seconds
             (``OPENWIND_MCP_TOOL_TIMEOUT_S``, default 90; 0 disables it). See
             ``guards.py``.
-        repair_pool: the worker that repairs a route crossing land, used
-            unless ``OPENWIND_ROUTE_REPAIR=off``. Defaults to a pool of its
+        repair_pool: the fine shoreline routes are checked against and the
+            worker that finds a route at sea, unused with
+            ``OPENWIND_LAND_CHECK=coarse`` and ``OPENWIND_ROUTE_REPAIR=off``
+            together. Defaults to a pool of its
             own on ``OPENWIND_ROUTE_GRIDS_DIR``, else the grids bundled with
             ``openwind_data``. A deployment that serves both shells passes
             the API's, so the web app and the connector repair a route with
             one code path, one set of grids and one worker.
+        compute: where the tools compute, off the event loop and a few at a
+            time (``openwind_data.compute``). Its own by default; a deployment
+            that serves both shells passes the API's, or they would compete
+            for the processor without knowing of each other.
     """
-    # ``stateless_http=True`` disables the in-memory session table that
-    # otherwise tracks an ``mcp-session-id`` per client across requests.
-    # All OhMyWind tools are idempotent point-in-time fetches with no
-    # cross-call state, so stateless is strictly correct AND removes a
-    # whole class of intermittent failures: any restart of the HF Space
-    # process (cold-start after sleep, sync redeploy, OOM) wipes the
-    # session table, and clients still holding an old session-id from a
-    # prior process life get a JSON-RPC ``-32600 "Session not found"``.
-    # With the flag on this can't happen.
+    # The transport is chosen where the server is mounted, not here: over HTTP
+    # it has to be stateless and answer in JSON (see hf-space/app.py).
     #
-    # ``json_response=True`` switches the streamable-http response type
-    # from SSE chunks to a single JSON envelope. We don't emit progress
-    # notifications, so SSE buys nothing here. JSON also plays nicer
-    # with intermediaries (HF's edge proxy, browser fetch, Postman).
-    #
-    # Per the official MCP Python SDK README, this combo is the
-    # recommended config for production deployments.
-    server: FastMCP = FastMCP(
+    # No subscriptions: the tools and resources are fixed for the life of the
+    # process. Left on, the server invites every client of the 2026-07-28
+    # protocol to hold a stream open for a change that never comes.
+    server: MCPServer = MCPServer(
         SERVER_NAME,
         instructions=SERVER_INSTRUCTIONS,
-        stateless_http=True,
-        json_response=True,
+        version=SERVER_VERSION,
+        subscriptions=False,
+        extensions=[Skills(SKILLS_DIR)],
     )
-    # FastMCP takes no ``version`` below mcp 1.28 (the pin window); the
-    # low-level server it wraps does, and fills serverInfo from it.
-    server._mcp_server.version = SERVER_VERSION
     marc_dir = os.environ.get("MARC_ATLAS_DIR")
     shom_dir = os.environ.get("SHOM_C2D_DIR")
     # Read only when something below is built from them: a deployment that
@@ -2896,22 +1940,43 @@ def build_server(
         if land_mask is not None
         else load_land_mask(marc_dir or shom_dir, marc=marc, shom=shom)
     )
-    timeout_s = tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env()
+    guard = functools.partial(
+        guarded,
+        timeout_s=tool_timeout_s if tool_timeout_s is not None else tool_timeout_from_env(),
+        gate=compute or ComputeGate(),
+    )
     # Route repair: off by default; ``compute`` or ``suggest`` from
     # OPENWIND_ROUTE_REPAIR, on the shoreline grids bundled with
-    # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, no
-    # pool is built (a pool handed in is ignored) and no grid is read. The
-    # repair is a second of search: it runs in a worker process, never on
-    # the event loop the other requests share.
+    # openwind_data unless OPENWIND_ROUTE_GRIDS_DIR names others. Off, the
+    # same search only serves a refusal (see ``LAND_CHECK_ENV``). It is a
+    # second of work: it runs in a worker process, never on the event loop
+    # the other requests share.
     repair_mode = parse_repair_mode(os.environ.get("OPENWIND_ROUTE_REPAIR"))
-    if repair_mode == "off":
+    repairing = repair_mode != "off"
+    land_check = _land_check_from_env()
+    # The pool holds the fine shoreline (3 MB, read on the first route) as
+    # well as the worker, which starts with the first route to retrace.
+    if not repairing and land_check == "coarse":
         repair_pool = None
     elif repair_pool is None:
         repair_pool = RepairPool(os.environ.get("OPENWIND_ROUTE_GRIDS_DIR"))
-    methodology = _METHODOLOGY.replace(
-        "{land_rule}",
-        _METHODOLOGY_LAND_COARSE if repair_pool is None else _METHODOLOGY_LAND_REPAIR,
-    )
+    if repairing:
+        methodology_land, plan_land = _METHODOLOGY_LAND_REPAIR, _PLAN_LAND_REPAIR
+    elif land_check == "coarse":
+        methodology_land, plan_land = _METHODOLOGY_LAND_COARSE, _PLAN_LAND_COARSE
+    else:
+        methodology_land = _METHODOLOGY_LAND_FINE
+        plan_land = _PLAN_LAND_FINE.replace(
+            "{detour}", _PLAN_LAND_DETOUR if land_check == "detour" else ""
+        )
+    methodology = _METHODOLOGY.replace("{land_rule}", methodology_land)
+
+    def land_faults(points: list[Point]) -> LandFaults:
+        if land_check != "coarse" and repair_pool is not None:
+            faults = fine_land_faults(points, repair_pool.fine)
+            if faults is not None:
+                return faults
+        return coarse_land_faults(points, land)
 
     @server.resource(
         PLAN_UI_RESOURCE_URI,
@@ -2924,7 +1989,7 @@ def build_server(
                     # official ext-apps examples), the map tiles from OSM. No
                     # `frameDomains` because the widget renders inline —
                     # Claude.ai 2026-05 doesn't honour `frameDomains` anyway,
-                    # see comment on `_PLAN_WIDGET_HTML`.
+                    # see comment on `PLAN_CARD_HTML`.
                     "resourceDomains": PLAN_UI_RESOURCE_DOMAINS,
                 },
                 # The view draws no frame of its own and leaves its page
@@ -2939,21 +2004,18 @@ def build_server(
 
         Receives the tool's ``structuredContent`` over postMessage (per the
         MCP Apps spec — the host pushes results to the iframe via a
-        JSON-RPC dialect on the postMessage channel) and renders, in one
-        skeleton, the choice of departure or route, the summary of the one
-        chosen, its alerts and a map of the route from ``waypoints``. The map
-        is optional: without Leaflet or tiles, the rest still renders.
+        JSON-RPC dialect on the postMessage channel) and renders the choice
+        of route and departure, then the figures of the one chosen, its
+        alerts and a map of the route from ``waypoints``; one route at one
+        departure is a small card, without choices nor map. The map is
+        optional: without Leaflet or tiles, the rest still renders.
         """
         # Substituted at serve time: the widget's fallback CTA has to name the
         # same environment the deep-links point at, or a plan rendered on dev
         # would hand the tester a link to production. The tile URL comes from
         # the constant the CSP is derived from, so the two cannot drift.
-        return (
-            _PLAN_WIDGET_HTML.replace("__WEB_BASE__", WEB_BASE)
-            .replace("__WEB_HOST__", WEB_HOST)
-            .replace("__TILE_URL__", OSM_TILE_URL)
-            .replace("__LEGS_META_KEY__", PLAN_UI_LEGS_META_KEY)
-            .replace("__ALT_LEGS_META_KEY__", PLAN_UI_ALT_LEGS_META_KEY)
+        return PLAN_CARD_HTML.replace("__WEB_BASE__", WEB_BASE).replace(
+            "__TILE_URL__", OSM_TILE_URL
         )
 
     # Every tool below spells out all four hints, including the two the spec
@@ -3013,7 +2075,7 @@ def build_server(
             openWorldHint=True,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_marine_forecast(
         lat: float,
         lon: float,
@@ -3034,7 +2096,8 @@ def build_server(
             start: ISO-8601 datetime with the user's UTC offset (e.g.
                 "2026-05-01T08:00:00+02:00"). Every time in the answer comes
                 back in that offset.
-            end: ISO-8601 datetime, timezone-aware.
+            end: ISO-8601 datetime, timezone-aware, at most sixteen days
+                from today: no forecast reaches further.
             models: optional list of model names. Leave it unset for the
                 automatic choice: AROME (1.3 km) wherever it reaches the
                 window, and the next model that reaches its end when the
@@ -3045,11 +2108,15 @@ def build_server(
         Returns hourly ``wind`` per model (speed, direction it comes from,
         gusts, in knots), ``sea`` (wave height, period, direction), and, only
         where they are material, ``current`` (speed in knots, direction it
-        flows to, from a tidal atlas where one covers the point) and ``tide``
+        flows to, from a tidal atlas where one covers the point; a
+        ``warning`` when it is known to be too low there) and ``tide``
         (height around mean sea level: read the range and the times of high
         and low water from it, not a depth over chart datum). Each series is
         a table: ``columns`` names the fields once, each of ``rows`` is one
-        hour. Also ``openwind_url``, the OhMyWind map centred on the point.
+        hour. ``current_unknown`` instead of ``current`` beside a pass whose
+        stream no source here gives: why, and the published figure. Tell the
+        user, it is not slack water. Also ``openwind_url``, the OhMyWind map
+        centred on the point.
 
         No widget comes with this tool. The values are a model forecast,
         not a measurement of what is blowing right now.
@@ -3064,8 +2131,8 @@ def build_server(
 
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
+        start_dt, end_dt = read_window(start, end)
+        check_forecast_window(start_dt, end_dt, _now())
         resolved = [_resolve_model(m) for m in models or []]
         if not resolved or AUTO_MODEL in resolved:
             resolved = _auto_forecast_models(start_dt, end_dt)
@@ -3083,6 +2150,7 @@ def build_server(
                 "start": bundle.start.isoformat(),
                 "end": bundle.end.isoformat(),
                 "requested_at": bundle.requested_at.isoformat(),
+                **({"warning": OUTDATED_FORECAST} if bundle.outdated else {}),
                 "wind": {
                     model: _table(
                         ["time", "speed_kn", "direction_deg", "gust_kn"],
@@ -3106,7 +2174,7 @@ def build_server(
                     ],
                 ),
             }
-            | _material_current_and_tide(bundle.sea.points)
+            | _material_current_and_tide(fetch_adapter, lat, lon, bundle.sea.points)
             | {
                 "openwind_url": build_explore_url(lat, lon),
             }
@@ -3122,7 +2190,7 @@ def build_server(
             openWorldHint=False,
         ),
     )
-    @functools.partial(guarded, timeout_s=timeout_s)
+    @guard
     async def get_tidal_stream(
         lat: float,
         lon: float,
@@ -3131,14 +2199,15 @@ def build_server(
         heading_deg: float | None = None,
         step_minutes: int = 30,
     ) -> Annotated[CallToolResult, dict[str, Any]]:
-        """The tidal stream and the tide at one point, from the tidal atlases alone.
+        """The stream and the tide at one point, with no weather request.
 
         For the questions about a pass or a harbour entrance: when to be at
         the Raz de Sein to carry the stream, when the Fromveur turns, how
         hard it runs at Port-Navalo tomorrow, when high water is at Chausey.
-        Costs no weather request: harmonic predictions from the atlases this
-        server ships (SHOM, MARC and others), the same ones ``plan_passage``
-        applies leg by leg.
+        The stream is the tide of the best atlas at that place (SHOM, MARC and
+        others), plus the share of the general current and of the wave drift
+        forecast for that hour (European waters, nine days ahead; the tide
+        alone beyond): the same values ``plan_passage`` applies leg by leg.
 
         Args:
             lat: latitude in degrees, at sea, in the pass itself.
@@ -3149,35 +2218,41 @@ def build_server(
             heading_deg: optional course through the point (true degrees,
                 the direction you head to). With it, each step gets
                 ``along_kn`` (positive: the stream carries you, negative: it
-                stems you) and the answer lists the ``favourable`` and
-                ``adverse`` windows.
+                stems you) and the answer lists the ``stream_with_you`` and
+                ``stream_against_you`` windows. Give it whenever you know
+                which way the user goes.
             step_minutes: 5 to 180, default 30.
 
-        Returns ``covered``, ``source``, ``confidence``, ``points`` (a table:
+        Returns ``covered``, ``source``, ``confidence``, ``stronger_nearby``
+        (only when the stream runs much harder within 2 nm: where, and how
+        hard), ``unknown_nearby`` (only when a pass within 2 nm has a stream
+        no source here gives: tell the user), ``periods`` (which way
+        the stream flows, from when to when, the heading it carries and the
+        heading it slows: take the direction from here, never work it out from
+        a slack or from the degrees), ``which_way`` (what to ask when no
+        heading was given), ``points`` (a table:
         ``columns`` time, ``speed_kn``, ``direction_to_deg`` it flows to,
         ``along_kn``, ``height_m`` around mean sea level; one row per step),
         ``slack`` (the moments the stream nearly
-        stops), ``high_waters`` / ``low_waters``, ``favourable`` /
-        ``adverse`` when a heading is given, ``tide_coefficient`` (French
+        stops), ``high_waters`` / ``low_waters``, ``stream_with_you`` /
+        ``stream_against_you`` when a heading is given, ``tide_coefficient`` (French
         national coefficient, Brest, on French atlases), a ``warning`` when
-        the atlas does not resolve the pass, and ``openwind_url``.
+        the source is known to read the pass too low, and ``openwind_url``.
 
-        Outside every atlas (most of the Mediterranean, the open sea)
-        ``covered`` is false; ``get_marine_forecast`` returns the global
-        model's current there, where it matters.
+        In the open sea and most of the Mediterranean the whole answer comes
+        from the global model (``source: "openmeteo_smoc"``, 8 km). Where it
+        does not reach, ``covered`` is false and ``get_marine_forecast`` may
+        still give a current. ``covered`` is false too at a
+        pass whose stream no source here sees, or hardly: ``reason`` gives the
+        published figure, and the high and low waters still come.
 
-        Astronomical tide only: no surge, no wind-driven current. The windows
+        The heights are the astronomical tide: no surge. The windows
         are facts about the stream, not a recommendation: weigh them against
         the wind (``get_marine_forecast``) and the whole passage
         (``plan_passage``). No widget comes with this tool.
         """
         validate_point(lat, lon)
-        start_dt = datetime.fromisoformat(start)
-        end_dt = datetime.fromisoformat(end)
-        if start_dt.tzinfo is None or end_dt.tzinfo is None:
-            raise ValueError("start and end must be timezone-aware")
-        if end_dt <= start_dt:
-            raise ValueError("end must be after start")
+        start_dt, end_dt = read_window(start, end)
         if not 5 <= step_minutes <= 180:
             raise ValueError(f"step_minutes must be in [5, 180], got {step_minutes}")
         step = timedelta(minutes=step_minutes)
@@ -3191,6 +2266,111 @@ def build_server(
         heading = None if heading_deg is None else heading_deg % 360
         return _tool_result(
             _tidal_stream_view(fetch_adapter, lat, lon, times, heading), tz=start_dt.tzinfo
+        )
+
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Check a passage before planning it",
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+        ),
+    )
+    @guard
+    async def check_passage(
+        waypoints: list[dict[str, float]],
+        departure: str,
+        latest_departure: str | None = None,
+        archetype: str | None = None,
+        draught_m: float | None = None,
+        night_ok: bool | None = None,
+    ) -> Annotated[CallToolResult, dict[str, Any]]:
+        """What to look up and ask before planning a trip from A to B.
+
+        Call it once per trip, before ``plan_passage``. It costs no weather
+        request and shows no card: the tide at both ends from the tidal
+        atlases, the daylight, and a rough duration at the boat's cruising
+        speed. Not needed for the same trip at another hour.
+
+        Args:
+            waypoints: list of ``{"lat": ..., "lon": ...}``, the two harbours
+                at least; the points of the route in between refine the
+                duration.
+            departure: ISO-8601 datetime with the user's UTC offset, the
+                earliest departure considered.
+            latest_departure: optional, the latest one, at most fourteen days
+                after. Leave it out when the user named one precise hour.
+            archetype: optional, as in ``plan_passage``.
+            draught_m, night_ok: what the user already said, so it is not
+                suggested again.
+
+        Returns:
+
+        - ``daylight``: sunrise and sunset at the departure.
+        - ``estimate_h``: duration without wind forecast or current, to size
+          the day and nothing else. Never an arrival time.
+          ``estimate_notice``: the straight line crosses land, and what the
+          duration is then worth, if there is one.
+        - ``departure_end`` / ``arrival_end``: ``high_waters`` and
+          ``low_waters`` (time, height in metres above ``datum``, ``"ZH"``
+          being chart datum) and ``day_max_range_m``. Instead, ``tide``
+          with ``status: unknown`` and its reason where no source answers:
+          the height is not known, which never means that water is missing.
+        - ``suggest``: ``look_up_access``, the harbours whose sill, gate or
+          lock is worth a web search, and ``ask``, what only the user knows.
+          Empty lists: compute at once.
+        - ``tide_notice``: with every height, a warning intended for the user:
+          computed heights can be wrong inside a harbour.
+        - ``next_step``: the same as ``suggest``, as one instruction.
+        """
+        pts = parse_waypoints(waypoints)
+        draught = parse_draught(draught_m)
+        boat = None
+        if archetype is not None:
+            try:
+                boat = get_polar(archetype)
+            except KeyError as exc:
+                raise ValueError(f"unknown archetype: {exc}") from exc
+        dep, latest = read_departures(departure, latest_departure or None)
+        faults = land_faults(pts)
+        around = (
+            await _detour(repair_pool, pts, faults)
+            if faults.crossings and repair_pool and land_check == "detour"
+            else None
+        )
+        distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(around or pts))
+        estimate_h = distance / cruise_speed_kn(boat, DEFAULT_EFFICIENCY)
+        lands = dep + timedelta(hours=estimate_h)
+        ends = [
+            End(None, tide.reason, little_tide=little_tide(p.lat, p.lon))
+            if isinstance(tide, TideUnknown)
+            else End(tide)
+            for p, tide in zip(
+                (pts[0], pts[-1]),
+                tide_ends(fetch_adapter, pts, dep, (latest or dep) + timedelta(hours=estimate_h)),
+                strict=True,
+            )
+        ]
+        sun = sun_times(pts[0].lat, pts[0].lon, dep.date(), dep.tzinfo)
+        return _tool_result(
+            check_view(
+                *ends,
+                departure=dep,
+                latest_departure=latest,
+                estimate_h=estimate_h,
+                sunrise=sun.sunrise if sun else None,
+                sunset=sun.sunset if sun else None,
+                asked_at_night=latest is None
+                and (
+                    night_departure(pts[0].lat, pts[0].lon, dep)
+                    or night_arrival(pts[-1].lat, pts[-1].lon, lands)
+                ),
+                draught_m=draught,
+                night_ok=night_ok,
+                land=("round" if around else "unknown") if faults.crossings else None,
+            ),
+            tz=dep.tzinfo,
         )
 
     async def plan_passage(
@@ -3211,13 +2391,19 @@ def build_server(
         alternatives: list[dict[str, Any]] | None = None,
         inland_waterway: bool = False,
         polar: PolarGrid | None = None,
+        draught_m: float | None = None,
+        night_ok: bool | None = None,
+        departure_access: HarbourAccess | None = None,
+        arrival_access: HarbourAccess | None = None,
     ) -> Annotated[CallToolResult, dict[str, Any]]:
         """Plan an A→B passage. Compare departure windows by default; pin a
         single departure only when the user gives an explicit time.
 
         ## Tool routing: read this first
 
-        Before calling, classify the user's question:
+        For a trip not checked yet in the conversation, ``check_passage``
+        comes first: it says which harbour rule to look up and what to ask.
+        Then classify the user's question:
 
         1. **Pure weather lookup at a point** ("y aura-t-il du vent à Cassis
            samedi à 14h ?", "quelles vagues dimanche au cap Sicié ?"): call
@@ -3227,8 +2413,10 @@ def build_server(
         2. **Trajet question with a flexible date** ("Marseille → Porquerolles
            ce week-end", "demain ou après-demain", "dans les prochains jours"):
            call ``plan_passage`` in **compare-windows mode**, passing
-           ``latest_departure`` (e.g. earliest+48h) and ``sweep_interval_hours``
-           (3 or 6 typically) so the user sees several departure scenarios
+           ``latest_departure`` (e.g. the end of the day, or earliest+48h)
+           and ``sweep_interval_hours``: 1 where the tide matters at either
+           end, 3 elsewhere. The window and the step are yours: the card
+           shows every departure they give, no more and no less, so the user sees several departure scenarios
            side-by-side.
            This is the **default** for trajet planning: same API cost as a
            single passage thanks to cache prewarm, much more value.
@@ -3305,11 +2493,35 @@ def build_server(
         user's own (``+02:00`` for France in summer) and read the times as
         their clock.
 
+        The facts come first, as sentences: water missing or a gate closed at
+        the departure, a gate closed on arrival and the wait, little water
+        under the keel, a stream faster than the boat (the route cannot be held
+        while it lasts), difficulty 5 of 5, gusts of 34 kn or more, night (at
+        the departure, on arrival, or a whole one at sea),
+        strong wind, the strongest current met from 2 kn ("avec vous" carries
+        the boat, "contre vous" slows her: repeat that side as it is) and the
+        hours of the leg it is on, a pass where our sources read too weak a
+        stream or none, the broken sea where the wind meets the current, a long
+        route. They are measures:
+        nothing is ranked, set aside or recommended, the choice is yours and
+        the user's. In compare-windows mode:
+
+        - ``facts_by_departure``: the facts of each departure;
+          ``facts_all_departures``: what is true of every one, said once.
+        - ``not_given``: what the user has not said and the facts depend on
+          (``draught_m``, ``night_ok``). ``not_checked``: a rule given that
+          could not be compared, with the reason. ``look_up_access``:
+          harbours whose access rule was not given on a tidal coast.
+
+        In single mode the same facts are one list, ``facts``.
+
         Single mode:
 
         - ``passage``: per-segment timing report (distance_nm, duration_h,
           model used, segments[] with TWS/TWA/boat_speed/Hs and the sea
-          state decided per segment, ``sea_level`` and ``sea_flag``, warnings).
+          state decided per segment, ``sea_level`` and ``sea_flag``, the side
+          of the current seen from the boat, ``current_side`` in the middle
+          of the leg and ``current_max_side`` at its strongest, warnings).
         - ``complexity``: 1-5 difficulty score with wind/sea breakdown and a
           human-readable rationale.
         - ``openwind_url``: deep-link to ohmywind.fr/plan that renders the
@@ -3328,6 +2540,8 @@ def build_server(
           at both ends" below), only where a tidal atlas covers that end.
         - ``route_notice``: warning about the drawn route, intended for the
           user (see "Waypoints must stay in the water").
+        - ``tide_notice``: with every water height, intended for the user:
+          a computed height can be wrong inside a harbour.
         - ``polar_notice``: only when you passed ``polar``, intended for the
           user.
         - ``disclaimer``: usage warning intended for the user
@@ -3337,7 +2551,7 @@ def build_server(
 
         - ``mode``: ``"multi_window"``.
         - ``sweep``: ``earliest`` / ``latest`` / ``interval_hours`` /
-          ``window_count``.
+          ``window_count``, and a ``note`` when the server narrowed the step.
         - ``windows[]``: each entry has ``departure``, its ``weekday``,
           ``arrival``, ``duration_h``, ``distance_nm``, ``complexity`` (level
           + label + rationale), ``conditions_summary`` (tws_min/max,
@@ -3345,13 +2559,18 @@ def build_server(
           first), ``openwind_url``, and ``departure_tide`` /
           ``arrival_tide`` where an atlas covers that end.
         - ``meta_warnings``: notes about the whole sweep or the route ("3
-          fenêtres ignorées …", a long route sampled more sparsely).
+          fenêtres ignorées …": departures the forecast does not reach, tell
+          the user; a long route sampled more sparsely). An alternative
+          carries its own when it has any.
         - ``waypoints``: the route planned, once for all windows (see single
           mode), and ``route_changes`` when the server repaired it.
+        - ``compare_url``: the same departures, or the routes at one departure,
+          side by side in the web app. Also in single mode with alternatives.
         - ``route_label`` and ``alternatives[]``, only when you passed
           alternatives: each alternative has its ``label``, ``waypoints``
           and its own ``windows[]``, same departures.
-        - ``route_notice`` and ``polar_notice``: same as in single mode.
+        - ``route_notice``, ``tide_notice`` and ``polar_notice``: same as in
+          single mode.
         - ``disclaimer``: usage warning intended for the user
           (decision-support tool, not a navigation instrument).
 
@@ -3367,10 +2586,15 @@ def build_server(
         running then), ``day_max_range_m`` (largest range of that day there:
         under about 0.5 m the tide hardly matters), ``coefficient`` on French
         coasts, and ``source``. They are facts, not a verdict: whether the
-        boat gets in depends on the harbour's soundings and its draught,
-        which this server does not know. Weigh them in the choice of the
-        departure; on a tidal coast, sweep from early morning so departures
-        that arrive with water are compared.
+        boat gets in depends on the harbour and its draught: pass
+        ``departure_access``, ``arrival_access`` and ``draught_m`` and the
+        server compares them, hour by hour. The prediction is good to about
+        30 cm in open water, and closer than that to the limit the fact
+        carries no figure. Inside a harbour it can be wrong by more, and
+        nothing in the answer shows it: ``tide_notice`` says so, a warning
+        intended for the user. When the height decides the departure, check
+        it against the port's published tide table. On a tidal coast, sweep from early morning so departures that
+        arrive with water are compared.
         No key means no atlas at that end (most of the Mediterranean).
 
         ``openwind_url`` opens this plan in the web app, where the route,
@@ -3384,12 +2608,13 @@ def build_server(
         Code Copilot, Goose, Postman, MCPJam), the response is automatically
         accompanied by an interactive widget served via the
         ``ui://openwind/plan-passage`` resource declared on this tool's
-        ``_meta``. In compare-windows mode it lists the departures; the one
-        the user selects (the earliest at first) drives a map of the route
-        you drew, coloured by its wind, and its per-leg detail. In single
-        mode it shows the figures, the map and the per-leg detail. The user
-        sees your waypoints on that map, one more reason to keep every leg at
-        sea.
+        ``_meta``. When there are departures or routes to compare it lists
+        them, every departure computed, with a landmark on the least difficult
+        and on the shortest; the one the user
+        selects drives its figures, its alerts and a map of the route you
+        drew: the user sees your waypoints, one more reason to keep every leg
+        at sea. One route at one departure shows its figures on a small card.
+        The legs are not in the widget: ``openwind_url`` opens them.
 
         On hosts without MCP Apps support (Cursor, Le Chat, terminal), no
         widget renders; the payload and ``openwind_url`` carry the plan.
@@ -3438,7 +2663,7 @@ def build_server(
                 (stay at sea). Each route costs its own forecast requests:
                 pass them only when the user weighs two ways to go.
             inland_waterway: true only when the user sails up a river or a
-                canal the coarse shoreline counts as land (the Seine to
+                canal the shoreline counts as land (the Seine to
                 Rouen, the Loire to Nantes): it turns the land check off for
                 this call. Never set it to get past a refusal at sea; redraw
                 the route instead.
@@ -3451,6 +2676,17 @@ def build_server(
                 rather than asking. ``efficiency`` still multiplies the grid
                 (1.0 if it is what the boat really makes). ``openwind_url``
                 cannot carry a polar: ``polar_notice`` says so, tell the user.
+            draught_m: optional draught in metres (the part of the boat below
+                the water, keel included), as the user gave it. Never guess
+                it from the boat's size: without it the facts give the water
+                over the sill instead.
+            night_ok: optional, false when the user avoids sailing at night,
+                true when they accept it. Leave it out when they did not say.
+            departure_access: optional access rule of the departure harbour,
+                as published: a sill, a water height, hours around high water
+                or opening hours, always with its ``source``. Copy it, compute
+                nothing: the server knows the tide.
+            arrival_access: the same for the arrival harbour.
 
         ## Compare-windows mode (latest_departure set)
 
@@ -3474,8 +2710,8 @@ def build_server(
         failing model and suggests longer-range alternatives.
 
         """
-        # Same guards, same wording as the REST layer. FastMCP turns any
-        # exception raised in a tool into an isError result carrying str(exc),
+        # Same guards, same wording as the REST layer. ``guarded`` turns
+        # any exception raised here into an isError result carrying str(exc),
         # so the LLM reads the identical message a browser client would get.
         pts = parse_waypoints(waypoints)
 
@@ -3519,8 +2755,16 @@ def build_server(
         # corrected. motor_speed_kn=0 used to raise "float division by zero",
         # -5 to return a negative duration, 1e-6 a passage of 31 million hours.
         validate_motor(motor_threshold_kn, motor_speed_kn)
+        limits = TripLimits(
+            draught_m=parse_draught(draught_m),
+            night_ok=night_ok,
+            departure_access=parse_access(departure_access, "departure_access"),
+            arrival_access=parse_access(arrival_access, "arrival_access"),
+        )
 
-        dep = datetime.fromisoformat(departure)
+        dep, latest_dep = read_departures(departure, latest_departure)
+        if target_eta is not None:
+            check_target_eta(target_eta, dep)
         model = _resolve_model(model)
         alts = _parse_alternatives(alternatives)
         main_label = (route_label or "Variante A").strip()[:40]
@@ -3530,8 +2774,18 @@ def build_server(
         if not inland_waterway:
             routes: list[tuple[str | None, list[Point]]] = [(main_label if alts else None, pts)]
             routes += [(label, p) for label, p in alts]
-            repairs = [await repair_pool.repair(p) if repair_pool else None for _, p in routes]
-            fixed, added, route_changes = _land_gate(routes, land, repairs, repair_mode)
+            repairs = [
+                await repair_pool.repair(p) if repair_pool and repairing else None
+                for _, p in routes
+            ]
+            faults = [land_faults(p) for _, p in routes]
+            detours = [
+                await _detour(repair_pool, p, f)
+                if f and rep is None and repair_pool and land_check == "detour"
+                else None
+                for (_, p), f, rep in zip(routes, faults, repairs, strict=True)
+            ]
+            fixed, added, route_changes = _land_gate(routes, faults, repairs, repair_mode, detours)
             pts, main_added, alts_added = fixed[0], added[0], added[1:]
             alts = [(label, p) for (label, _), p in zip(alts, fixed[1:], strict=True)]
         changed = {"route_changes": route_changes} if route_changes else {}
@@ -3559,9 +2813,42 @@ def build_server(
             )
         closing = changed | _closing(route_changes, polar_notice)
 
+        # The settings this plan was computed with, carried by every link so
+        # the site recomputes the same plan (issue #534).
+        link_settings: dict[str, Any] = {
+            "motor_threshold_kn": motor_threshold_kn,
+            "motor_speed_kn": motor_speed_kn,
+            "efficiency": efficiency,
+            "draught_m": limits.draught_m,
+            "night": limits.night_ok,
+        }
+
+        def compare_url(chosen: str, compare: Slots | Tracks) -> dict[str, str]:
+            """The one address of the comparison, on the main route at ``chosen``.
+
+            Once in the payload, not on each departure: repeated there with
+            the line of every other route, it weighed up to half as much again.
+            """
+            url = build_ohmywind_url(
+                _route_view(pts, main_added),
+                datetime.fromisoformat(chosen).astimezone(dep.tzinfo).isoformat(),
+                archetype,
+                compare=compare,
+                **link_settings,
+            )
+            return {"compare_url": url}
+
+        tracks = Tracks(
+            main_label,
+            [
+                (label, _route_view(p, added))
+                for (label, p), added in zip(alts, alts_added, strict=True)
+            ],
+        )
+
         # --- SWEEP MODE ---
-        if latest_departure is not None:
-            latest_dep = datetime.fromisoformat(latest_departure)
+        if latest_dep is not None:
+            route_notes: list[str] = []
 
             async def sweep_route(route_pts, route_raw):
                 return await _sweep_one_route(
@@ -3578,13 +2865,14 @@ def build_server(
                     polar_override=polar_override,
                     max_hs_m=max_hs_m,
                     target_eta=target_eta,
-                    motor_threshold_kn=motor_threshold_kn,
-                    motor_speed_kn=motor_speed_kn,
+                    link_settings=link_settings,
                 )
 
-            reports, windows, effective_interval, meta_notices = await sweep_route(
+            reports, windows, effective_interval, meta_notices, curves = await sweep_route(
                 pts, _route_view(pts, main_added)
             )
+            facts = _facts_of_sweep(reports, windows, pts, curves, limits, dep)
+            cards = [facts.card]
             body = sweep_view(
                 earliest=dep,
                 latest=latest_dep,
@@ -3592,31 +2880,52 @@ def build_server(
                 windows=windows,
                 meta_notices=meta_notices,
             ) | {"waypoints": _route_view(pts, main_added)}
-            route_notes: list[str] = []
+            # The facts ahead of the rows of figures they come from.
+            body = {"mode": body.pop("mode"), "sweep": body.pop("sweep")} | facts.payload | body
+            if effective_interval > 1 and tide_matters(curves):
+                body["sweep"]["note"] = STEP_NOTE
             body["windows"] = _model_windows(body["windows"], route_notes, dep.tzinfo)
-            meta = _legs_meta(reports, windows)
             if alts:
-                alt_entries, alt_legs = [], []
+                alt_entries = []
                 for (label, alt_pts), alt_added in zip(alts, alts_added, strict=True):
-                    alt_reports, alt_windows, _, _ = await sweep_route(
+                    alt_reports, alt_windows, _, alt_notices, alt_curves = await sweep_route(
                         alt_pts, _route_view(alt_pts, alt_added)
                     )
-                    alt_entries.append(
-                        {
-                            "label": label,
-                            "waypoints": _route_view(alt_pts, alt_added),
-                            "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
-                        }
+                    alt_facts = _facts_of_sweep(
+                        alt_reports,
+                        alt_windows,
+                        alt_pts,
+                        alt_curves,
+                        limits.for_route(alt_pts, pts),
+                        dep,
                     )
-                    alt_legs.append(
-                        (_legs_meta(alt_reports, alt_windows) or {}).get(PLAN_UI_LEGS_META_KEY)
-                    )
+                    cards.append(alt_facts.card)
+                    alt_entry = {
+                        "label": label,
+                        "waypoints": _route_view(alt_pts, alt_added),
+                        **alt_facts.payload,
+                        "windows": _model_windows(alt_windows, route_notes, dep.tzinfo),
+                    }
+                    if alt_notices:
+                        alt_entry["meta_warnings"] = [n.message for n in alt_notices]
+                    alt_entries.append(alt_entry)
                 body |= {"route_label": main_label, "alternatives": alt_entries}
-                meta = (meta or {}) | {PLAN_UI_ALT_LEGS_META_KEY: alt_legs}
+            if windows and (alts or len(reports) > 1):
+                # Every departure computed, more than the rows when a target
+                # arrival narrowed them.
+                first, last = (
+                    r.departure_time.astimezone(dep.tzinfo).isoformat()
+                    for r in (reports[0], reports[-1])
+                )
+                body |= compare_url(
+                    windows[0]["departure"],
+                    tracks if alts else Slots(first, last, effective_interval),
+                )
             body["meta_warnings"] = route_notes + list(body.get("meta_warnings") or [])
+            body["how_to_read"] = HOW_TO_READ
             return _tool_result(
-                _drop_notices(body | closing),
-                meta,
+                _drop_notices(body | _tide_notice(body) | closing),
+                {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
                 tz=dep.tzinfo,
             )
 
@@ -3633,16 +2942,12 @@ def build_server(
         )
         score = _score_complexity(report, max_hs_m=max_hs_m)
 
-        # The settings this plan was computed with, carried by every link so
-        # the site recomputes the same plan (issue #534).
-        link_settings: dict[str, Any] = {
-            "motor_threshold_kn": motor_threshold_kn,
-            "motor_speed_kn": motor_speed_kn,
-            "efficiency": efficiency,
-        }
+        tide, facts = _single_facts(fetch_adapter, pts, report, score, limits, dep)
+        cards = [facts.card]
         body = (
-            passage_envelope(report, score)
-            | _single_tide(fetch_adapter, pts, report, dep.tzinfo)
+            single_payload(facts)
+            | _model_passage(report, score)
+            | tide
             | {
                 "openwind_url": build_ohmywind_url(
                     _route_view(pts, main_added), departure, archetype, **link_settings
@@ -3664,10 +2969,21 @@ def build_server(
                     polar_override=polar_override,
                 )
                 alt_raw = _route_view(alt_pts, alt_added)
+                alt_score = _score_complexity(alt_report, max_hs_m=max_hs_m)
+                alt_tide, alt_facts = _single_facts(
+                    fetch_adapter,
+                    alt_pts,
+                    alt_report,
+                    alt_score,
+                    limits.for_route(alt_pts, pts),
+                    dep,
+                )
+                cards.append(alt_facts.card)
                 alt_entries.append(
                     {"label": label, "waypoints": _route_view(alt_pts, alt_added)}
-                    | passage_envelope(alt_report, _score_complexity(alt_report, max_hs_m=max_hs_m))
-                    | _single_tide(fetch_adapter, alt_pts, alt_report, dep.tzinfo)
+                    | single_payload(alt_facts)
+                    | _model_passage(alt_report, alt_score)
+                    | alt_tide
                     | {
                         "openwind_url": build_ohmywind_url(
                             alt_raw, departure, archetype, **link_settings
@@ -3675,8 +2991,10 @@ def build_server(
                     }
                 )
             body |= {"route_label": main_label, "alternatives": alt_entries}
+            body |= compare_url(departure, tracks)
         return _tool_result(
-            _drop_notices(body | closing),
+            _drop_notices(body | _tide_notice(body) | closing),
+            {PLAN_UI_FACTS_META_KEY: {"routes": cards}},
             tz=dep.tzinfo,
         )
 
@@ -3695,9 +3013,7 @@ def build_server(
         .replace("{polar_max}", f"{POLAR_MAX_TWS_ENTRIES} TWS x {POLAR_MAX_TWA_ENTRIES} TWA")
         .replace(
             "{land_rule}",
-            _land_rule(
-                _PLAN_LAND_COARSE if repair_pool is None else _PLAN_LAND_REPAIR, land_indent
-            ),
+            _land_rule(plan_land, land_indent),
         )
     )
     server.tool(
@@ -3709,13 +3025,13 @@ def build_server(
             openWorldHint=True,
         ),
         meta={"ui": {"resourceUri": PLAN_UI_RESOURCE_URI}},
-    )(guarded(plan_passage, timeout_s=timeout_s))
+    )(guard(plan_passage))
     _inline_schema_refs(server, "plan_passage")
 
     return server
 
 
-def _inline_schema_refs(server: FastMCP, tool_name: str) -> None:
+def _inline_schema_refs(server: MCPServer, tool_name: str) -> None:
     """Replace each ``$ref`` of a tool's input schema by what it points at.
 
     A typed argument (``PolarGrid``) makes pydantic emit ``$defs`` and a

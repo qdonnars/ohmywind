@@ -3,7 +3,9 @@
 
 """Pull the tidal atlases from the HF Dataset at Docker build time, or fail the build.
 
-Reads ``HF_TOKEN`` (mounted as a build secret) and ``HF_DATASET_ID`` from the
+Reads ``HF_TOKEN`` (mounted as a build secret), ``HF_DATASET_ID`` and
+``HF_DATASET_REVISION`` (the dataset commit the Dockerfile pins, so that
+publishing an atlas changes no server until its code asks for it) from the
 environment, snapshots the dataset under ``ATLAS_DATA_DIR`` (default
 ``/app/data/atlas``), checks that what came down is what the runtime needs,
 and reports it. The dataset is private by obligation, not by convenience, and
@@ -44,6 +46,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -123,7 +126,7 @@ def check_dataset(target: Path, required: tuple[str, ...]) -> list[str]:
     return problems
 
 
-def download(target: Path, dataset_id: str, token: str) -> None:
+def download(target: Path, dataset_id: str, revision: str, token: str) -> None:
     from huggingface_hub import HfApi, snapshot_download
 
     # The dataset must stay private: redistributing the raw MARC PREVIMER
@@ -142,8 +145,14 @@ def download(target: Path, dataset_id: str, token: str) -> None:
     except Exception as exc:
         print(f"NOTE: could not check dataset visibility ({exc})")
 
-    print(f"Fetching {dataset_id} -> {target}")
-    snapshot_download(dataset_id, repo_type="dataset", local_dir=str(target), token=token)
+    print(f"Fetching {dataset_id} at {revision} -> {target}")
+    snapshot_download(
+        dataset_id,
+        repo_type="dataset",
+        revision=revision,
+        local_dir=str(target),
+        token=token,
+    )
 
 
 def main(environ: Mapping[str, str] | None = None) -> int:
@@ -151,6 +160,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     env = os.environ if environ is None else environ
     target = Path(env.get("ATLAS_DATA_DIR", "/app/data/atlas"))
     dataset_id = env.get("HF_DATASET_ID", "Qdonnars/openwind-tidal-atlas")
+    revision = env.get("HF_DATASET_REVISION", "")
     token = env.get("HF_TOKEN", "")
     allowed = allow_missing(env)
     required = required_atlases(env)
@@ -161,7 +171,12 @@ def main(environ: Mapping[str, str] | None = None) -> int:
                 "HF_TOKEN is not set: the build secret HF_TOKEN must hold a token "
                 f"with read access to {dataset_id}"
             )
-        download(target, dataset_id, token)
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise AtlasFetchError(
+                "HF_DATASET_REVISION must be the full hash of a dataset commit, "
+                f"not {revision!r}: a branch would move under a deployed server"
+            )
+        download(target, dataset_id, revision, token)
         problems = check_dataset(target, required)
         if problems:
             raise AtlasFetchError(f"dataset {dataset_id} is incomplete: " + "; ".join(problems))

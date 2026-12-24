@@ -48,17 +48,22 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.departure.plusTwoWeeks": "+2 sem.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "La hora de salida ya ha pasado. Este es el plan tal como se calculó.",
   "panel.results.recapDeparture": "Salida: {day} · {time}",
   "panel.results.recapArrival": "Llegada: {day} · {time}",
   "panel.results.stale":
     "Itinerario modificado. Recalcule para actualizar los detalles.",
   "panel.results.forecastUpdated": "Previsiones del {when}",
+  "panel.results.decisionAid":
+    "Ayuda a la decisión: lea el boletín oficial y sus cartas antes de salir.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Ajustes del enlace",
   "panel.link.motor":
     "motor a {speed} kn cuando a vela se va a menos de {threshold} kn",
   "panel.link.efficiency": "coeficiente de rendimiento {percent} %",
+  "panel.link.avoidNight": "noche a evitar",
+  "panel.link.nightOk": "noche aceptada",
   "panel.link.useMine": "Usar mis ajustes",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Ruta ajustada para seguir en el mar",
@@ -80,6 +85,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legs.pointOfSail.broadReach": "Largo",
   "panel.legs.pointOfSail.run": "Popa",
   "panel.legs.pointOfSail.motor": "A motor",
+  "panel.legs.overpowered": "Corriente más fuerte que el barco",
   "panel.legs.seaFlag.windAgainstCurrent": "Viento contra corriente",
   "panel.legs.seaFlag.heavySea": "Fuerte marejada",
   "panel.legs.seaFlag.veryHeavySea": "Mar gruesa",
@@ -108,6 +114,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legDetail.currentFoul": "{speed} kn en contra",
   "panel.legDetail.currentAcross": "{speed} kn de través",
   "panel.legDetail.currentPlain": "{speed} kn",
+  "panel.legDetail.currentPeak": "{current}, hasta {peak} kn",
   "panel.legDetail.currentUnknown": "desconocida",
   "panel.legDetail.buildUpPolar": "{value} polar",
   "panel.legDetail.buildUpSea": "{value} mar",
@@ -202,7 +209,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "viento",
   "panel.results.alertKind.sea": "mar",
   "panel.results.alertKind.current": "corriente",
+  "panel.results.alertKind.night": "noche",
   "panel.results.alertKind.other": "otro",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Salida de noche: el sol sale a las {time}",
+  "panel.results.night.departure.sunset": "Salida de noche: el sol se pone a las {time}",
+  "panel.results.night.departure.noSun": "Salida de noche: ese día no sale el sol",
+  "panel.results.night.arrival.sunrise": "Llegada de noche: el sol sale a las {time}",
+  "panel.results.night.arrival.sunset": "Llegada de noche: el sol se pone a las {time}",
+  "panel.results.night.arrival.noSun": "Llegada de noche: ese día no sale el sol",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "a la salida:",
+  "panel.water.unknown": "altura del agua desconocida",
+  "panel.water.chart.rising": "altura del agua {height}\u00a0m, creciente",
+  "panel.water.chart.falling": "altura del agua {height}\u00a0m, vaciante",
+  "panel.water.mean.above.rising": "agua a {height}\u00a0m sobre el nivel medio, creciente",
+  "panel.water.mean.above.falling": "agua a {height}\u00a0m sobre el nivel medio, vaciante",
+  "panel.water.mean.below.rising": "agua a {height}\u00a0m bajo el nivel medio, creciente",
+  "panel.water.mean.below.falling": "agua a {height}\u00a0m bajo el nivel medio, vaciante",
+
   "panel.window.every": "Cada",
   "panel.window.adjustDates": "Ajustar las fechas",
 };

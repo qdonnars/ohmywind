@@ -36,6 +36,9 @@ export const plan = {
   "plan.states.empty.body.touch":
     "Touchez la carte pour placer un départ et une arrivée. Vous pourrez ensuite calculer le passage, puis comparer d'autres départs ou d'autres itinéraires.",
   "plan.states.error.title": "Erreur",
+  "plan.states.computing.title": "Calcul en cours",
+  "plan.states.computing.slow":
+    "C'est plus long que d'habitude. Le serveur se réveille peut-être, ce qui prend une à deux minutes, ou votre connexion est lente.",
   "plan.states.waking.title": "Le serveur météo se réveille",
   "plan.states.waking.body":
     "Il était en veille : le calcul repart tout seul dans {seconds} s (essai {attempt} sur {max}).",
@@ -85,7 +88,9 @@ export const plan = {
   "plan.tracks.later": "{time} plus tard",
   "plan.tracks.back": "Retour au plan",
   "plan.tracks.retain": "Retenir l'option {n}",
+  "plan.tracks.retainNamed": "Retenir «\u00a0{name}\u00a0»",
   "plan.toast.optionKept": "Option {n} retenue",
+  "plan.toast.namedOptionKept": "Itinéraire retenu : {name}",
   "plan.toast.optionRestored": "Itinéraire précédent rétabli",
   // ── D'autres départs (téléphone) ──────────────────────────────────────────
   "plan.departures.frozenRoute": "Itinéraire figé",
@@ -123,7 +128,9 @@ export const plan = {
   "plan.api.errors.retryDelay.minutes.other": "Patientez {count} minutes avant de relancer.",
   "plan.api.errors.serverStatus": "Erreur serveur {status}",
   "plan.api.errors.forecastHorizon":
-    "Le service météo n'a pas pu couvrir cette période. Choisissez une date plus proche (jusqu'à environ 10 jours selon le modèle). Pour préserver votre planification, ne rechargez pas la page tant que vous n'avez pas ajusté la date.",
+    "La prévision météo ne va pas jusqu'à cette date. Choisissez une date plus proche : deux semaines au plus, moins avec certains modèles.",
+  "plan.api.errors.noModelCovered":
+    "Aucun modèle météo ne fournit de vent sur une partie de cette route, qui sort sans doute de leur zone de couverture. Vérifiez la position des waypoints, puis relancez le calcul.",
   "plan.api.errors.tooFewWaypoints":
     "Placez au moins 2 waypoints sur la carte pour calculer une route.",
   "plan.api.errors.waypointOutOfRange":
@@ -163,19 +170,34 @@ export const plan = {
     "trajet long ({route_nm} nm) : {points} points météo échantillonnés (~{spacing_nm} nm entre points) au lieu de {requested_nm} nm pour limiter les requêtes API.",
   "plan.notice.passage.light_wind":
     "vent faible : vitesse mini {min_speed_kn} kn, passage très lent",
+  "plan.notice.passage.outdated_forecast":
+    "le service météo ne répond pas : ce calcul utilise la dernière prévision reçue, à {time} UTC. Refaites-le un peu plus tard pour en avoir une plus récente.",
+  "plan.notice.passage.stale_wind":
+    "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la difficulté y sont approximatives. Refaites le calcul plus près du départ.",
   "plan.notice.passage.model_fallback":
     "modèle {model} sans données sur {fallback_count}/{total} points (probable hors zone de couverture) ; fallback automatique sur {others}",
-  "plan.notice.currents.tidal_gap": "courants de marée probablement forts ({zones}) et non résolus par nos sources : les courants annoncés viennent d'une maille de 2 à 8 km qui ne les voit pas. Nous travaillons à élargir la couverture, mais les données ne sont pas toutes en libre accès.",
+  "plan.notice.currents.tide_only":
+    "courant général et dérive des vagues indisponibles sur {nm} nm : seule la marée y est comptée, l'heure d'arrivée est un peu moins sûre. Refaites le calcul plus tard.",
+  "plan.notice.currents.underestimated": "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kn en vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales.",
   "plan.notice.currents.unknown": "courant inconnu ({zones}) : aucune de nos sources n'y décrit le courant réel, l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",
   "plan.notice.currents.unknown_water": "courant inconnu sur {count} tronçon(s) : le modèle de marée ne décrit pas cette eau (rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée sans courant. Consultez les instructions nautiques ou les tables locales.",
+  "plan.notice.currents.overpowered":
+    "courant plus fort que le bateau : {current_range} kn sur {nm} nm, pour {speed_range} kn dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée y est approximative.",
   "plan.notice.complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
   "plan.notice.complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Vent soutenu : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Vent fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Vent très fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm",
+  "plan.notice.strong_gust": "Fortes rafales : {gust_range} kn sur {nm} nm",
   "plan.notice.complexity.sea.3": "Mer formée : Hs {hs_range} m sur {nm} nm",
   "plan.notice.complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
   "plan.notice.complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",
   "plan.notice.complexity.current":
-    "Vent contre courant : courant {current_range} kt opposé sur {nm} nm, mer hachée probable",
+    "Vent contre courant : sur des tronçons de {nm} nm au total, courant opposé au vent, {current_range} kn au plus fort, mer hachée probable",
   "plan.notice.complexity.chop_short":
     "Clapot court : Hs {hs_range} m à Tp {tp_range} s sur {nm} nm, mer désagréable",
   "plan.notice.complexity.chop_following":

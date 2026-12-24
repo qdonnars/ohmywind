@@ -39,7 +39,7 @@ If a collector ever appears, this is the single place to change.
     browser sampled the corridor itself. The single most useful field here:
     it separates the requests that cost us an upstream fan-out from the ones
     that cost us only CPU.
-``bucket`` the rate-limit bucket's fingerprint, ``sha256(ip)[:8]``.
+``bucket`` the caller's fingerprint for the day (``security.DailyFingerprint``).
 ``enc`` the ``Content-Encoding`` the request declared, and only when it
     declared one. Absent from the overwhelming majority of lines on purpose:
     a plain request logs exactly what it logged before compressed bodies
@@ -50,7 +50,8 @@ If a collector ever appears, this is the single place to change.
 ## Addresses
 
 Never logged. Not the client address, not ``X-Forwarded-For``, not a
-"truncated" address. ``bucket`` is a one-way hash and is enough for the
+"truncated" address. ``bucket`` is keyed with a secret of the day that is
+never written, so no address can be found again from it, and is enough for the
 question these logs exist to answer (is one caller responsible for this
 traffic?), while an address in a log file is personal data we would then have
 to hold, protect and expire. The privacy policy says the deployment keeps no
@@ -67,7 +68,7 @@ import time
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from openwind_api.security import bucket_id
+from openwind_api.security import DailyFingerprint
 
 _logger = logging.getLogger("openwind_api.access")
 
@@ -124,6 +125,7 @@ class AccessLogMiddleware:
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
+        self._caller = DailyFingerprint()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -173,6 +175,6 @@ class AccessLogMiddleware:
             duration_ms,
             body_bytes,
             "-" if cached is None else ("yes" if cached else "no"),
-            _field(bucket_id(scope)),
+            _field(self._caller.of(scope)),
             "" if encoding is None else f" enc={_field(encoding)}",
         )

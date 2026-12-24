@@ -5,9 +5,11 @@ Rapport de recommandation issu de l'exploration `explore/tidal-currents-worldwid
 regroupe ce rapport avec ce qu'il recommandait en premier, désormais fait :
 registry générique et règles de priorité dans les métadonnées (section 8,
 implémentée), ATLNE confiné à sa zone validée, page méthodologie avec la carte
-interactive dans `packages/web`, et l'avertissement `currents.tidal_gap` quand
-un tronçon sans source fine traverse une zone de fort courant. Les sections 8
-et 11 se lisent donc au passé pour la première PR.
+interactive dans `packages/web`. L'avertissement `currents.tidal_gap`, levé
+quand un tronçon sans source fine traversait une zone de fort courant, a été
+supprimé le 2026-12-23 : sans comparaison, on fait confiance à la source (voir
+[`zones-inconnues.md`](zones-inconnues.md)). Les sections 8 et 11 se lisent
+donc au passé pour la première PR.
 
 Chaque affirmation est marquée **[vérifié]** (source et date de consultation)
 ou **[supposé]**. Les licences ont toutes été lues le **2026-09-19** par
@@ -20,6 +22,7 @@ Documents liés :
 - [`spike-bsh.md`](spike-bsh.md) : spike bout en bout sur la source BSH (Allemagne).
 - [`spike-cmems-arctic.md`](spike-cmems-arctic.md) : trous de la zone objectif au 2026-09-22 et spike Copernicus Arctique avec marée (Islande, 3 km).
 - [`bench-observations.md`](bench-observations.md) : la cascade servie, SMOC et l'hybride contre les radars HF (Iroise, baie allemande, Pays basque, Gibraltar) et des courantomètres du golfe de Gascogne (2026-10-11).
+- [`evaluation.md`](evaluation.md) : **quelle source sert le courant et pourquoi**, toutes les sources notées contre les mesures avec une règle écrite (2026-12-23).
 - [`map/index.html`](map/index.html) : carte interactive (ouvrir le fichier dans un navigateur).
 - `.github/workflows/archive-bsh-currents.yml` : archivage deux fois par jour, actif dès que la variable `HF_ARCHIVE_DATASET` est posée.
 
@@ -34,12 +37,12 @@ Cette section prime sur les recommandations plus bas quand elles divergent.
 
 **Périmètre servi** (`packages/data-adapters/src/openwind_data/currents/serving_policy.py`, dans le code et non dans le jeu de données, que dev et prod partagent) :
 - NorKyst (huit boîtes) et Copernicus Arctique Islande sont retirés de la cascade. Ils sortent de la mission, la façade française et ses voisins. NorKyst efface en plus le courant côtier norvégien sans battre le global. L'Islande coûte 0,02 kt contre le global, retirée quand même pour le périmètre.
-- Le détroit de Gibraltar (35,70 à 36,25 N, 6,10 à 5,20 W) est découpé hors des atlas Copernicus IBI et MED.
+- Le détroit de Gibraltar (35,70 à 36,25 N, 6,50 à 5,00 W) est découpé hors des atlas Copernicus IBI et MED, et le nord de la Cornouaille (50,17 à 51,02 N, 6,20 à 5,08 W) hors d'ATLNE et de Copernicus NWS, et la Norvège de l'Ouest (59,35 à 63,00 N, 1,00 à 7,00 E) hors de Copernicus NWS, pour le courant seulement : la hauteur reste servie. Le modèle mondial y rend mieux les pointes et le sens ([`evaluation.md`](evaluation.md), 2026-12-23).
 - L'atlas Copernicus MED est confiné à la Méditerranée : le domaine de son modèle déborde sur le golfe de Gascogne et la façade atlantique ibérique, où le banc contre observations l'a mesuré à 1,7 à 3,1 fois la M2 observée (`bench-observations.md`).
-- Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
+- Un atlas de large (rang 0 bassin ou 1 plateau : ATLNE, MANGA, BSH 926 m, Copernicus) ne répond que là où sa marée de vives-eaux atteint 0,2 kt (`WEAK_TIDE_KT`), ou 1 kt pour ATLNE, Copernicus IBI et MED (`OCEAN_WEAK_TIDE_KT`, depuis le 2026-12-23). C'est le seuil que les builders Copernicus appliquaient déjà, alors qu'ATLNE et MANGA gardaient toutes leurs cellules : au large et dans le golfe de Gascogne profond, une marée de 0,06 à 0,1 kt remplaçait le courant général. En dessous du seuil, le modèle global répond, et la carte le dit « courants généraux ». Les atlas côtiers et de passe (rang 2 et 3) gardent toutes leurs cellules : près des côtes, la maille de 8 km ne voit pas la géométrie. Le critère est le rang et non la maille : MANGA fait 700 m mais travaille au large.
 - Les atlas restent dans le jeu de données : les remettre se fait en retirant une ligne.
 
-**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice) et à moins de 3 km d'une passe que la source ne voit pas.
+**Savoir qu'on ne sait pas** (`zones-inconnues.md`). Le courant est retiré, plutôt qu'affiché avec une confiance, dans les zones documentées (la Rance en amont de l'usine marémotrice, la Vilaine en amont du barrage d'Arzal), à moins de 3 km d'une passe que la source ne voit pas, et à moins de 1 km d'une passe où elle donne moins du quart du courant publié.
 
 **Feuille de route :**
 1. Fait : zones inconnues et passes aveugles (PR #450), périmètre servi (cette section).
@@ -263,15 +266,41 @@ code, seulement du dataset.
 
 ## 6. Carte interactive
 
-Deux rendus de la même donnée, générés par `scripts/build_tidal_world_map.py` :
-la sous-page « Courants de marée » de la méthodologie du site (`/methodologie/courants`, `packages/web`, composant `TidalSourcesMap`, avec un mode plein écran et, dans le registre, une colonne « accès et mise à jour » lue dans les champs `acquisition` et `update_plan` de `sources.geojson`,
-couches statiques écrites sous `public/methodologie/tidal/` par l'option
-`--web-dir`) et la page autonome `docs/tidal-world/map/index.html` (Leaflet,
-`data.js`, toutes les couches de travail).
+Deux rendus, générés par `scripts/build_tidal_world_map.py` : la page « Les
+courants » du site (`/methodologie/courants`, `packages/web`,
+`src/routes/CurrentsPage.tsx` et `src/currents/`), qui lit des fichiers écrits
+sous `public/methodologie/tidal/` par l'option `--web-dir`, et la page autonome
+`docs/tidal-world/map/index.html` (Leaflet, `data.js`, toutes les couches de
+travail).
 
-**Lecture par défaut : quatre couleurs** (demande du 2026-09-20). La carte du
-site ne montre que les zones où le courant tidal maximal dépasse 1,5 kt
-(masques calculés, ci-dessous) et les passes connues, colorées selon quatre
+**La page du site** répond à une question d'un marin : à quel point se fier au
+courant annoncé ici. La fiche ne donne pas de valeur : elle est dans les
+prévisions du spot, à un toucher de là. La couleur (dégradé violet, 0 à 5 kt)
+dit la vitesse ; une pastille posée sur chaque passe évaluée dit la confiance ;
+« Inconnu » est hachuré. Elle lit quatre choses :
+
+- `raster/rasters.json` et ses images : le courant maximal des atlas servis,
+  recoloré selon le thème. Aucune valeur affichée ne vient d'un pixel. De près,
+  la carte trace le contour des cellules de la source, d'après `rows` ;
+- `raster/sources.json` : le modèle mondial, peint sous les atlas (l'Europe
+  d'abord, le reste du monde seulement pour qui s'y déplace), et les images du
+  SHOM et du modèle mondial que la liste des sources montre à l'ouverture de
+  leur ligne ;
+- `passes.json` et `served_sources.json` : les passes avec leur
+  confiance et leur pointe (qui ne sert qu'à choisir la pastille gardée quand
+  plusieurs se chevauchent), les sources classées par surface servie. Sans ces fichiers, la
+  page se passe des pastilles et des décomptes ;
+- `/api/v1/marine/marc/explain` pour le point touché : la source, la
+  confiance ou la raison d'un courant inconnu, telles que le serveur les donne ;
+- `/api/v1/marine/marc?parts=1` pour ses 48 prochaines heures : le courant et,
+  dans `parts`, la marée, le courant général et la dérive des vagues, poids déjà
+  compté, dont la somme vectorielle est le courant.
+
+Les autres couches écrites par `--web-dir` (`gazetteer`, `status`, `objective`,
+`strong_general`, `negligible`, `coverage_built`, `sources`) servaient la carte
+à quatre couleurs, retirée du site : le web ne les lit plus.
+
+**La carte de travail : quatre couleurs** (demande du 2026-09-20), selon les
 statuts calculés par `zone_status()` et `pass_status()` :
 
 - **vert, couvert** : une source de marée à 5 km ou plus fin sert la zone
@@ -293,13 +322,6 @@ sans résolution déclarée (DMI DKSS) peut colorer une zone en orange, pas une
 passe. Les atlas construits mais pas encore publiés dans le dataset (BSH,
 Copernicus) comptent comme couverts : leur publication fait partie de la
 liste de merge, sinon la carte promet plus que le serveur.
-
-Le registre des sources est replié sous la carte : une ligne par source
-(nom, producteur, licence lue et datée, statut), une case pour dessiner son
-emprise, et une dernière ligne qui ouvre un courriel à contact@ohmywind.fr
-pour en proposer une. Un clic sur la mer interroge `/api/v1/marine/marc` et
-affiche la source que le serveur choisirait, sa précision, le statut de la
-zone et la passe connue la plus proche.
 
 Entrées du script :
 
@@ -327,14 +349,26 @@ Entrées du script :
   (le trait `threshold_kt: 0` que le builder de masques écrit ; l'emprise en
   tuiles de 0,5° rendait le canal de Bristol « calme » parce que MANGA y a
   quelques cellules) ;
-- `scripts/build_tidal_world_raster.py` : le courant maximal de chaque
-  cellule des atlas servis, en une image PNG 8 bits par atlas à sa maille
-  native (valeur `1 + 40 × kt`, lignes rééchantillonnées en Mercator, terre
-  retirée, atlas grossier effacé sous les cellules d'un atlas plus fin),
-  787 ko pour quatorze atlas. La page colore les pixels en continu de 0,5 à
-  5 kt et lit la valeur sous le clic. Les polygones par tranches, simplifiés à
-  500 m, faisaient des facettes à l'échelle d'une passe ; le raster est la
-  donnée telle quelle ;
+- `scripts/build_tidal_world_raster.py` : le courant le plus fort de chaque
+  cellule des atlas servis, additionné comme le fait le serveur (marée, part du courant
+  général, part des vagues : `--parts`, le fichier de
+  `fetch_global_parts.py <dossier> 2026-03-01 15`), en une image PNG 8 bits par atlas à sa maille
+  native (valeur `1 + 40 × kt`, lignes rééchantillonnées en Mercator, atlas
+  grossier effacé sous les cellules d'un atlas plus fin). L'image suit les
+  règles du serveur : son masque de terre et non le trait Natural Earth brut,
+  qui met à terre le sud du goulet de Brest, son emprise de chaque atlas, et
+  pour un atlas côtier la cellule vivante la plus proche plutôt qu'un atlas
+  plus grossier ; la valeur 1 y marque l'eau morte, où il répond « inconnu ».
+  La page coupe le reste au trait de côte de son fond. La page colore les
+  pixels en continu de 0,5 à 5 kt et lit la valeur sous le clic. Les polygones
+  par tranches, simplifiés à 500 m, faisaient des facettes à l'échelle d'une
+  passe ; le raster est la donnée telle quelle ;
+- `scripts/fetch_global_max_current.py` puis `scripts/build_source_pictures.py` :
+  la même mesure (l'heure la plus forte de 15 jours) pour les deux sources qui
+  ne sont pas des atlas. En Europe, le même calcul sur la marée du modèle mondial ; hors de cette zone,
+  son courant total, lu chez Copernicus. Chaque case garde sa valeur ;
+  le long des côtes, une case vide prend celle de sa voisine en mer, comme le
+  fait le serveur. À relancer quand la cascade change ;
 - `--shipped-from https://…hf.space` : la liste des atlas servis est lue sur
   le serveur (`/api/v1/marine/marc/coverage`), la même que la page lit au
   chargement pour badger « dans la cascade » dans le registre. Sans
@@ -343,17 +377,18 @@ Entrées du script :
 Sorties : `coverage_current.geojson`, `gaps.geojson` (gazetteer enrichi du
 statut et de la meilleure source, polygones du masque sans source fine),
 `status.geojson` (les quatre statuts), `data.js`. Avec `--write-gaps`, le
-script réécrit aussi le cliché derrière l'avertissement `currents.tidal_gap`
-(`openwind_data/currents/tidal_gaps.geojson` et sa copie
-`packages/web/src/domain/tidalGaps.json`, identiques) : monde entier, masques
-1,5 kt moins les sources **servies** à 1 km ou plus fin, plus les passes sans
-telle source ; les atlas construits mais pas publiés n'y comptent pas tant que
-`--gaps-include-built` n'est pas passé, sinon Cuxhaven perdrait son
-avertissement avant que BSH n'y réponde.
+script réécrit aussi le cliché des passes dont le moteur retire le courant ou
+avertit (`openwind_data/currents/tidal_gaps.geojson` et sa copie
+`packages/web/src/domain/tidalGaps.json`, identiques) : les passes sans source
+SHOM ou MARC à 1 km ou plus fin, et celles où une source servie a été mesurée
+trop faible. Le masque à 1,5 kt n'y est plus depuis le 2026-12-23, il ne sert
+qu'à la carte.
 
 **Marée négligeable (2026-09-23).** Autour de la Suède, aucun atlas ne répondait : Copernicus NWS couvre le Kattegat et l'Øresund jusqu'à 13° E mais la marée y reste sous 0,2 kt, seuil sous lequel le builder écarte les cellules, et la Baltique n'avait aucune source. La carte montrait donc un vide qui se lisait comme un manque de données. Un mois du produit Copernicus Baltique (`cmems_mod_bal_phy_anfc_PT1H-i`, 1 nm, marée incluse : Copernicus en publie une version détidée à part) a été analysé avec `--min-speed-kt 0` pour la carte seulement, dans `build/cmems_bal/atlas_maponly/`, hors des motifs d'atlas construits : médiane 0,22 kt au Kattegat, 0,13 kt dans les Belts et l'Øresund, 0,07 kt en Baltique, 0,09 kt en Botnie, jamais plus de 0,85 kt hors de l'estuaire de l'Elbe. FES2014, qui y annonce 1,5 à 2 kt, se trompe à 7 km. Le mask builder écrit `map/negligible_bal.geojson`, et `negligible_tide()` en tire la couche « marée négligeable » (étendue des cellules, moins les zones à 0,5 kt, moins la couverture servie, coupée à l'océan), exportée en `negligible.geojson` et dessinée en gris. L'atlas n'est **pas servi** : il remplacerait le courant global SMOC, qui porte les vrais courants de vent de l'Øresund, par une marée quasi nulle.
 
 La même couleur, « couvert, marée non significative », couvre ensuite tout ce qu'un modèle **servi** calcule sans marée, **sans rien télécharger** : les atlas ne gardent que les cellules à 0,2 kt ou plus, donc le domaine mouillé du modèle moins ses cellules gardées est exactement là où il a trouvé moins que ça. `scripts/build_tidal_domain.py` lit ce domaine dans le masque terre-mer d'un seul fichier brut par modèle (`map/domain_<modèle>.geojson` : Copernicus MED, IBI, NWS, Arctique Islande, les huit boîtes NorKyst), et `negligible_tide()` en retire les étendues de cellules des masques servis puis la terre. Résultat du 2026-09-23 : 421 degrés carrés, la Méditerranée ouverte, le Kattegat, les fjords norvégiens calmes, le large islandais, plus la Baltique mesurée. Fichier web `negligible.geojson`, 83 ko compressés.
+
+**Retiré le 2026-12-23.** La nouvelle page « Les courants » ne dessine plus cette couche : `--web-dir` n'écrit plus que `passes.json` et `served_sources.json`, et `negligible_tide()` est sortie du script avec les six autres copies (gazetteer, registre, statuts, zone objectif, emprises construites, boîte de Gibraltar). `negligible_bal.geojson` et les `domain_*.geojson` restent dans `map/`, comme trace de la mesure.
 
 Chaque passe du cliché porte aussi `unresolved_by` : les libellés des atlas
 à 1 km ou plus fin (construits ou servis, tous ceux dont l'emprise contient
@@ -368,16 +403,57 @@ son domaine où Copernicus NWS voit 4 à 5 kt. Au runtime, `confidence_for_leg`
 rétrograde une source fine à `medium` sur toute étape dont un point passe à
 moins de 3 km d'une passe qui la liste (le milieu d'une étape de 10 nm est à
 9 km du chenal qu'elle traverse, la distance se mesure au point le plus
-proche de l'étape), et le moteur lève `currents.pass_unresolved` (et non
-`currents.tidal_gap`, dont la phrase parle d'une maille de 2 à 8 km) pour
-les étapes concernées. Le rayon de 3 km, le même que la zone aveugle du
+proche de l'étape), et le moteur retire le courant de ces étapes et lève
+`currents.unknown`. Le rayon de 3 km, le même que la zone aveugle du
 runtime, absorbe un point de gazetteer posé à côté de l'axe du chenal : à
-1,5 km du point du chenal du Four, FINIS 250 m ne lit que 1,8 kt contre
-« ~5 » publiés, à 3 km il lit 3,7 kt et n'est pas listé. Une passe résolue
+1,5 km de l'ancien point du chenal du Four (déplacé dans le chenal le
+2026-12-22), FINIS 250 m ne lisait que 1,8 kt contre « ~5 » publiés, à 3 km
+il lisait 3,7 kt et n'était pas listé. Une passe résolue
 par l'atlas servi n'est jamais listée pour lui (Raz de Sein, Fromveur, Elbe
 à 90 m). Sur la carte, une passe dont la meilleure source servie est aveugle
 n'est plus comptée comme couverte : Saltstraumen repasse en rouge sous
 NorKyst, Lundy et les Shoots en violet sous MANGA.
+
+**Passes sous-estimées (2026-12-22).** Le
+critère ci-dessus absout un chenal lent dès qu'un courant fort passe à moins
+de 3 km. Le script en mesure donc un second, `underestimated_passes()` : le
+maximum que la source **répond** à moins de 500 m de la passe reste sous 60 %
+du courant publié (`UNDERESTIMATED_RADIUS_KM`, `UNDERESTIMATED_RATIO`). Il
+interroge les registres du serveur, règles de service comprises, pour chaque
+source servie, SHOM et atlas grossiers inclus ; SMOC, absent de `build/`, n'est
+pas mesuré. La quinzaine de calcul culmine au coefficient 100 à Brest, un
+peu plus que la vive-eau moyenne (95). Le cliché porte alors une entité `underestimated_pass` par
+passe, avec `underestimated_by` (`{libellé: rapport}`), et `gaps.geojson` le
+rapport de toutes les sources (`source_ratio`). Exemples : 2 % à la barre
+d'Étel sous SUDBZH 250 m, 16 % à la Citadelle de Lorient, 11 % à Kyle Rhea sous
+Copernicus NWS.
+
+Ces entités ont leur propre `kind` parce qu'une entité `pass` fait **retirer**
+le courant de toute source grossière à moins de 3 km, sauf celles que la passe
+nomme dans `served_by`. Le gazetteer décide passe par passe (`served_by`, ou
+`engine: warn` pour une passe qui avertit sans rien retirer) ; le tableau des
+décisions est dans [`zones-inconnues.md`](zones-inconnues.md), et un test fige
+l'empreinte de ce que le moteur retire.
+
+Ce qui s'en sert : le calcul de passage (notice `currents.underestimated`), l'API (`underestimated` dans `/marine/marc` et `/explain`),
+la fiche du spot, qui applique la même règle à sa copie du cliché
+(`findUnderestimatedPass` ; `underestimated_points.json` est lu par les deux
+tests), et la carte publique. Celle-ci peint en brun une passe que la cascade
+sert au point même avec moins de 60 % du courant publié
+(`mark_underestimated()`), sauf là où l'application n'affiche aucune valeur.
+Décision par passe : `docs/tidal-world/zones-inconnues.md`.
+
+**Confiance et couche des passes (2026-12-23).** La référence d'une passe est la
+borne haute du courant publié (`max_spring_high_kt`), pas `max_spring_kt`, que
+`unresolved_by` garde seul. `--write-gaps` écrit aussi
+`openwind_data/currents/current_confidence.json` (passes et zones mesurées, lu
+par le serveur), et `--web-dir` deux fichiers que la page affiche :
+`passes.json`, la réponse du serveur à chaque passe (source, courant maximal
+annoncé, confiance ou « inconnu »), et `served_sources.json`, l'étendue et les
+passes de chaque source servie. Les deux sont identiques d'une génération à
+l'autre tant que les atlas ne changent pas, et un test compare `passes.json` à
+`/marine/marc/explain`. Ordre : `score_currents.py`, puis ce script avec les
+deux options.
 
 **Masques « là où les courants comptent »** : reconstruction horaire sur
 15 jours de chaque cellule d'un atlas, maximum, rastérisation, fermeture
@@ -386,9 +462,12 @@ et ne voit pas une passe plus étroite que 2 km ; le masque FES2014 couvre le
 monde à 7 km et voit encore moins fin. Le gazetteer complète donc les deux
 (Saltstraumen, Corryvreckan, Menai).
 
-Le gazetteer compte 88 entrées (recherche déléguée, sources par entrée,
-confiance haute pour 10 d'entre elles issues de services hydrographiques
-ou de publications revues, moyenne pour 52, basse pour 26). Trois entrées
+Le gazetteer compte 111 entrées : 88 du 2026-09-19 (recherche déléguée) et
+23 passes européennes du 2026-12-22, chacune lue à la source citée (NGA
+Pub. 141, 142, 143 et 191, port de Nantes, guides de plaisance). Confiance
+haute pour 26 d'entre elles issues de services hydrographiques ou de
+publications revues, moyenne pour 59, basse pour 26. Une passe sans chiffre
+lu n'entre pas : Calf Sound (île de Man) attend sa source. Trois entrées
 sont marquées « non tidal » (Bosphore, Dardanelles, mascaret du Qiantang)
 pour ne jamais être traitées comme des raz. Aucun chiffre du gazetteer
 n'est une donnée de navigation.
@@ -502,15 +581,15 @@ Priorité = usage réel × force du courant × disponibilité open data × 1/eff
 
 | Étape | Zone et source | Pourquoi | Effort | Critère de « done » | Passage-test |
 |---|---|---|---|---|---|
-| **1** | **Allemagne : BSH** (baie allemande 926 m, Elbe 90 m, Frise 926 m) | premier pays d'usage, courants 2 à 4 kt, source sans clé, spike validé. **Publié dans le dataset le 2026-09-20** (quatre atlas du spike, 3 à 5 jours d'archive, M2 K1 M4 M6 résolus, S2 N2 inférés d'ATLNE) : le Space dev répond `bsh_db_926m` à Helgoland et `bsh_ausalt_90m` en rade de Cuxhaven. Le critère « 29 jours » reste à atteindre par l'archivage. | S (fait) + archive | atlas ≥ 29 jours (S2, N2 résolus) dans le dataset public ; `bsh_cuxbru_90m` répond à Cuxhaven ; ATLNE amputé de la mer du Nord par `validity_bbox` ; ETA Cuxhaven → Helgoland varie de ≥ 1 h selon l'heure de départ | Cuxhaven → Helgoland (26 nm) ; Cuxhaven → Brunsbüttel (16 nm dans le chenal) |
+| **1** | **Allemagne : BSH** (baie allemande 926 m, Elbe 90 m, Frise 926 m) | premier pays d'usage, courants 2 à 4 kt, source sans clé, spike validé. **Publié dans le dataset le 2026-09-20** (quatre atlas du spike, 3 à 5 jours d'archive, M2 K1 M4 M6 résolus, S2 N2 inférés d'ATLNE) : le Space dev répond `bsh_db_926m` à Helgoland et `bsh_ausalt_90m` en rade de Cuxhaven. **Reconstruit le 2026-12-22** sur deux mois d'archive (S2 et N2 résolus, runs de 12 UTC de l'Elbe remis à leur date, voir `spike-bsh.md`). | S (fait) + archive | atlas ≥ 29 jours (S2, N2 résolus) dans le dataset public ; `bsh_cuxbru_90m` répond à Cuxhaven ; ATLNE amputé de la mer du Nord par `validity_bbox` ; ETA Cuxhaven → Helgoland varie de ≥ 1 h selon l'heure de départ | Cuxhaven → Helgoland (26 nm) ; Cuxhaven → Brunsbüttel (16 nm dans le chenal) |
 | **2** | **Monde : FES2014 courants** (compte AVISO créé le 2026-09-20, 4,4 Go d'archives téléchargées, `scripts/build_fes_atlas.py`) | remplace SMOC 8 km météo-dépendant par un vrai atlas tidal mondial ; débloque le masque mondial | M (atlas et masque construits en local) | atlas mondial 1/16° dans le dataset public, rang 0 ; ATLNE ne sert plus qu'en Atlantique | Cherbourg → Alderney (raz Blanchard, comparaison SHOM) ; Cook Strait NZ (sanity) |
 | **3** | **UK, Irlande, mer du Nord, Manche : CMEMS NWS 1,5 km** (compte Copernicus créé le 2026-09-20, `scripts/build_cmems_atlas.py`). **Publié dans le dataset le 2026-09-20 au soir**, avec IBI et MED. | deuxième bassin d'usage probable ; Solent, Portland, Douvres, Pentland, Irlande à 1,5 km ; couvre aussi les Pays-Bas et le Danemark | M (un an d'archive horaire = 37 Go pour le domaine entier, 3 Go par mois ; un an de baie allemande analysé et validé contre le radar, voir `spike-cmems.md`) | atlas NWS rang 0 (un atlas MARC ou BSH gagne toujours dessus) ; masque Europe recalculé dessus | Cowes → Cherbourg ; Ramsgate → Dunkerque ; Dun Laoghaire → Holyhead |
 | **3b** | **Ibérie, Maroc, Canaries : CMEMS IBI 3 km ; Méditerranée jusqu'à Israël : CMEMS MED 4,2 km** (même compte) | ferme la zone objectif au sud et à l'est ; la Méditerranée ne garde que les cellules où la marée dépasse 0,2 kt (Gibraltar, Messine à la maille près, Venise) | M (même chaîne, 47 + 28 Go d'archive) | atlas IBI et MED rang 0 ; Gibraltar répond `cmems_ibi_*` | Tarifa → Ceuta ; Marseille → Porquerolles (doit rester sur SMOC ou vide, marée négligeable) |
-| **4** | **Norvège : NorKyst v3 800 m** (`scripts/build_norkyst_atlas.py`, spike du 2026-09-21 dans `spike-norkyst.md`). **Publié dans le dataset le 2026-09-21 au soir** : huit atlas d'un an du Skagerrak au cap Nord (35 Go téléchargés en 8 h 45, 264 000 cellules, 72 Mo, 18 constituants sans inférence, rang 1, `medium`) ; Moskstraumen 3,3 kt, Rystraumen 5,3 kt, Saltstraumen absent de la grille et inscrit comme passe non résolue ; **Danemark : DMI DKSS** (clé gratuite à créer) | courants forts localisés (Lofoten), source sans clé, CC BY 4.0 ; Copernicus NWS s'arrête à 63 N | M (fait : un an par boîte côtière = 3 à 10 Go et 45 min à 2 h 30, 35 Go au total) | atlas 800 m rang 1 en boîtes côtières avec `validity_bbox` (l'emprise descend à 54,3 N sur BSH et la Baltique), `confidence medium` écrite par le builder **et lue par le moteur** (aujourd'hui déduite du suffixe du libellé) ; Saltstraumen documenté comme non résolu (gazetteer) et `currents.tidal_gap` maintenu à 2 à 3 km des passes non résolues | Bodø → Lofoten ; Skagen → Göteborg |
+| **4** | **Norvège : NorKyst v3 800 m** (`scripts/build_norkyst_atlas.py`, spike du 2026-09-21 dans `spike-norkyst.md`). **Publié dans le dataset le 2026-09-21 au soir** : huit atlas d'un an du Skagerrak au cap Nord (35 Go téléchargés en 8 h 45, 264 000 cellules, 72 Mo, 18 constituants sans inférence, rang 1, `medium`) ; Moskstraumen 3,3 kt, Rystraumen 5,3 kt, Saltstraumen absent de la grille et inscrit comme passe non résolue ; **Danemark : DMI DKSS** (clé gratuite à créer) | courants forts localisés (Lofoten), source sans clé, CC BY 4.0 ; Copernicus NWS s'arrête à 63 N | M (fait : un an par boîte côtière = 3 à 10 Go et 45 min à 2 h 30, 35 Go au total) | atlas 800 m rang 1 en boîtes côtières avec `validity_bbox` (l'emprise descend à 54,3 N sur BSH et la Baltique), `confidence medium` écrite par le builder **et lue par le moteur** (aujourd'hui déduite du suffixe du libellé) ; Saltstraumen documenté comme non résolu (gazetteer) et courant inconnu à moins de 3 km des passes non résolues | Bodø → Lofoten ; Skagen → Göteborg |
 | **4b** | **Islande : Copernicus Arctique avec marée, 3 km** (`scripts/build_cmems_arctic_atlas.py`, spike du 2026-09-22 dans `spike-cmems-arctic.md`). **Publié dans le dataset et servi par le Space dev le 2026-09-22 au soir** (Látraröst répond `cmems_iceland_3000m`) ; plus aucune zone de plus de 1,5 kt non couverte dans la zone objectif, seules restent des passes : `CMEMS_ARC_ICELAND`, un an (2025-09-20 au 2026-09-19) en 7 minutes et 2,6 Go, 16 652 cellules, 9,3 Mo, 18 constituants sans inférence, rang 0, `medium` ; Látraröst 3,0 kt reconstruits, hauteur M2 à Reykjavik à −10 % et −1,2° de TICON-4, courant M2 à 1,07 fois FES2014 (médiane) | les deux seules zones rouges de la zone objectif (Westfjords autour de Látrabjarg, cap oriental) ; aucune autre source ouverte plus fine que FES en Islande | S (fait) | atlas publié dans le dataset ; zones islandaises en vert sur la carte ; Breiðafjörður intérieur (terre à 3 km) inscrit au gazetteer comme passe non résolue | Reykjavik → Ísafjörður (par Látrabjarg) |
 | **5** | **Amérique du Nord : NOAA OFS + ECCC CIOPS** (`scripts/build_ofs_atlas.py`, spike du 2026-09-21 dans `spike-noaa-ofs.md` : SSCOFS Salish Sea, FVCOM 163 m médian lu par requêtes HTTP Range dans des NetCDF non compressés, 32 jours en 24 minutes, atlas 200 m de 15 Mo, M2 à 0,77 à 1,22 fois les huit stations CO-OPS de la boîte, maxima à 0,84 à 0,97 aux Narrows, Bush Point et Rosario ; FES ne répond pas dans Puget Sound, l'inférence K2/P1 se fait depuis une station CO-OPS) | domaine public, S3 sans clé, archive depuis septembre 2024 pour SSCOFS ; Salish Sea 200 m ; baie de Fundy 700 m par GoMOFS (chemin ROMS écrit et prouvé : 32 jours en 15 minutes, Minas Passage à 8,1 kt reconstruits contre 8 publiés, mais Old Sow et les passes de Passamaquoddy sont fermées à 700 m) | M par système (un an de SSCOFS = 4 h 30 et 45 Go sur le fil ; chemins FVCOM et ROMS écrits, CBOFS et CIOFS lus sur une heure) | atlas par système, rang 2, `confidence medium` ; harcon NOAA en points de contrôle ; Deception Pass et Agate Passage (deux éléments de large) à inscrire comme passes non résolues avec un seuil adapté | Seattle → Victoria (Salish) ; Annapolis → Norfolk (Chesapeake) |
 | **6** | Australie : AusTEN (CC BY-SA, à arbitrer) et eReefs | seul atlas de constituants de courant ouvert hors Europe | M | décision licence prise ; atlas rang 1 | Sydney → Newcastle ; Banks Strait |
-| **7** | Corée (KHOA), Écosse fine, Pays-Bas (RWS), Irlande fine | Écosse : **SAMS WeStCOMS v3 et NORSCOMS** (FVCOM, 100 m dans Corryvreckan, Kyle Rhea, Pentland ; horaire 2024-2026 sur thredds.sams.ac.uk, sans clé) est techniquement la meilleure source des sounds mais **ne publie aucune licence** (vérifié le 2026-09-22) : demander à SAMS une CC BY ou OGL ; SSW-RS (OGL) exige une inscription JASMIN (401). Irlande : Marine Institute CONN2D 200 m en CC BY 4.0, mais fenêtre glissante de 8 jours, donc archivage à monter | L (Écosse : S une fois la licence obtenue, le chemin FVCOM de `build_ofs_atlas.py` existe) | licence SAMS écrite ; atlas WeStCOMS rang 2 sur Corryvreckan et le Sound of Jura | Crinan → Tobermory (par le Sound of Luing) |
+| **7** | Corée (KHOA), Écosse fine, Pays-Bas (RWS), Irlande fine | Écosse : **SAMS WeStCOMS v3 et NORSCOMS** (FVCOM, 100 m dans Corryvreckan, Kyle Rhea, Pentland ; horaire 2024-2026 sur thredds.sams.ac.uk, sans clé) est techniquement la meilleure source des sounds mais **n'est pas libre d'emploi** : un contrat d'utilisation est publié ([« Model User Licence Agreement with SAMS », v3.1](https://thredds.sams.ac.uk/thredds/catalog/scoats-licence/catalog.html), catalogue lu le 2026-12-23 ; la version précédente de cette page disait à tort qu'il n'y en avait pas). Son texte reste à lire par une personne, le robots.txt du serveur interdit le dossier du PDF aux robots. D'ici là, rien n'est publié à partir de ce modèle ; il faut l'accord écrit de la SAMS ; SSW-RS (OGL) exige une inscription JASMIN (401). Irlande : Marine Institute CONN2D 200 m en CC BY 4.0, mais fenêtre glissante de 8 jours, donc archivage à monter | L (Écosse : S une fois l'accord obtenu, le chemin FVCOM de `build_ofs_atlas.py` existe) | accord écrit de la SAMS ; atlas WeStCOMS rang 2 sur Corryvreckan et le Sound of Jura | Crinan → Tobermory (par le Sound of Luing) |
 
 Trous sans source ouverte, à afficher tels quels dans la carte (couche
 « Trous ») : détroit de Messine (CMCC SANIFS injoignable et sans licence le
@@ -520,7 +599,7 @@ seulement), Solent/Portland/Bristol/Tamise/Menai/Strangford plus fins que
 portugais et marocains (rien d'ouvert trouvé), Breiðafjörður intérieur (terre
 dans la grille Arctique à 3 km), Nouvelle-Zélande, Japon, Chili, Afrique du
 Sud, Chine. Partiels : Pentland Firth et Corryvreckan (NWS 1,5 km ; SAMS
-WeStCOMS et NORSCOMS à 100 m sans licence, SSW-RS sur inscription),
+WeStCOMS et NORSCOMS à 100 m, contrat à lire et accord à demander, SSW-RS sur inscription),
 Saltstraumen (NorKyst 800 m), Wadden néerlandais (BSH couvre la Frise
 orientale, pas Texel ni Vlie), rías galiciennes (MeteoGalicia en CC BY-SA,
 même arbitrage qu'AusTEN), Féroé (NWS 1,5 km ; le modèle 0,5 nm de Havstovan

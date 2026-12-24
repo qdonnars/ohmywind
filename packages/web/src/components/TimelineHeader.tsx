@@ -3,7 +3,8 @@
 
 import { getLocale } from "../i18n/store";
 import { useMemo } from "react";
-import { formatHour } from "../utils/format";
+import { parisIsoToUtcMs } from "../domain/datetime";
+import { displayedDay, formatHour, zoneName } from "../utils/format";
 import type { ModelForecast } from "../types";
 import type { TimezoneMode } from "../hooks/useTimezone";
 import { useT } from "../i18n";
@@ -121,11 +122,11 @@ interface DayGroup {
   count: number;
 }
 
-function buildDayGroups(times: string[]): DayGroup[] {
+function buildDayGroups(times: string[], timezoneMode: TimezoneMode): DayGroup[] {
   const groups: DayGroup[] = [];
   let curDay = "";
   for (const t of times) {
-    const day = t.slice(0, 10);
+    const day = displayedDay(t, timezoneMode);
     if (day !== curDay) {
       groups.push({ dayIso: day, count: 1 });
       curDay = day;
@@ -157,8 +158,14 @@ export function TimelineHeader({
     () => buildColumns(times, forecasts, timezoneMode),
     [times, forecasts, timezoneMode],
   );
-  const dayGroups = useMemo(() => buildDayGroups(times), [times]);
+  const dayGroups = useMemo(() => buildDayGroups(times, timezoneMode), [times, timezoneMode]);
   const { t } = useT();
+  const locale = getLocale();
+  const first = times[0];
+  const zone = useMemo(
+    () => (first ? zoneName(parisIsoToUtcMs(first), timezoneMode, locale) : null),
+    [first, timezoneMode, locale],
+  );
   return (
     <>
       <tr>
@@ -167,7 +174,9 @@ export function TimelineHeader({
           className="sticky left-0 z-30 pl-2 pr-2 pb-1 align-bottom text-left whitespace-nowrap min-w-[54px] lg:min-w-[78px] text-[10px] leading-none"
           style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-2)" }}
         >
-          {cornerLabel}
+          {/* The zone of the hours, for whoever compares them with a tide table. */}
+          {zone}
+          {cornerLabel && <span className="block mt-1">{cornerLabel}</span>}
         </td>
         {dayGroups.map((g) => (
           <td
@@ -185,7 +194,7 @@ export function TimelineHeader({
             }}
           >
             <div
-              className="whitespace-nowrap text-[9.5px] font-bold leading-none"
+              className="whitespace-nowrap pr-2 text-[9.5px] font-bold leading-none"
               style={{ color: "var(--ow-fg-1)", letterSpacing: "0.08em" }}
             >
               {formatDayTag(g.dayIso)}

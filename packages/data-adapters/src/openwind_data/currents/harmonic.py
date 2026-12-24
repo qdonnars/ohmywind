@@ -27,7 +27,9 @@ differs from the absolute Schureman one expected here.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 
 import numpy as np
 
@@ -365,6 +367,25 @@ def _nodal_corrections(p: np.ndarray, en: np.ndarray) -> tuple[np.ndarray, np.nd
     return u, f
 
 
+@lru_cache(maxsize=512)
+def _day_terms(mjdn: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What a UT day sets for the 60 constituents: V0, u and f.
+
+    Most of the cost of a prediction, and the same for every place and every
+    hour of the day: a comparison of departures asks for it hundreds of times.
+    """
+    s, h, p, en, p1 = _astronomical_longitudes(np.array([mjdn]))
+    u, f = _nodal_corrections(p, en)
+    return _equilibrium_argument(s, h, p, p1)[0], u[0], f[0]
+
+
+def _terms(mjdn: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """:func:`_day_terms` for each time, one row per time."""
+    days, row = np.unique(mjdn, return_inverse=True)
+    v, u, f = zip(*(_day_terms(int(d)) for d in days), strict=True)
+    return np.array(v)[row], np.array(u)[row], np.array(f)[row]
+
+
 def predict(
     times_utc: list[datetime],
     constants: dict[str, tuple[float, float]],
@@ -392,9 +413,7 @@ def predict(
     mjdn = np.floor(mjd).astype(int)
     hrs = 24.0 * (mjd - mjdn)
 
-    s, h, p, en, p1 = _astronomical_longitudes(mjdn)
-    v_arr = _equilibrium_argument(s, h, p, p1)
-    u_arr, f_arr = _nodal_corrections(p, en)
+    v_arr, u_arr, f_arr = _terms(mjdn)
 
     pred = np.full(len(times_utc), z0, dtype=float)
     rad = np.pi / 180.0
@@ -406,3 +425,48 @@ def predict(
         sigma = FREQS_DEG_PER_H[k]
         pred += amp * f_arr[:, k] * np.cos(rad * (sigma * hrs + v_arr[:, k] + u_arr[:, k] - ga))
     return pred
+
+
+class TideClock:
+    """The astronomical part of a prediction, worked out once for many places.
+
+    What the moon and the sun do at a list of hours does not depend on where
+    the boat is: only the amplitudes and phases do. Reading a stream every half
+    mile along a route is then one small product per point, where
+    :func:`predict` would redo the astronomy each time. Same numbers as
+    :func:`predict`, to rounding.
+    """
+
+    def __init__(self, times_utc: list[datetime]) -> None:
+        mjd = np.array([_utc_to_mjd(t) for t in times_utc])
+        mjdn = np.floor(mjd).astype(int)
+        hrs = 24.0 * (mjd - mjdn)
+        v, u, f = _terms(mjdn)
+        arg = np.deg2rad(np.outer(hrs, np.array(FREQS_DEG_PER_H)) + v + u)
+        self._cos = f * np.cos(arg)
+        self._sin = f * np.sin(arg)
+
+    def predict(self, waves: Waves) -> np.ndarray:
+        return self._cos[:, waves.index] @ waves.cos + self._sin[:, waves.index] @ waves.sin
+
+
+@dataclass(frozen=True, slots=True)
+class Waves:
+    """The constants of one quantity at one place, in the form :class:`TideClock` reads."""
+
+    index: np.ndarray
+    cos: np.ndarray
+    sin: np.ndarray
+
+    @classmethod
+    def of(cls, constants: dict[str, tuple[float, float]]) -> Waves:
+        """Constituents the predictor does not know are skipped, as :func:`predict` does."""
+        known = [
+            (_NAME_TO_IDX[name], amp, phase)
+            for raw, (amp, phase) in constants.items()
+            if (name := _canonical(raw)) is not None
+        ]
+        index = np.array([k for k, _, _ in known], dtype=np.intp)
+        amp = np.array([a for _, a, _ in known], dtype=float)
+        phase = np.deg2rad(np.array([g for _, _, g in known], dtype=float))
+        return cls(index, amp * np.cos(phase), amp * np.sin(phase))

@@ -21,15 +21,21 @@ Not imported by any production code path.
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 
 from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
     ForecastBundle,
     SeaPoint,
     SeaSeries,
     WindPoint,
     WindSeries,
 )
+from openwind_data.adapters.openmeteo import MARINE_GRID_SHIFT_DEG
+from openwind_data.currents.atlas_streams import AtlasStreams, StreamPoint
+from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.router import CompositeMarineAdapter
 
 # Arbitrary but fixed origin of the phase. Anchored in the past so every
 # realistic test date lands on a positive hour count, which keeps the modulo
@@ -182,6 +188,54 @@ class DeterministicMarineAdapter:
         )
 
 
+class _OneSource(AtlasStreams):
+    """The streams of :class:`OneSourceAdapter`: two knots to the east, everywhere."""
+
+    def __init__(self, label: str) -> None:
+        super().__init__(MarcAtlasRegistry.from_directory(""), None)
+        self._label = None if label == GLOBAL_CURRENT_SOURCE else label
+
+    def point(self, lat: float, lon: float) -> StreamPoint:
+        return StreamPoint(lat, lon, self._label, self)
+
+    def day(self, point: StreamPoint, day: date) -> tuple[list[float], list[float]]:
+        return [2.0] * 25, [0.0] * 25
+
+
+class OneSourceAdapter(CompositeMarineAdapter):
+    """The cascade, with one source answering two knots everywhere.
+
+    To ask what every reader makes of a given source at a given place (the
+    passes of the map), without the atlases, which are not in this repository.
+    ``openmeteo_smoc``: no atlas answers.
+    """
+
+    def __init__(self, label: str) -> None:
+        super().__init__(DeterministicMarineAdapter(), MarcAtlasRegistry.from_directory(""))
+        self.label = label
+
+    def streams(self) -> AtlasStreams:
+        return _OneSource(self.label)
+
+    def for_sweep(self) -> CompositeMarineAdapter:
+        return self
+
+    def _served(self, bundle, lat, lon, marc, shom) -> ForecastBundle:
+        if self.label == GLOBAL_CURRENT_SOURCE:
+            return bundle
+        points = tuple(
+            replace(
+                p,
+                current_speed_kn=2.0,
+                current_direction_to_deg=90.0,
+                tide_height_m=2.0 * math.sin(math.radians(28.984 * _phase(0, 0, p.time))),
+                current_source=self.label,
+            )
+            for p in bundle.sea.points
+        )
+        return replace(bundle, sea=SeaSeries(points=points), open_sea=bundle.sea)
+
+
 # --------------------------------------------------------------------------
 # Payload shapes, so the same numbers can enter the engine by all three doors:
 # a stub adapter, a mocked Open-Meteo response, and the browser cache the web
@@ -215,11 +269,17 @@ def openmeteo_marine_response(lat: float, lon: float, axis: list[datetime]) -> d
     Wind-wave and swell split are left null: Open-Meteo does return them, and
     nothing downstream reads them, so the nulls keep the fixture honest about
     which fields the engine actually depends on.
+
+    Like the real API, it names a cell half a cell north-east of the place the
+    values are for: the adapter asks there on purpose
+    (``MARINE_GRID_SHIFT_DEG``), and the values are those of the point itself.
     """
+    named_lat, named_lon = (math.floor(x * 12) / 12 + MARINE_GRID_SHIFT_DEG for x in (lat, lon))
+    lat, lon = lat - MARINE_GRID_SHIFT_DEG, lon - MARINE_GRID_SHIFT_DEG
     values = [sea_at(lat, lon, t) for t in axis]
     return {
-        "latitude": lat,
-        "longitude": lon,
+        "latitude": named_lat,
+        "longitude": named_lon,
         "hourly": {
             "time": [t.strftime("%Y-%m-%dT%H:%M") for t in axis],
             "wave_height": [v[0] for v in values],

@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { legalPagesPlugin } from './plugins/legalPages'
-import { PRECACHE_GLOB_IGNORES, PRECACHE_GLOB_PATTERNS } from './plugins/precache'
+import { NAVIGATE_FALLBACK_DENYLIST, PRECACHE_GLOB_IGNORES, PRECACHE_GLOB_PATTERNS } from './plugins/precache'
 
 // La version du produit (site et serveur MCP) vit dans package.json, et nulle
 // part ailleurs cote web : elle est injectee au build sous __APP_VERSION__
@@ -103,11 +103,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // SPA fallback so deep links (/plan, /config, ...) resolve offline.
         navigateFallback: '/index.html',
-        // Sauf les redirections de public/_redirects : ce sont des URL que
-        // seul Cloudflare sait resoudre. Servies par le SW, elles tomberaient
-        // sur la page introuvable de l'application chez tout visiteur qui l'a
-        // deja installee.
-        navigateFallbackDenylist: [/^\/youtube\/?$/, /^\/app\/?$/],
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         // Doctrine du cache runtime : le fond de carte, et rien d'autre (hors
         // les donnees statiques de la carte des courants, juste en dessous).
         //
@@ -122,7 +118,7 @@ export default defineConfig({
         // Ce qui n'y entre jamais : les donnees marines. Open-Meteo
         // (`api.open-meteo.com`, `marine-api.open-meteo.com`), notre propre
         // API (`mcp.ohmywind.fr`, `mcp-dev.ohmywind.fr`, les Spaces
-        // `*.hf.space`), EMODnet et les geocodeurs restent toujours reseau :
+        // `*.hf.space`) et les geocodeurs restent toujours reseau :
         // une prevision servie depuis un cache est une prevision fausse, et
         // c'est sur elle que se decide une sortie en mer. Elles n'ont donc
         // aucune regle ici, et l'absence de regle est la garantie : Workbox

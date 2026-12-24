@@ -36,6 +36,7 @@ testpaths = ["tests"]
 # runs only them (the dedicated CI job). See tests/currents/real_atlas.py.
 markers = [
     "real_atlas: needs the private tidal atlas dataset (MARC_ATLAS_DIR, SHOM_C2D_DIR)",
+    "shipped: reads the weights of the current as shipped, not round ones",
 ]
 
 [tool.ruff]
@@ -43,8 +44,16 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "N", "RUF"]
+select = ["E", "F", "I", "B", "UP", "N", "RUF", "TID251"]
 ignore = ["E501"]
+
+# The deployment-agnostic split of docs/architecture.md, enforced.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"gradio".msg = "Not allowed in data-adapters: see docs/architecture.md, cloud-agnostic split."
+"huggingface_hub".msg = "Not allowed in data-adapters: see docs/architecture.md, cloud-agnostic split."
+"mcp".msg = "Not allowed in data-adapters: see docs/architecture.md, cloud-agnostic split."
+"openwind_mcp_core".msg = "Not allowed in data-adapters: see docs/architecture.md, cloud-agnostic split."
+"openwind_api".msg = "Not allowed in data-adapters: see docs/architecture.md, cloud-agnostic split."
 
 
 # Basic mode, not strict. The point is to catch the class of bug the 2026-09

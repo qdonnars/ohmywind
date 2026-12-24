@@ -11,7 +11,7 @@ second half.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from openwind_data.routing import MAX_WAYPOINTS
@@ -117,7 +117,7 @@ class TestPlanPassageBounds:
         # Guard against the validation being too strict for real input.
         server = build_server(adapter=StubAdapter())
         out = await server.call_tool("plan_passage", _BASE_PLAN_ARGS)
-        payload = out.structuredContent
+        payload = out.structured_content
         assert "passage" in payload
 
 
@@ -176,6 +176,108 @@ class TestForecastBounds:
         assert "min_upwind_twa_deg" in message
         assert "[25, 70]" in message
         assert adapter.fetch_calls == 0
+
+
+class TestDateBounds:
+    """A window of dates is checked before anything is computed or requested."""
+
+    _SEA = _BASE_PLAN_ARGS["waypoints"]
+    _MAY = datetime(2026, 5, 1, 6, 0, tzinfo=UTC)
+
+    async def _refused(self, tool: str, **args) -> str:
+        adapter = StubAdapter()
+        message = await _expect_error(build_server(adapter=adapter), tool, args)
+        assert adapter.fetch_calls == 0
+        return message
+
+    @pytest.mark.parametrize(
+        ("start", "end", "needles"),
+        [
+            ("2026-05-01T18:00Z", "2026-05-01T06:00Z", ["end must be after start"]),
+            ("2026-05-01T18:00Z", "2026-05-01T18:00Z", ["end must be after start"]),
+            ("2026-05-01T06:00", "2026-05-01T18:00Z", ["start must be timezone-aware"]),
+            ("2026-05-01T06:00Z", "2026-05-01", ["end must be timezone-aware", "+02:00"]),
+            ("tomorrow", "2026-05-01T18:00Z", ["start", "'tomorrow'", "ISO-8601"]),
+            # The clock of the tests stands at 2026-05-01T00:00Z.
+            ("2024-05-01T06:00Z", "2026-05-01T18:00Z", ["start is in the past", "2026-05-01"]),
+            ("2026-05-01T06:00Z", "2026-07-01T06:00Z", ["end is too far", "2026-05-17"]),
+            ("2026-08-01T06:00Z", "2026-08-02T06:00Z", ["start is too far", "seasonal"]),
+        ],
+    )
+    async def test_a_forecast_window_no_model_covers(self, start, end, needles) -> None:
+        message = await self._refused(
+            "get_marine_forecast", lat=43.3, lon=5.35, start=start, end=end
+        )
+        assert all(needle in message for needle in needles), message
+
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            # The start of today for a user behind the server's clock.
+            ("2026-04-30T00:00-05:00", "2026-05-01T12:00-05:00"),
+            # "The next sixteen days", to the last evening.
+            ("2026-05-01T00:00+02:00", "2026-05-17T23:00+02:00"),
+        ],
+    )
+    async def test_a_forecast_window_with_room_for_the_offsets(self, start, end) -> None:
+        adapter = StubAdapter()
+        await build_server(adapter=adapter).call_tool(
+            "get_marine_forecast", {"lat": 43.3, "lon": 5.35, "start": start, "end": end}
+        )
+        assert adapter.fetch_calls == 1
+
+    async def test_check_passage_holds_to_the_range_a_comparison_can_answer(self) -> None:
+        args = {"waypoints": self._SEA, "departure": self._MAY.isoformat()}
+        message = await self._refused(
+            "check_passage", **args, latest_departure=(self._MAY + timedelta(days=15)).isoformat()
+        )
+        assert "latest_departure" in message and "14 days" in message
+        # Fourteen days is what plan_passage compares: still answered.
+        await build_server(adapter=StubAdapter()).call_tool(
+            "check_passage",
+            args | {"latest_departure": (self._MAY + timedelta(days=14)).isoformat()},
+        )
+
+    async def test_a_wider_step_does_not_stretch_the_range(self) -> None:
+        message = await self._refused(
+            "plan_passage",
+            **_args(
+                latest_departure=(self._MAY + timedelta(days=60)).isoformat(),
+                sweep_interval_hours=24,
+            ),
+        )
+        assert "latest_departure" in message and "14 days" in message
+
+    @pytest.mark.parametrize(
+        ("target_eta", "needle"),
+        [
+            ("2026-05-01T18:00", "target_eta must be timezone-aware"),
+            ("ce soir", "target_eta"),
+            ("2026-04-20T18:00Z", "target_eta is before the first departure"),
+        ],
+    )
+    async def test_target_eta_is_read_before_the_sweep(self, target_eta, needle) -> None:
+        message = await self._refused(
+            "plan_passage",
+            **_args(
+                latest_departure=(self._MAY + timedelta(hours=6)).isoformat(),
+                target_eta=target_eta,
+            ),
+        )
+        assert needle in message
+
+    @pytest.mark.parametrize("tool", ["check_passage", "plan_passage"])
+    async def test_the_field_to_correct_is_named(self, tool) -> None:
+        base = {"waypoints": self._SEA, "archetype": "cruiser_40ft"}
+        naive = await self._refused(tool, **base, departure="2026-05-01T06:00")
+        assert "departure must be timezone-aware" in naive
+        backwards = await self._refused(
+            tool,
+            **base,
+            departure=self._MAY.isoformat(),
+            latest_departure=(self._MAY - timedelta(hours=1)).isoformat(),
+        )
+        assert "latest_departure must not be before departure" in backwards
 
 
 class TestMotorBounds:

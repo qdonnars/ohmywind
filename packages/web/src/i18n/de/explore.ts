@@ -24,7 +24,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "Mehr über den Verein Libramer",
   "explore.infoPanel.privacy.title": "Ihre Daten",
   "explore.infoPanel.privacy.body":
-    "Kein Tracking, kein Konto, keine Akte über Sie. Ihre Spots und Einstellungen bleiben auf Ihrem Gerät; Wetteranfragen und Routenberechnungen gehen an die in der Datenschutzerklärung aufgeführten Dienste.",
+    "Kein Tracking, kein Konto. Ihre Spots und Einstellungen bleiben auf Ihrem Gerät; eine Rückmeldung zu den Strömungen geht nur ab, wenn Sie sie senden; Wetteranfragen und Routenberechnungen gehen an die in der Datenschutzerklärung aufgeführten Dienste.",
   "explore.infoPanel.privacy.link": "Datenschutzerklärung lesen",
   "explore.infoPanel.privacy.termsLink": "Nutzungsbedingungen lesen",
   "explore.infoPanel.sources.title": "Datenquellen und Methodik",
@@ -44,8 +44,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Auf Ko-fi unterstützen",
   "explore.infoPanel.credits.basemap":
     "Kartengrundlagen: <osm>© OpenStreetMap-Mitwirkende</osm> (Daten unter der Lizenz ODbL), Kacheln <ofm>OpenFreeMap</ofm> nach dem Schema <omt>© OpenMapTiles</omt>. Seezeichen (Tonnen, Baken, Leuchttürme, Feuer): <seamap>© OpenSeaMap-Mitwirkende</seamap>, Kacheln unter der Lizenz CC BY-SA auf OpenStreetMap-Daten. Diese Ebene hilft bei der Vorbereitung, sie ist kein Navigationsdokument: Sie ersetzt weder die amtlichen Seekarten des SHOM noch die Nachrichten für Seefahrer. Ortssuche: <photon>Photon</photon> und Open-Meteo Geocoding, beide auf OpenStreetMap-Daten.",
-  "explore.infoPanel.credits.bathymetry":
-    "Wassertiefen unter den Wegpunkten: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), bezogen auf Kartennull wie auf einer Seekarte. Das Gitter misst rund 115 m: Es beantwortet gut „wie viel Wasser auf diesem Schlag“, und es ist blind für den einzelnen Felsen zwischen zwei Gitterpunkten. Nicht für die Navigation verwenden.",
 
   // Metric pills
   "explore.pills.groupLabel": "Art der Vorhersage",
@@ -57,6 +55,10 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // Wind table
   "explore.windTable.empty": "Für diesen Punkt sind keine Daten verfügbar.",
+  "explore.windTable.unavailable": "Der Wetterdienst antwortet nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "explore.sea.pending": "Wellen, Gezeiten und Strömungen werden geladen.",
+  "explore.sea.failed": "Wellen, Gezeiten und Strömungen: keine Antwort.",
+  "explore.sea.from": "Wellen, Gezeiten und Strömungen vom {when}",
   "explore.windTable.fallbackTitle":
     "{description} (anstelle von {model} angezeigt, das diesen Punkt nicht abdeckt).",
   "explore.windTable.fallbackBadge": "Fallback von {model}",
@@ -65,6 +67,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Mittlere Richtung der Modelle, aus {dir}°",
   "explore.windTable.spread": "Modelle uneinig: {deg}° Abweichung",
   "explore.timeline.now": "Jetzt",
+  "explore.timeline.keys": "Vorhersage Stunde für Stunde. Mit den Pfeiltasten links und rechts die Stunde wechseln.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} Knoten",
@@ -90,38 +93,33 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Tide {value} {unit}, ablaufend",
   "explore.marineTable.aria.current": "Strom {value} kn",
 
-  // Hinweis unter der Stromtabelle: die Quelle und die eine Zahl, die sie einordnet
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Strömungen hier wahrscheinlich falsch · {zone} · Gitter von {size}",
-  "explore.marineTable.caveat.tidalGapZone": "Strömungen hier wahrscheinlich falsch · Gitter von {size}",
   "explore.marineTable.caveat.unknownAt": "Strömung hier unbekannt · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Strömung hier unbekannt · {zone} · bis zu {kt} kn",
+  "explore.marineTable.unreachable.current": "Unsere Gezeitenatlanten antworten nicht. Strömung des globalen Modells, in Küstennähe oft zu schwach: Versuchen Sie es in einer Minute erneut.",
+  "explore.marineTable.unreachable.tide": "Unsere Gezeitenatlanten antworten nicht. Höhe des globalen Modells, bezogen auf den mittleren Meeresspiegel: Versuchen Sie es in einer Minute erneut.",
   "explore.marineTable.caveat.unknown": "Strömung hier unbekannt",
   "explore.marineTable.caveat.method": "Wie die Strömungen berechnet werden",
-  "explore.marineTable.tidalGap.pass": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. {zone} ist ein Gebiet mit starkem Gezeitenstrom, und die Berechnung verfügt hier nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
-  "explore.marineTable.tidalGap.zone": "Achtung: Die hier angezeigten Strömungen sind wahrscheinlich falsch. Der Gezeitenstrom übersteigt hier 1,5 kn, und die Berechnung verfügt nur über ein Gitter von {size}, das ihn nicht auflöst. Wir arbeiten daran, unsere Abdeckung zu erweitern, aber nicht alle Daten sind frei zugänglich.",
+  "explore.marineTable.caveat.underestimated": "Strömung hier stärker als angesagt · {zone} · bis zu {kt} kn",
+  "explore.marineTable.underestimated": "{zone}: Unsere Quelle sieht diese Strömung zu schwach. Die tatsächliche Strömung ist stärker als die angezeigten Werte, vor allem bei Springtide. Ziehen Sie das Seehandbuch oder örtliche Strömungstafeln zu Rate.",
   "explore.marineTable.unknown.managed": "Strömung hier unbekannt ({zone}): Ein Bauwerk regelt hier Strömung und Wasserstand, nicht die Gezeiten, und keine unserer Quellen beschreibt es. Statt einer falschen Zahl zeigen wir nichts an. Wenden Sie sich an den Betreiber des Bauwerks und ziehen Sie das Seehandbuch zu Rate.",
-  "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, die das Gitter unserer Quellen nicht erfasst. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
+  "explore.marineTable.unknown.unresolved": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, für die unsere Quellen nicht fein genug sind. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
+  "explore.marineTable.unknown.too_weak": "Strömung hier unbekannt: {zone} ist eine Engstelle mit starker Strömung, die unsere Quelle kaum sieht. Statt einer viel zu niedrigen Zahl zeigen wir nichts an. Ziehen Sie örtliche Strömungstafeln oder das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.non_tidal": "Strömung hier unbekannt ({zone}): Die Strömung hängt hier von etwas anderem als den Gezeiten ab (Abfluss, Wind), das keine unserer Quellen beschreibt. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch zu Rate.",
   "explore.marineTable.unknown.model_edge": "Strömung hier unbekannt: Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), und keine unserer anderen Quellen erfasst es. Statt einer falschen Zahl zeigen wir nichts an. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
-  "explore.marineTable.currentSource.smoc":
-    "Strom auf 8-km-Gitter: Tide, Zirkulation und Wellen zusammengefasst, zu grob für die Passagen.",
-  "explore.marineTable.currentSource.marc": "Nur Gezeitenstrom, Gitter {res}: Wind nicht berücksichtigt.",
-  "explore.marineTable.currentSource.shom": "Nur Gezeitenstrom, {m} m entfernt erfasst: Wind nicht berücksichtigt.",
-  "explore.marineTable.currentSource.shomClose": "Nur Gezeitenstrom, vor Ort erfasst: Wind nicht berücksichtigt.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Nur Gezeitenstrom, am nächsten Atlaspunkt erfasst: Wind nicht berücksichtigt.",
 
   // Tide curve
   "explore.tideChart.curve": "Tidenkurve",
   "explore.tideChart.datum.zh": "Höhen über Kartennull (ZH), keine Wassertiefen: zur Kartentiefe addieren.",
   "explore.tideChart.datum.msl": "Höhen bezogen auf den mittleren Meeresspiegel (MSL), keine Wassertiefen.",
 
-  // Onboarding
-  "explore.onboarding.title": "Eine Route planen?",
-  "explore.onboarding.body":
-    "Um einen Weg zwischen zwei Spots zu zeichnen und die Dauer abzuschätzen, öffnen Sie das Menü und wählen Sie Planen.",
-  "explore.onboarding.dismiss": "Verstanden",
+  // First visit
+  "explore.welcome.promise":
+    "Wann lossegeln, und wo entlang: Wind, Seegang und Strömung auf Ihrer Route. Ohne Abo.",
+  "explore.welcome.plan": "Route planen",
+  "explore.welcome.forecast": "Wetter an einem Ort",
+  "explore.welcome.close": "Vorstellung schließen",
 
   // Spot search
   "explore.spotSearch.label": "Ort suchen",

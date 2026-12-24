@@ -27,6 +27,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { StalePlaceholder } from "../sidebar/parts";
 import { AlertChip } from "../../components/AlertChip";
 import { fmtSpanSafe, num1 } from "../format";
@@ -41,6 +42,8 @@ import {
   summariseTrack,
   trackAlerts,
   trackColorToken,
+  shortTrackName,
+  trackName,
   MAX_TRACKS,
   type Track,
 } from "./tracks";
@@ -166,6 +169,7 @@ function TrackRow({
   phone = false,
   checked = false,
   delta = null,
+  avoidNight,
 }: {
   track: Track;
   /** Position among the options: names it and colours it. */
@@ -187,11 +191,13 @@ function TrackRow({
   checked?: boolean;
   /** Phone: how this option differs from the plan's, under its figures. */
   delta?: ReactNode;
+  /** The reader avoids the night: its ends at night join the alerts. */
+  avoidNight: boolean;
 }) {
   const { t, tn } = useT();
-  const name = t("panel.tracks.option", { n: index + 1 });
-  const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
-  const alerts = track.passage ? trackAlerts(track.passage, track.complexity) : null;
+  const name = trackName(track, index);
+  const summary = track.passage ? summariseTrack(track.passage, track.complexity, avoidNight) : null;
+  const alerts = track.passage ? trackAlerts(track.passage, track.complexity, avoidNight) : null;
   const usable = summary !== null;
   const inPlan = t("panel.tracks.row.inPlan");
   const arrival = summary ? fmtClock(summary.arrival) : "—";
@@ -231,6 +237,7 @@ function TrackRow({
   const hasStatus =
     (alerts !== null && (alerts.lines.length > 0 || alerts.others.length > 0)) ||
     motorText !== null ||
+    !!track.repair ||
     (!summary && (computing || track.error !== null));
   return (
     <div
@@ -269,7 +276,8 @@ function TrackRow({
             {phone && <ChoiceRadio checked={checked} />}
             <Swatch index={index} />
             <span className="flex flex-col min-w-0">
-              <span className={`truncate ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
+              {/* « Option 2 » fits; a name from a link may take two lines. */}
+              <span className={`${track.name ? "line-clamp-2 break-words leading-tight" : "truncate"} ${phone ? "text-[14px]" : "text-[12.5px]"} font-semibold`} style={{ color: "var(--ow-fg-0)" }}>{name}</span>
               {status && (
                 <span
                   className="truncate text-[10.5px] font-semibold"
@@ -320,6 +328,12 @@ function TrackRow({
           <div className="flex-[1_1_160px] min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 py-1">
             {summary && alerts ? (
               <>
+                {/* The route computed is not quite the one drawn: said here
+                    as in the plan, which holds the detail and the way back
+                    to the route as drawn once this option is retained. */}
+                {track.repair && (
+                  <span className="text-[10.5px]" style={{ color: "var(--ow-fg-2)" }}>{t("panel.routeRepair.lead")}</span>
+                )}
                 {alerts.lines.map((line, i) => <AlertChip key={i} size="s">{line}</AlertChip>)}
                 {alerts.others.length > 0 && (
                   <span className="inline-flex max-w-full" title={alerts.others.join("\n")}>
@@ -420,6 +434,7 @@ export function TrackList() {
   const { t } = useT();
   const { state, actions } = usePlan();
   const phone = !useMediaQuery(LG_MEDIA_QUERY);
+  const avoidNight = useAvoidNight();
   const {
     tracks,
     variant,
@@ -447,7 +462,7 @@ export function TrackList() {
             type="button"
             onClick={actions.computeTracks}
             className="w-full rounded-xl px-4 py-2.5 text-sm font-bold"
-            style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+            style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
           >
             {t("panel.parts.recompute")}
           </button>
@@ -465,7 +480,7 @@ export function TrackList() {
   // was touched.
   const checkedId = pendingTrackId ?? selectedId;
   const planTrack = options.find((o) => o.id === selectedId);
-  const planSummary = planTrack?.passage ? summariseTrack(planTrack.passage, planTrack.complexity) : null;
+  const planSummary = planTrack?.passage ? summariseTrack(planTrack.passage, planTrack.complexity, avoidNight) : null;
   return (
     <div>
       {phone && options.length > 1 && (
@@ -482,7 +497,7 @@ export function TrackList() {
       >
         <TrackColumns phone={phone} />
         {options.map((track) => {
-          const summary = track.passage ? summariseTrack(track.passage, track.complexity) : null;
+          const summary = track.passage ? summariseTrack(track.passage, track.complexity, avoidNight) : null;
           return (
             <TrackRow
               key={track.id}
@@ -500,6 +515,7 @@ export function TrackList() {
               onPoint={(on) => actions.highlightTrack(on ? track.id : null)}
               phone={phone}
               checked={track.id === checkedId}
+              avoidNight={avoidNight}
               delta={(() => {
                 if (!phone || track.id === selectedId || !summary || !planSummary) return null;
                 const parts = deltaParts(summary, planSummary);
@@ -549,7 +565,9 @@ export function TrackFoot() {
     actions.selectTrack(pending.id);
     actions.closeCompare();
     notify(
-      t("plan.toast.optionKept", { n: pendingIndex + 1 }),
+      pending.name
+        ? t("plan.toast.namedOptionKept", { name: shortTrackName(pending.name) })
+        : t("plan.toast.optionKept", { n: pendingIndex + 1 }),
       previous
         ? () => {
             actions.selectTrack(previous);
@@ -560,7 +578,16 @@ export function TrackFoot() {
   };
   return (
     <ChoiceFoot
-      retain={pending ? { label: t("plan.tracks.retain", { n: pendingIndex + 1 }), onClick: retain } : null}
+      retain={
+        pending
+          ? {
+              label: pending.name
+                ? t("plan.tracks.retainNamed", { name: shortTrackName(pending.name) })
+                : t("plan.tracks.retain", { n: pendingIndex + 1 }),
+              onClick: retain,
+            }
+          : null
+      }
     />
   );
 }

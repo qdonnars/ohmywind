@@ -12,8 +12,12 @@
  * Its order is load-bearing: every view assumes the ones above it did not
  * match.
  *
+ * 0. a plan computed again as it stands: it stays on screen until the new
+ *    figures land, under a line that says where the computation is. Waiting,
+ *    waking up and failing never take a good plan away;
  * 1. computing: a skeleton, so the panel never shows half a plan;
- * 2. failed: the error, with « Réessayer » and the way back still reachable
+ * 2. failed: the error over the form, or in the comparison with « Réessayer »
+ *    and the way back still reachable
  *    (a request that found no network is not a failure: the panel stays
  *    where it was, and a passing toast says why);
  * 3. no route yet: the empty state;
@@ -32,8 +36,7 @@ import { ReadyStep } from "./sidebar/ReadyStep";
 import { SingleResults } from "./sidebar/SingleResults";
 import { boatLabel } from "./sidebar/boatLabel";
 import { CompareHead, CompareScreen } from "./compare/CompareScreen";
-import { useT } from "../i18n";
-import { useEffect, useState } from "react";
+import { ComputeNotice, ComputingNotice, FailureNotice } from "./sidebar/ComputeNotice";
 
 /** Placeholder while a computation runs, so the panel never shows half a plan. */
 function LoadingSkeleton() {
@@ -51,8 +54,7 @@ function LoadingSkeleton() {
 }
 
 export function PlanSidebar() {
-  const { t } = useT();
-  const { state, actions, archetypes, isLoading, compute, computeWindows } = usePlan();
+  const { state, archetypes, isLoading } = usePlan();
   const {
     passage,
     complexity,
@@ -76,42 +78,57 @@ export function PlanSidebar() {
       </div>
     );
 
-  // 1. computing. On the departure axis the list waits on its own (see
-  // SlotList), so the chips that launched the sweep stay under the hand.
-  if (isLoading && !(mode === "compare" && state.compareAxis === "slots")) return <LoadingSkeleton />;
-
-  // 2a. the backend is waking up: the request goes again on its own
-  if (retry) {
+  // 0. a plan still about what is on the map.
+  const planStands =
+    mode === "single" && passage !== null && complexity !== null && !state.isStale && waypoints.length >= 2;
+  if (planStands && (isLoading || retry || apiError)) {
     return (
-      <div className="p-4">
-        {head}
-        <WakingNotice
-          retry={retry}
-          onRetryNow={mode === "compare" ? computeWindows : compute}
-        />
-      </div>
+      <SingleResults
+        passage={passage}
+        complexity={complexity}
+        boatLabel={boatLabel(polarConfig, archetype, archetypes)}
+        notice={isLoading ? <ComputingNotice key={state.pending?.id} label /> : <ComputeNotice />}
+      />
     );
   }
 
-  // 2. failed, the network present (without one the panel goes back to its
-  // button, see FETCH_OFFLINE). « Réessayer » runs the same computation on
-  // the plan as it stands.
-  if (apiError) {
+  // 1. computing. On the departure axis the list waits on its own (see
+  // SlotList), so the chips that launched the sweep stay under the hand.
+  if (isLoading && !(mode === "compare" && state.compareAxis === "slots")) {
+    return (
+      <>
+        <div className="px-4 pt-4 empty:hidden">
+          <ComputeNotice />
+        </div>
+        <LoadingSkeleton />
+      </>
+    );
+  }
+
+  // 2. the computation failed, the network present (without one the panel
+  // goes back to its button, see FETCH_OFFLINE). The form stays under the
+  // reason, for what has to change is often in it: a date past the forecast.
+  if (apiError && !retry && mode === "single" && canCalculate) {
+    return (
+      <>
+        <div className="px-4 pt-4">
+          <FailureNotice message={apiError} />
+        </div>
+        <PlanForm canCalculate />
+      </>
+    );
+  }
+
+  // Or the backend is waking up (the request goes again on its own), or it
+  // failed in the comparison. « Réessayer » runs the same computation on the
+  // plan as it stands.
+  if (retry || apiError) {
     return (
       <div className="p-4">
         {head}
-        <div className="mt-4 rounded-xl p-4 text-sm" style={{ background: "var(--ow-err-soft)", color: "var(--ow-err)", border: "1px solid var(--ow-err-line)" }}>
-          <p className="font-semibold mb-1">{t("plan.states.error.title")}</p>
-          <p className="leading-relaxed">{apiError}</p>
+        <div className="mt-4">
+          <ComputeNotice />
         </div>
-        <button
-          type="button"
-          onClick={actions.rerun}
-          className="mt-3 w-full min-h-11 rounded-xl px-4 py-2.5 text-sm font-bold"
-          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
-        >
-          {t("common.retry")}
-        </button>
       </div>
     );
   }
@@ -148,46 +165,4 @@ export function PlanSidebar() {
   if (!passage || !complexity) return <PlanForm canCalculate={canCalculate} />;
   const label = boatLabel(polarConfig, archetype, archetypes);
   return <SingleResults passage={passage} complexity={complexity} boatLabel={label} />;
-}
-
-/**
- * Shown instead of the error while the backend wakes up (usePlanSession
- * retries by itself). A countdown so the wait is visibly finite, and a button
- * for the reader who would rather not wait for it.
- */
-function WakingNotice({
-  retry,
-  onRetryNow,
-}: {
-  retry: { at: number; attempt: number; max: number };
-  onRetryNow: () => void;
-}) {
-  const { t } = useT();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const seconds = Math.max(0, Math.ceil((retry.at - now) / 1000));
-  return (
-    <div
-      className="mt-4 rounded-xl p-4 text-sm animate-fade-in"
-      style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-1)", border: "1px solid var(--ow-line-2)" }}
-    >
-      <p className="font-semibold mb-1" style={{ color: "var(--ow-fg-0)" }}>
-        {t("plan.states.waking.title")}
-      </p>
-      <p className="leading-relaxed">
-        {t("plan.states.waking.body", { seconds, attempt: retry.attempt, max: retry.max })}
-      </p>
-      <button
-        type="button"
-        onClick={onRetryNow}
-        className="mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold"
-        style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
-      >
-        {t("plan.states.waking.retryNow")}
-      </button>
-    </div>
-  );
 }

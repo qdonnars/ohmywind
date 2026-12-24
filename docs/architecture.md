@@ -1,160 +1,84 @@
-# OhMyWind — Architecture
+# OhMyWind: architecture
 
-## Mental model
+## In one sentence
 
-OhMyWind is **not a router**. It is a thin set of MCP tools the LLM orchestrates
-to plan a sailing passage. The intelligence — picking waypoints, choosing a
-weather window, judging "is this a good day to go?" — lives in the LLM, not
-on the server.
+One engine computes facts about a sailing passage, and three doors lead to it: the web app, the mobile apps that load it, and an MCP server for assistants. The engine never says whether a trip is a good idea: comparing and deciding belong to the sailor, helped or not by an assistant.
 
 ```
-        ┌──────────────────────────────────────────────┐
-        │  MCP client (Claude Desktop, Goose, …)       │
-        │  • understands the human's intent            │
-        │  • turns "Marseille → Porquerolles tomorrow" │
-        │    into structured tool calls                │
-        │  • renders qualitative judgment              │
-        └────────────┬─────────────────────────────────┘
-                     │ MCP (stdio | SSE)
-        ┌────────────▼─────────────────────────────────┐
-        │  openwind-mcp-core   (FastMCP, cloud-agnostic)│
-        │   ┌── list_boat_archetypes                    │
-        │   ├── get_marine_forecast                     │
-        │   ├── get_tidal_stream (atlases, no request)  │
-        │   ├── plan_passage    (single + compare-      │
-        │   │                    windows mode; declares │
-        │   │                    MCP Apps UI resource)  │
-        │   └── read_me                                 │
-        │                                               │
-        │   All five are read-only. Nothing on the      │
-        │   public surface writes.                      │
-        └────────────┬─────────────────────────────────┘
-                     │  mounted at "/" by a deployment
-        ┌────────────▼─────────────────────────────────┐
-        │  openwind-api        (Starlette, no mcp dep) │
-        │   create_app(settings, mcp_app=None)         │
-        │   ┌── GET  /api/v1/archetypes                │
-        │   ├── POST /api/v1/passage  (single + sweep) │
-        │   ├── POST /api/v1/passage-by-eta            │
-        │   ├── GET  /api/v1/marine/marc[/coverage]    │
-        │   └── the landing page                       │
-        │                                               │
-        │   The same engine, over HTTP, for the web     │
-        │   app. Serves with or without an MCP server   │
-        │   behind it.                                  │
-        └────────────┬─────────────────────────────────┘
-                     │ pure Python calls
-        ┌────────────▼─────────────────────────────────┐
-        │  openwind-data       (no network framework)  │
-        │   • adapters/openmeteo.py   (httpx, keyless) │
-        │   • routing/geometry.py     (haversine, …)   │
-        │   • routing/archetypes.py   (7 polars JSON)  │
-        │   • routing/passage.py      (timing + derate)│
-        │   • routing/complexity.py   (1-5 score)      │
-        └────────────┬─────────────────────────────────┘
-                     │ HTTPS
-              ┌──────▼──────┐    ┌─────────────────┐
-              │ Open-Meteo  │    │ (V2: MétéoFrance│
-              │ Forecast +  │    │  BMS bulletins) │
-              │ Marine APIs │    │                 │
-              └─────────────┘    └─────────────────┘
+  Browser, Android and iOS apps              MCP client (Claude, ChatGPT, Goose...)
+             │ HTTPS, JSON                            │ MCP (streamable HTTP)
+             └──────────────┬─────────────────────────┘
+                 mcp.ohmywind.fr: Cloudflare Worker (packages/edge-proxy)
+                            │
+        ┌───────────────────▼──────────────────────────────────┐
+        │ One process: packages/hf-space (Docker, uvicorn)     │
+        │                                                      │
+        │  openwind-api               openwind-mcp-core        │
+        │  create_app(...)            build_server(...)        │
+        │  REST /api/v1, landing      six read-only tools      │
+        │             └──────────┬──────────┘                  │
+        │                  openwind-data                       │
+        │  weather, tides and currents, polars, timing,        │
+        │  difficulty, warnings, route repair                  │
+        └───────┬──────────────────┬───────────────────┬───────┘
+                │ HTTPS            │ files            │ twice a day
+           Open-Meteo      tidal atlases, land    Copernicus Marine
+           (no key)        (private dataset)      (current in its parts)
 ```
 
-## Orchestration pattern
+The web app is static (Cloudflare Pages). It asks Open-Meteo for the forecast tables itself, from the visitor's browser, and the server for passages and tidal currents.
 
-A typical Claude Desktop conversation produces this tool sequence:
+## The packages, a cloud-agnostic split
 
-1. **Disambiguate the boat.** Claude calls `list_boat_archetypes()`, then maps
-   the user's commercial model ("Sun Odyssey 32") to one of the 5 archetypes
-   *from the descriptive metadata*. There is no server-side mapping table.
-2. **Sample the forecast.** `get_marine_forecast(lat, lon, start, end)` for the
-   route's midpoint(s) and the candidate window. AROME is the default model
-   for the Mediterranean. Claude reads wind, gusts, and (when relevant) Hs.
-3. **Plan the passage.** `plan_passage(waypoints, departure, archetype)`
-   returns, in a single call: per-segment timing (TWA, polar speed,
-   warnings), a 1-5 complexity score, and an `ohmywind.fr/plan?...`
-   deep-link. The server fetches one wind bundle per segment (single-pass
-   approximation; no convergence loop). When the caller passes
-   `latest_departure`, the same call sweeps hourly windows over the route
-   and returns a list — the LLM compares qualitatively.
-4. **Render & narrate.** The tool declares
-   `_meta.ui.resourceUri = ui://openwind/plan-passage`, so MCP-Apps-aware
-   hosts (Claude, Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman,
-   MCPJam) auto-render the live ohmywind.fr/plan view in a sandboxed
-   iframe. Hosts without MCP Apps support fall back to a text summary
-   (ETA / complexity / warnings) plus the `openwind_url` deep-link. If the
-   user later asks "how is this computed?", the LLM calls `read_me` and
-   quotes the methodology.
+| Package | Role | May not import |
+|---|---|---|
+| `packages/data-adapters` (`openwind-data`) | The engine, plain Python | `mcp`, `openwind_api`, `openwind_mcp_core`, any host's SDK |
+| `packages/api` (`openwind-api`) | REST API and landing page (Starlette) | `mcp`, `openwind_mcp_core`, any host's SDK |
+| `packages/mcp-core` (`openwind-mcp-core`) | MCP server | `openwind_api`, any host's SDK |
+| `packages/hf-space` | Docker image for Hugging Face Spaces: reads the environment, builds both, runs uvicorn | nothing: `huggingface_hub` lives here and only here |
+| `packages/web` | Web app: React, TypeScript, Vite | any server dependency |
+| `packages/mobile` | Capacitor shell for Android and iOS, loads the site live | |
+| `packages/edge-proxy`, `packages/app-link` | Cloudflare Workers: `mcp.ohmywind.fr`, `go.ohmywind.fr` | |
 
-The server **never decides** the trip is good or bad. It returns numbers; the
-LLM produces the verdict.
+"Host's SDK" means `gradio`, `huggingface_hub` and the like. Ruff enforces the Python rules (`banned-api` in each `pyproject.toml`), and a test of `packages/api` imports the package with `mcp` blocked. This is what keeps the MCP surface freezable without touching the API, and the whole server movable to another host with one entry point of about the size of `packages/hf-space/app.py`.
 
-## Cloud-agnostic split (non-negotiable)
+`create_app()` and `build_server()` receive the same objects, so one process holds one connection pool, one forecast cache and one copy of the atlases. Both serialise a passage through `openwind_data.views`: the same plan read in the app and through an assistant is the same document.
 
-| Package           | Imports allowed                          | Imports forbidden     |
-| ----------------- | ---------------------------------------- | --------------------- |
-| `openwind-data`   | `httpx`, stdlib                          | `mcp`, `gradio`, HF   |
-| `openwind-api`    | `starlette`, `uvicorn`, `httpx`, `openwind-data` | `mcp`, `gradio`, HF |
-| `openwind-mcp-core` | `mcp[cli]`, `openwind-data`            | `openwind-api`, `gradio`, HF |
-| `hf-space/`       | `openwind-api`, `openwind-mcp-core`, `uvicorn`, `huggingface_hub` | —  |
+They also compute in the same place, `openwind_data.compute.ComputeGate`: a thread off the event loop, one comparison of departures and one short calculation at a time, so that `/healthz` and the other callers keep being answered. The network stays on the server's loop. Past eight comparisons waiting, or thirty seconds in line, the caller is told to come back (429 `rate_limited` over REST, an error the model can read over MCP); a caller gone or past its deadline stops its calculation at the next departure.
 
-`openwind-api` carries no MCP dependency, and a test asserts it: the package
-imports and serves with the name `mcp` blocked. That is what makes the MCP
-surface freezable without touching the API, and the API redeployable without
-carrying the MCP SDK. The two meet only in a deployment, which hands the
-mounted MCP app to `create_app`.
+## The tools
 
-The wrapper does **not** use Gradio: it is a plain Starlette app served by
-uvicorn in a Docker Space. `huggingface_hub` appears only there, to pull the
-tidal atlas at build time.
+| Tool | What it answers | Weather request |
+|---|---|---|
+| `read_me` | How OhMyWind computes | no |
+| `list_boat_archetypes` | The boats it knows, described; the assistant picks, there is no table of commercial models | no |
+| `get_marine_forecast` | Wind, sea and current at a place | yes |
+| `get_tidal_stream` | Stream, slack water, high and low water at a point | no |
+| `check_passage` | Before planning: tide at both harbours, daylight, what to look up and what to ask | no |
+| `plan_passage` | The passage, or every departure of a range, each with its facts and a link to ohmywind.fr | yes |
 
-`build_server()` in `openwind_mcp_core.server` is the single factory used by:
+`plan_passage` declares a UI resource, `ui://openwind/plan-passage`. Hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/client-matrix) show it as a card: a page of our own (`plan_card.html`) that draws the departures, the route and the totals from the tool's answer. It does not embed the site, which some hosts block. The others get the same facts as text, with the link.
 
-- the local stdio runner (`packages/mcp-core/scripts/run_local.py`)
-- the HF Spaces wrapper (`packages/hf-space/app.py`)
-- any future deployment (Fly.io, Modal, self-host)
+The skill `ohmywind-skipper`, served beside the tools, tells an assistant how to prepare a trip with them.
 
-`create_app()` in `openwind_api.app` is its REST counterpart. Re-deploying
-anywhere is a ~100-line entry point that reads the environment, calls both,
-and runs uvicorn; `packages/hf-space/app.py` is exactly that file.
+## How a passage is computed
 
-The two shells serialise a passage through the same functions
-(`openwind_data.views`), so a plan read in the web app and the same plan read
-through an assistant are the same document. Goldens in `packages/api/tests`
-and `packages/mcp-core/tests` compare bytes on both sides.
+1. Each leg is cut into sub-segments, longer on a long route.
+2. On each one, the engine reads the wind and the sea at the hour the boat is there. That hour depends on the speed, which depends on the wind: it starts again until the two agree, and the next sub-segment leaves from the hour found, so the error does not build up. A pinned arrival is computed the same way, backwards.
+3. The polar of the boat gives its speed, corrected for tacking, trim and crew, and waves.
+4. The current is followed along the route and through time, wherever a tidal atlas answers, and set against the boat's speed as a triangle.
+5. Difficulty is the worse of wind and sea, never their average. Warnings leave as a code and its values; the web app writes the sentence in the reader's language.
 
-## Data conventions
+The formulas, the defaults and the limits are in the [methodology](../packages/web/src/content/methodologie.en.md), what the code alone needs to know in [`methodologie.md`](methodologie.md), and the choice of a source of current in [`courants.md`](courants.md) (both in French). Tides and currents count everywhere, the Mediterranean included, where a regional model gives the general current.
 
-- **Units**: knots (TWS, gusts, boat speed), degrees (TWD, bearing, TWA),
-  meters (Hs), nautical miles (distance), hours (duration). Never km/h, never
-  m/s in tool surfaces.
-- **Time**: ISO-8601, timezone-aware. Naive datetimes are rejected at the
-  passage boundary.
-- **Direction**: TWD = direction the wind blows *from*. TWA in `[0, 180]`,
-  symmetric (port = starboard for polar lookup).
-- **Mediterranean V1 simplifications**: tides ignored (< 40 cm), permanent
-  currents ignored (Liguro-Provençal), magnetic deviation ignored (true
-  bearings throughout).
+## Conventions
 
-## Failure modes by design
-
-- **Single-pass timing.** `plan_passage` does not iterate to convergence.
-  Bias is bounded for typical Med passages (< few hours of forecast offset is
-  inside the temporal correlation length).
-- **Efficiency 0.75.** ORC polars are theoretical maxima; cruisers lose ~25%
-  to trim, comfort, helm, and mean sea state. Override per-call if needed.
-- **Wave derate on.** `use_wave_correction` defaults to True since 2026-11
-  (off until then to keep the first timings stable). The angle is the one
-  sailed, the VMG angle when tacking. See data-adapters `README.md`
-  "References" for the formula sources.
-- **No mapping table.** Sun Odyssey 32 → cruiser_30ft is *the LLM's job*,
-  using the `examples` and `length_ft` fields from `list_boat_archetypes`.
+- Knots, nautical miles, metres, hours. Never km/h or m/s in an answer.
+- True bearings. TWD is where the wind blows from; TWA is in `[0, 180]`, the same on both tacks. A current's direction is where it carries to.
+- Times are ISO 8601 with an offset. A time without one is refused.
 
 ## What this is not
 
-- Not a competitor to Predict Wind / qtVlm — no isochrone routing, no GRIB
-  optimization, no tide planning.
-- Not a scoring engine — no `find_best_window()`, no numerical comparison
-  across days. The LLM compares; we provide ingredients.
-- Not a chat UI — the web app at `ohmywind.fr` is read-only, populated from a
-  pre-computed `/plan?...` URL. Conversation happens in the MCP client.
+- **Not a router.** It moves a route off the land when needed ([`auto_route`](../packages/data-adapters/src/openwind_data/routing/auto_route)), and does not look for the fastest one. No rocks, no depths, no traffic lanes.
+- **Not a judge.** No `find_best_window()` and no score that ranks departures: every departure is returned with its facts.
+- **Not a chat.** The web app stands on its own and never sends the reader to an assistant.

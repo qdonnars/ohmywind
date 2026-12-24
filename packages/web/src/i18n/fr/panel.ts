@@ -48,11 +48,14 @@ export const panel = {
   "panel.departure.plusTwoWeeks": "+2 sem.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "Départ passé. Voici votre plan tel qu'il a été calculé.",
   "panel.results.recapDeparture": "Départ : {day} · {time}",
   "panel.results.recapArrival": "Arrivée : {day} · {time}",
   "panel.results.stale":
     "Itinéraire modifié. Recalculez pour mettre à jour les détails.",
   "panel.results.forecastUpdated": "Prévisions du {when}",
+  "panel.results.decisionAid":
+    "Aide à la décision : lisez le bulletin officiel et vos cartes avant de partir.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   // What a /plan link imposes on its plan (#534), over the saved settings.
@@ -60,6 +63,8 @@ export const panel = {
   "panel.link.motor":
     "moteur à {speed} kn quand la voile fait moins de {threshold} kn",
   "panel.link.efficiency": "coefficient de performance {percent} %",
+  "panel.link.avoidNight": "nuit à éviter",
+  "panel.link.nightOk": "nuit acceptée",
   "panel.link.useMine": "Revenir à mes réglages",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   // The server repaired a route that crossed land; the changes themselves are
@@ -83,6 +88,7 @@ export const panel = {
   "panel.legs.pointOfSail.broadReach": "Largue",
   "panel.legs.pointOfSail.run": "Arrière",
   "panel.legs.pointOfSail.motor": "Moteur",
+  "panel.legs.overpowered": "Courant plus fort que le bateau",
   "panel.legs.seaFlag.windAgainstCurrent": "Vent contre courant",
   "panel.legs.seaFlag.heavySea": "Mer forte",
   "panel.legs.seaFlag.veryHeavySea": "Mer très forte",
@@ -111,6 +117,7 @@ export const panel = {
   "panel.legDetail.currentFoul": "{speed} kn contraire",
   "panel.legDetail.currentAcross": "{speed} kn de travers",
   "panel.legDetail.currentPlain": "{speed} kn",
+  "panel.legDetail.currentPeak": "{current}, jusqu'à {peak} kn",
   "panel.legDetail.currentUnknown": "inconnu",
   "panel.legDetail.buildUpPolar": "{value} polaire",
   "panel.legDetail.buildUpSea": "{value} mer",
@@ -205,7 +212,28 @@ export const panel = {
   "panel.results.alertKind.wind": "vent",
   "panel.results.alertKind.sea": "mer",
   "panel.results.alertKind.current": "courant",
+  "panel.results.alertKind.night": "nuit",
   "panel.results.alertKind.other": "autre",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Départ de nuit : lever du soleil à {time}",
+  "panel.results.night.departure.sunset": "Départ de nuit : coucher du soleil à {time}",
+  "panel.results.night.departure.noSun": "Départ de nuit : le soleil ne se lève pas ce jour-là",
+  "panel.results.night.arrival.sunrise": "Arrivée de nuit : lever du soleil à {time}",
+  "panel.results.night.arrival.sunset": "Arrivée de nuit : coucher du soleil à {time}",
+  "panel.results.night.arrival.noSun": "Arrivée de nuit : le soleil ne se lève pas ce jour-là",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "au départ :",
+  "panel.water.unknown": "hauteur d'eau inconnue",
+  "panel.water.chart.rising": "hauteur d'eau {height}\u00a0m, montante",
+  "panel.water.chart.falling": "hauteur d'eau {height}\u00a0m, descendante",
+  "panel.water.mean.above.rising": "eau à {height}\u00a0m au-dessus du niveau moyen, montante",
+  "panel.water.mean.above.falling": "eau à {height}\u00a0m au-dessus du niveau moyen, descendante",
+  "panel.water.mean.below.rising": "eau à {height}\u00a0m sous le niveau moyen, montante",
+  "panel.water.mean.below.falling": "eau à {height}\u00a0m sous le niveau moyen, descendante",
+
   "panel.window.every": "Toutes les",
   "panel.window.adjustDates": "Ajuster les dates",
 } as const;

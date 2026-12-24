@@ -244,8 +244,8 @@ async def test_the_description_quotes_the_grid_ceiling() -> None:
     tool = next(t for t in tools if t.name == "plan_passage")
     assert f"{POLAR_MAX_TWS_ENTRIES} TWS x {POLAR_MAX_TWA_ENTRIES} TWA" in tool.description
     assert "{polar_max}" not in tool.description
-    assert "polar" in tool.inputSchema["properties"]
-    assert "polar" not in tool.inputSchema.get("required", [])
+    assert "polar" in tool.input_schema["properties"]
+    assert "polar" not in tool.input_schema.get("required", [])
 
 
 async def test_the_schema_names_the_three_fields_flat() -> None:
@@ -254,7 +254,7 @@ async def test_the_schema_names_the_three_fields_flat() -> None:
     import json
 
     tools = await build_server(adapter=StubAdapter()).list_tools()
-    schema = next(t for t in tools if t.name == "plan_passage").inputSchema
+    schema = next(t for t in tools if t.name == "plan_passage").input_schema
     assert "$ref" not in json.dumps(schema)
     assert "$defs" not in schema
     grid = next(s for s in schema["properties"]["polar"]["anyOf"] if s.get("type") == "object")

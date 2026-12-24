@@ -7,7 +7,7 @@ Everything this file used to hold now lives in two libraries. The REST surface
 is ``openwind_api`` (``create_app``), the MCP tools are ``openwind_mcp_core``
 (``build_server``), and neither knows about Hugging Face. What is left here is
 what is genuinely specific to this deployment: reading the environment,
-allowing the Space's own Host header through FastMCP's DNS-rebinding guard,
+allowing the Space's own Host header through the MCP SDK's DNS-rebinding guard,
 and running uvicorn with the proxy flags HF's TLS edge requires.
 
 Re-deploying on Fly, Modal or a VPS is a different file of about this size.
@@ -35,10 +35,14 @@ from mcp.server.transport_security import TransportSecuritySettings
 from openwind_api import Services, Settings, create_app
 from openwind_api.security import warn_if_edge_secret_missing
 from openwind_mcp_core import build_server
+from openwind_mcp_core.skill import skill_zip_bytes
+
+from bucket_reports import report_store_from_env
+from fetch_global_parts import CURRENT_LINK, GlobalPartsRefresher
 
 PORT = 7860
 
-# FastMCP's streamable-http transport ships DNS-rebinding protection that
+# The SDK's streamable-http transport ships DNS-rebinding protection that
 # rejects any Host header outside ``localhost`` by default. On HF that
 # manifests as 421 "Invalid Host header" with the Space hostname. The Space
 # is fronted by HF's TLS proxy which we already authorize via
@@ -60,6 +64,9 @@ ALLOWED_HOSTS = [
 # It stays with the deployment rather than inside the API package: binary
 # belongs to what ships, not to what is imported.
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# Where the global model's current is kept between two refreshes. Not in the
+# image: it is a forecast, a new one every day.
+GLOBAL_PARTS_ROOT = Path(os.environ.get("GLOBAL_PARTS_ROOT", "/tmp/global-parts"))
 
 
 def settings_from_env() -> Settings:
@@ -69,11 +76,17 @@ def settings_from_env() -> Settings:
     at this image's copy: the atlas directories and the Open-Meteo budget are
     read the same way here as anywhere else.
     """
-    return replace(Settings.from_env(), static_dir=STATIC_DIR)
+    return replace(
+        Settings.from_env(),
+        static_dir=STATIC_DIR,
+        global_parts_dir=str(GLOBAL_PARTS_ROOT / CURRENT_LINK),
+    )
 
 
-def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) -> Any:
-    """The FastMCP streamable-http app, with the Space's hosts allowed.
+def build_mcp_app(
+    adapter: Any, land_mask: Any = None, repair_pool: Any = None, compute: Any = None
+) -> Any:
+    """The MCP streamable-http app, stateless, with the Space's hosts allowed.
 
     The adapter is the API's ``MarineDataAdapter``, handed in rather than
     built here. Passing it is what makes this one process hold one HTTP
@@ -84,14 +97,32 @@ def build_mcp_app(adapter: Any, land_mask: Any = None, repair_pool: Any = None) 
     with is the one ``plan_passage`` checks routes against. So does the
     route repair worker, when ``OPENWIND_ROUTE_REPAIR`` turns it on (None
     otherwise): the web app and the connector repair a route with one pool,
-    one cache and one queue.
+    one cache and one queue. And so does the gate the calculations go
+    through, which counts those of both shells.
+
+    ``stateless_http=True`` keeps no session table. All OhMyWind tools are
+    idempotent point-in-time fetches with no cross-call state, so stateless
+    is strictly correct AND removes a whole class of intermittent failures:
+    any restart of the Space process (cold start after sleep, sync redeploy,
+    OOM) would wipe that table, and clients still holding a session id from
+    the previous process would get ``-32600 "Session not found"``.
+
+    ``json_response=True`` answers with a single JSON envelope rather than
+    SSE chunks. We emit no progress notification, so SSE buys nothing here,
+    and JSON plays nicer with intermediaries (HF's edge proxy, browser fetch,
+    Postman).
     """
-    server = build_server(adapter=adapter, land_mask=land_mask, repair_pool=repair_pool)
-    server.settings.transport_security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=ALLOWED_HOSTS,
+    server = build_server(
+        adapter=adapter, land_mask=land_mask, repair_pool=repair_pool, compute=compute
     )
-    return server.streamable_http_app()
+    return server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=ALLOWED_HOSTS,
+        ),
+    )
 
 
 # The build's escape hatch (see fetch_atlases.py and the Dockerfile), kept in
@@ -143,17 +174,18 @@ def build_app() -> Any:
     the ``mcp_app`` argument; nothing else in this function would change.
     """
     settings = settings_from_env()
-    services = Services.from_settings(settings)
+    services = Services.from_settings(settings, reports=report_store_from_env())
     report_atlases(services)
     return create_app(
         settings,
-        mcp_app=build_mcp_app(services.marine, services.land, services.repair),
+        mcp_app=build_mcp_app(services.marine, services.land, services.repair, services.compute),
         services=services,
+        skill_zip=skill_zip_bytes(),
     )
 
 
 def configure_logging() -> None:
-    """Set the level, and silence the one library that logs too much.
+    """Set the level, and silence the two libraries that log too much.
 
     INFO carries the API's own access line and the atlas warm-up. DEBUG adds
     every upstream Open-Meteo call with its status, its duration and whether
@@ -165,6 +197,10 @@ def configure_logging() -> None:
     That is where a boat is going, written into a log this deployment
     promises not to keep. Muted to WARNING, which still surfaces the transport
     failures worth seeing.
+
+    The MCP SDK logs the message of every failed tool call at INFO, and those
+    messages are written for the caller: they quote the coordinates that were
+    refused, or an upstream URL. Same rule, same level.
     """
     requested = os.environ.get("OPENWIND_LOG_LEVEL", "INFO").upper()
     # An unreadable value must not be the reason a deployment fails to boot.
@@ -176,11 +212,15 @@ def configure_logging() -> None:
     # uvicorn does, so the level is also set outright.
     logging.getLogger().setLevel(level)
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("mcp.server.mcpserver").setLevel(logging.WARNING)
 
 
 def main() -> None:
     configure_logging()
     warn_if_edge_secret_missing()
+    refresher = GlobalPartsRefresher.from_env(GLOBAL_PARTS_ROOT)
+    if refresher is not None:
+        refresher.start()
     app = build_app()
     # Run uvicorn explicitly (rather than ``server.run(transport=...)``) so we
     # can enable ``proxy_headers``/``forwarded_allow_ips``. HF terminates TLS

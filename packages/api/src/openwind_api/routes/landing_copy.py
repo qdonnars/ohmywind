@@ -31,7 +31,7 @@ into something the reader will not find on screen.
 House rules for every language: no em dash, the formal register (vous, Sie,
 usted; the impersonal infinitive in Italian, as in the web app), wind speeds
 in knots. French takes a non-breaking space before ``? : ; !`` and inside
-« », added by ``_french_spacing`` so the source stays readable.
+« », added by ``french_spacing`` so the source stays readable.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def _es(label: str) -> str:
     return _en_label("es", label)
 
 
-def _french_spacing(copy: dict[str, str]) -> dict[str, str]:
+def french_spacing(copy: dict[str, str]) -> dict[str, str]:
     """Non-breaking spaces where French typography wants them.
 
     Before ``? : ; !`` and inside « », so a question mark never starts a line
@@ -180,6 +180,7 @@ EN = {
     "skipper_2_body": f"The method is set out on the {_A_METHOD}Methodology page</a> and the code is open: anyone can check where the figures come from.",
     "skipper_3_title": "One more opinion, not the only one",
     "skipper_3_body": "Weigh it against the chart, the pilot books, the weather bulletin and the old hands on the quay. Preparing a passage is still part of the joy of sailing.",
+    "skipper_link": "How it works, step by step",
     # Video
     "video_title": "A demo is worth a thousand words",
     "video_sub": "A real session, in French, filmed as it happened: only the waiting is sped up.",
@@ -214,6 +215,7 @@ EN = {
     "devs_source_title": "Open source",
     "devs_source_body": f"AGPL-3.0 code on {_A_GITHUB}github.com/qdonnars/ohmywind</a>. Self-hostable (Fly, Modal, a VPS). The first request after a quiet spell may take a few seconds.",
     # Footer
+    "footer_how": "How it works",
     "footer_app": "Web app",
     "footer_method": "Methodology",
     "footer_youtube": "YouTube",
@@ -224,7 +226,7 @@ EN = {
 
 # Vibe's « Intelligence → Connecteurs » is the French interface the English
 # page already quoted; the rest of Vibe stays in English.
-FR = _french_spacing(
+FR = french_spacing(
     {
         "title": "OhMyWind : votre assistant fait les calculs, vous restez chef de bord",
         "meta_description": "Connectez OhMyWind à Claude, ChatGPT ou Vibe : durée, heure de départ, vent, mer, marées et courants calculés pour votre bateau avec les prévisions du jour. Gratuit, sans compte.",
@@ -285,6 +287,7 @@ FR = _french_spacing(
         "skipper_2_body": f"La méthode est détaillée sur la {_A_METHOD}page Méthodologie</a> et le code est ouvert : chacun peut vérifier d'où sortent les chiffres.",
         "skipper_3_title": "Un avis de plus, pas le seul",
         "skipper_3_body": "À confronter à la carte, aux documents nautiques, au bulletin météo et aux anciens du port. Préparer sa nav reste un plaisir de marin.",
+        "skipper_link": "Comment ça marche, étape par étape",
         "video_title": "Une démo vaut mille mots",
         "video_sub": "Une vraie session, en français, filmée telle quelle : seule l'attente est accélérée.",
         "video_label": "Lancer la vidéo de démonstration, en français (charge le lecteur YouTube)",
@@ -314,6 +317,7 @@ FR = _french_spacing(
         "devs_other": "Pour tout autre assistant compatible MCP (Cursor, VS Code, Goose&hellip;) : ajoutez cette adresse, sans authentification.",
         "devs_source_title": "Open source",
         "devs_source_body": f"Code sous licence AGPL-3.0 sur {_A_GITHUB}github.com/qdonnars/ohmywind</a>. Auto-hébergeable (Fly, Modal, VPS). La première requête après une période d'inactivité peut prendre quelques secondes.",
+        "footer_how": "Comment ça marche",
         "footer_app": "Appli web",
         "footer_method": "Méthodologie",
         "footer_youtube": "YouTube",
@@ -383,6 +387,7 @@ DE = {
     "skipper_2_body": f"Die Methode steht auf der {_A_METHOD}Methodik-Seite</a>, und der Code ist offen: Jeder kann nachprüfen, woher die Zahlen kommen.",
     "skipper_3_title": "Eine Meinung mehr, nicht die einzige",
     "skipper_3_body": "Gleichen Sie sie mit der Seekarte, dem Hafenhandbuch, dem Wetterbericht und den alten Hasen am Steg ab. Einen Törn vorzubereiten gehört weiter zur Freude am Segeln.",
+    "skipper_link": "So funktioniert es, Schritt für Schritt",
     "video_title": "Eine Demo sagt mehr als tausend Worte",
     "video_sub": "Eine echte Sitzung auf Französisch, so gefilmt, wie sie stattfand: Nur das Warten ist beschleunigt.",
     "video_label": "Demovideo abspielen, auf Französisch (lädt den YouTube-Player)",
@@ -412,6 +417,7 @@ DE = {
     "devs_other": "Für jeden anderen MCP-kompatiblen Assistenten (Cursor, VS Code, Goose&hellip;): Fügen Sie diese Adresse hinzu, ohne Authentifizierung.",
     "devs_source_title": "Open Source",
     "devs_source_body": f"Code unter AGPL-3.0 auf {_A_GITHUB}github.com/qdonnars/ohmywind</a>. Selbst hostbar (Fly, Modal, VPS). Die erste Anfrage nach einer Pause kann ein paar Sekunden dauern.",
+    "footer_how": "So funktioniert es",
     "footer_app": "Web-App",
     "footer_method": "Methodik",
     "footer_youtube": "YouTube",
@@ -482,6 +488,7 @@ IT = {
     "skipper_2_body": f"Il metodo è descritto nella {_A_METHOD}pagina Metodologia</a> e il codice è aperto: chiunque può verificare da dove vengono i numeri.",
     "skipper_3_title": "Un parere in più, non l'unico",
     "skipper_3_body": "Da confrontare con la carta nautica, i portolani, il bollettino meteo e i veterani del porto. Preparare la navigazione resta uno dei piaceri del marinaio.",
+    "skipper_link": "Come funziona, passo per passo",
     "video_title": "Una demo vale più di mille parole",
     "video_sub": "Una sessione reale, in francese, filmata così com'è: solo l'attesa è accelerata.",
     "video_label": "Avviare il video dimostrativo, in francese (carica il lettore YouTube)",
@@ -511,6 +518,7 @@ IT = {
     "devs_other": "Per qualsiasi altro assistente compatibile MCP (Cursor, VS Code, Goose&hellip;): aggiungere questo indirizzo, senza autenticazione.",
     "devs_source_title": "Open source",
     "devs_source_body": f"Codice con licenza AGPL-3.0 su {_A_GITHUB}github.com/qdonnars/ohmywind</a>. Ospitabile in proprio (Fly, Modal, VPS). La prima richiesta dopo un periodo di inattività può richiedere qualche secondo.",
+    "footer_how": "Come funziona",
     "footer_app": "App web",
     "footer_method": "Metodologia",
     "footer_youtube": "YouTube",
@@ -579,6 +587,7 @@ ES = {
     "skipper_2_body": f"El método se detalla en la {_A_METHOD}página de Metodología</a> y el código es abierto: cualquiera puede comprobar de dónde salen las cifras.",
     "skipper_3_title": "Una opinión más, no la única",
     "skipper_3_body": "Para contrastar con la carta, los derroteros, el parte meteorológico y los veteranos del puerto. Preparar la travesía sigue siendo uno de los placeres de navegar.",
+    "skipper_link": "Cómo funciona, paso a paso",
     "video_title": "Una demo vale más que mil palabras",
     "video_sub": "Una sesión real, en francés, grabada tal cual: solo la espera está acelerada.",
     "video_label": "Reproducir el vídeo de demostración, en francés (carga el reproductor de YouTube)",
@@ -608,6 +617,7 @@ ES = {
     "devs_other": "Para cualquier otro asistente compatible con MCP (Cursor, VS Code, Goose&hellip;): añada esta dirección, sin autenticación.",
     "devs_source_title": "Open source",
     "devs_source_body": f"Código con licencia AGPL-3.0 en {_A_GITHUB}github.com/qdonnars/ohmywind</a>. Autoalojable (Fly, Modal, VPS). La primera petición tras un periodo de inactividad puede tardar unos segundos.",
+    "footer_how": "Cómo funciona",
     "footer_app": "App web",
     "footer_method": "Metodología",
     "footer_youtube": "YouTube",

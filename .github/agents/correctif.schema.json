@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "title", "cause", "changes", "requests", "verified", "not_verified", "question"],
+  "properties": {
+    "status": { "enum": ["fixed", "blocked"] },
+    "title": { "type": "string" },
+    "cause": { "type": "string" },
+    "changes": { "type": "array", "items": { "type": "string" } },
+    "requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request", "done", "why"],
+        "properties": {
+          "request": { "type": "string" },
+          "done": { "type": "boolean" },
+          "why": { "type": "string" }
+        }
+      }
+    },
+    "verified": { "type": "array", "items": { "type": "string" } },
+    "not_verified": { "type": "array", "items": { "type": "string" } },
+    "question": { "type": "string" }
+  }
+}

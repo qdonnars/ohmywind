@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Toque el mapa para colocar una salida y una llegada. Después podrá calcular el paso y luego comparar otras salidas u otras rutas.",
   "plan.states.error.title": "Error",
+  "plan.states.computing.title": "Cálculo en curso",
+  "plan.states.computing.slow":
+    "Está tardando más de lo habitual. Puede que el servidor se esté reactivando, lo que lleva uno o dos minutos, o que su conexión sea lenta.",
   "plan.states.waking.title": "El servidor meteorológico se está reactivando",
   "plan.states.waking.body":
     "Estaba en reposo: el cálculo se reanuda solo en {seconds} s (intento {attempt} de {max}).",
@@ -81,7 +84,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.later": "{time} después",
   "plan.tracks.back": "Volver al plan",
   "plan.tracks.retain": "Elegir la opción {n}",
+  "plan.tracks.retainNamed": "Elegir «{name}»",
   "plan.toast.optionKept": "Opción {n} elegida",
+  "plan.toast.namedOptionKept": "Ruta elegida: {name}",
   "plan.toast.optionRestored": "Ruta anterior restablecida",
   // ── Otras salidas (teléfono) ──────────────────────────────────────────────
   "plan.departures.frozenRoute": "Ruta fija",
@@ -122,7 +127,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "Espere {count} minutos antes de volver a lanzar el cálculo.",
   "plan.api.errors.serverStatus": "Error del servidor {status}",
   "plan.api.errors.forecastHorizon":
-    "El servicio meteorológico no ha podido cubrir este periodo. Elija una fecha más próxima (hasta unos 10 días según el modelo). Para conservar su planificación, no recargue la página mientras no haya ajustado la fecha.",
+    "La previsión meteorológica no llega hasta esta fecha. Elija una fecha más próxima: dos semanas como máximo, menos con algunos modelos.",
+  "plan.api.errors.noModelCovered":
+    "Ningún modelo meteorológico ofrece viento en una parte de esta ruta, que probablemente queda fuera de su zona de cobertura. Compruebe la posición de los waypoints y vuelva a lanzar el cálculo.",
   "plan.api.errors.tooFewWaypoints":
     "Sitúe al menos 2 waypoints en el mapa para calcular una ruta.",
   "plan.api.errors.waypointOutOfRange":
@@ -159,19 +166,34 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "ruta larga ({route_nm} nm): {points} puntos meteorológicos muestreados (~{spacing_nm} nm entre puntos) en lugar de {requested_nm} nm, para limitar las peticiones a la API.",
   "plan.notice.passage.light_wind":
     "viento flojo: velocidad mínima {min_speed_kn} kn, travesía muy lenta",
+  "plan.notice.passage.outdated_forecast":
+    "el servicio meteorológico no responde: este cálculo usa la última previsión recibida, a las {time} UTC. Repítalo un poco más tarde para tener una más reciente.",
+  "plan.notice.passage.stale_wind":
+    "la previsión de viento utilizada termina antes que esta ruta: en {nm} nm el cálculo conserva sus últimas horas, con hasta {gap_h} h de antigüedad. La duración y la dificultad allí son aproximadas. Repita el cálculo más cerca de la salida.",
   "plan.notice.passage.model_fallback":
     "modelo {model} sin datos en {fallback_count}/{total} puntos (probablemente fuera de cobertura); recurso automático a {others}",
-  "plan.notice.currents.tidal_gap": "Corrientes de marea probablemente fuertes ({zones}) y no resueltas por nuestras fuentes: las corrientes indicadas provienen de una malla de 2 a 8 km que no las ve. Trabajamos para ampliar la cobertura, pero no todos los datos son de libre acceso.",
+  "plan.notice.currents.tide_only":
+    "corriente general y deriva de las olas no disponibles en {nm} nm: allí solo se cuenta la marea y la hora de llegada es algo menos segura. Repita el cálculo más tarde.",
+  "plan.notice.currents.underestimated": "Corriente más fuerte de lo previsto ({zones}): alcanza allí {spring_range} kn en mareas vivas y nuestras fuentes ven mucha menos. La hora de llegada se calcula con su valor, demasiado débil. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown": "Corriente desconocida ({zones}): ninguna de nuestras fuentes describe allí la corriente real, la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown_water": "Corriente desconocida en {count} tramo(s): el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa), la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
+  "plan.notice.currents.overpowered":
+    "corriente más fuerte que el barco: {current_range} kn en {nm} nm, para {speed_range} kn en el agua. La ruta trazada no puede mantenerse mientras dure esa corriente, la duración allí es aproximada.",
   "plan.notice.complexity.wind.3": "Viento fresco: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.4": "Viento fuerte: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.5": "Viento muy fuerte: TWS {tws_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Viento fresco: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Viento fuerte: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Viento muy fuerte: TWS {tws_range} kn, rachas {gust_range} kn en {nm} nm",
+  "plan.notice.strong_gust": "Rachas fuertes: {gust_range} kn en {nm} nm",
   "plan.notice.complexity.sea.3": "Marejada: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.sea.4": "Fuerte marejada: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.sea.5": "Mar gruesa: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.current":
-    "Viento contra corriente: corriente contraria de {current_range} kt en {nm} nm, mar corta probable",
+    "Viento contra corriente: en tramos de {nm} nm en total, corriente opuesta al viento, {current_range} kn como máximo, mar corta probable",
   "plan.notice.complexity.chop_short":
     "Mar corta: Hs {hs_range} m a Tp {tp_range} s en {nm} nm, mar incómoda",
   "plan.notice.complexity.chop_following":

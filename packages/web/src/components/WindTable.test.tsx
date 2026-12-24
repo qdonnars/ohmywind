@@ -161,6 +161,17 @@ describe("WindTable without any forecast", () => {
     expect(screen.getByText("Aucune donnée disponible pour ce point.")).toBeTruthy();
   });
 
+  it("says that the weather service does not answer, and tries again on request", () => {
+    const onRetry = vi.fn();
+    render(
+      <WindTable forecasts={[]} isLoading={false} selectedHour={null} onSelectHour={vi.fn()} failed onRetry={onRetry} />,
+    );
+    expect(screen.queryByText(/Aucune donnée/)).toBeNull();
+    expect(screen.getByText(/service météo ne répond pas/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("stays empty offline: the passing toast said it, and the sea does have weather", () => {
     vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
     const { container } = render(

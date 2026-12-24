@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Tap the map to place a departure and an arrival. You can then compute the passage, then compare other departures or other routes.",
   "plan.states.error.title": "Error",
+  "plan.states.computing.title": "Calculating",
+  "plan.states.computing.slow":
+    "This is taking longer than usual. The server may be waking up, which takes one to two minutes, or your connection is slow.",
   "plan.states.waking.title": "The weather server is waking up",
   "plan.states.waking.body":
     "It was asleep: the computation restarts by itself in {seconds} s (attempt {attempt} of {max}).",
@@ -81,7 +84,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.tracks.later": "{time} later",
   "plan.tracks.back": "Back to the plan",
   "plan.tracks.retain": "Keep option {n}",
+  "plan.tracks.retainNamed": "Keep “{name}”",
   "plan.toast.optionKept": "Option {n} kept",
+  "plan.toast.namedOptionKept": "Route kept: {name}",
   "plan.toast.optionRestored": "Previous route restored",
   // ── Other departures (phone) ──────────────────────────────────────────────
   "plan.departures.frozenRoute": "Route frozen",
@@ -119,7 +124,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.api.errors.retryDelay.minutes.other": "Wait {count} minutes before starting again.",
   "plan.api.errors.serverStatus": "Server error {status}",
   "plan.api.errors.forecastHorizon":
-    "The weather service could not cover this period. Pick a closer date (up to about 10 days, depending on the model). To keep your planning, do not reload the page until you have adjusted the date.",
+    "The weather forecast does not reach this date. Pick a closer date: two weeks at most, less with some models.",
+  "plan.api.errors.noModelCovered":
+    "No weather model provides wind over part of this route, which probably lies outside their coverage. Check where the waypoints are, then run the calculation again.",
   "plan.api.errors.tooFewWaypoints":
     "Place at least 2 waypoints on the map to compute a route.",
   "plan.api.errors.waypointOutOfRange":
@@ -155,19 +162,34 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "long route ({route_nm} nm): {points} weather points sampled (~{spacing_nm} nm apart) instead of every {requested_nm} nm, to limit API requests.",
   "plan.notice.passage.light_wind":
     "light wind: minimum speed {min_speed_kn} kn, a very slow passage",
+  "plan.notice.passage.outdated_forecast":
+    "the weather service is not answering: this calculation uses the last forecast received, at {time} UTC. Run it again a little later for a newer one.",
+  "plan.notice.passage.stale_wind":
+    "the wind forecast used ends before this route does: over {nm} nm the calculation keeps its last hours, up to {gap_h} h old. The duration and difficulty there are approximate. Run the plan again closer to departure.",
   "plan.notice.passage.model_fallback":
     "model {model} has no data at {fallback_count}/{total} points (probably outside its coverage); automatic fallback to {others}",
-  "plan.notice.currents.tidal_gap": "Tidal streams probably strong ({zones}) and not resolved by our sources: the currents shown come from a 2 to 8 km grid that cannot see them. We are working to extend our coverage, but not all the data is open.",
+  "plan.notice.currents.tide_only":
+    "general current and wave drift unavailable over {nm} nm: only the tide is counted there, and the arrival time is slightly less certain. Run the plan again later.",
+  "plan.notice.currents.underestimated": "Current stronger than forecast ({zones}): it reaches {spring_range} kn there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown": "Current unknown ({zones}): none of our sources describes the real stream there, so the arrival time is computed without current at that point. Check the sailing directions or local tidal tables.",
   "plan.notice.currents.unknown_water": "Current unknown on {count} leg(s): the tidal model does not describe this water (a river beyond its domain, a basin, a lock), so the arrival time is computed without current there. Check the sailing directions or local tidal tables.",
+  "plan.notice.currents.overpowered":
+    "current stronger than the boat: {current_range} kn over {nm} nm, for {speed_range} kn through the water. The drawn route cannot be held while that current lasts, and the duration there is approximate.",
   "plan.notice.complexity.wind.3": "Fresh wind: TWS {tws_range} kn over {nm} nm",
   "plan.notice.complexity.wind.4": "Strong wind: TWS {tws_range} kn over {nm} nm",
   "plan.notice.complexity.wind.5": "Very strong wind: TWS {tws_range} kn over {nm} nm",
+  "plan.notice.complexity.wind.3.gusts":
+    "Fresh wind: TWS {tws_range} kn, gusts {gust_range} kn over {nm} nm",
+  "plan.notice.complexity.wind.4.gusts":
+    "Strong wind: TWS {tws_range} kn, gusts {gust_range} kn over {nm} nm",
+  "plan.notice.complexity.wind.5.gusts":
+    "Very strong wind: TWS {tws_range} kn, gusts {gust_range} kn over {nm} nm",
+  "plan.notice.strong_gust": "Strong gusts: {gust_range} kn over {nm} nm",
   "plan.notice.complexity.sea.3": "Moderate sea: Hs {hs_range} m over {nm} nm",
   "plan.notice.complexity.sea.4": "Rough sea: Hs {hs_range} m over {nm} nm",
   "plan.notice.complexity.sea.5": "Very rough sea: Hs {hs_range} m over {nm} nm",
   "plan.notice.complexity.current":
-    "Wind against current: {current_range} kt of opposing current over {nm} nm, choppy sea likely",
+    "Wind against current: on legs totalling {nm} nm, current running against the wind, {current_range} kn at its strongest, choppy sea likely",
   "plan.notice.complexity.chop_short":
     "Short chop: Hs {hs_range} m at Tp {tp_range} s over {nm} nm, uncomfortable sea",
   "plan.notice.complexity.chop_following":

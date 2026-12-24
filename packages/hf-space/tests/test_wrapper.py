@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import io
 import logging
 import pathlib
-import types
+import zipfile
 
 import pytest
 from starlette.responses import PlainTextResponse
@@ -36,7 +37,7 @@ def _load_app():
 
 
 class _StubMcpApp:
-    """Stands in for FastMCP's streamable-http app: a route and a lifespan."""
+    """Stands in for the MCP SDK's streamable-http app: a route and a lifespan."""
 
     class _Router:
         @staticmethod
@@ -89,7 +90,7 @@ def test_settings_point_at_the_shipped_media(wrapper) -> None:
 
 
 def test_the_space_hostnames_are_allowed_through_the_rebinding_guard(wrapper) -> None:
-    # FastMCP refuses any Host outside localhost by default; on HF that is a
+    # The MCP SDK refuses any Host outside localhost by default; on HF that is a
     # 421 on every request, which is how this was found the first time.
     assert "mcp.ohmywind.fr" in wrapper.ALLOWED_HOSTS
 
@@ -107,16 +108,15 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
     captured: dict = {}
 
     class _StubServer:
-        settings = types.SimpleNamespace(transport_security=None)
-
         @staticmethod
-        def streamable_http_app():
+        def streamable_http_app(**_transport):
             return _StubMcpApp()
 
-    def _fake_build_server(*, adapter=None, land_mask=None, repair_pool=None):
+    def _fake_build_server(*, adapter=None, land_mask=None, repair_pool=None, compute=None):
         captured["adapter"] = adapter
         captured["land_mask"] = land_mask
         captured["repair_pool"] = repair_pool
+        captured["compute"] = compute
         return _StubServer()
 
     monkeypatch.setattr(wrapper, "build_server", _fake_build_server)
@@ -127,6 +127,8 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
     assert captured["adapter"] is not None
     # The mask plan_passage checks routes against is the overlay's own.
     assert captured["land_mask"] is app.state.services.land
+    # One line for the calculations of both.
+    assert captured["compute"] is app.state.services.compute
     # With the repair turned on, one route repair worker, its cache and its
     # queue, for both shells: the web app and the connector trace a route
     # with the same code.
@@ -142,9 +144,7 @@ def test_the_rest_api_and_the_mcp_server_share_one_marine_adapter(wrapper, monke
 
 def test_the_shared_client_is_closed_when_the_process_stops(wrapper, monkeypatch) -> None:
     """Nothing else can close it: it outlives every request by construction."""
-    monkeypatch.setattr(
-        wrapper, "build_mcp_app", lambda _adapter, _land_mask=None, _repair_pool=None: _StubMcpApp()
-    )
+    monkeypatch.setattr(wrapper, "build_mcp_app", lambda *_shared: _StubMcpApp())
     app = wrapper.build_app()
     with TestClient(app) as client:
         assert client.get("/api/v1/archetypes").status_code == 200
@@ -160,9 +160,13 @@ def test_the_transport_library_never_logs_a_waypoint(wrapper, caplog) -> None:
     deployment is where the level is set, so the deployment is where it is
     muted.
     """
-    logging.getLogger("httpx").setLevel(logging.NOTSET)
+    # Same rule for the MCP SDK, which logs the message of a failed tool call
+    # at INFO: a refused coordinate, an upstream URL.
+    for name in ("httpx", "mcp.server.mcpserver.server"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
     wrapper.configure_logging()
-    assert logging.getLogger("httpx").getEffectiveLevel() == logging.WARNING
+    for name in ("httpx", "mcp.server.mcpserver.server"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING, name
 
 
 def test_the_log_level_is_a_space_variable(wrapper, monkeypatch) -> None:
@@ -177,3 +181,14 @@ def test_the_log_level_is_a_space_variable(wrapper, monkeypatch) -> None:
         assert logging.getLogger().getEffectiveLevel() == logging.INFO
     finally:
         logging.getLogger().setLevel(restore)
+
+
+def test_the_skill_downloads_from_the_assembled_app(wrapper) -> None:
+    """The API serves whatever bytes it is handed; only this deployment has them."""
+    with TestClient(wrapper.build_app()) as client:
+        response = client.get("/skill/ohmywind-skipper.zip")
+        page = client.get("/how-it-works?lang=fr")
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["ohmywind-skipper/SKILL.md"]
+    assert "/skill/ohmywind-skipper.zip" in page.text

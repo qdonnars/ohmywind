@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { displayedDay } from "../utils/format";
+import type { TimezoneMode } from "./useTimezone";
 
 /**
  * The horizontal-scroll behaviour the three forecast timelines share.
@@ -13,8 +15,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  *
  * Four things happen here:
  *
- * - **Day boundaries.** The first timestamp of each day, so a cell can draw
- *   the separator that makes the table scannable.
+ * - **Day boundaries.** The first timestamp of each day, on the clock the
+ *   hours are written in, so a cell can draw the separator that makes the
+ *   table scannable.
  * - **The day being read.** The leftmost visible column drives the sticky day
  *   label above the table. Which column that is comes from the header cells'
  *   real positions, measured once per timeline (and again on resize), not
@@ -33,6 +36,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  *   cell of the past stays visible. That offset is *not* applied when
  *   restoring: the anchor hour already is the leftmost cell wanted, and
  *   subtracting 60 again would drift the table a few pixels every switch.
+ *   A table left on the current hour has no anchor either: it follows the
+ *   hour as it passes, on an app left open or reopened the next morning.
  */
 
 /** Left edge, in the scroller's content, of every hour column. */
@@ -99,6 +104,7 @@ export function useTimelineScroll(
   masterTimeline: string[],
   cellWidthPx: number,
   nowHour: string,
+  timezoneMode: TimezoneMode = "boat",
 ): TimelineScroll {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrolledEnd, setScrolledEnd] = useState(false);
@@ -110,19 +116,21 @@ export function useTimelineScroll(
     const set = new Set<string>();
     let prev = "";
     for (const t of masterTimeline) {
-      const day = t.slice(0, 10);
+      const day = displayedDay(t, timezoneMode);
       if (day !== prev) {
         set.add(t);
         prev = day;
       }
     }
     return set;
-  }, [masterTimeline]);
+  }, [masterTimeline, timezoneMode]);
 
   // Independent from `selectedHour`, which only drives the arrow on the map
   // and the highlighted cell: dragging the slider scrolls the table without
   // selecting an hour, and the same window is expected back on the next spot.
   const leftmostHourRef = useRef<string | null>(null);
+  // The current hour the table last landed on, and that landing's columns.
+  const landedOnRef = useRef<string[]>([]);
 
   const updateVisibleDay = useCallback(() => {
     const el = scrollRef.current;
@@ -135,10 +143,10 @@ export function useTimelineScroll(
       : Math.max(0, Math.floor(el.scrollLeft / cellWidthPx));
     const t = masterTimeline[Math.min(leftmostIdx, masterTimeline.length - 1)];
     if (t) {
-      setVisibleDay(t.slice(0, 10));
+      setVisibleDay(displayedDay(t, timezoneMode));
       leftmostHourRef.current = t;
     }
-  }, [masterTimeline, cellWidthPx]);
+  }, [masterTimeline, cellWidthPx, timezoneMode]);
 
   const checkScrollEnd = useCallback(() => {
     const el = scrollRef.current;
@@ -154,18 +162,28 @@ export function useTimelineScroll(
     const lefts = measureColumns(el, masterTimeline.length);
     columnLeftsRef.current = lefts;
     padForStickyColumn(el, lefts);
-    const hasAnchor = leftmostHourRef.current != null;
-    const anchor = leftmostHourRef.current ?? nowHour;
+    const leftmost = leftmostHourRef.current;
+    const hasAnchor = leftmost != null && !landedOnRef.current.includes(leftmost);
+    const anchor = hasAnchor ? leftmost : nowHour;
     const idx = masterTimeline.findIndex((t) => t.startsWith(anchor.slice(0, 13)));
     const nearestIdx =
       idx >= 0 ? idx : masterTimeline.findIndex((t) => t > anchor.slice(0, 13));
-    if (nearestIdx > 0) {
+    if (nearestIdx >= 0) {
       const offset = hasAnchor ? 0 : 60;
       // Measured: the column's own edge, brought out from under the sticky
       // first column so it is the leftmost one actually in view.
       const left = lefts ? lefts[nearestIdx] - lefts[0] : nearestIdx * cellWidthPx;
+      // In one go: read halfway through a smooth scroll (index.css), the
+      // position would pass for one the reader chose, and a forecast arriving
+      // meanwhile would leave the table there.
+      el.style.scrollBehavior = "auto";
       el.scrollLeft = Math.max(0, left - offset);
+      el.style.scrollBehavior = "";
     }
+    // The hour itself or the few before it: where the 60 px, then the snap,
+    // may have left the table.
+    landedOnRef.current =
+      hasAnchor || nearestIdx < 0 ? [] : masterTimeline.slice(Math.max(0, nearestIdx - 3), nearestIdx + 1);
     checkScrollEnd();
   }, [masterTimeline, nowHour, checkScrollEnd, cellWidthPx]);
 

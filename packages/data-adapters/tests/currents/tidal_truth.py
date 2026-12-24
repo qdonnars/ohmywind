@@ -223,9 +223,10 @@ RAZ_DE_SEIN = Pass(
 FROMVEUR = Pass(
     key="fromveur",
     name="Passage du Fromveur",
-    # In the channel between Ouessant and Kéréon, where the stream peaks. The
-    # gazetteer point (48.4267, -5.0167) sits 2 km south of it on the edge of
-    # the Molène shoals, where the atlases hold half a knot.
+    # In the channel between Ouessant and Kéréon, where the stream peaks: the
+    # gazetteer point since 2026-12-22. The former one (48.4267, -5.0167) sat
+    # 2 km south on the edge of the Molène shoals, where the atlases hold
+    # half a knot.
     lat=48.445,
     lon=-5.025,
     port="BREST",

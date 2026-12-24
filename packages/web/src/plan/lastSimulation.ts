@@ -15,7 +15,7 @@ import { noticeFromMessage } from "./notices";
 // no re-fetch, no empty form. Cache is invalidated implicitly when the URL
 // route changes (we restore only when waypoints + archetype match the URL).
 
-/** Exported so the one other reader of this cache (the onboarding hint, which
+/** Exported so the one other reader of this cache (`config/firstVisit`, which
     only probes for existence) cannot drift from the writer. It used to repeat
     the literal. */
 export const LAST_SIMULATION_KEY = LOCAL_STORAGE_KEYS.lastSimulation;

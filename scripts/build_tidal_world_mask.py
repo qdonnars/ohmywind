@@ -73,9 +73,19 @@ def max_speed_of_tile(
     df: pl.DataFrame, x_by_names: dict, times: list[datetime]
 ) -> np.ndarray:
     """Max reconstructed speed (m/s) per row of a tile over ``times``."""
+    streams = streams_of_tile(df, x_by_names, times)
+    if streams is None:
+        return np.full(df.height, np.nan)
+    return np.hypot(*streams).max(axis=0)
+
+
+def streams_of_tile(
+    df: pl.DataFrame, x_by_names: dict, times: list[datetime]
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The tide east and north (m/s), an hour a line, a row of the tile a column."""
     names_u, names_v = _cell_columns(df, "u"), _cell_columns(df, "v")
     if not names_u or not names_v:
-        return np.full(df.height, np.nan)
+        return None
     out = {}
     for comp, names in (("u", names_u), ("v", names_v)):
         key = tuple(names)
@@ -98,7 +108,7 @@ def max_speed_of_tile(
         coef[0::2] = (amp * np.cos(g)).T
         coef[1::2] = (amp * np.sin(g)).T
         out[comp] = x @ coef  # (n_times, n_cells)
-    return np.hypot(out["u"], out["v"]).max(axis=0)
+    return out["u"], out["v"]
 
 
 def _shift_max(a: np.ndarray, reducer) -> np.ndarray:

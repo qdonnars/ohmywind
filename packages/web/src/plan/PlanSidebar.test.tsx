@@ -10,7 +10,7 @@
  * for something the context does not carry fails here rather than at runtime.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlanSidebar } from "./PlanSidebar";
 import { ReturnBanner } from "./ReturnBanner";
@@ -21,7 +21,8 @@ import type { PlanContextValue } from "./session/planContext";
 import { createInitialState, type PlanState } from "./session/reducer";
 import type { InitialSession } from "./session/initial";
 import type { PlanActions } from "./session/usePlanSession";
-import type { PassageReport, ComplexityScore, PassageWindow, Archetype } from "./types";
+import type { PassageReport, PassageTide, ComplexityScore, PassageWindow, Archetype } from "./types";
+import { saveAvoidNight } from "../config/avoidNightPreference";
 import { resetPolarConfigSnapshot } from "../config/usePolarConfig";
 import { capitalise, fmtClock, fmtDay, toNaiveLocal, toTzAware } from "../domain/datetime";
 import { presetLatest } from "./compare/slots";
@@ -110,20 +111,25 @@ const baseSession: InitialSession = {
   departure: "2026-09-10T08:00",
   timeAnchor: "departure",
   mode: "single",
+  compareAxis: "slots",
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,
+  fromCompareLink: false,
+  tracks: [],
+  tracksStale: false,
   passage: null,
   complexity: null,
   windows: null,
   metaWarnings: [],
   forecastUpdatedAt: null,
+  windowsUpdatedAt: null,
   isStale: false,
   actionTaken: true,
   center: null,
   link: null,
   urlError: null,
-  mount: { rewriteUrl: false, fetch: false },
+  mount: { rewriteUrl: false, fetch: null },
   sources: { route: "url", boat: "url", departure: "url" },
 };
 
@@ -215,17 +221,45 @@ function asDesktop() {
 
 describe("PlanSidebar views", () => {
   it("shows a skeleton while computing, and no result", () => {
-    mount({ passage: passage(), complexity: complexity() }, { isLoading: true });
+    mount({ passage: passage(), complexity: complexity(), isStale: true }, { isLoading: true });
     expect(screen.queryByText(/Recalculer/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Nouveau plan" })).toBeNull();
   });
 
-  it("shows the error, with the trash still reachable and a way to try again", async () => {
-    const value = mount({ apiError: "Trop de calculs lancés coup sur coup." });
-    expect(screen.getByText("Trop de calculs lancés coup sur coup.")).toBeTruthy();
+  it.each([
+    ["while newer figures are computed", {}, { isLoading: true }, "Calcul en cours"],
+    ["while the server wakes up", { retry: { at: Date.now() + 20_000, attempt: 1, max: 4 } }, {}, "Le serveur météo se réveille"],
+    ["when that computation fails", { apiError: "Impossible de joindre le serveur." }, {}, "Impossible de joindre le serveur."],
+  ])("keeps the plan on screen %s", (_label, over, context, said) => {
+    asDesktop();
+    mount({ passage: passage(), complexity: complexity(), ...over }, context);
+    expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("says after a while that the server may be waking up, with a way to ask again", () => {
+    vi.useFakeTimers();
+    try {
+      const value = mount({ pending: { id: 1, kind: "single", editSeq: 0 } }, { isLoading: true });
+      expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.getByText(/Le serveur se réveille peut-être/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+      expect(value.actions.rerun).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the error over the form, so the date it complains about can be changed", async () => {
+    const value = mount({ apiError: "Choisissez un départ plus proche." });
+    expect(screen.getByRole("alert").textContent).toContain("Choisissez un départ plus proche.");
+    expect(screen.getByRole("slider", { name: /départ/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nouveau plan" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(value.actions.rerun).toHaveBeenCalledTimes(1);
+    // One way to ask again, not two.
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Calculer le passage/ }));
+    expect(value.compute).toHaveBeenCalledTimes(1);
   });
 
   it("shows the error under the comparison head, with the way back, when it failed there", async () => {
@@ -266,10 +300,10 @@ describe("PlanSidebar views", () => {
     asDesktop();
     const value = mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
     // Folded: one line saying how many and about what, unfolded on a tap.
-    expect(screen.queryByText("vent faible : passage très lent")).toBeNull();
+    expect(screen.queryByText("Vent faible : passage très lent")).toBeNull();
     // The name computation drops the spaces around the middle dot.
     await userEvent.click(screen.getByRole("button", { name: /1 alerte.vent/ }));
-    expect(screen.getByText("vent faible : passage très lent")).toBeTruthy();
+    expect(screen.getByText("Vent faible : passage très lent")).toBeTruthy();
     expect(screen.getByText(/Croiseur 30 pieds/)).toBeTruthy();
     // Recalculer and the trash at the end of the one recap row.
     expect(screen.getByRole("button", { name: "Recalculer" })).toBeTruthy();
@@ -286,6 +320,43 @@ describe("PlanSidebar views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Un autre itinéraire" }));
     expect(value.actions.openCompare).toHaveBeenCalledWith("tracks");
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["once the departure has passed", "2026-09-10T09:00:00+02:00", true],
+    ["not while it is ahead", "2026-09-10T07:00:00+02:00", false],
+  ])("says that the departure has passed, %s", (_label, now, said) => {
+    asDesktop();
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
+    expect(screen.queryByText(/^Départ passé/) !== null).toBe(said);
+    vi.restoreAllMocks();
+  });
+
+  it("says at once that the drawn route cannot be held, on the leg and by the arrival too", () => {
+    asDesktop();
+    const p = passage();
+    const message = "courant plus fort que le bateau : 9.3 kt";
+    mount({
+      passage: { ...p, segments: p.segments.map((s) => ({ ...s, overpowered: true, current_speed_kn: 9.3 })), warnings: [...p.warnings, message], notices: undefined },
+      complexity: complexity(),
+    });
+    // An older server's sentence has no code: it stays folded with the rest.
+    expect(screen.queryByText(/9\.3 kt/)).toBeNull();
+    cleanup();
+    mount({
+      passage: {
+        ...p,
+        segments: p.segments.map((s) => ({ ...s, overpowered: true, current_speed_kn: 9.3 })),
+        warnings: [message],
+        notices: [{ code: "currents.overpowered", params: { current_range: "9.3", nm: "12", speed_range: "5.5" }, message }],
+      },
+      complexity: { ...complexity(), warnings: [] },
+    });
+    expect(screen.getByText(/^Courant plus fort que le bateau : 9,3 kn sur 12 nm/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    expect(screen.getAllByText(/Courant plus fort que le bateau/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/^≈/)).toBeTruthy();
   });
 
   it("hides the legs, the alerts and the doors behind a recompute prompt from lg up once the route moved", () => {
@@ -350,6 +421,7 @@ describe("the plan on a phone", () => {
   it("ends the list on the forecast's date and « Actualiser », which computes again", async () => {
     const value = mount(computed);
     expect(screen.getByText(/Prévisions du .*9 sept/)).toBeTruthy();
+    expect(screen.getByText(/^Aide à la décision/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
     expect(value.compute).toHaveBeenCalledTimes(1);
   });
@@ -651,8 +723,8 @@ describe("the comparison", () => {
     asDesktop();
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: { ...passage(), warnings: [] }, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: { ...passage(), warnings: [] }, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     const row = screen.getByRole("button", { name: /Choisir l'option 2 pour le plan/ });
@@ -673,9 +745,9 @@ describe("the comparison", () => {
   it("keeps the computing and the failed states of an option on its sub-row, from lg up", async () => {
     asDesktop();
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: null },
-      { id: "v2", waypoints: [MARSEILLE, [43.1, 5.6], PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, error: "Le serveur météo est indisponible." },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, forecastUpdatedAt: null, error: null },
+      { id: "v2", waypoints: [MARSEILLE, [43.1, 5.6], PORQUEROLLES] as [number, number][], createdAt: "", passage: null, complexity: null, forecastUpdatedAt: null, error: "Le serveur météo est indisponible." },
     ];
     const value = mount({
       mode: "compare",
@@ -703,8 +775,8 @@ describe("the comparison", () => {
     const variantWaypoints: [number, number][] = [MARSEILLE, MID, PORQUEROLLES];
     const later = { ...passage(), arrival_time: "2026-09-10T17:51:00+02:00", distance_nm: 55.5, warnings: [] };
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: variantWaypoints, createdAt: "", passage: later, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     // The head says where one is; the way back is the foot's.
@@ -730,8 +802,8 @@ describe("the comparison", () => {
 
   it("on a phone, says the option touched, keeps it from removal, and « Retenir » makes it the plan's, with « Annuler »", async () => {
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "v1" });
     const radios = screen.getAllByRole("radio");
@@ -749,10 +821,37 @@ describe("the comparison", () => {
     expect(value.notify).toHaveBeenLastCalledWith("Itinéraire précédent rétabli");
   });
 
+  it("calls the options of a link by their names, and says which were retraced at sea", async () => {
+    const repair = { original: [MARSEILLE, PORQUEROLLES] as [number, number][], changes: [] };
+    const tracks = [
+      { id: "plan", name: "Par le nord", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "link1", name: "Par le sud", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null, repair },
+    ];
+    const value = mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity(), pendingTrackId: "link1" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios[0].getAttribute("aria-label")).toMatch(/^Par le nord, dans le plan/);
+    expect(radios[1].getAttribute("aria-label")).toMatch(/^Par le sud, sélectionnée/);
+    expect(screen.queryByText(/^Option \d$/)).toBeNull();
+    expect(screen.getAllByText("Route ajustée pour rester en mer")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Retenir «\u00a0Par le sud\u00a0»" }));
+    expect(value.notify).toHaveBeenCalledWith("Itinéraire retenu : Par le sud", expect.any(Function));
+  });
+
+  it("says a window no chip stands for, and only that one", () => {
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-10T18:00", sweepIntervalHours: 1 });
+    expect(screen.getByText("jeu. 10 sept. 07:00 – 18:00")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-12T18:00", sweepIntervalHours: 1 });
+    expect(screen.getByText("jeu. 10 sept. 07:00 – sam. 12 sept. 18:00")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", windows: [aWindow()], sweepEarliest: "2026-09-10T07:00", sweepLatest: "2026-09-12T07:00", sweepIntervalHours: 3 });
+    expect(screen.queryByText(/jeu. 10 sept. 07:00/)).toBeNull();
+  });
+
   it("on a phone, says a later arrival in hours past the hour, out of the accent", () => {
     const tracks = [
-      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), error: null },
-      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), error: null },
+      { id: "plan", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "", passage: passage(), complexity: complexity(), forecastUpdatedAt: null, error: null },
+      { id: "v1", waypoints: [MARSEILLE, MID, PORQUEROLLES] as [number, number][], createdAt: "", passage: { ...passage(), arrival_time: "2026-09-10T20:05:00+02:00" }, complexity: complexity(), forecastUpdatedAt: null, error: null },
     ];
     mount({ mode: "compare", compareAxis: "tracks", tracks, passage: passage(), complexity: complexity() });
     const later = screen.getByText("2h05 plus tard");
@@ -1064,6 +1163,110 @@ describe("arrival day", () => {
   });
 });
 
+// ── The height of water at the two ends ──────────────────────────────────────
+
+describe("height of water", () => {
+  const tide = (over: Partial<Extract<PassageTide, { height_m: number }>> = {}): PassageTide => ({
+    height_m: 4.84,
+    datum: "ZH",
+    trend: "rising",
+    range_m: 9.8,
+    ...over,
+  });
+  const withTides = (departure: PassageTide | null, arrival: PassageTide | null): PassageReport => ({
+    ...passage(),
+    ends: {
+      departure: { tide: departure, night: false, sun: null },
+      arrival: { tide: arrival, night: false, sun: null },
+    },
+  });
+  const lines = () => screen.queryAllByTestId("water-level").map((e) => e.textContent?.replace(/\u00a0/g, " "));
+
+  it("sits under the departure and under the arrival, on a phone and from lg up", () => {
+    const p = withTides(tide({ height_m: 5.9, trend: "falling" }), tide());
+    mount({ passage: p, complexity: complexity() });
+    // The totals of a phone are the head of the drawer; those of the panel
+    // are in the DOM too, hidden by CSS.
+    expect(lines()).toEqual(["hauteur d'eau 5,9 m, descendante", "hauteur d'eau 4,8 m, montante"]);
+    cleanup();
+    render(<StatBand passage={p} />);
+    expect(lines()).toEqual(["hauteur d'eau 4,8 m, montante"]);
+    cleanup();
+    asDesktop();
+    mount({ passage: p, complexity: complexity() });
+    expect(lines()).toEqual(["hauteur d'eau 5,9 m, descendante", "hauteur d'eau 4,8 m, montante"]);
+  });
+
+  it("goes with the figures once the plan is stale, the date on screen being another one", () => {
+    mount({ passage: withTides(tide(), tide()), complexity: complexity(), isStale: true });
+    expect(lines()).toEqual([]);
+  });
+
+  it("says which end it is for when the row gives the arrival", () => {
+    mount({ passage: withTides(tide(), null), complexity: complexity(), timeAnchor: "arrival" });
+    expect(lines()).toEqual(["au départ : hauteur d'eau 4,8 m, montante"]);
+  });
+
+  it.each<[string, PassageTide | null, string[]]>([
+    ["an older server", null, []],
+    ["no atlas", { unknown: "no_atlas" }, []],
+    ["a tide too small to matter", tide({ range_m: 0.4 }), []],
+    ["a coast whose height is not healthy", { unknown: "no_healthy_cell" }, ["hauteur d'eau inconnue"]],
+    ["a zone documented as unknown", { unknown: "unknown_zone" }, ["hauteur d'eau inconnue"]],
+    ["a level around the mean", tide({ datum: "MSL", height_m: 1.2 }), ["eau à 1,2 m au-dessus du niveau moyen, montante"]],
+    ["a level under the mean", tide({ datum: "MSL", height_m: -0.8, trend: "falling" }), ["eau à 0,8 m sous le niveau moyen, descendante"]],
+    ["a hair under chart datum", tide({ height_m: -0.04 }), ["hauteur d'eau 0,0 m, montante"]],
+  ])("%s", (_name, arrival, expected) => {
+    render(<StatBand passage={withTides(null, arrival)} />);
+    expect(lines()).toEqual(expected);
+  });
+
+  it("is absent from a passage that says nothing of its ends", () => {
+    mount({ passage: passage(), complexity: complexity() });
+    expect(lines()).toEqual([]);
+  });
+});
+
+// ── « Éviter la nuit », in the plan and in the comparison ────────────────────
+
+describe("the night to avoid", () => {
+  const sun = { sunrise: "2026-09-10T05:15:00Z", sunset: "2026-09-10T18:00:00Z" };
+  const late = (): PassageReport => ({
+    ...passage(),
+    warnings: [],
+    arrival_time: "2026-09-10T21:00:00Z",
+    ends: { departure: { tide: null, night: false, sun }, arrival: { tide: null, night: true, sun } },
+  });
+  const line = `Arrivée de nuit : coucher du soleil à ${fmtClock(sun.sunset)}`;
+
+  it("joins the alerts of the plan, alone if need be, and only when asked", async () => {
+    mount({ passage: late(), complexity: complexity() });
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    act(() => saveAvoidNight(true));
+    await userEvent.click(screen.getByRole("button", { name: /1 alerte.nuit/ }));
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it("follows the link over the setting", () => {
+    saveAvoidNight(true);
+    mount({ passage: late(), complexity: complexity(), link: { motor: null, efficiency: 0.8, avoidNight: false } });
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+  });
+
+  it("counts on a slot and is said on an option", () => {
+    saveAvoidNight(true);
+    mount({ mode: "compare", windows: [{ ...aWindow(), passage: late() }] });
+    expect(screen.getByText("1 alerte")).toBeTruthy();
+    cleanup();
+    mount({ mode: "compare", compareAxis: "tracks", passage: late(), complexity: complexity() });
+    expect(screen.getByText(line)).toBeTruthy();
+    cleanup();
+    saveAvoidNight(false);
+    mount({ mode: "compare", windows: [{ ...aWindow(), passage: late() }] });
+    expect(screen.queryByText("1 alerte")).toBeNull();
+  });
+});
+
 // ── The day word beside the departure ────────────────────────────────────────
 // Absolute instants, never a Paris clock time: the CI runner sits in UTC.
 // toNaiveLocal writes the runner's own clock, the one the control reads back.
@@ -1144,6 +1347,14 @@ describe("the settings a link carries (#534)", () => {
     const row = screen.getByTestId("link-settings");
     expect(row.textContent).toContain("coefficient de performance 90 %");
     expect(row.textContent).not.toContain("moteur");
+  });
+
+  it("names the night only when it is not what the reader already set", () => {
+    const link = { motor: null, efficiency: null, avoidNight: true };
+    mount({ passage: passage(), complexity: complexity(), link });
+    expect(screen.getByTestId("link-settings").textContent).toContain("nuit à éviter");
+    act(() => saveAvoidNight(true));
+    expect(screen.queryByTestId("link-settings")).toBeNull();
   });
 
   it("shows in the form too, before the plan has a result", () => {

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import type { TimezoneMode } from "../hooks/useTimezone";
-import { parisOffsetMinAt } from "../domain/datetime";
+import { parisIsoToUtcMs, parisOffsetMinAt, toNaiveLocal } from "../domain/datetime";
 
 const DAYS_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -39,6 +39,14 @@ export function formatHour(iso: string, mode: TimezoneMode = "local"): string {
   return String(new Date(realUtcMs).getHours());
 }
 
+/** The calendar day a cell belongs to, "YYYY-MM-DD", on the clock its hour is
+    written in: the day label and the hours under it have to agree. */
+export function displayedDay(iso: string, mode: TimezoneMode = "local"): string {
+  if (mode === "boat") return iso.slice(0, 10);
+  const at = new Date(parisIsoToUtcMs(iso));
+  return (mode === "utc" ? at.toISOString() : toNaiveLocal(at)).slice(0, 10);
+}
+
 // One formatter per mode, built on first use. The tide chart formats a
 // handful of extrema per render, so the cost hardly matters, but the
 // constructor is the expensive part of Intl and there is no reason to pay it
@@ -67,6 +75,19 @@ function clockDtf(mode: TimezoneMode): Intl.DateTimeFormat {
  */
 export function formatHourMinute(utcMs: number, mode: TimezoneMode = "local"): string {
   return clockDtf(mode).format(utcMs);
+}
+
+/**
+ * The zone the hours of a table are written in, « UTC+1 », in the reader's
+ * language: whoever sets them beside a printed tide table needs it.
+ */
+export function zoneName(utcMs: number, mode: TimezoneMode = "local", locale = "fr-FR"): string {
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: mode === "boat" ? "Europe/Paris" : mode === "utc" ? "UTC" : undefined,
+    hour: "numeric",
+    timeZoneName: "short",
+  }).formatToParts(utcMs);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
 }
 
 /**

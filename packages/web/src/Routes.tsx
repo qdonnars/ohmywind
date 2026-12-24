@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import App from "./App";
 import { PlanPage } from "./routes/PlanPage";
 import { ComparePage } from "./routes/ComparePage";
 import { PressPage } from "./routes/PressPage";
 import { openSettings } from "./config/openSettings";
-import { navigate } from "./navigation";
+import { getVisit, navigate, subscribe } from "./navigation";
 import { LazyPageBoundary } from "./components/LazyPageBoundary";
 import { NotFoundPage } from "./routes/NotFoundPage";
 import { useT } from "./i18n";
@@ -33,12 +33,17 @@ import { useRouter } from "./router";
 // de payloads lazy de la boundary.
 const loadMethodologie = () =>
   import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologiePage }));
-const loadMethodologieCourants = () =>
-  import("./routes/MethodologiePage").then((m) => ({ default: m.MethodologieCourantsPage }));
+// La page des courants n'apporte que sa carte : son texte de methode, avec
+// react-markdown et KaTeX, attend qu'on le deplie.
+const loadCurrents = () =>
+  import("./routes/CurrentsPage").then((m) => ({ default: m.CurrentsPage }));
 const loadConfidentialite = () =>
   import("./routes/ConfidentialitePage").then((m) => ({ default: m.ConfidentialitePage }));
 const loadConditions = () => import("./routes/ConditionsPage").then((m) => ({ default: m.ConditionsPage }));
 const loadLibramer = () => import("./routes/LibramerPage").then((m) => ({ default: m.LibramerPage }));
+const loadResearch = () => import("./routes/ResearchPage").then((m) => ({ default: m.ResearchPage }));
+const loadResearchBuoys = () =>
+  import("./routes/ResearchBuoysPage").then((m) => ({ default: m.ResearchBuoysPage }));
 // Le journal des versions tire lui aussi react-markdown et les deux
 // CHANGELOG : meme traitement que les pages de documentation, a la demande.
 const loadWhatsNew = () => import("./routes/WhatsNewPage").then((m) => ({ default: m.WhatsNewPage }));
@@ -49,6 +54,9 @@ const loadAbout = () => import("./routes/AboutPage").then((m) => ({ default: m.A
 // seuls les journalistes ouvriront : meme traitement, a la demande.
 const loadPressRelease = () =>
   import("./routes/PressReleasePage").then((m) => ({ default: m.PressReleasePage }));
+// « Votre retour » : une page de formulaire, ouverte depuis les courants.
+const loadCurrentReport = () =>
+  import("./routes/CurrentReportPage").then((m) => ({ default: m.CurrentReportPage }));
 // La page de transfert ne s'ouvre que depuis l'application native, une fois
 // par installation : rien a faire payer au chunk d'entree.
 const loadTransfer = () => import("./routes/TransferPage").then((m) => ({ default: m.TransferPage }));
@@ -89,6 +97,7 @@ function PressFallback() {
  */
 export function Routes() {
   const { path } = useRouter();
+  const visit = useSyncExternalStore(subscribe, getVisit);
   const route = matchRoute(path);
 
   // /config is no page of its own any more: the settings open over any page
@@ -112,8 +121,9 @@ export function Routes() {
   // URL, the next back press (closing a panel) re-read the location, saw a
   // new key, and remounted the planner from its draft with the computed
   // results gone. No link in the app goes from one query string to another
-  // under the same path, so the path is a sufficient key.
-  const key = path;
+  // under the same path; a link opened from outside in the installed app
+  // does, and says so (see `goTo`).
+  const key = `${path}#${visit}`;
 
   switch (route) {
     case "plan":
@@ -127,13 +137,19 @@ export function Routes() {
     case "methodologie":
       return <LazyPageBoundary key={key} load={loadMethodologie} fallback={<AppPageFallback />} />;
     case "methodologie-courants":
-      return <LazyPageBoundary key={key} load={loadMethodologieCourants} fallback={<AppPageFallback />} />;
+      return <LazyPageBoundary key={key} load={loadCurrents} fallback={<AppPageFallback />} />;
+    case "current-report":
+      return <LazyPageBoundary key={key} load={loadCurrentReport} fallback={<AppPageFallback />} />;
     case "confidentialite":
       return <LazyPageBoundary key={key} load={loadConfidentialite} fallback={<AppPageFallback />} />;
     case "conditions":
       return <LazyPageBoundary key={key} load={loadConditions} fallback={<AppPageFallback />} />;
     case "libramer":
       return <LazyPageBoundary key={key} load={loadLibramer} fallback={<AppPageFallback />} />;
+    case "research":
+      return <LazyPageBoundary key={key} load={loadResearch} fallback={<AppPageFallback />} />;
+    case "research-buoys":
+      return <LazyPageBoundary key={key} load={loadResearchBuoys} fallback={<AppPageFallback />} />;
     case "about":
       return <LazyPageBoundary key={key} load={loadAbout} fallback={<AppPageFallback />} />;
     case "whats-new":

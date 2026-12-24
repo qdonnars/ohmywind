@@ -147,7 +147,14 @@ export function SpotSearch({
   const loading = !cached && current?.status === "loading";
   const failed = !cached && current?.status === "error";
 
+  // Only while the list is wanted. Picking a result writes its name in the
+  // field, searched from the place itself, and that search went out at once
+  // for a list nobody had asked for, spending a request each time (#623).
+  // It now waits for the field to be reopened.
+  const listWanted = fullscreen ? sheetOpen : open;
+
   useEffect(() => {
+    if (!listWanted) return;
     if (trimmed.length < MIN_CHARS) return;
     if (searchCache.has(cacheKey)) return;
     const controller = new AbortController();
@@ -171,7 +178,7 @@ export function SpotSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed, cacheKey, queryNear]);
+  }, [listWanted, trimmed, cacheKey, queryNear]);
 
   const coordinates = useMemo(() => parseCoordinates(trimmed), [trimmed]);
   const savedMatches = useMemo(
@@ -322,7 +329,11 @@ export function SpotSearch({
       aria-label={t("explore.spotSearch.label")}
       value={query}
       onChange={(e) => handleChange(e.target.value)}
-      onFocus={() => { if (!fullscreen && rows.length > 0) setOpen(true); }}
+      // A text long enough opens the list too: after a pick its results are
+      // only searched once the field is back in use (see `listWanted`).
+      onFocus={() => {
+        if (!fullscreen && (rows.length > 0 || trimmed.length >= MIN_CHARS)) setOpen(true);
+      }}
       onKeyDown={handleKeyDown}
       placeholder={t("explore.spotSearch.placeholder")}
       className={className}

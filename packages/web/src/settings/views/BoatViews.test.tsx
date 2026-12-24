@@ -3,6 +3,7 @@
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAvoidNight } from "../../config/avoidNightPreference";
 import { openSettings } from "../../config/openSettings";
 import {
   MIN_UPWIND_MIN,
@@ -16,6 +17,7 @@ import {
 import { resetPolarConfigSnapshot } from "../../config/usePolarConfig";
 import { ThemeProvider } from "../../design/theme";
 import { SettingsSheet } from "../SettingsSheet";
+import { LOCAL_STORAGE_KEYS } from "../../storage/keys";
 import { hideSettings } from "../settingsStore";
 
 vi.mock("../../sw", () => ({
@@ -88,7 +90,7 @@ describe("Bateau", () => {
     openBoat();
     expect(title()).toBe("Bateau");
     const groups = inDialog().getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(groups).toEqual(["Essentiel", "Moteur (optionnel)", "Polaire résultante"]);
+    expect(groups).toEqual(["Essentiel", "Nuit (optionnel)", "Moteur (optionnel)", "Polaire résultante"]);
     // The boat's examples come from its polar file, its name from the labels.
     const myBoat = inDialog().getByRole("button", { name: /Mon bateau/ });
     expect(myBoat.textContent).toContain("Sun Odyssey 32");
@@ -118,6 +120,27 @@ describe("Bateau", () => {
 
     fireEvent.change(threshold, { target: { value: "" } });
     expect(stored().motorThresholdKn).toBeUndefined();
+  });
+
+  it("remembers the night to avoid, off until asked, and the reset turns it off", () => {
+    openBoat();
+    const night = () => inDialog().getByRole("switch", { name: "Éviter la nuit" });
+    expect(night().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(night());
+    expect(night().getAttribute("aria-checked")).toBe("true");
+    expect(loadAvoidNight()).toBe(true);
+    // A fact told or not: the boat, hence the plan computed on it, is the same.
+    expect(localStorage.getItem(LOCAL_STORAGE_KEYS.polarConfig)).toBeNull();
+    fireEvent.click(inDialog().getByRole("button", { name: "Tout réinitialiser" }));
+    expect(night().getAttribute("aria-checked")).toBe("false");
+    expect(loadAvoidNight()).toBe(false);
+  });
+
+  it("says what the threshold speed does, without making it the field's name", () => {
+    openBoat();
+    const field = inDialog().getByRole("spinbutton", { name: "Vitesse seuil (kn)" });
+    const described = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe("Sous cette vitesse à la voile, on allume le moteur");
   });
 
   it("stores the coefficient from the slider", () => {

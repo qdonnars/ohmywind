@@ -1,0 +1,203 @@
+{
+ "mode": "multi_window",
+ "windows": [
+  {
+   "departure": "2026-12-23T07:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T16:00+01:00",
+   "duration_h": 9.01,
+   "distance_nm": 30.1,
+   "complexity": {
+    "level": 4,
+    "label": "exigeant",
+    "rationale": "vent max 14 kn (modéré), mer max Hs=2.2 m (formée), vent contre courant"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 9.4,
+    "tws_max_kn": 13.7,
+    "predominant_sail_angle": "largue",
+    "hs_min_m": 1.84,
+    "hs_max_m": 2.2
+   },
+   "warnings": [
+    "Mer formée : Hs 1.8-2.2 m sur 30 nm",
+    "Vent contre courant : courant 2.2-3.7 kt opposé sur 6 nm, mer hachée probable"
+   ],
+   "departure_tide": {
+    "height_m": 3.4,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "03:50",
+     "height_m": 6.04
+    },
+    "next": {
+     "type": "low",
+     "time": "10:00",
+     "height_m": 1.0
+    },
+    "cycle_range_m": 5.04,
+    "coefficient": 91
+   },
+   "arrival_tide": {
+    "height_m": 4.73,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "16:00",
+     "height_m": 4.73
+    },
+    "next": {
+     "type": "low",
+     "time": "22:10",
+     "height_m": 0.74
+    },
+    "cycle_range_m": 3.99,
+    "coefficient": 96
+   }
+  },
+  {
+   "departure": "2026-12-23T10:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T20:02+01:00",
+   "duration_h": 10.04,
+   "distance_nm": 30.1,
+   "complexity": {
+    "level": 3,
+    "label": "soutenu",
+    "rationale": "vent max 14 kn (modéré), mer max Hs=2.1 m (formée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 10.8,
+    "tws_max_kn": 13.7,
+    "predominant_sail_angle": "largue",
+    "hs_min_m": 1.7,
+    "hs_max_m": 2.06
+   },
+   "warnings": [
+    "Mer formée : Hs 1.7-2.1 m sur 30 nm",
+    "vent faible : vitesse mini 3.0 kn, passage très lent"
+   ],
+   "departure_tide": {
+    "height_m": 1.0,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "10:00",
+     "height_m": 1.0
+    },
+    "next": {
+     "type": "high",
+     "time": "16:10",
+     "height_m": 6.05
+    },
+    "cycle_range_m": 5.06,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 1.83,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "16:00",
+     "height_m": 4.73
+    },
+    "next": {
+     "type": "low",
+     "time": "22:10",
+     "height_m": 0.74
+    },
+    "cycle_range_m": 3.99,
+    "coefficient": 97
+   }
+  },
+  {
+   "departure": "2026-12-23T13:00+01:00",
+   "weekday": "Wed",
+   "arrival": "2026-12-23T21:43+01:00",
+   "duration_h": 8.73,
+   "distance_nm": 30.1,
+   "complexity": {
+    "level": 3,
+    "label": "soutenu",
+    "rationale": "vent max 11 kn (modéré), mer max Hs=2.0 m (formée)"
+   },
+   "conditions_summary": {
+    "tws_min_kn": 6.4,
+    "tws_max_kn": 11.3,
+    "predominant_sail_angle": "travers",
+    "hs_min_m": 1.6,
+    "hs_max_m": 2.0
+   },
+   "warnings": [
+    "Mer formée : Hs 1.6-2.0 m sur 30 nm",
+    "vent faible : vitesse mini 2.6 kn, passage très lent"
+   ],
+   "departure_tide": {
+    "height_m": 3.43,
+    "datum": "ZH",
+    "trend": "rising",
+    "previous": {
+     "type": "low",
+     "time": "10:00",
+     "height_m": 1.0
+    },
+    "next": {
+     "type": "high",
+     "time": "16:10",
+     "height_m": 6.05
+    },
+    "cycle_range_m": 5.06,
+    "coefficient": 92
+   },
+   "arrival_tide": {
+    "height_m": 0.79,
+    "datum": "ZH",
+    "trend": "falling",
+    "previous": {
+     "type": "high",
+     "time": "16:00",
+     "height_m": 4.73
+    },
+    "next": {
+     "type": "low",
+     "time": "22:10",
+     "height_m": 0.74
+    },
+    "cycle_range_m": 3.99,
+    "coefficient": 97
+   }
+  }
+ ],
+ "context": {
+  "sun": {
+   "sunrise": "09:06",
+   "sunset": "17:28"
+  },
+  "raz_de_sein_stream_southbound_kn": {
+   "08:00": 2.05,
+   "09:00": 0.7,
+   "10:00": -1.6,
+   "11:00": -3.67,
+   "12:00": -4.78,
+   "13:00": -4.58,
+   "14:00": -3.41,
+   "15:00": -1.63,
+   "16:00": 0.56,
+   "17:00": 2.65,
+   "18:00": 3.75,
+   "19:00": 3.54,
+   "20:00": 2.58,
+   "21:00": 1.29
+  },
+  "time_at_raz_by_departure": {
+   "07:00": "11:04",
+   "10:00": "15:49",
+   "13:00": "19:10"
+  }
+ }
+}

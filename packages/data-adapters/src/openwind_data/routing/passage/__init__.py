@@ -5,15 +5,14 @@
 
 V1 design choices:
 
-- **Single-pass approximation** (challenge #7): we do not iterate until convergence
-  on segment timings. We first lay out per-segment mid-times using a boat-aware
-  cruising estimate (polar at the reference point x efficiency, through the motor
-  rule, see `physics._layout_speed_kn`), fetch wind at each mid-time/mid-position,
-  then compute the actual speed and accumulate true durations. Because the layout
-  speed tracks the boat (a 20 kn cat lays out at ~20 kn, a motor-dominant config
-  at motor speed), the wind window we hit is shifted by at most a few hours,
-  well within the temporal correlation length of the forecast.
-  ``PassageReport.max_sampling_drift_h`` reports the residual shift observed.
+- **Conditions of the hours each segment is crossed** (challenge #7). One parallel
+  fetch per route, at mid-times laid out with a boat-aware cruising estimate
+  (`physics._layout_speed_kn`); then the walk settles the segments one by one: the
+  current is followed hour by hour from the end already known, in the wind of the
+  hour the boat is halfway (`engine._sail_segment`), all from the forecast already
+  in memory. The laid-out hours used to be final, on the argument that a few hours
+  stay within the correlation length of a wind forecast. A tidal stream turns in
+  one. ``PassageReport.max_sampling_drift_h`` reports what is left.
 - **Efficiency factor 0.75** (challenge #8): polars are ORC theoretical maxima.
   Real-world cruising (sail trim, comfort margins, sea state, helmsman, currents)
   costs ~25%. See `docs/boat-archetypes.md`. Override via the `efficiency` arg.
@@ -49,6 +48,7 @@ from openwind_data.routing.passage.constants import (
     LAYOUT_REF_TWA_DEG,
     LAYOUT_REF_TWS_KN,
     LIGHT_WIND_THRESHOLD_KN,
+    MAX_DEPARTURE_SPAN,
     MAX_SAMPLED_SEGMENTS,
     MAX_SEG_LENGTH_NM,
     MAX_SWEEP_SIMULATIONS,
@@ -83,6 +83,7 @@ from openwind_data.routing.passage.single import (
     estimate_passage_for_arrival,
 )
 from openwind_data.routing.passage.sweep import (
+    check_departure_span,
     estimate_passage_windows,
     resolve_sweep_interval,
 )
@@ -91,6 +92,7 @@ __all__ = [
     "LAYOUT_REF_TWA_DEG",
     "LAYOUT_REF_TWS_KN",
     "LIGHT_WIND_THRESHOLD_KN",
+    "MAX_DEPARTURE_SPAN",
     "MAX_SAMPLED_SEGMENTS",
     "MAX_SEG_LENGTH_NM",
     "MAX_SWEEP_SIMULATIONS",
@@ -108,6 +110,7 @@ __all__ = [
     "SegmentReport",
     "best_vmg_upwind",
     "build_conditions_summary",
+    "check_departure_span",
     "estimate_passage",
     "estimate_passage_for_arrival",
     "estimate_passage_windows",

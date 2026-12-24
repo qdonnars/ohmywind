@@ -4,6 +4,8 @@
 import type { common as frCommon } from "../fr/common";
 
 export const common: Record<keyof typeof frCommon, string> = {
+  // Title of the tab, and heading of the map
+  "common.siteTitle": "OhMyWind: meteo marina e rotte a vela",
   "common.loading": "Caricamento…",
   "common.close": "Chiudere",
   "common.cancel": "Annullare",
@@ -16,6 +18,7 @@ export const common: Record<keyof typeof frCommon, string> = {
 
   // Forecasts kept on the device (offline): their date, and the warning.
   "common.forecast.dateAtTime": "{day} alle {time}",
+  "common.forecast.credit": "Previsioni: <om>Open-Meteo.com</om>",
   "common.forecast.from": "Previsioni del {when}",
   "common.forecast.stale":
     "Previsioni di oltre {hours} h fa: le aggiorni appena torna la rete.",
@@ -32,7 +35,7 @@ export const common: Record<keyof typeof frCommon, string> = {
   "common.nav.compare.desc": "I miei preferiti fianco a fianco",
   "common.nav.settings": "Impostazioni",
   "common.nav.sourcesNote":
-    "Previsioni Open-Meteo (CC BY 4.0). Non sono osservazioni: ascolti il bollettino prima di partire.",
+    "Previsioni <om>Open-Meteo</om> (<cc>CC BY 4.0</cc>). Non sono osservazioni: ascolti il bollettino prima di partire.",
 
   "common.version": "Versione {version}",
   "common.nav.whatsNew.title": "Novità",
@@ -58,7 +61,7 @@ export const common: Record<keyof typeof frCommon, string> = {
 
   "common.install.title": "OhMyWind in versione app",
   "common.install.body":
-    "Aprite la mappa con un tocco dalla schermata Home, a schermo intero e senza barra degli indirizzi. Gratuita, senza account e open source.",
+    "Apra la mappa con un tocco dalla schermata Home, a schermo intero e senza barra degli indirizzi. Gratuita, senza account e open source.",
   "common.install.open.android": "Aprire Google Play",
   "common.install.open.ios": "Aprire l'App Store",
   "common.install.later": "Più tardi",

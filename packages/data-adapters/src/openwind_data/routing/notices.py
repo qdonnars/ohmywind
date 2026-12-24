@@ -36,15 +36,23 @@ FR_TEMPLATES: dict[str, str] = {
         "limiter les requêtes API."
     ),
     "passage.light_wind": "vent faible : vitesse mini {min_speed_kn} kn, passage très lent",
+    "passage.outdated_forecast": (
+        "le service météo ne répond pas : ce calcul utilise la dernière prévision reçue, à "
+        "{time} UTC. Refaites-le un peu plus tard pour en avoir une plus récente."
+    ),
+    "passage.stale_wind": (
+        "la prévision de vent utilisée s'arrête avant la fin de cette route : sur {nm} nm, le "
+        "calcul garde ses dernières heures, vieilles de {gap_h} h au plus. La durée et la "
+        "difficulté y sont approximatives. Refaites le calcul plus près du départ."
+    ),
     "passage.model_fallback": (
         "modèle {model} sans données sur {fallback_count}/{total} points "
         "(probable hors zone de couverture) ; fallback automatique sur {others}"
     ),
-    "currents.tidal_gap": (
-        "courants de marée probablement forts ({zones}) et non résolus par nos sources : "
-        "les courants annoncés viennent d'une maille de 2 à 8 km qui ne les voit pas. "
-        "Nous travaillons à élargir la couverture, mais les données ne sont pas toutes "
-        "en libre accès."
+    "currents.underestimated": (
+        "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kn en "
+        "vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec "
+        "leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales."
     ),
     "currents.unknown": (
         "courant inconnu ({zones}) : aucune de nos sources n'y décrit le courant réel, "
@@ -56,14 +64,36 @@ FR_TEMPLATES: dict[str, str] = {
         "(rivière en amont de son domaine, bassin, écluse), l'heure d'arrivée y est calculée "
         "sans courant. Consultez les instructions nautiques ou les tables locales."
     ),
+    "currents.tide_only": (
+        "courant général et dérive des vagues indisponibles sur {nm} nm : seule la marée y est "
+        "comptée, l'heure d'arrivée est un peu moins sûre. Refaites le calcul plus tard."
+    ),
+    "currents.overpowered": (
+        "courant plus fort que le bateau : {current_range} kn sur {nm} nm, pour {speed_range} kn "
+        "dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée "
+        "y est approximative."
+    ),
     "complexity.wind.3": "Vent soutenu : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.4": "Vent fort : TWS {tws_range} kn sur {nm} nm",
     "complexity.wind.5": "Vent très fort : TWS {tws_range} kn sur {nm} nm",
+    # The same three, when the forecast has gusts above the mean wind: see
+    # ``GUSTS_SUFFIX``. Not codes of their own.
+    "complexity.wind.3.gusts": (
+        "Vent soutenu : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "complexity.wind.4.gusts": (
+        "Vent fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "complexity.wind.5.gusts": (
+        "Vent très fort : TWS {tws_range} kn, rafales {gust_range} kn sur {nm} nm"
+    ),
+    "strong_gust": "Fortes rafales : {gust_range} kn sur {nm} nm",
     "complexity.sea.3": "Mer formée : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",
     "complexity.current": (
-        "Vent contre courant : courant {current_range} kt opposé sur {nm} nm, mer hachée probable"
+        "Vent contre courant : sur des tronçons de {nm} nm au total, courant opposé au vent, "
+        "{current_range} kn au plus fort, mer hachée probable"
     ),
     "complexity.chop_short": (
         "Clapot court : Hs {hs_range} m à Tp {tp_range} s sur {nm} nm, mer désagréable"
@@ -95,6 +125,14 @@ FR_TEMPLATES: dict[str, str] = {
     ),
 }
 
+# A wind warning keeps its code whether or not the gusts are known, and only
+# its sentence changes: with a ``gust_range`` among the values, the template is
+# the one under ``<code>.gusts``, on the web side too. A code of its own would
+# have reached every build already in service as an unknown one, shown in
+# French whatever the reader's language; this way an older build says the wind
+# as it always did and ignores the value it does not know.
+GUSTS_SUFFIX = ".gusts"
+
 
 @dataclass(frozen=True, slots=True)
 class Notice:
@@ -111,4 +149,7 @@ def notice(code: str, **params: str | int) -> Notice:
     Raises ``KeyError`` on a code without a template: a warning the web app
     could not translate is a bug here, not a runtime condition.
     """
-    return Notice(code=code, params=dict(params), message=FR_TEMPLATES[code].format(**params))
+    template = FR_TEMPLATES[code]
+    if "gust_range" in params:
+        template = FR_TEMPLATES.get(code + GUSTS_SUFFIX, template)
+    return Notice(code=code, params=dict(params), message=template.format(**params))

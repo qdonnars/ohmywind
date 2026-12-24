@@ -6,19 +6,31 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Vendored copies of the two local packages, populated by the sync workflow
-# before push (see .github/workflows/sync-hf-space.yml). On HF, these are the
-# code shipped to the Space repo — there is no monorepo context.
-COPY vendor/data-adapters /app/data-adapters
-COPY vendor/api /app/api
-COPY vendor/mcp-core /app/mcp-core
+# The three local packages, copied next to this one by the sync workflow before
+# push (see .github/workflows/sync-hf-space.yml): on HF there is no monorepo
+# context. Same neighbours as in the repository, because uv.lock names them by
+# relative path (../api).
+COPY vendor/data-adapters /build/data-adapters
+COPY vendor/api /build/api
+COPY vendor/mcp-core /build/mcp-core
 # OhMyWind's version, which openwind-mcp-core takes at build time from
 # ../web/package.json (see its pyproject): the only file of the web package
 # the Space needs.
-COPY vendor/web/package.json /app/web/package.json
+COPY vendor/web/package.json /build/web/package.json
+COPY pyproject.toml uv.lock /build/hf-space/
 
-RUN pip install /app/data-adapters /app/api /app/mcp-core "uvicorn[standard]>=0.30" \
-    "huggingface_hub[hf_xet]>=0.24"
+# Every version comes from uv.lock, the file the CI installs from: two builds
+# of one commit run the same code, and it is the code that was tested.
+# --no-editable installs the local packages for good, so /build is not needed
+# afterwards. Bytecode is compiled here because the Space runs as a user who
+# cannot write it later.
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    PATH=/app/.venv/bin:$PATH
+RUN pip install uv==0.13.15 && \
+    uv sync --project /build/hf-space --frozen --no-dev --no-editable --no-cache && \
+    rm -rf /build
 
 # Pull the tidal atlas dataset at build time (MARC PREVIMER + SHOM Atlas C2D).
 # The dataset is private so we need an HF token with read access.
@@ -48,6 +60,14 @@ ARG ALLOW_MISSING_ATLASES=0
 ARG REQUIRED_ATLASES=""
 ENV ALLOW_MISSING_ATLASES=${ALLOW_MISSING_ATLASES}
 ENV HF_DATASET_ID=Qdonnars/openwind-tidal-atlas
+# The exact version of the dataset this code runs on: a commit of the dataset,
+# never a branch name. The dev Space tries a new version while production keeps
+# its own, and a promotion carries the atlases along with the code. It also
+# makes Docker fetch again: without a changed line, the layer below is cached.
+ENV HF_DATASET_REVISION=d4083d02591b9571ab9bfb3a44c756d883598d58
+# The same version, for the answers of the API: the server knows nothing of
+# where its atlases come from.
+ENV OPENWIND_ATLAS_VERSION=${HF_DATASET_REVISION}
 ENV ATLAS_DATA_DIR=/app/data/atlas
 ENV MARC_ATLAS_DIR=/app/data/atlas
 ENV SHOM_C2D_DIR=/app/data/atlas
@@ -56,9 +76,9 @@ RUN --mount=type=secret,id=HF_TOKEN,required=false \
     sh -c 'if [ -f /run/secrets/HF_TOKEN ]; then export HF_TOKEN="$(cat /run/secrets/HF_TOKEN)"; fi; \
            python /tmp/fetch_atlases.py'
 
-# The entry point, and nothing else: everything it used to carry lives in the
-# two packages installed above. security.py moved into openwind_api.
-COPY app.py /app/
+# The entry point, and the one thing that is about this host: where sailors'
+# reports are kept. Everything else lives in the packages installed above.
+COPY app.py bucket_reports.py fetch_global_parts.py /app/
 
 # Landing assets (the demo video's poster, the Inter font). Served from this origin by the
 # /static route, so that a visit loads nothing from YouTube until play.

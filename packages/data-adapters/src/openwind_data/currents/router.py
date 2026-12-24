@@ -30,7 +30,13 @@ inside a MARC emprise — SHOM C2D doesn't ship height series.
 Ahead of all three, a **documented unknown zone** (``unknown_zones``: the
 Rance above its tidal power plant) withholds what it lists: currents and,
 when the zone says so, tide heights come back ``None`` with the source
-``"unknown"``, whatever an atlas or SMOC holds there.
+``"unknown"``, whatever an atlas or SMOC holds there. Behind all three, a
+current its source cannot give beside a known pass is withheld too
+(``pass_verdict``); the height stays.
+
+The source found is that of the **tide**. The general circulation and the wave
+drift are then added to it (``currents.surface``), the same way everywhere,
+when the deployment holds the global model's parts.
 
 Provenance is exposed on each ``SeaPoint`` via ``current_source``:
 ``"shom_c2d_<atlas_id>_<zone>"`` inside SHOM, the atlas's own
@@ -43,20 +49,34 @@ has no current cell, the current is the upstream's and keeps its label.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
+import numpy as np
+
 from openwind_data.adapters.base import (
+    GLOBAL_CURRENT_SOURCE,
     ForecastBundle,
     MarineDataAdapter,
     SeaPoint,
     SeaSeries,
+    StreamingAdapter,
+    StreamReader,
 )
+from openwind_data.currents.atlas_streams import AtlasStreams
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry
+from openwind_data.currents.pass_verdict import passes_at
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry
+from openwind_data.currents.surface import GlobalParts
+from openwind_data.currents.sweep_memo import (
+    MarcReader,
+    SeaMemo,
+    ShomReader,
+    SweepMarcReader,
+    SweepShomReader,
+)
 from openwind_data.currents.unknown_zones import (
     UNKNOWN_CURRENT_SOURCE,
-    UnknownZone,
     unknown_zone_at,
 )
 
@@ -85,6 +105,7 @@ class CompositeMarineAdapter:
     upstream: MarineDataAdapter
     marc: MarcAtlasRegistry
     shom: ShomC2dRegistry | None = None
+    parts: GlobalParts | None = None
 
     async def prewarm_batch(
         self,
@@ -115,6 +136,18 @@ class CompositeMarineAdapter:
         bundle = await self.upstream.fetch(lat, lon, start, end, models=models)
         return self.apply_atlases(bundle, lat, lon)
 
+    def streams(self) -> AtlasStreams:
+        """The atlases alone, at any place of a route, for one passage estimate."""
+        return AtlasStreams(self.marc, self.shom, self.parts)
+
+    def for_sweep(self) -> CompositeMarineAdapter:
+        """The same cascade for one sweep, reading each atlas once per point and day.
+
+        Same upstream, same registries, same answers; only the repeated
+        predictions go away. Drop it when the sweep ends.
+        """
+        return _SweepMarineAdapter(self.upstream, self.marc, self.shom, self.parts)
+
     def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
         """The cascade on a bundle already in hand, with no request.
 
@@ -125,26 +158,59 @@ class CompositeMarineAdapter:
         still ``None``) where none does. That is how the MCP tidal-stream tool
         answers without spending an Open-Meteo request.
         """
+        return self._cascade(bundle, lat, lon, self.marc, self.shom)
+
+    def _cascade(
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader | None,
+    ) -> ForecastBundle:
+        """``apply_atlases``, on the readers it is handed: the registries or their memo."""
         zone = unknown_zone_at(lat, lon)
         if zone is not None:
-            return _withhold(bundle, zone)
+            return _withhold(bundle, zone.fields)
+        served = self._served(bundle, lat, lon, marc, shom)
+        source = next((p.current_source for p in served.sea.points if p.current_source), None)
+        if passes_at(lat, lon, source or GLOBAL_CURRENT_SOURCE).unknown is not None:
+            # A tenth of a knot at the Étel bar is no current to plan on, nor
+            # is the quiet stream a coarse grid puts through Corryvreckan.
+            return replace(_withhold(served, frozenset({"current"})), open_sea=bundle.sea)
+        if self.parts is None or source == UNKNOWN_CURRENT_SOURCE:
+            return served
+        return _with_parts(served, bundle, lat, lon, source, self.parts)
+
+    def _served(
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader | None,
+    ) -> ForecastBundle:
+        """The first source of the cascade that answers, before anything is withheld."""
         # Try SHOM first (highest priority). When it covers, override the
-        # currents only — wave and tide fields stay on Open-Meteo / MARC.
-        if self.shom is not None and self.shom.covers(lat, lon):
-            return self._apply_shom(bundle, lat, lon)
-        atlas = self.marc.covers(lat, lon)
+        # currents; waves stay on Open-Meteo, the tide height is MARC's.
+        if shom is not None and shom.covers(lat, lon):
+            return self._apply_shom(bundle, lat, lon, marc, shom)
+        atlas = marc.covers(lat, lon)
         if atlas is None:
-            return bundle  # outside SHOM and MARC, keep Open-Meteo
+            # The current stays Open-Meteo's: no atlas here, or a tide too weak
+            # to speak for it. The height of an atlas that only passes on the
+            # current stands (``height_cell_at``).
+            return _with_atlas_height(bundle, lat, lon, marc)
 
         # Inside MARC: predict the full series in one shot (vectorised).
         times = [p.time for p in bundle.sea.points]
         if not times:
             return bundle
-        h_series = self.marc.predict_height_series(lat, lon, times)
-        c_series = self.marc.predict_current_series(lat, lon, times)
+        h_series = marc.predict_height_series(lat, lon, times)
+        c_series = marc.predict_current_series(lat, lon, times)
         # Dead water in a coastal atlas (the Seine above Tancarville): withheld,
         # not replaced by a zero nor by the global model under the atlas's name.
-        cell = self.marc.cell_at(lat, lon)
+        cell = marc.cell_at(lat, lon)
         current_dead = cell is not None and cell.current_dead
         height_dead = cell is not None and cell.height_dead
         if h_series is None and c_series is None and not (current_dead or height_dead):
@@ -202,34 +268,34 @@ class CompositeMarineAdapter:
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
-        )
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
 
-    def _apply_shom(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
+    def _apply_shom(
+        self,
+        bundle: ForecastBundle,
+        lat: float,
+        lon: float,
+        marc: MarcReader,
+        shom: ShomReader,
+    ) -> ForecastBundle:
         """Override the bundle's currents with SHOM Atlas C2D predictions.
 
-        Wave fields stay on Open-Meteo. Tide height also stays on
-        Open-Meteo (or falls through to MARC if a separate MARC override
-        also applies — currently mutually exclusive in the cascade since
-        SHOM takes priority). The source label embeds atlas id + zone
+        Wave fields stay on Open-Meteo. The C2D ships no height: the tide is
+        MARC's where MARC holds one, and nothing where every cell around is
+        cut, rather than the global model's (4.9 m of range at Vannes for
+        2.7 in the gulf). The source label embeds atlas id + zone
         name, e.g. ``"shom_c2d_558_morbihan"``.
         """
-        if self.shom is None:  # narrows the Optional for type checkers
-            return bundle
         times = [p.time for p in bundle.sea.points]
         if not times:
             return bundle
-        result = self.shom.predict_current_series(lat, lon, times)
+        result = shom.predict_current_series(lat, lon, times)
         if result is None:
             return bundle
         speeds_kn, dirs_to_deg, source_label = result
+        heights = marc.predict_height_series(lat, lon, times)
+        cell = marc.cell_at(lat, lon) if heights is None else None
+        height_dead = cell is not None and cell.height_dead
         new_points: list[SeaPoint] = []
         for i, p in enumerate(bundle.sea.points):
             new_points.append(
@@ -242,29 +308,111 @@ class CompositeMarineAdapter:
                     swell_wave_height_m=p.swell_wave_height_m,
                     current_speed_kn=float(speeds_kn[i]),
                     current_direction_to_deg=float(dirs_to_deg[i]),
-                    tide_height_m=p.tide_height_m,
+                    tide_height_m=(
+                        float(heights[0][i])
+                        if heights is not None
+                        else (None if height_dead else p.tide_height_m)
+                    ),
                     current_source=source_label,
                 )
             )
-        return ForecastBundle(
-            lat=bundle.lat,
-            lon=bundle.lon,
-            start=bundle.start,
-            end=bundle.end,
-            wind_by_model=bundle.wind_by_model,
-            sea=SeaSeries(points=tuple(new_points)),
-            requested_at=bundle.requested_at,
+        return replace(bundle, sea=SeaSeries(points=tuple(new_points)), open_sea=bundle.sea)
+
+
+@dataclass
+class _SweepMarineAdapter(CompositeMarineAdapter):
+    """The composite adapter of one sweep: see ``CompositeMarineAdapter.for_sweep``."""
+
+    def __post_init__(self) -> None:
+        self._marc_reader = SweepMarcReader(self.marc)
+        self._shom_reader = SweepShomReader(self.shom) if self.shom is not None else None
+        self._streams = AtlasStreams(self.marc, self.shom, self.parts)
+        self._seas = SeaMemo(
+            lambda bundle, lat, lon: self._cascade(
+                bundle, lat, lon, self._marc_reader, self._shom_reader
+            )
         )
 
+    def streams(self) -> AtlasStreams:
+        return self._streams
 
-def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:
-    """The bundle with what ``zone`` lists blanked: currents, tide heights or both.
+    def apply_atlases(self, bundle: ForecastBundle, lat: float, lon: float) -> ForecastBundle:
+        return self._seas(bundle, lat, lon)
+
+
+def _with_parts(
+    served: ForecastBundle,
+    upstream: ForecastBundle,
+    lat: float,
+    lon: float,
+    source: str | None,
+    parts: GlobalParts,
+) -> ForecastBundle:
+    """The served tide with the rest of the current on top (``currents.surface``).
+
+    Where no atlas spoke, the tide is the global model's: the whole equation
+    replaces the total the upstream carried, at the hours the parts hold.
+    """
+    points = served.sea.points
+    times = [p.time for p in points]
+    if source in (None, GLOBAL_CURRENT_SOURCE):
+        total = parts.total(lat, lon, times)
+        if total is None:
+            return served
+        east, north = total
+        label = GLOBAL_CURRENT_SOURCE
+    else:
+        speed = np.array([_or_nan(p.current_speed_kn) for p in points])
+        to = np.radians([_or_nan(p.current_direction_to_deg) for p in points])
+        east, north = speed * np.sin(to), speed * np.cos(to)
+        extra = parts.added(lat, lon, times, (east, north))
+        if extra is None:
+            return served
+        east, north = east + extra[0], north + extra[1]
+        label = source
+    speeds = np.hypot(east, north)
+    dirs = np.degrees(np.arctan2(east, north)) % 360.0
+    mixed = tuple(
+        p
+        if np.isnan(s)
+        else replace(
+            p,
+            current_speed_kn=float(s),
+            current_direction_to_deg=float(d),
+            current_source=label,
+        )
+        for p, s, d in zip(points, speeds, dirs, strict=True)
+    )
+    return replace(served, sea=SeaSeries(points=mixed), open_sea=served.open_sea or upstream.sea)
+
+
+def _or_nan(value: float | None) -> float:
+    return float("nan") if value is None else value
+
+
+def _with_atlas_height(
+    bundle: ForecastBundle, lat: float, lon: float, marc: MarcReader
+) -> ForecastBundle:
+    """The bundle with the tide height of the atlas that holds one, if any."""
+    times = [p.time for p in bundle.sea.points]
+    heights = marc.predict_height_series(lat, lon, times) if times else None
+    if heights is None:
+        return bundle
+    points = tuple(
+        replace(p, tide_height_m=float(h))
+        for p, h in zip(bundle.sea.points, heights[0], strict=True)
+    )
+    return replace(bundle, sea=SeaSeries(points=points))
+
+
+def _withhold(bundle: ForecastBundle, fields: frozenset[str]) -> ForecastBundle:
+    """The bundle with ``fields`` blanked: currents, tide heights or both.
 
     Waves pass through: a zone documents a stream nobody describes, not a
     sea state. Wind is never touched.
     """
-    no_current = "current" in zone.fields
-    no_tide = "tide" in zone.fields
+    no_current = "current" in fields
+    no_tide = "tide" in fields
     new_points = tuple(
         SeaPoint(
             time=p.time,
@@ -280,21 +428,67 @@ def _withhold(bundle: ForecastBundle, zone: UnknownZone) -> ForecastBundle:
         )
         for p in bundle.sea.points
     )
-    return ForecastBundle(
-        lat=bundle.lat,
-        lon=bundle.lon,
-        start=bundle.start,
-        end=bundle.end,
-        wind_by_model=bundle.wind_by_model,
-        sea=SeaSeries(points=new_points),
-        requested_at=bundle.requested_at,
-    )
+    return replace(bundle, sea=SeaSeries(points=new_points), open_sea=bundle.sea)
+
+
+@dataclass(frozen=True, slots=True)
+class _WeatherWithStreams:
+    weather: MarineDataAdapter
+    reader: StreamReader
+
+    async def fetch(
+        self,
+        lat: float,
+        lon: float,
+        start: datetime,
+        end: datetime,
+        models: list[str] | None = None,
+    ) -> ForecastBundle:
+        return await self.weather.fetch(lat, lon, start, end, models=models)
+
+    def streams(self) -> StreamReader:
+        return self.reader
+
+
+def answering_source(adapter: MarineDataAdapter, lat: float, lon: float) -> str:
+    """The label of what answers for the current at (lat, lon), before a pass withholds it.
+
+    The global model where no atlas does, ``"unknown"`` in a documented zone
+    and in the dead water of an atlas. A series already withheld has lost this
+    name, and with it the reason: ask here, then
+    :func:`~openwind_data.currents.pass_verdict.passes_at`.
+    """
+    if not isinstance(adapter, CompositeMarineAdapter):
+        return GLOBAL_CURRENT_SOURCE
+    return adapter.streams().point(lat, lon).source or GLOBAL_CURRENT_SOURCE
+
+
+def is_tide_only(adapter: MarineDataAdapter, lat: float, lon: float, when: datetime) -> bool:
+    """Whether the current served at a point is the tide alone, for want of the rest."""
+    return isinstance(adapter, CompositeMarineAdapter) and adapter.streams().point(
+        lat, lon
+    ).tide_only(when)
+
+
+def with_streams(weather: MarineDataAdapter, atlases: MarineDataAdapter) -> MarineDataAdapter:
+    """``weather``, with the current read along the route in the atlases of ``atlases``.
+
+    For the weather the web app samples itself and posts with its request. It
+    holds one current per corridor point, from these same atlases, which says
+    nothing of what lies between two points. Reading the atlases costs a few
+    tens of milliseconds and no request. ``weather`` comes back as it is where
+    the deployment has no atlas.
+    """
+    if not isinstance(atlases, StreamingAdapter):
+        return weather
+    return _WeatherWithStreams(weather, atlases.streams())
 
 
 def compose_marine_adapter(
     upstream: MarineDataAdapter,
     marc: MarcAtlasRegistry | None,
     shom: ShomC2dRegistry | None,
+    parts: GlobalParts | None = None,
 ) -> MarineDataAdapter:
     """Wrap ``upstream`` in the cascade the shipped datasets can actually feed.
 
@@ -320,4 +514,5 @@ def compose_marine_adapter(
         upstream=upstream,
         marc=marc,
         shom=shom if shom_available else None,
+        parts=parts,
     )

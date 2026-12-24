@@ -35,7 +35,11 @@ class SegmentReport:
     wave_derate_factor: float = 1.0
     current_speed_kn: float | None = None
     current_direction_to_deg: float | None = None
-    sog_kn: float | None = None  # over-ground speed; None when no current data
+    # Mean speed over ground of the segment; None when no current data. The
+    # current reported above is that of the middle of the crossing, so the
+    # two do not add up exactly on a segment where the stream turns, or that
+    # crosses a race: ``current_max_kn`` below is the strongest one met.
+    sog_kn: float | None = None
     # Provenance of current/tide data: ``"openmeteo_smoc"`` for the global
     # 8 km Mercator product, the atlas's own label (``"marc_finis_250m"``,
     # ``"shom_c2d_558_morbihan"``, ``"cmems_nws_1500m"``) where an atlas
@@ -71,6 +75,16 @@ class SegmentReport:
     # survives.
     sea_level: int | None = None
     sea_flag: str | None = None
+    # The strongest current the boat meets on the segment, and the true
+    # direction it sets to, where a tidal atlas follows it along the route.
+    # ``None`` elsewhere: the global model has one value for the segment, the
+    # one above.
+    current_max_kn: float | None = None
+    current_max_direction_to_deg: float | None = None
+    # True when the current met on the segment was at some point stronger than
+    # the boat: the drawn route cannot be held there, and its duration is the
+    # floor's speed. The notice ``currents.overpowered`` counts these.
+    overpowered: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,11 +98,17 @@ class PassageReport:
     model: str  # The model actually used (resolved from "auto" if applicable).
     segments: tuple[SegmentReport, ...]
     warnings: tuple[str, ...] = field(default_factory=tuple)
-    # Largest gap (hours) between a segment's weather-sampling mid-time and
-    # its actual mid-passage time. Debug/telemetry for the single-pass layout:
-    # values beyond ~2-3 h are the signal that a second sampling pass at
-    # corrected mid-times would be worth its cost.
+    # Largest gap (hours) between the wind a segment was sailed in and its
+    # actual mid-passage time. Debug/telemetry: 0 when every segment was
+    # sailed in the closest hour of the forecast. Beyond an hour, the boat
+    # outlasts the wind model and its last hours were kept for the end of the
+    # route; beyond ``STALE_WIND_LIMIT`` the notice ``passage.stale_wind`` says
+    # it.
     max_sampling_drift_h: float | None = None
+    # When the oldest forecast in use was received, None unless the weather
+    # service was not answering (``passage.outdated_forecast``). Left out of the
+    # JSON: the REST shell gives it as ``forecast_updated_at``.
+    outdated_since: datetime | None = None
     # The same warnings as ``warnings``, one for one, with the code and the
     # values a client needs to say them in its own language (#411). Declared
     # last so the JSON keeps its recorded order.
@@ -101,7 +121,7 @@ class EtaPassagePlan:
 
     Backward-resolved: each segment's end_time is fixed (the next segment's
     start, or `target_arrival` for the last segment), and its duration is
-    computed from the wind sampled at a heuristic mid-time. So
+    computed from the conditions of the hours it is crossed. So
     `report.arrival_time == target_arrival` exactly by construction (modulo
     timedelta microsecond drift).
     """

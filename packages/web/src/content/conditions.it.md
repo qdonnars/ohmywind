@@ -3,7 +3,7 @@
 *Questa pagina è una traduzione. In caso di discordanza fa fede la versione francese
 ([/conditions](/conditions)).*
 
-*Ultimo aggiornamento: 24 novembre 2026*
+*Ultimo aggiornamento: 23 dicembre 2026*
 
 ## Editore
 
@@ -53,8 +53,8 @@ funzionamento del servizio o utilizzarlo in modo abusivo.
 
 ## Dati personali
 
-OhMyWind non richiede alcun account e non scheda nessuno; i suoi registri tecnici
-sono descritti nell'[informativa sulla privacy](/confidentialite).
+OhMyWind non richiede alcun account; i suoi registri tecnici e le segnalazioni sulle
+correnti che si sceglie di inviare sono descritti nell'[informativa sulla privacy](/confidentialite).
 
 ## Proprietà intellettuale
 
@@ -68,8 +68,8 @@ restano riservati: si veda la
 
 I dati mostrati provengono da terzi, ciascuno con la propria licenza: Open-Meteo
 (previsioni di vento e mare), SHOM, Ifremer e altri servizi idrografici (maree e
-correnti), OpenStreetMap e i suoi contributori (cartografia e toponimi), EMODnet
-(batimetria). L'elenco completo e le attribuzioni sono nella
+correnti), OpenStreetMap e i suoi contributori (cartografia e toponimi).
+L'elenco completo e le attribuzioni sono nella
 [metodologia](/methodologie#sources-and-licences).
 
 ## Legge applicabile

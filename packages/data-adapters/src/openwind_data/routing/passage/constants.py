@@ -26,6 +26,25 @@ LAYOUT_REF_TWA_DEG = 110.0
 WIND_FETCH_WINDOW = timedelta(hours=3)
 
 
+# The current is followed along each segment in steps of this length: the pace
+# of the forecast itself. One reading per segment is not enough, a slow boat
+# takes a whole tidal stream to sail ten miles against the wind.
+CURRENT_STEP = timedelta(hours=1)
+
+
+# Where the tidal atlases answer, the current is also followed along the
+# route, at this spacing: the width of a race or of a narrows. A route long
+# enough to need more than ``MAX_STREAM_STATIONS`` readings spaces them out.
+STREAM_SPACING_NM = 0.5
+MAX_STREAM_STATIONS = 200
+
+
+# How many times a segment may be sailed again because the wind it was sailed
+# in is not that of the hour it leads to. Two hours of wind can each point at
+# the other; past this count the last one stands.
+MAX_WIND_READINGS = 4
+
+
 MIN_BOAT_SPEED_KN = 0.5  # floor to avoid division blow-up in extreme stalls
 
 
@@ -35,10 +54,24 @@ MIN_BOAT_SPEED_KN = 0.5  # floor to avoid division blow-up in extreme stalls
 LIGHT_WIND_THRESHOLD_KN = 3.0  # under this min boat speed, surface "vent faible"
 
 
+# Past this gap between the wind a segment was sailed in and the hour it is
+# crossed, the report says so (``passage.stale_wind``). Up to 30 minutes is the
+# rounding to the closest hour. Up to an hour and a half is no finer than the
+# end of the runs themselves, three hours apart and interpolated in between. At
+# two hours the wind in hand has missed a full step of the forecast, and a sea
+# breeze or a front has the time to come in unseen.
+STALE_WIND_LIMIT = timedelta(hours=2)
+
+
 PREWARM_MIN_SPEED_KN = 2.0  # conservative floor to upper-bound passage duration for cache prewarm
 
 
 MAX_SWEEP_WINDOWS = 336  # 14 days x 24h hard cap
+
+
+# The same cap read as a span: no forecast reaches further, so a wider step
+# between departures does not stretch it.
+MAX_DEPARTURE_SPAN = timedelta(hours=MAX_SWEEP_WINDOWS)
 
 
 # A sweep costs windows x segments simulations, and until now only the two

@@ -411,7 +411,7 @@ export function ComparePage() {
   const small = !isDesktop;
 
   return (
-    <div className="ow-app-screen flex flex-col overflow-hidden" style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}>
+    <main className="ow-app-screen flex flex-col overflow-hidden" style={{ background: "var(--ow-bg-0)", color: "var(--ow-fg-0)" }}>
       {/* No header: the map fills the whole screen, under the status bar in
           the apps, and the menu, the search and the settings float over its
           top (MapTopBar), as on the explorer. */}
@@ -567,6 +567,6 @@ export function ComparePage() {
           savedSpots={customSpots}
         />
       </div>
-    </div>
+    </main>
   );
 }

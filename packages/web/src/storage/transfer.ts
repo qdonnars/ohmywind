@@ -40,6 +40,7 @@ export const TRANSFER_POLICY: Readonly<Record<LocalStorageKeyName, TransferDecis
   seamarks: keep(8),
   lastSpot: keep(9),
   keepAwake: keep(10),
+  avoidNight: keep(19),
   // Hints already seen: without them the app greets a regular as a newcomer.
   onboarding: keep(11),
   compareHint: keep(12),
@@ -76,6 +77,8 @@ export const TRANSFER_POLICY: Readonly<Record<LocalStorageKeyName, TransferDecis
   // app never shows the invitation, and a reader back on the site later is
   // asked again on the site's own schedule.
   installInvite: SKIP,
+  // Sent from where it was written, the next time that browser has a network.
+  reportQueue: SKIP,
 };
 
 /** Storage names that transfer, most precious first. */

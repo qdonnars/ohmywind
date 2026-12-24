@@ -16,29 +16,31 @@ from datetime import UTC, datetime
 from typing import Any
 
 from openwind_data.adapters.base import MarineDataAdapter
+from openwind_data.currents.router import with_streams
+from openwind_data.currents.tide_curve import tide_ends, tide_fields
 from openwind_data.routing.complexity import score_complexity
-from openwind_data.routing.notices import Notice
 from openwind_data.routing.passage import (
+    PassageReport,
     estimate_passage,
     estimate_passage_for_arrival,
     estimate_passage_windows,
-    resolve_sweep_interval,
 )
 from openwind_data.views import (
     complexity_view,
+    daylight_view,
     filter_windows_by_target_eta,
     passage_envelope,
     passage_view,
     repaired_route_view,
-    skipped_windows_warning,
+    sweep_outcome,
     sweep_view,
-    widened_interval_warning,
     window_view,
 )
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from openwind_api.errors import RequestError, engine_error_response
+from openwind_api.offload import offload
 from openwind_api.parsing import (
     PassageRequest,
     parse_optional_timestamp,
@@ -67,8 +69,12 @@ def _adapter(request: Request, parsed: PassageRequest) -> MarineDataAdapter:
     itself a bare ``OpenMeteoAdapter`` instead, so a live REST plan through
     the Raz de Sein read its currents off an 8 km global model while the
     identical plan asked over MCP read them off the SHOM atlas (audit M2).
+
+    The atlases follow the boat along the route through both doors: the
+    browser samples a corridor every few miles, and a race is one mile wide.
     """
-    return parsed.adapter or request.app.state.services.marine
+    marine = request.app.state.services.marine
+    return marine if parsed.adapter is None else with_streams(parsed.adapter, marine)
 
 
 def _note_forecast_cache(request: Request, parsed: PassageRequest) -> None:
@@ -80,6 +86,44 @@ def _note_forecast_cache(request: Request, parsed: PassageRequest) -> None:
     Open-Meteo.
     """
     request.scope.setdefault("state", {})["forecast_cache"] = parsed.adapter is not None
+
+
+def _tides(
+    request: Request, parsed: PassageRequest, reports: list[PassageReport]
+) -> list[dict[str, Any]]:
+    """``departure_tide`` and ``arrival_tide`` of each report, in order.
+
+    The same reading as the MCP server's, off the process-wide atlases: a
+    ``forecast_cache`` carries the weather of the corridor, never a tide at
+    its two ends. An end without a height says why (``{"unknown": reason}``)
+    rather than go missing. No weather request.
+    """
+    if not reports:
+        return []
+    marine = request.app.state.services.marine
+    curves = tide_ends(
+        marine,
+        parsed.waypoints,
+        min(r.departure_time for r in reports),
+        max(r.arrival_time for r in reports),
+    )
+    return [
+        tide_fields(
+            marine,
+            curves,
+            r.departure_time,
+            r.arrival_time,
+            r.departure_time.tzinfo,
+            with_unknown=True,
+        )
+        for r in reports
+    ]
+
+
+def _forecast_time(reports: list[PassageReport]) -> str:
+    """Now, or when the oldest forecast in use was received if the weather service is down."""
+    since = [r.outdated_since for r in reports if r.outdated_since is not None]
+    return min(since, default=datetime.now(UTC)).isoformat()
 
 
 async def _repair(
@@ -121,7 +165,7 @@ async def _repair(
     return repaired, {"repaired_route": repaired_route_view(rep.points, rep.added, rep.notices)}
 
 
-async def api_passage(request: Request) -> JSONResponse:
+async def api_passage(request: Request) -> Response:
     """Plan a passage from a departure time, or sweep a range of them.
 
     Sweep mode is triggered by ``latest_departure``: the same route, the same
@@ -136,13 +180,19 @@ async def api_passage(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
         latest_raw = body.get("latest_departure")
         if latest_raw is not None:
-            return await _sweep(body, departure, parsed, latest_raw, adapter, repaired)
-        return await _single(departure, parsed, adapter, repaired)
+            return await offload(
+                request,
+                lambda: _sweep(request, body, departure, parsed, latest_raw, adapter, repaired),
+                sweep=True,
+            )
+        return await offload(
+            request, lambda: _single(request, departure, parsed, adapter, repaired)
+        )
     except RequestError as exc:
         return exc.response()
 
 
-async def api_passage_by_eta(request: Request) -> JSONResponse:
+async def api_passage_by_eta(request: Request) -> Response:
     """ETA-driven passage planner: caller pins arrival, solver finds departure.
 
     Body matches ``api_passage`` minus ``departure`` and plus
@@ -159,7 +209,18 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
         _note_forecast_cache(request, parsed)
     except RequestError as exc:
         return exc.response()
+    return await offload(
+        request, lambda: _by_eta(request, target_arrival, parsed, adapter, repaired)
+    )
 
+
+async def _by_eta(
+    request: Request,
+    target_arrival: datetime,
+    parsed: PassageRequest,
+    adapter: MarineDataAdapter,
+    repaired: dict[str, Any],
+) -> JSONResponse:
     try:
         plan = await estimate_passage_for_arrival(
             parsed.waypoints,
@@ -180,15 +241,18 @@ async def api_passage_by_eta(request: Request) -> JSONResponse:
     complexity = score_complexity(plan.report)
     return JSONResponse(
         passage_envelope(plan.report, complexity)
+        | daylight_view(plan.report, target_arrival.tzinfo or UTC)
         | {
             "eta": {"target_arrival": plan.target_arrival.isoformat()},
-            "forecast_updated_at": datetime.now(UTC).isoformat(),
+            "forecast_updated_at": _forecast_time([plan.report]),
         }
+        | _tides(request, parsed, [plan.report])[0]
         | repaired
     )
 
 
 async def _single(
+    request: Request,
     departure: datetime,
     parsed: PassageRequest,
     adapter: MarineDataAdapter,
@@ -214,12 +278,15 @@ async def _single(
     complexity = score_complexity(passage)
     return JSONResponse(
         passage_envelope(passage, complexity)
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | daylight_view(passage, departure.tzinfo or UTC)
+        | {"forecast_updated_at": _forecast_time([passage])}
+        | _tides(request, parsed, [passage])[0]
         | repaired
     )
 
 
 async def _sweep(
+    request: Request,
     body: Any,
     departure: datetime,
     parsed: PassageRequest,
@@ -251,24 +318,14 @@ async def _sweep(
             raise
         return response
 
-    # Sweep is partial-tolerant: estimate_passage_windows skips windows that
-    # hit ForecastHorizonError. Compute the expected count to surface a
-    # meta-warning if some were dropped.
-    #
-    # Count against the interval the engine actually used, not the one
-    # requested: it widens the spacing when windows x segments would blow the
-    # simulation budget, and counting against the request would report the
-    # windows we never intended to run as lost to a short forecast horizon.
-    span_hours = (latest_departure - departure).total_seconds() / 3600
-    effective_interval, expected_windows = (
-        resolve_sweep_interval(span_hours, sweep_interval, len(reports[0].segments))
-        if reports
-        else (sweep_interval, int(span_hours / sweep_interval) + 1)
+    # Sweep is partial-tolerant: estimate_passage_windows skips the windows past
+    # the forecast horizon, and sweep_outcome says how many.
+    effective_interval, meta_notices = sweep_outcome(
+        reports, departure, latest_departure, sweep_interval
     )
-    skipped_count = max(0, expected_windows - len(reports))
 
     windows: list[dict[str, Any]] = []
-    for report in reports:
+    for report, tides in zip(reports, _tides(request, parsed, reports), strict=True):
         score = score_complexity(report)
         window = window_view(report, score)
         # The full passage + complexity per window, so a frontend drill-down
@@ -276,15 +333,10 @@ async def _sweep(
         # the shared fields: the order is the contract.
         window["passage"] = passage_view(report)
         window["complexity_full"] = complexity_view(score)
+        window.update(tides)
+        window |= daylight_view(report, departure.tzinfo or UTC)
         windows.append(window)
 
-    meta_notices: list[Notice] = []
-    if effective_interval != sweep_interval:
-        meta_notices.append(
-            widened_interval_warning(effective_interval, sweep_interval, len(reports[0].segments))
-        )
-    if skipped_count > 0:
-        meta_notices.append(skipped_windows_warning(skipped_count, len(windows)))
     if target_eta_dt is not None:
         windows, unmatched = filter_windows_by_target_eta(windows, target_eta_dt, target_eta_raw)
         if unmatched is not None:
@@ -298,6 +350,6 @@ async def _sweep(
             windows=windows,
             meta_notices=meta_notices,
         )
-        | {"forecast_updated_at": datetime.now(UTC).isoformat()}
+        | {"forecast_updated_at": _forecast_time(reports)}
         | repaired
     )

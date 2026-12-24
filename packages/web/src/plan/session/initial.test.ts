@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   resolveInitialSession,
   tomorrowRoundedLocal,
@@ -12,6 +12,7 @@ import { parsePlanUrl } from "../parseUrl";
 import type { PlanDraft } from "../draft";
 import type { LastSimulation } from "../lastSimulation";
 import type { PassageReport, ComplexityScore, PassageWindow } from "../types";
+import { toTzAware } from "../../domain/datetime";
 import { defaultPolarConfig, type PolarConfig } from "../../config/polarConfig";
 
 // Fixed clock, well before every timestamp below unless stated otherwise.
@@ -26,8 +27,8 @@ const TOULON: [number, number] = [43.1, 5.93];
 
 const passage = (): PassageReport => ({
   archetype: "cruiser_30ft",
-  departure_time: "2026-09-10T08:00:00+02:00",
-  arrival_time: "2026-09-10T18:00:00+02:00",
+  departure_time: toTzAware(FUTURE),
+  arrival_time: toTzAware("2026-09-10T18:00"),
   duration_h: 10,
   distance_nm: 55,
   efficiency: 0.75,
@@ -62,6 +63,19 @@ const aWindow = (): PassageWindow => ({
     hs_max_m: 0.8,
   },
   warnings: [],
+});
+
+/** A kept plan leaving at `departure`, `hours` long. */
+const single = (departure: string, hours: number): NonNullable<LastSimulation["single"]> => ({
+  departure,
+  passage: {
+    ...passage(),
+    departure_time: toTzAware(departure),
+    arrival_time: new Date(new Date(departure).getTime() + hours * 3_600_000).toISOString(),
+    duration_h: hours,
+  },
+  complexity: complexity(),
+  forecastUpdatedAt: "2026-09-02T06:00:00Z",
 });
 
 const cache = (over: Partial<LastSimulation> = {}): LastSimulation => ({
@@ -199,7 +213,7 @@ describe("resolveInitialSession: brouillon contre URL", () => {
     expect(s.sweepIntervalHours).toBe(3);
     // Et la page n'ouvre pas en etat perime : elle calcule ce que le lien demande.
     expect(s.isStale).toBe(false);
-    expect(s.mount.fetch).toBe(true);
+    expect(s.mount.fetch).toBe("single");
   });
 
   it("restaure le resultat en cache quand l'URL gagne contre le brouillon", () => {
@@ -212,7 +226,7 @@ describe("resolveInitialSession: brouillon contre URL", () => {
     });
     expect(s.sources.route).toBe("url");
     expect(s.passage).not.toBeNull();
-    expect(s.mount.fetch).toBe(false);
+    expect(s.mount.fetch).toBeNull();
   });
 
   it("garde l'origine du brouillon restaure, et non sa route courante", () => {
@@ -346,7 +360,7 @@ describe("resolveInitialSession: mode and staleness", () => {
     expect(s.isStale).toBe(true);
     expect(s.passage).toBeNull();
     expect(s.windows).toBeNull();
-    expect(s.mount).toEqual({ rewriteUrl: false, fetch: false });
+    expect(s.mount).toEqual({ rewriteUrl: false, fetch: null });
   });
 
   it("is not stale when the route came from the URL or the cache", () => {
@@ -371,7 +385,7 @@ describe("resolveInitialSession: restoring results from the URL (path A)", () =>
     expect(s.passage?.distance_nm).toBe(55);
     expect(s.complexity?.level).toBe(2);
     expect(s.forecastUpdatedAt).toBe("2026-09-02T06:00:00Z");
-    expect(s.mount).toEqual({ rewriteUrl: false, fetch: false });
+    expect(s.mount).toEqual({ rewriteUrl: false, fetch: null });
   });
 
   it.each([
@@ -382,7 +396,7 @@ describe("resolveInitialSession: restoring results from the URL (path A)", () =>
   ])("computes instead of restoring a cache about %s", (_label, stale) => {
     const s = resolve({ url, cache: stale });
     expect(s.passage).toBeNull();
-    expect(s.mount).toEqual({ rewriteUrl: false, fetch: true });
+    expect(s.mount).toEqual({ rewriteUrl: false, fetch: "single" });
   });
 
   it("restores the sweep table even when the departure does not match", () => {
@@ -392,27 +406,38 @@ describe("resolveInitialSession: restoring results from the URL (path A)", () =>
     });
     expect(s.windows).toHaveLength(1);
     expect(s.metaWarnings).toEqual([{ code: "", params: {}, message: "modèle dégradé" }]);
-    // The sweep's own stamp is used when no single-mode block was restored.
-    expect(s.forecastUpdatedAt).toBe("2026-09-02T05:00:00Z");
-    expect(s.mount.fetch).toBe(false);
+    // Each result comes back with its own date, and no plan has none.
+    expect(s.windowsUpdatedAt).toBe("2026-09-02T05:00:00Z");
+    expect(s.forecastUpdatedAt).toBeNull();
+    expect(s.mount.fetch).toBeNull();
   });
 
   it("computes when there is no cache at all", () => {
-    expect(resolve({ url }).mount).toEqual({ rewriteUrl: false, fetch: true });
+    expect(resolve({ url }).mount).toEqual({ rewriteUrl: false, fetch: "single" });
   });
 
-  it("keeps the historic quirk: a matching cache whose single departure differs restores nothing and computes nothing", () => {
+  it.each([
+    ["with no kept plan", null],
+    ["with the plan of a past winter still on the device", cache({ single: single(PAST, 10) })],
+    ["with a kept plan of another route", cache({ waypoints: [TOULON, PORQUEROLLES] })],
+  ])("computes nothing by itself for an old link, %s", (_label, kept) => {
     const s = resolve({
       url: parsePlanUrl(
         `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&departure=${PAST}&archetype=cruiser_30ft`,
       ),
-      cache: cache({ single: { ...cache().single!, departure: PAST } }),
+      cache: kept,
     });
-    // The URL departure has passed, so the slider falls back to tomorrow and
-    // no longer lines up with the cached run.
+    // The URL departure has passed, so the slider falls back to tomorrow: a
+    // date the reader did not ask for.
+    expect(s.waypoints).toHaveLength(2);
     expect(s.departure).toBe(tomorrowRoundedLocal(NOW));
     expect(s.passage).toBeNull();
-    expect(s.mount).toEqual({ rewriteUrl: false, fetch: false });
+    expect(s.mount).toEqual({ rewriteUrl: false, fetch: null });
+  });
+
+  it("computes a link that names no departure", () => {
+    const s = resolve({ url: parsePlanUrl(`?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}`) });
+    expect(s.mount.fetch).toBe("single");
   });
 });
 
@@ -422,7 +447,8 @@ describe("resolveInitialSession: restoring results from the cache (path B)", () 
     expect(s.passage?.distance_nm).toBe(55);
     expect(s.windows).toHaveLength(1);
     expect(s.forecastUpdatedAt).toBe("2026-09-02T06:00:00Z");
-    expect(s.mount).toEqual({ rewriteUrl: true, fetch: false });
+    expect(s.windowsUpdatedAt).toBe("2026-09-02T05:00:00Z");
+    expect(s.mount).toEqual({ rewriteUrl: true, fetch: null });
   });
 
   it.each([
@@ -440,7 +466,7 @@ describe("resolveInitialSession: restoring results from the cache (path B)", () 
     });
     expect(s.waypoints).toHaveLength(2);
     expect(s.passage).toBeNull();
-    expect(s.mount).toEqual({ rewriteUrl: true, fetch: true });
+    expect(s.mount).toEqual({ rewriteUrl: true, fetch: "single" });
   });
 
   it("computes a cached route whose results could not be restored", () => {
@@ -449,15 +475,76 @@ describe("resolveInitialSession: restoring results from the cache (path B)", () 
     const s = resolve({ cache: cache({ single: undefined }) });
     expect(s.waypoints).toHaveLength(2);
     expect(s.passage).toBeNull();
-    expect(s.mount).toEqual({ rewriteUrl: true, fetch: true });
+    expect(s.mount).toEqual({ rewriteUrl: true, fetch: "single" });
   });
 
-  it("does not require the departure to match, unlike path A", () => {
-    const s = resolve({
-      cache: cache({ single: { ...cache().single!, departure: PAST } }),
-    });
+  it("gives back the route of a plan arrived long ago, not its figures under tomorrow's date", () => {
+    const s = resolve({ cache: cache({ single: single(PAST, 10) }) });
+    expect(s.waypoints).toHaveLength(2);
     expect(s.departure).toBe(tomorrowRoundedLocal(NOW));
+    expect(s.passage).toBeNull();
+    expect(s.mount).toEqual({ rewriteUrl: false, fetch: null });
+  });
+});
+
+describe("resolveInitialSession: the plan under way", () => {
+  // Left two hours ago, seven hours to go.
+  const LEFT = "2026-09-02T08:00";
+  const left = (over: Partial<LastSimulation> = {}) =>
+    cache({ single: single(LEFT, 9), ...over });
+  const link = (extra = "") =>
+    parsePlanUrl(
+      `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&departure=${LEFT}&archetype=cruiser_30ft${extra}`,
+    );
+
+  it.each([
+    ["the address of the plan", { url: link(), cache: left() }],
+    ["a silent address", { cache: left() }],
+    ["the address of a comparison it was in", { url: link("&compare=slots&from=2026-09-02T08:00&to=2026-09-04T08:00&step=3"), cache: left({ mode: "compare", compare: compareBlock() }) }],
+    ["settings moved since", { url: link(), cache: left({ configFingerprint: "gfs|cruiser_30ft||c1" }) }],
+  ])("comes back whole, on its own departure, from %s", (_label, input) => {
+    const s = resolve(input);
+    expect(s.departure).toBe(LEFT);
     expect(s.passage?.distance_nm).toBe(55);
+    expect(s.mode).toBe("single");
+    expect(s.forecastUpdatedAt).toBe("2026-09-02T06:00:00Z");
+    expect(s.isStale).toBe(false);
+    expect(s.mount.fetch).toBeNull();
+  });
+
+  it.each([
+    ["an hour before its arrival", "2026-09-02T16:00", true],
+    ["late, the evening after", "2026-09-02T23:00", true],
+    ["two days later", "2026-09-04T17:00", false],
+  ])("%s", (_label, now, there) => {
+    const s = resolve({ url: link(), cache: left(), now: new Date(now).getTime() });
+    expect(s.passage !== null).toBe(there);
+    expect(s.mount.fetch).toBeNull();
+  });
+
+  it("does not stand in for another link", () => {
+    const other = parsePlanUrl(
+      `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&departure=${FUTURE}&archetype=cruiser_30ft`,
+    );
+    const s = resolve({ url: other, cache: left() });
+    expect(s.departure).toBe(FUTURE);
+    expect(s.passage).toBeNull();
+    const boat = parsePlanUrl(
+      `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&departure=${LEFT}&archetype=cata_38ft`,
+    );
+    expect(resolve({ url: boat, cache: left() }).passage).toBeNull();
+    expect(resolve({ url: link("&eff=0.9"), cache: left(), configFingerprint: `${FINGERPRINT}|link:m|e0.9` }).passage).toBeNull();
+  });
+
+  it("keeps its departure under the edits of this tab", () => {
+    const s = resolve({
+      url: link(),
+      cache: left(),
+      draft: draft({ originWaypoints: [MARSEILLE, PORQUEROLLES], departure: LEFT }),
+    });
+    expect(s.departure).toBe(LEFT);
+    expect(s.isStale).toBe(true);
+    expect(s.mount.fetch).toBeNull();
   });
 });
 
@@ -504,7 +591,7 @@ describe("resolveInitialSession: the settings a link carries (#534)", () => {
       configFingerprint: `${FINGERPRINT}|link:m4/5.5|e`,
     });
     expect(s.passage).toBeNull();
-    expect(s.mount.fetch).toBe(true);
+    expect(s.mount.fetch).toBe("single");
   });
 
   it("keeps them in the address bar it rewrites from the cache", () => {
@@ -515,5 +602,24 @@ describe("resolveInitialSession: the settings a link carries (#534)", () => {
     });
     expect(s.link).toEqual({ motor: null, efficiency: 0.9 });
     expect(s.mount.rewriteUrl).toBe(true);
+  });
+});
+
+describe("resolveInitialSession: the phone changed time zone since the plan", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["the plan last computed", ""],
+    ["the address of that plan", `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&archetype=cruiser_30ft&departure=${encodeURIComponent("2026-09-10T08:00:00+02:00")}`],
+  ])("keeps the instant and the figures of %s", (_label, search) => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const kept = cache({ single: single(FUTURE, 10) });
+    vi.stubEnv("TZ", "Europe/London");
+    const s = resolve({ url: parsePlanUrl(search), cache: kept });
+    expect(s.departure).toBe("2026-09-10T07:00");
+    expect(s.passage).not.toBeNull();
+    expect(s.mount.fetch).toBeNull();
   });
 });

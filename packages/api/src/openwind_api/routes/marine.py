@@ -18,14 +18,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import numpy as np
+from openwind_data.currents.confidence import confidence_at
 from openwind_data.currents.narrow_pass import source_confidence
-from openwind_data.currents.tidal_gaps import tidal_gap_at, unknown_pass_along
+from openwind_data.currents.pass_verdict import passes_at
+from openwind_data.currents.surface import GlobalParts
 from openwind_data.currents.unknown_zones import unknown_zone_at
 from openwind_data.routing.geometry import validate_point
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from openwind_api.errors import RequestError, error
+from openwind_api.offload import offload
 from openwind_api.parsing import parse_timestamp
 from openwind_api.services import Services
 
@@ -169,7 +173,162 @@ def _services(request: Request) -> Services:
     return request.app.state.services
 
 
+def _trust(services: Services, lat: float, lon: float, source: str) -> dict[str, Any]:
+    """What goes with a current of ``source`` at a point: ``unknown`` or
+    ``confidence``, and ``underestimated``. Each only when there is something to say.
+
+    ``unknown``: a pass takes the value away, either because the source cannot
+    see it (``unresolved``) or because it holds under a quarter of its current
+    (``too_weak``). ``underestimated`` goes with the second too: the published
+    figure is what is left to say there.
+    """
+    out: dict[str, Any] = {}
+    verdict = passes_at(lat, lon, source)
+    if verdict.unknown is not None:
+        out["unknown"] = verdict.unknown.as_json()
+    low = verdict.underestimated
+    if low is not None:
+        out["underestimated"] = {
+            "zone": low.zone,
+            "max_spring_kt": low.max_spring_kt,
+            "ratio": low.ratio,
+        }
+    confidence = confidence_at(lat, lon, source, services.sources)
+    if confidence is not None:
+        out["confidence"] = confidence
+    return out
+
+
+# The current the client falls back to wherever no atlas gives one.
+GLOBAL_SOURCE = "openmeteo_smoc"
+# What a withheld current takes with it. The height and its datum stay.
+_CURRENT_KEYS = (
+    "current_speed_kn",
+    "current_direction_to_deg",
+    "current_source",
+    "shom_nearest_km",
+    "mix",
+    "parts",
+    "tide_only",
+)
+
+
 def overlay_for_point(
+    services: Services,
+    lat: float,
+    lon: float,
+    window: _Window,
+    coefficient: _TideCoefficient,
+    *,
+    apart: bool = False,
+) -> tuple[dict[str, Any], int]:
+    """:func:`_atlas_overlay`, with what is known of the current it leads to.
+
+    An answer without a current still leads to one: the client keeps its own,
+    the global model's, and what was measured of that model here goes with it.
+    """
+    payload, max_age = _atlas_overlay(services, lat, lon, window, coefficient)
+    payload["atlas_version"] = services.atlas_version
+    gone = payload.get("unknown", {}).get("fields", [])
+    if payload.get("land") or "current" in gone:
+        return payload, max_age
+    if services.parts is not None:
+        max_age = min(max_age, PARTS_MAX_AGE)
+        if "current_speed_kn" in payload and services.parts.missed(lat, lon, window.start):
+            # The tide stands alone, until the next file: soon, after a restart.
+            payload["tide_only"] = True
+            max_age = min(max_age, MISSED_MAX_AGE)
+        _add_parts(payload, services.parts, lat, lon, window.times, apart=apart)
+    source = payload["current_source"] if "current_speed_kn" in payload else GLOBAL_SOURCE
+    trust = _trust(services, lat, lon, source)
+    if "unknown" in trust:
+        for key in _CURRENT_KEYS:
+            payload.pop(key, None)
+        # A height already withheld (every cell around dries out) stays so.
+        trust["unknown"]["fields"] = sorted({*gone, "current"})
+    return {**payload, **trust}, max_age
+
+
+# The global model's parts are refreshed twice a day: an answer that holds them
+# is not good for a day, as a harmonic prediction is.
+PARTS_MAX_AGE = 3600
+# Nor for an hour, an answer that lacks them.
+MISSED_MAX_AGE = 300
+
+
+def _add_parts(
+    payload: dict[str, Any],
+    parts: GlobalParts,
+    lat: float,
+    lon: float,
+    times: list[datetime],
+    *,
+    apart: bool,
+) -> None:
+    """The whole surface current in the payload, in place of the tide it holds.
+
+    ``mix`` says what each part counts for here. Where no atlas gives a
+    current, the global model's own tide goes in the sum and the point becomes
+    covered: its current no longer comes from the client's own forecast.
+    ``apart`` also gives ``parts``: the tide, the general circulation and the
+    wave drift, each already multiplied by its weight, so that they add up.
+    """
+    atlas = "current_speed_kn" in payload
+    weights = parts.weights_at(lat, lon, atlas=atlas)
+    if weights is None:
+        return
+    flow_of_atlas = None
+    if atlas:
+        speed = np.asarray(payload["current_speed_kn"])
+        to = np.radians(payload["current_direction_to_deg"])
+        flow_of_atlas = speed * np.sin(to), speed * np.cos(to)
+        extra = parts.added(lat, lon, times, flow_of_atlas)
+        if extra is None:
+            return
+        east, north = flow_of_atlas[0] + extra[0], flow_of_atlas[1] + extra[1]
+    else:
+        total = parts.total(lat, lon, times)
+        if total is None or not np.isfinite(total[0]).any():
+            return
+        east, north = total
+        payload["covered"] = True
+        payload.setdefault("atlas_resolution_m", None)
+        payload.setdefault("z0_hydro_m", None)
+        payload.setdefault("times", [t.isoformat() for t in times])
+        payload["current_source"] = GLOBAL_SOURCE
+    payload["current_speed_kn"], payload["current_direction_to_deg"] = _speed_and_bearing(
+        east, north
+    )
+    payload["mix"] = weights.as_json()
+    shares = parts.shares(lat, lon, times, flow_of_atlas) if apart else None
+    if shares is None:
+        return
+    tide = east - shares[:, 0] - shares[:, 2], north - shares[:, 1] - shares[:, 3]
+    payload["parts"] = {}
+    for name, flow in (
+        ("tide", tide),
+        ("general", (shares[:, 0], shares[:, 1])),
+        ("waves", (shares[:, 2], shares[:, 3])),
+    ):
+        # An hour without a current has no parts either.
+        gone = ~np.isfinite(east)
+        speed, bearing = _speed_and_bearing(*(np.where(gone, np.nan, c) for c in flow))
+        payload["parts"][name] = {"speed_kn": speed, "direction_to_deg": bearing}
+
+
+def _speed_and_bearing(
+    east: np.ndarray, north: np.ndarray
+) -> tuple[list[float | None], list[float | None]]:
+    """Knots, and degrees true the stream goes to; None at an unknown hour."""
+    speeds, dirs = np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360.0
+    known = np.isfinite(speeds)
+    return (
+        [round(float(v), 4) if k else None for v, k in zip(speeds, known, strict=True)],
+        [round(float(v), 2) if k else None for v, k in zip(dirs, known, strict=True)],
+    )
+
+
+def _atlas_overlay(
     services: Services,
     lat: float,
     lon: float,
@@ -210,15 +369,22 @@ def overlay_for_point(
     # Dead water in a coastal atlas (the Seine above Tancarville): the atlas
     # covers but holds no living current near the point. Unknown, like a
     # documented zone, so the client does not fall back to its SMOC baseline.
-    if cell is not None and cell.current_dead and not shom_covers:
-        fields = ["current", "tide"] if cell.height_dead else ["current"]
+    # A harbour basin (Ars-en-Ré, Vannes) still has its height, and it goes out
+    # below: the client's own there is metres off.
+    current_unknown = cell is not None and cell.current_dead and not shom_covers
+    height_known = cell is not None and not cell.height_dead and bool(cell.h_constants)
+    if current_unknown and not height_known:
         return {
             "covered": False,
-            "unknown": {"zone": None, "reason": "model_edge", "fields": fields},
+            "unknown": {"zone": None, "reason": "model_edge", "fields": ["current", "tide"]},
         }, 86400
     # If neither MARC nor SHOM has anything at this point, return uncovered
     # so the client keeps its Open-Meteo SMOC baseline.
-    if cell is None and not shom_covers:
+    # The tide height lives on where only the current passed to the global model.
+    height_only = services.marc.height_cell_at(lat, lon) if marc_loaded and cell is None else None
+    if height_only is not None and not height_only.constants:
+        height_only = None
+    if cell is None and not shom_covers and height_only is None:
         if not marc_loaded:
             # Cached briefly: attaching the dataset must not take a day to
             # become visible.
@@ -232,8 +398,12 @@ def overlay_for_point(
     # MARC gives heights + currents on a regular grid (when covered); SHOM
     # gives hand-curated currents only (no heights). Tide always comes from
     # MARC because SHOM C2D ships no height series.
-    h_result = services.marc.predict_height_series(lat, lon, times) if cell else None
-    marc_c_result = services.marc.predict_current_series(lat, lon, times) if cell else None
+    h_result = services.marc.predict_height_series(lat, lon, times) if cell or height_only else None
+    marc_c_result = (
+        services.marc.predict_current_series(lat, lon, times)
+        if cell and not current_unknown
+        else None
+    )
     shom_c_result = services.shom.predict_current_series(lat, lon, times) if shom_covers else None
 
     # Cascade for currents: SHOM > MARC. atlas_resolution_m and z0_hydro_m
@@ -254,11 +424,12 @@ def overlay_for_point(
         c_speeds_dirs_source = None
         atlas_resolution_m = None
 
+    height_from = cell or height_only
     payload: dict[str, Any] = {
         "covered": True,
         **({"declined": declined} if declined else {}),
         "atlas_resolution_m": atlas_resolution_m,
-        "z0_hydro_m": cell.z0_hydro_m if cell else None,
+        "z0_hydro_m": height_from.z0_hydro_m if height_from else None,
         "times": [t.isoformat() for t in times],
         # National tidal coefficient at the start of the requested window
         # (Brest-anchored, integer in [20, 120]). Surfaced whenever the
@@ -266,6 +437,12 @@ def overlay_for_point(
         # render the "Coef 87, vives-eaux" pill alongside the tide chart.
         "tide_coefficient": coefficient.value(),
     }
+    if cell is not None and cell.height_dead:
+        # The current is alive but every height cell around dries out: say so,
+        # so the client withholds the tide instead of keeping its global one.
+        payload["unknown"] = {"zone": None, "reason": "no_healthy_cell", "fields": ["tide"]}
+    if current_unknown:
+        payload["unknown"] = {"zone": None, "reason": "model_edge", "fields": ["current"]}
     if h_result is not None:
         payload["tide_height_m"] = [round(float(v), 4) for v in h_result[0]]
     if c_speeds_dirs_source is not None:
@@ -283,7 +460,7 @@ def overlay_for_point(
             payload["current_source"] = atlas_meta.source_label
         else:
             payload["current_source"] = source.lower()
-    elif h_result is not None and cell:
+    elif h_result is not None and cell and not current_unknown:
         atlas_meta = services.marc.atlas_named(cell.atlas_name)
         if atlas_meta is not None:
             payload["current_source"] = atlas_meta.source_label
@@ -308,7 +485,7 @@ def _declined(services: Services, lat: float, lon: float) -> list[dict[str, Any]
     return out
 
 
-async def api_marc_overlay(request: Request) -> JSONResponse:
+async def api_marc_overlay(request: Request) -> Response:
     """Return MARC PREVIMER currents and tide-height predictions for a point.
 
     Designed as a low-overhead overlay on top of Open-Meteo Marine: the web
@@ -322,6 +499,9 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       ``lat``, ``lon`` -- required floats.
       ``start``, ``end`` -- required ISO-8601 timestamps (UTC assumed).
       ``step_minutes`` -- optional, default 60 (hourly series).
+      ``parts`` -- optional, ``1`` adds ``parts`` beside ``mix``: ``{"tide",
+      "general", "waves"}``, each ``{"speed_kn", "direction_to_deg"}`` over the
+      same times, its weight applied. Their vector sum is the current.
 
     Response shape (always 200 to avoid client-side 404 noise):
       ``{"covered": false}`` when outside MARC coverage, and
@@ -332,16 +512,51 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
       where no source describes the real stream: the client withholds the
       listed fields rather than keep its Open-Meteo baseline. Same shape
       with ``"zone": null, "reason": "model_edge"`` on dead water of a
-      coastal atlas (a river beyond the model).
+      coastal atlas (a river beyond the model). Where the height lives on (a
+      harbour basin: Ars-en-Ré, Vannes), the answer is covered, carries the
+      height and no current, and lists ``"fields": ["current"]``.
+      A covered answer may carry ``"unknown": {"zone": null, "reason":
+      "no_healthy_cell", "fields": ["tide"]}`` and no ``tide_height_m``: the
+      current is known, the height is not (every cell around dries out).
       Either shape may carry ``"declined": [{"atlas", "label",
       "resolution_m", "reason", "max_tide_kt"?, "box"?}]``: the atlases that
       hold the point and pass on it (``weak_tide``: a coarse atlas under
-      0.2 kt, where the general current of the global model matters more;
+      the threshold of ``serving_policy``, where the general current of the global model matters more;
       ``excluded``: a box the serving policy cuts out; ``no_cell``).
+      Where such an atlas still holds the tide height, the answer is covered,
+      carries the height and neither current nor ``current_source``: the
+      client keeps its Open-Meteo current.
       ``{"covered": true, "current_source": "marc_finis_250m",
          "atlas_resolution_m": 250, "z0_hydro_m": -3.85, "times": [...],
          "current_speed_kn": [...], "current_direction_to_deg": [...],
          "tide_height_m": [...]}`` when covered.
+
+    Beside the current, covered or not (uncovered, the current is the global
+    model's, ``openmeteo_smoc``):
+
+      ``"underestimated": {"zone": "Barre d'Étel", "max_spring_kt": 6.0,
+      "ratio": 0.02}``: a known pass within 1 km whose published spring
+      current the source reads far too low (``ratio`` of it, measured, under
+      0.6). The client warns and gives the published figure.
+      ``"unknown": {"zone": "Barre d'Étel", "reason": "too_weak", "fields":
+      ["current"], "source": "marc_sudbzh_250m", "max_spring_kt": 6.0}``: the
+      same, under a quarter: the current is withheld, the height is not.
+      ``"reason": "unresolved"`` within 3 km of a pass the source cannot see.
+      The client drops its own current as well.
+      ``"confidence": {"place"?: "Raz Blanchard", "basis": ..., "speed":
+      {"level": "good" | "fair" | "poor", "error_pct"?: 20, "error_over"?:
+      true, "under"?: true}, "timing": {"level": ...}}``: how far to trust the
+      source here. ``basis`` says on what: ``published`` (an official figure),
+      ``measured`` (a radar or a current meter), ``compared`` (another trusted
+      source), ``recomputed`` (our analysis against its producer's own
+      forecast) or ``official`` (the SHOM, served as published). ``under`` when
+      the source announces less than what it is held to. ``speed`` and
+      ``timing`` are each optional; no block where nothing was compared, nor
+      where the current is unknown.
+      ``"tide_only": true``: the general circulation and the wave drift would
+      count here, and the server does not have them at ``start`` (a restart, a
+      failure of their source): the current is the tide alone.
+      ``"atlas_version"``: the revision of the atlases, or ``null``.
 
     Cache: 1 day (predictions are deterministic harmonics, time-series only
     differs per requested ``[start, end, step]``).
@@ -371,10 +586,18 @@ async def api_marc_overlay(request: Request) -> JSONResponse:
     except RequestError as exc:
         return exc.response()
 
-    payload, max_age = overlay_for_point(
-        services, lat, lon, window, _TideCoefficient(services, window.start)
-    )
-    return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+    def answer() -> Response:
+        payload, max_age = overlay_for_point(
+            services,
+            lat,
+            lon,
+            window,
+            _TideCoefficient(services, window.start),
+            apart=request.query_params.get("parts") == "1",
+        )
+        return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    return await offload(request, answer)
 
 
 def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str, Any], int]:
@@ -384,19 +607,28 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
     here, never a story rebuilt in the browser. Every field comes from the
     functions the cascade and the engine run (``unknown_zone_at``,
     ``ShomC2dRegistry.covers``, ``MarcAtlasRegistry.explain``,
-    ``unknown_pass_along``, ``tidal_gap_at``), in the order they run.
+    ``passes_at``), in the order they run.
 
     ``answer.kind`` is ``land``, ``unknown`` (a documented zone, or
     ``model_edge``: dead water of a coastal atlas), ``shom``, ``atlas`` or
     ``global`` (the general current of the global model). ``atlases`` lists
     every atlas whose emprise holds the point, in cascade order, with its
-    decision (``unknown_zone`` for the one a documented zone overrides). ``plan`` says what a passage leg here gets on top: a pass
-    within 3 km its source cannot see (the leg reads "unknown"), a strong
-    tidal zone within 15 km its source is too coarse for (a warning).
+    decision (``unknown_zone`` for the one a documented zone overrides).
+    ``plan`` says what a passage leg here gets on top: a pass within 3 km its
+    source cannot see (the leg reads "unknown").
+    ``underestimated``, ``unknown``, ``confidence`` and ``atlas_version`` are
+    the fields the overlay carries (:func:`_trust`). ``answer`` still names the
+    source where a pass takes its value away: this is what would have answered.
     """
     base: dict[str, Any] = {"lat": lat, "lon": lon}
     if services.land.is_land(lat, lon):
-        return {**base, "answer": {"kind": "land"}, "atlases": [], "plan": {}}, 86400
+        return {
+            **base,
+            "answer": {"kind": "land"},
+            "atlases": [],
+            "plan": {},
+            "atlas_version": services.atlas_version,
+        }, 86400
     marc_loaded = bool(services.marc.atlases)
     verdicts = services.marc.explain(lat, lon) if marc_loaded else []
     atlases = []
@@ -455,31 +687,46 @@ def explain_point(services: Services, lat: float, lon: float) -> tuple[dict[str,
             "max_tide_kt": used.get("max_tide_kt"),
         }
     else:
-        source = "openmeteo_smoc"
+        source = GLOBAL_SOURCE
         answer = {"kind": "global", "source": source, "confidence": "medium"}
     plan: dict[str, Any] = {}
     if answer["kind"] in ("shom", "atlas", "global"):
-        fine = source_confidence(source) == "high"
-        blind = unknown_pass_along(lat, lon, lat, lon, source, fine=fine)
+        blind = passes_at(lat, lon, source).blind
         if blind is not None:
             plan["blind_pass"] = {
                 "name": blind.zone,
                 "km": round(blind.distance_km, 1),
                 "max_spring_kt": blind.max_spring_kt,
             }
-        elif not fine:
-            gap = tidal_gap_at(lat, lon)
-            if gap is not None:
-                plan["tidal_gap"] = {
-                    "zone": gap.zone,
-                    "kind": gap.kind,
-                    "km": round(gap.distance_km, 1),
-                }
     max_age = 86400 if marc_loaded else 300
-    return {**base, "answer": answer, "atlases": atlases, "shom": shom, "plan": plan}, max_age
+    mix: dict[str, Any] = {}
+    if services.parts is not None:
+        max_age = min(max_age, PARTS_MAX_AGE)
+        weights = (
+            services.parts.weights_at(lat, lon, atlas=answer["kind"] != "global")
+            if source is not None
+            else None
+        )
+        if weights is not None:
+            mix = {"mix": weights.as_json()}
+    trust: dict[str, Any]
+    if source is not None:
+        trust = _trust(services, lat, lon, source)
+    else:
+        trust = {"unknown": {k: v for k, v in answer.items() if k != "kind"}}
+    return {
+        **base,
+        "answer": answer,
+        "atlases": atlases,
+        "shom": shom,
+        "plan": plan,
+        "atlas_version": services.atlas_version,
+        **mix,
+        **trust,
+    }, max_age
 
 
-async def api_marc_explain(request: Request) -> JSONResponse:
+async def api_marc_explain(request: Request) -> Response:
     """``GET /api/v1/marine/marc/explain?lat=&lon=``: what the app does here, and why.
 
     See :func:`explain_point`. Always 200 for a valid point, like the
@@ -494,8 +741,12 @@ async def api_marc_explain(request: Request) -> JSONResponse:
         validate_point(lat, lon)
     except ValueError as exc:
         return error(str(exc), "waypoint_out_of_range")
-    payload, max_age = explain_point(_services(request), lat, lon)
-    return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    def answer() -> Response:
+        payload, max_age = explain_point(_services(request), lat, lon)
+        return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+    return await offload(request, answer)
 
 
 async def api_land(request: Request) -> JSONResponse:
@@ -587,7 +838,7 @@ def _parse_batch(body: Any) -> tuple[list[tuple[float, float]], _Window]:
     return points, window
 
 
-async def api_marc_batch(request: Request) -> JSONResponse:
+async def api_marc_batch(request: Request) -> Response:
     """The overlay for a whole corridor, in one request.
 
     The web app asks for one overlay per corridor point, up to 21 on a 200 nm
@@ -633,16 +884,17 @@ async def api_marc_batch(request: Request) -> JSONResponse:
         return exc.response()
 
     coefficient = _TideCoefficient(services, window.start)
-    # Off the event loop: the predictor is vectorised per point but still
-    # synchronous, and a full corridor is the one shape of request that can
-    # hold the single worker long enough for an MCP session to notice. The
-    # GET stays inline; one point is not worth a thread hop.
-    overlays = await asyncio.to_thread(
-        lambda: [
-            overlay_for_point(services, lat, lon, window, coefficient)[0] for lat, lon in points
-        ]
+    return await offload(
+        request,
+        lambda: JSONResponse(
+            {
+                "overlays": [
+                    overlay_for_point(services, lat, lon, window, coefficient)[0]
+                    for lat, lon in points
+                ]
+            }
+        ),
     )
-    return JSONResponse({"overlays": overlays})
 
 
 def _widen_to_quantum(bbox: tuple[float, float, float, float]) -> list[float]:
@@ -747,12 +999,21 @@ async def api_marc_coverage(request: Request) -> JSONResponse:
         }
         for name, bbox in services.shom.coverage_zones()
     ]
+    bounds = services.parts.bounds if services.parts is not None else None
+    if bounds is not None:
+        # The global model answers here too, from this server rather than from
+        # the client's own forecast.
+        box = _widen_to_quantum(bounds)
+        atlases.append({"name": "SMOC", "source": "smoc", "bbox": box, "cells": [box]})
     atlases.sort(key=lambda entry: (entry["source"], entry["name"]))
     # An empty answer is cached briefly, exactly like the overlay's "no atlas
     # dataset loaded" case: a deployment that boots before the dataset is
     # attached would otherwise tell every client to skip the atlases for a
     # whole day.
     max_age = 86400 if atlases else 300
+    if services.parts is not None and bounds is None:
+        # Just started: the parts are still coming down.
+        max_age = 300
     return JSONResponse(
         {"atlases": atlases},
         headers={"Cache-Control": f"public, max-age={max_age}"},

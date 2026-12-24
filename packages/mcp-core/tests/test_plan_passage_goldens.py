@@ -32,7 +32,7 @@ from openwind_data.testing import DeterministicMarineAdapter
 
 from openwind_mcp_core import build_server
 from openwind_mcp_core import render as render_module
-from openwind_mcp_core.server import _drop_notices, _in_zone
+from openwind_mcp_core.server import _boat_speed_named, _drop_notices, _in_zone, _told_from_the_boat
 
 GOLDEN_DIR = pathlib.Path(__file__).parent / "goldens"
 REGENERATE = os.environ.get("OPENWIND_REGENERATE_GOLDENS") == "1"
@@ -91,7 +91,7 @@ async def _structured(server, args: dict) -> dict:
     result = await server.call_tool("plan_passage", args)
     # plan_passage builds its own CallToolResult (to carry the widget's
     # _meta); the golden is the structured part, as before.
-    return result.structuredContent
+    return result.structured_content
 
 
 async def test_single_mode(server) -> None:
@@ -139,6 +139,14 @@ async def test_sweep_mode_filtered_by_target_eta(server) -> None:
     _assert_golden("plan_passage_sweep_target_eta.json", _render(payload))
 
 
+def _without_sides(passage: dict) -> dict:
+    """The passage without what only the assistant gets: the side of the current."""
+    legs = [dict(leg) for leg in passage["segments"]]
+    sides = {leg.pop(k, None) for leg in legs for k in ("current_side", "current_max_side")}
+    assert sides <= {None, "avec vous", "contre vous", "en travers de votre route"}
+    return passage | {"segments": legs}
+
+
 async def test_the_two_shells_describe_the_same_passage(server) -> None:
     """The MCP report and the REST report agree, field by field.
 
@@ -163,9 +171,12 @@ async def test_the_two_shells_describe_the_same_passage(server) -> None:
     )
     # The MCP shell writes its instants to the minute, in the caller's offset,
     # and leaves the coded copies of the warnings to REST; the passage behind
-    # them is the same.
-    assert payload["passage"] == _drop_notices(_in_zone(rest["passage"], UTC))
-    assert payload["complexity"] == rest["complexity"]
+    # them is the same. It drops the sentence written from the wind.
+    # The same passage, but for one wording: the slowest speed is said to be the boat's.
+    same = _drop_notices(_in_zone(rest["passage"], UTC))
+    same["warnings"] = _boat_speed_named(same["warnings"])
+    assert _without_sides(payload["passage"]) == same
+    assert payload["complexity"] == _told_from_the_boat(rest["complexity"])
 
 
 async def test_single_mode_repaired(monkeypatch) -> None:
@@ -197,4 +208,7 @@ async def test_single_mode_repaired(monkeypatch) -> None:
         ).read_bytes()
     )
     assert payload["waypoints"] == rest["repaired_route"]["waypoints"]
-    assert payload["passage"] == _drop_notices(_in_zone(rest["passage"], UTC))
+    # The same passage, but for one wording: the slowest speed is said to be the boat's.
+    same = _drop_notices(_in_zone(rest["passage"], UTC))
+    same["warnings"] = _boat_speed_named(same["warnings"])
+    assert _without_sides(payload["passage"]) == same

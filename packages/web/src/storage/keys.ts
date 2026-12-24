@@ -57,7 +57,9 @@ export const LOCAL_STORAGE_KEYS = {
   modelConfig: "ow_model_config_v1",
   /** Last spot opened, so the app reopens where the user left off. */
   lastSpot: "ow_last_spot_v1",
-  /** EMODnet soundings already resolved for a waypoint, keyed by position. */
+  /** Soundings once shown under the waypoints. They are gone (a 115 m grid
+      hides rocks), nothing writes the key any more; it stays listed so the
+      transfer and the backup of a storage that still holds it skip it. */
   waypointDepths: "ow_waypoint_depths_v1",
   /** Height of the mobile plan drawer, in vh. */
   drawerHeight: "ow_drawer_vh_v1",
@@ -71,7 +73,8 @@ export const LOCAL_STORAGE_KEYS = {
   /** User-created spots. Pre-rebrand name, kept: renaming costs a migration
       for no gain, and the value is a plain array. */
   customSpots: "ohmywind_custom_spots",
-  /** `"done"` once the planner hint has been shown or dismissed. */
+  /** `"done"` once the welcome of the first visit has been answered, or the
+      former planner hint shown. See `config/firstVisit.ts`. */
   onboarding: "ohmywind:onboarding-v1",
   /** `"done"` once the comparison hint had been dismissed or the comparison
       opened. The hint is gone (its shelf life ended on 2026-10-19), nothing
@@ -90,6 +93,10 @@ export const LOCAL_STORAGE_KEYS = {
   /** `"0"` when the reader turned off "keep the screen on" for computed plans,
       `"1"` when turned back on; absent means on. Bare scalar. */
   keepAwake: "ow_keep_awake",
+  /** `"1"` when the reader avoids the night (« Bateau »): the departures and
+      arrivals at night join the alerts; `"0"` or absent means they do not.
+      See `config/avoidNightPreference.ts`. Bare scalar. */
+  avoidNight: "ow_avoid_night",
   /** Native shell only: first launch of the app, plans computed and the app
       version the store rating was last requested for. Written by the shell
       only, never carried over nor restored. See `native/reviewPrompt.ts`. */
@@ -105,6 +112,9 @@ export const LOCAL_STORAGE_KEYS = {
       store app (either button, or back): it stays away for a while after.
       Site on a phone only, see `install/invite.ts`. */
   installInvite: "ow_install_invite_v1",
+  /** What the reader reported of a current with no network, waiting to be
+      sent. Capped in number and in age, see `report/queue.ts`. */
+  reportQueue: "ow_report_queue_v1",
 } as const;
 
 /** Name of a `localStorage` entry, as the code refers to it. */
@@ -114,6 +124,14 @@ export type LocalStorageKeyName = keyof typeof LOCAL_STORAGE_KEYS;
 export const SESSION_STORAGE_KEYS = {
   /** Where `/a-propos` returns to: the page the menu opened it from. */
   aboutReturnPath: "ow_about_return_to",
+  /** Where `/methodologie/courants` returns to: the page of the app that led
+      there. See `config/currentsLinks.ts`. */
+  currentsReturnPath: "ow_currents_return_to",
+  /** Set when that way back leads to the currents of a spot. */
+  currentsReturnView: "ow_currents_return_view",
+  /** `"currents"` when the explorer is to open on its currents rather than
+      on the wind. Read once, then dropped. See `config/currentsLinks.ts`. */
+  exploreView: "ow_explore_view",
   /** Waypoints drawn but not yet computed, so a service worker update or a
       reload does not throw away work in progress. */
   planDraft: "ow_plan_draft_v1",

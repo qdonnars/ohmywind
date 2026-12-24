@@ -1,136 +1,108 @@
-# OhMyWind : Méthodologie
+# Méthodologie
 
-> **Note** : ce document est destiné à être affiché aux utilisateurs (extrait
-> dans le tool MCP `read_me`, footer du frontend web, README repo). Il est
-> volontairement non technique. Pour les détails d'implémentation, voir les
-> docs spécifiques dans ce répertoire.
+La méthodologie est écrite une seule fois, pour les lecteurs du site :
 
-## Sources de données
+- [Méthodologie](https://ohmywind.fr/methodologie) : sources, calcul d'un passage, complexité, conventions, licences. Texte : [`methodologie.md`](../packages/web/src/content/methodologie.md) et [`methodologie.en.md`](../packages/web/src/content/methodologie.en.md) dans `packages/web/src/content/`.
+- [Courants de marée](https://ohmywind.fr/methodologie/courants) : sources de courant, priorité, couverture. Texte : [`methodologie-courants.md`](../packages/web/src/content/methodologie-courants.md) et [`methodologie-courants.en.md`](../packages/web/src/content/methodologie-courants.en.md).
 
-### Vent (multi-modèle)
+Le français fait référence. L'allemand, l'italien et l'espagnol lisent le texte anglais.
 
-Les prévisions vent proviennent d'**Open-Meteo Forecast API** (keyless, données sous CC BY 4.0) avec une cascade de modèles à horizon croissant :
+Cette page garde ce que seul le code a besoin de savoir. Le choix d'une source de courant est décrit dans [`courants.md`](courants.md).
 
-- **AROME** (Météo-France, 1.3 km) : modèle haute résolution sur l'Atlantique
-  français + Méditerranée, ~48 h. Capture les thermiques et les vents locaux.
-- **ICON-EU** (DWD, 7 km) : Europe, ~5 jours.
-- **ECMWF IFS** (Centre européen, 25 km) : global, ~10 jours.
-- **GFS** (NOAA, 25 km) : global, ~16 jours, fallback.
+## Choix d'une source de courant
 
-Convention : vitesses en nœuds, directions en TWD ("from", convention météo).
+Le cadre est le même partout et se lit sur la page Courants de marée : droit,
+nature de l'eau, preuve, notes, origine de la valeur, ajustements permis. Une
+source nouvelle, ou une mesure nouvelle, repasse par ces questions dans l'ordre.
+Ce que chacune touche dans le dépôt :
 
-### État de mer (vagues, courants totaux, niveaux)
+| Règle | Où elle s'écrit |
+|---|---|
+| Droit : licence lue chez le producteur, datée | [`sources.geojson`](tidal-world/map/sources.geojson) et `licence.read_at` dans les métadonnées de l'atlas |
+| Nature de l'eau | rang et maille de l'atlas, `WEAK_TIDE_KT` et `OCEAN_WEAK_TIDE_KT` (`currents/serving_policy.py`) |
+| Preuve par la mesure, et notes | `scripts/score_currents.py`, [`evaluation.md`](tidal-world/evaluation.md) |
+| Preuve par le courant publié | [`gazetteer.geojson`](tidal-world/map/gazetteer.geojson), [`zones-inconnues.md`](tidal-world/zones-inconnues.md) |
+| Durée, dates et composantes d'une analyse | `analysis` dans les métadonnées de l'atlas (`inferred_u` et `inferred_v` : les composantes déduites) |
 
-**Open-Meteo Marine API** (basé sur Mercator SMOC, 8 km global, keyless) :
+La vitesse ou la direction d'une marée n'est jamais corrigée pour rejoindre un
+courant publié : son poids dans la somme est toujours 1. La liste des ajustements permis, sur la page, est fermée : en ajouter
+un, c'est modifier la page. Un atlas demande au moins 30 jours de série ; aucun
+script ne le vérifie.
 
-- Hauteur, période et direction des vagues (totales, vagues de vent, houle).
-- Vitesse et direction des courants (somme tides + circulation océanique +
-  dérive Stokes).
-- Niveau de la mer relatif au MSL.
+## Courant et heure de passage
 
-Couverture : monde entier, suffisant pour l'open-water et la Méditerranée.
+Le moteur lit le vent, la mer et le courant de chaque sous-segment aux heures où
+le bateau le parcourt (`routing/passage/engine.py`, `_sail_segment`). L'extrémité
+déjà connue est exacte, départ ou arrivée fixé, et rien ne s'accumule d'un
+sous-segment au suivant.
 
-### Marées et courants haute précision (Atlantique français, V2)
+- Le **courant** est suivi par pas d'une heure tout au long du sous-segment,
+  interpolé en vecteur entre deux heures de prévision. Une seule valeur ne
+  suffit pas : un bateau lent met une demi-marée à faire dix milles.
+- Le **vent** et les **vagues** sont ceux de l'heure la plus proche du milieu du
+  passage.
+- Aucune requête de plus : la prévision en mémoire couvre au moins sept jours
+  par point, et les atlas de marée sont locaux.
+- Au-delà de la portée du modèle de vent, ses dernières heures sont conservées
+  jusqu'à la fin de la route. `max_sampling_drift_h` donne l'écart restant, et
+  au-delà de deux heures (`STALE_WIND_LIMIT`) un avertissement dit sur combien de
+  milles la durée et la difficulté sont approximatives.
+- Là où un atlas de marée répond, le courant est aussi suivi **le long de la
+  route**, tous les 0,5 mille (`STREAM_SPACING_NM`, espacé au-delà de
+  `MAX_STREAM_STATIONS` lectures par route) : un sous-segment fait 10 milles en
+  général, un raz un seul (`currents/atlas_streams.py`). Même cascade et mêmes
+  valeurs horaires qu'au milieu du sous-segment, sans requête. La météo envoyée
+  par l'application passe par la même lecture.
+- Le courant général et la dérive des vagues s'ajoutent à la marée aux mêmes
+  stations (`currents/surface.py`). Hors de tout atlas, la marée du modèle global
+  prend sa place. Sans ces parts (au-delà de neuf jours, hors d'Europe), le
+  courant reste le total du modèle global au milieu du sous-segment.
+- `sog_kn` est la moyenne du sous-segment, `current_speed_kn` le courant au
+  milieu du passage, `current_max_kn` le plus fort rencontré, avec
+  `current_max_direction_to_deg`. Le drapeau « vent contre courant » est cherché
+  sur toutes les lectures.
+- Une passe que la source ne voit pas rend le courant du sous-segment inconnu
+  dans le rapport ; la durée tient compte du courant du reste du sous-segment.
+  De même à moins de 1 km d'une passe où la source donne moins du quart du
+  courant publié : l'avis donne alors ce courant.
 
-**Atlas harmoniques MARC** (PREVIMER, Ifremer + SHOM, version V0/V1 Février
-2013), résolution 250 m sur les passes critiques (Finistère, Manche Ouest /
-Est, Sud Bretagne, Aquitaine), 700 m en Manche / Golfe de Gascogne, 2 km en
-Atlantique Nord-Est :
+## Triangle des courants
 
-- Composantes harmoniques (38 constituants) pour la hauteur (XE) et le
-  courant (U, V).
-- Inclus le résiduel moyen non-tidal (Z0) sur les courants.
-- Phase G en convention Greenwich standard (formule SHOM
-  `h(t) = Z0 + Σ Hᵢ cos(σᵢt + V0ᵢ(t) + uᵢ - gᵢ)`), reconstruction par
-  prédicteur Schureman/Cartwright 1985.
-- Validation end-to-end vs marégraphe REFMAR Brest 2008 :
-  RMSE 14 cm, r² 0.99 sur 8000+ observations horaires.
-
-→ **Citation obligatoire** : Pineau-Guillou Lucia (2013). PREVIMER :
-Validation des atlas de composantes harmoniques de hauteurs et courants de
-marée. Rapport Ifremer, 89 p.
-[archimer.ifremer.fr/doc/00157/26801/](http://archimer.ifremer.fr/doc/00157/26801/)
-
-### Cascade de routing courants
-
-À chaque waypoint, OhMyWind utilise la donnée la plus précise disponible :
+`routing/passage/physics.py`, `_apply_current`. Le bateau reste sur la route
+tracée : il corrige son cap pour annuler la part du courant en travers.
 
 ```
-si point ∈ emprise MARC valide  →  MARC (résolution la plus fine si overlap)
-sinon                            →  Open-Meteo SMOC
+travers = courant · sin(angle)      axe = courant · cos(angle)
+SOG = racine(vitesse² − travers²) + axe      (plancher : 0,5 nœud)
 ```
 
-Conséquence : couverture précise sur les passes côtières françaises (Raz de
-Sein, Goulet de Brest, Raz Blanchard, etc.), fallback global ailleurs.
-Sémantique : MARC ne capture que la composante tidale + résiduel moyen
-2008-2009, pas la variabilité météo court-terme. Pour Brest et passes
-similaires (>90 % de signal tidal), la précision MARC dépasse SMOC.
+La vitesse est celle **dans l'eau** :
 
-## Conventions
+- hors louvoyage, polaire × efficacité (× mer) ;
+- au louvoyage, la polaire à l'angle de VMG optimal, plus élevée que la
+  progression vers la destination. Le travers s'annule en allongeant un bord,
+  sans perte jusqu'à ce que les bords n'y suffisent plus : la progression est
+  le plus petit de la VMG et de `racine(vitesse² − travers²)` ;
+- au moteur, la vitesse moteur.
 
-### Directions
+Quand le courant dépasse la vitesse du bateau (en travers, ou de face sans
+qu'il puisse l'étaler), la route ne peut pas être tenue. La SOG garde la part
+dans l'axe, avec le plancher, et l'avis `currents.overpowered` donne le courant,
+la vitesse et la distance des sous-segments concernés.
 
-Mixte par phénomène (standard métier, pas normalisé) :
+**Durée prudente quand le courant s'inverse en route.** Le moteur compense le
+travers à chaque instant, dans un sens puis dans l'autre. Sur une traversée d'une
+marée ou plus (Manche), un équipage peut se laisser dériver et laisser les deux
+sens se compenser : il arrive plus tôt, à l'écart de la route tracée. Le moteur
+ne calcule pas ce cap constant.
 
-- **Vent et houle** : "from" (TWD/TWA standard météo).
-- **Courant** : "to" (standard océanographique / nautique).
+## Lever, coucher et nuit
 
-Le serveur normalise explicitement quand il compare vent et courant
-(détection vent contre courant pour le score de complexité).
+Lever et coucher du soleil sont ceux des almanachs : bord supérieur du disque
+sur l'horizon de la mer, réfraction standard comprise (centre du soleil à
+0,833° sous l'horizon). Calculés par `openwind_data/sun.py`, sans donnée
+externe, à la minute près des heures de l'US Naval Observatory.
 
-### Référentiel hauteur
-
-- **Open-Meteo** publie le niveau relatif au MSL (Mean Sea Level), valeurs
-  signées.
-- **MARC PREVIMER** ne publie pas de constante Z0-XE (analyse harmonique
-  faite sur l'anomalie de niveau, moyenne pré-soustraite).
-- Pour l'affichage en convention française : on calcule **Z0 hydrographique**
-  (= niveau du zéro hydrographique relatif au MSL) comme le **minimum de la
-  prédiction sur 19 ans** par cellule, dans les zones MARC. Hors zones MARC,
-  on garde l'affichage MSL (les zones non-MARC sont la Méditerranée et le
-  large, où le marnage est faible).
-
-### Coefficient de marée
-
-Calculé à partir des amplitudes des constituants principaux (M2 + S2
-essentiellement) selon la formule SHOM `C = (H - N0)/U × 100`. Affiché dans
-les zones MARC.
-
-## Limites assumées
-
-- **Courants tidal-only en zone MARC** : la composante atmosphérique
-  variable (storm surge, dérive Ekman du moment) n'est pas capturée. Pour
-  V2, le résiduel moyen (Z0) compense partiellement la moyenne climatologique.
-- **Bord des modèles MARC rang 2** : les courants ne sont pas valides sur
-  une bande de 5-10 % aux limites du domaine. On érode automatiquement le
-  polygon de couverture sur les bords ouverts (côté large), pas sur les
-  bords terre.
-- **MARC est un produit V0 figé en 2013** : pas de mise à jour de la
-  constante harmonique depuis. Les amplitudes/phases sont stables dans le
-  temps (variation millimétrique sur 10 ans).
-- **OhMyWind n'est pas un routeur** : pas d'optimisation, pas de
-  `find_best_window`. On surface les données brutes (courants, étales, marnage,
-  coefficient) et le LLM client rédige le conseil.
-- **OhMyWind ne remplace pas un atlas SHOM ou une carte papier** pour la nav
-  précise dans une passe étroite. C'est un outil de planification, pas de
-  pilotage.
-
-## Citations et licences
-
-| Source | Licence | Citation |
-|--------|---------|----------|
-| Open-Meteo Forecast / Marine | CC BY 4.0 | open-meteo.com |
-| AROME (via Open-Meteo) | Open Etalab 2.0 | Météo-France |
-| SHOM Atlas C2D | Licence Ouverte Etalab 2.0 | SHOM, via data.gouv.fr |
-| Atlas MARC PREVIMER | Engagement non-redistribution NetCDF brut, Parquet dérivé OK | Pineau-Guillou (2013), URL ci-dessus |
-| Marégraphes REFMAR (validation) | Libre, source obligatoire | "REFMAR. http://dx.doi.org/10.17183/REFMAR#RONIM" |
-| Code OhMyWind | AGPL-3.0-or-later, hors nom « OhMyWind » et identité visuelle | [LICENSE](../LICENSE), [TRADEMARK.md](../TRADEMARK.md) |
-
-## Documentation technique
-
-- [docs/marc_atlas_format.md](marc_atlas_format.md) : format NetCDF MARC,
-  predictor, conventions, build pipeline.
-- [packages/data-adapters/](../packages/data-adapters/) : sources des
-  adapters et du predictor harmonique.
-- [scripts/build_marc_atlas.py](../scripts/build_marc_atlas.py) : build
-  offline des atlas MARC vers Parquet.
+Un départ ou une arrivée est **de nuit** plus de 35 minutes avant le lever ou
+plus de 35 minutes après le coucher. Sous le soleil de minuit il n'y a pas de
+nuit ; pendant la nuit polaire il n'y a que de la nuit, midi compris.

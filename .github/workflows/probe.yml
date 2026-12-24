@@ -1,0 +1,46 @@
+# Is OhMyWind up? Every 30 minutes, from outside, without any paid service.
+#
+# A failed run is the alert: GitHub mails it to the account that last changed
+# the schedule below (Settings, Notifications, Actions). An outage that lasts
+# mails at every run. See .github/scripts/probe.py for what is checked.
+#
+# To know:
+# - a schedule only runs from the default branch, so from `main`;
+# - GitHub delays or skips runs when it is busy: this is a smoke alarm, not a
+#   measure of availability;
+# - GitHub suspends the schedules of a public repository after 60 days without
+#   a commit, and says so by mail. The Actions tab turns them back on;
+# - the Space sleeps after 48 hours without a visit. The probe is a visit: as
+#   long as it runs, the Space no longer sleeps.
+
+name: Probe
+
+on:
+  schedule:
+    # Off the hour, when GitHub's queue is the longest.
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Production answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Server and site
+        env:
+          API: ${{ vars.MCP_PUBLIC_URL || 'https://mcp.ohmywind.fr' }}
+          SITE: ${{ vars.SITE_URL || 'https://ohmywind.fr' }}
+        run: python3 .github/scripts/probe.py --api "$API" --site "$SITE"

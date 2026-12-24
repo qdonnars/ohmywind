@@ -141,8 +141,8 @@ export const SEA_WARNING_LEVEL = 3;
  * in metres. The sea no longer borrows the wind's colours: two quantities
  * painted on one scale read as one. Shared by the explore sea table and the
  * comparison page, so a 1.2 m sea is the same blue on both. Text set on it is
- * `--ow-fg-0` under a metre and `--ow-cell-ink` from there, where the ramp
- * turns light.
+ * `--ow-fg-0` on the first two steps and `--ow-cell-ink` from there, where the
+ * ramp turns light.
  */
 export function waveLevel(raw: number): 0 | 1 | 2 | 3 | 4 | 5 {
   const hs = tenth(raw);
@@ -154,10 +154,10 @@ export function waveLevel(raw: number): 0 | 1 | 2 | 3 | 4 | 5 {
   return 5;
 }
 
-/** Ink on the sea ramp: dark under a metre, where the ramp is dark, light
-    from there. Read on the printed height, like the ramp itself. */
+/** Ink on the sea ramp: the theme's own under 0.6 m, where the ramp is at its
+    quietest, dark from there. Read on the printed height, like the ramp. */
 export function waveInk(hs: number): string {
-  return tenth(hs) < 1 ? "var(--ow-fg-0)" : "var(--ow-cell-ink)";
+  return waveLevel(hs) < 2 ? "var(--ow-fg-0)" : "var(--ow-cell-ink)";
 }
 
 // ── Currents ─────────────────────────────────────────────────────────────────

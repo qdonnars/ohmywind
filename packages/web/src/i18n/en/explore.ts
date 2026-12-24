@@ -25,7 +25,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "About the association Libramer",
   "explore.infoPanel.privacy.title": "Your data",
   "explore.infoPanel.privacy.body":
-    "No tracking, no account, no file on you. Your spots and settings stay on your device; weather requests and route calculations go to the services listed in the privacy policy.",
+    "No tracking, no account. Your spots and settings stay on your device; a report on the currents leaves only if you send it; weather requests and route calculations go to the services listed in the privacy policy.",
   "explore.infoPanel.privacy.link": "Read the privacy policy",
   "explore.infoPanel.privacy.termsLink": "Read the terms of use",
   "explore.infoPanel.sources.title": "Data sources and methodology",
@@ -45,8 +45,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Support on Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Base maps: <osm>© OpenStreetMap contributors</osm> (data under the ODbL licence), tiles <ofm>OpenFreeMap</ofm> on the <omt>© OpenMapTiles</omt> schema. Sea marks (buoys, beacons, lighthouses, lights): <seamap>© OpenSeaMap contributors</seamap>, tiles under CC BY-SA on OpenStreetMap data. This layer is an aid to preparation, not a navigation document: it replaces neither the official SHOM charts nor the notices to mariners. Place search: <photon>Photon</photon> and Open-Meteo Geocoding, both on OpenStreetMap data.",
-  "explore.infoPanel.credits.bathymetry":
-    "Soundings under the waypoints: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), referenced to chart datum as on a nautical chart. The grid is about 115 m: it answers “how much water on this leg” well, and it is blind to the isolated rock between two nodes. Not to be used for navigation.",
 
   // Metric pills
   "explore.pills.groupLabel": "Forecast metric",
@@ -58,6 +56,10 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // Wind table
   "explore.windTable.empty": "No data available for this point.",
+  "explore.windTable.unavailable": "The weather service is not responding. Check your connection, then try again.",
+  "explore.sea.pending": "Loading waves, tides and currents.",
+  "explore.sea.failed": "Waves, tides and currents: no answer.",
+  "explore.sea.from": "Waves, tides and currents from {when}",
   "explore.windTable.fallbackTitle":
     "{description} (shown in place of {model}, which does not cover this point).",
   "explore.windTable.fallbackBadge": "fallback from {model}",
@@ -66,6 +68,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Mean direction of the models, from {dir}°",
   "explore.windTable.spread": "Models disagree: {deg}° apart",
   "explore.timeline.now": "Now",
+  "explore.timeline.keys": "Forecast hour by hour. Left and right arrows to change the hour.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} knots",
@@ -91,38 +94,33 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Tide {value} {unit}, falling",
   "explore.marineTable.aria.current": "Current {value} kn",
 
-  // Caption under the currents table: the source and the one number that qualifies it
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Currents probably wrong here · {zone} · {size} grid",
-  "explore.marineTable.caveat.tidalGapZone": "Currents probably wrong here · {size} grid",
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Current unknown here · {zone} · up to {kt} kn",
+  "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
+  "explore.marineTable.unreachable.tide": "Our tidal atlases are not answering. This is the global model's height, around mean sea level: try again in a minute.",
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
-  "explore.marineTable.tidalGap.pass": "Warning: the currents shown here are probably wrong. {zone} is a strong tidal-stream area and the calculation only has a {size} grid here, which cannot see it. We are working to extend our coverage, but not all the data is open.",
-  "explore.marineTable.tidalGap.zone": "Warning: the currents shown here are probably wrong. The tidal stream exceeds 1.5 kt here and the calculation only has a {size} grid, which cannot see it. We are working to extend our coverage, but not all the data is open.",
+  "explore.marineTable.caveat.underestimated": "Current stronger than forecast here · {zone} · up to {kt} kn",
+  "explore.marineTable.underestimated": "{zone}: our source reads this stream too weak. The real stream is stronger than the values shown, above all at springs. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
-  "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that the grid of our sources cannot see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
+  "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that our sources are not fine enough to see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",
+  "explore.marineTable.unknown.too_weak": "Current unknown here: {zone} is a strong-stream passage, and our source hardly sees it. Rather than a figure far too low, we show nothing. Check local tidal stream tables or the sailing directions.",
   "explore.marineTable.unknown.non_tidal": "Current unknown here ({zone}): the stream depends on something other than the tide (river flow, wind), which none of our sources describes. Rather than a wrong figure, we show nothing. Check the sailing directions.",
   "explore.marineTable.unknown.model_edge": "Current unknown here: the tidal model does not describe this water (a river beyond its domain, a basin, a lock), and none of our other sources sees it. Rather than a wrong figure, we show nothing. Check the sailing directions or local tidal tables.",
-  "explore.marineTable.currentSource.smoc":
-    "Current on an 8 km grid: tide, circulation and waves folded together, too coarse for the passes.",
-  "explore.marineTable.currentSource.marc": "Tidal stream only, {res} grid: wind ignored.",
-  "explore.marineTable.currentSource.shom": "Tidal stream only, sampled {m} m away: wind ignored.",
-  "explore.marineTable.currentSource.shomClose": "Tidal stream only, sampled on the spot: wind ignored.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Tidal stream only, sampled at the nearest atlas point: wind ignored.",
 
   // Tide curve
   "explore.tideChart.curve": "Tide curve",
   "explore.tideChart.datum.zh": "Heights above chart datum (ZH), not depths: add to the charted sounding.",
   "explore.tideChart.datum.msl": "Heights relative to mean sea level (MSL), not depths.",
 
-  // Onboarding
-  "explore.onboarding.title": "Plan a route?",
-  "explore.onboarding.body":
-    "To lay out a passage between two spots and estimate how long it takes, open the menu and choose Plan.",
-  "explore.onboarding.dismiss": "Got it",
+  // First visit
+  "explore.welcome.promise":
+    "When to set sail, and which way: wind, sea and currents along your passage. No subscription.",
+  "explore.welcome.plan": "Plan a passage",
+  "explore.welcome.forecast": "See a place's forecast",
+  "explore.welcome.close": "Close the introduction",
 
   // Spot search
   "explore.spotSearch.label": "Search for a place",

@@ -5,12 +5,14 @@ import type {
   MarineHourly,
 } from "../types";
 import { API_BASE } from "./config";
-import { tidalGapForSource } from "../domain/tidalGaps";
-import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold } from "../domain/unknownCurrent";
+import { GLOBAL_CURRENT_SOURCE, underestimatedPassAt } from "../domain/tidalGaps";
+import { readConfidence } from "../domain/currentConfidence";
+import { fromOverlay, unknownCurrentAt, unknownZoneAt, withhold, type OverlayUnknown, type UnknownCurrent } from "../domain/unknownCurrent";
+import { ATLAS_CORRIDOR_TIMEOUT_MS, CORRIDOR_TIMEOUT_MS, SPOT_TIMEOUT_MS } from "./deadline";
 import { noteIfRefused } from "./openMeteoQuota";
 import { storeBounded } from "./boundedCache";
 import { LOCAL_STORAGE_KEYS } from "../storage/keys";
-import { parisIsoToUtcMs } from "../domain/datetime";
+import { parisIsoToUtcMs, utcMsToParisIso } from "../domain/datetime";
 import {
   CURRENT_RELEVANCE_THRESHOLD_KN,
   TIDE_RANGE_RELEVANCE_THRESHOLD_M,
@@ -28,19 +30,42 @@ const MARINE_VARS =
 // 1 nautical mile = 1852 m → 1 kn = 1.852 km/h.
 const KMH_TO_KN = 1 / 1.852;
 
+// Open-Meteo declares the grid of its Météo-France marine models (currents, sea
+// level and waves alike) half a cell too far north and east: the nodes are on
+// multiples of 1/12°, it puts them 1/24° further. For three points in
+// four the cell it picks is then not the nearest, up to 10 km off, 2 kt of
+// difference near Ushant. Asking half a cell further north-east gives the nearest one. No value
+// is changed: this only chooses the cell. Mirrors MARINE_GRID_SHIFT_DEG in
+// packages/data-adapters/.../openmeteo.py (open-meteo/open-meteo, issue 2494).
+//
+// The day the grid is corrected, the answers show it (`marineGridShift`) and
+// the shift stops by itself. Both can then go.
+const MARINE_GRID_SHIFT_DEG = 1 / 24;
+let gridShift = MARINE_GRID_SHIFT_DEG;
+
 // MARC PREVIMER overlay served by our HF Space wrapper. Returns hourly tide
 // + current resampled from harmonic constants when the spot lies inside one
 // of the 7 published atlases (ATLNE, MANGA, FINIS, MANW, MANE, SUDBZH, AQUI).
-// Outside coverage the response carries ``covered: false`` and we keep the
-// Open-Meteo SMOC values.
+// The current it gives is the whole one: the tide of the best source, plus a
+// share of the general circulation and of the wave drift. Outside coverage the
+// response carries ``covered: false`` and we keep the Open-Meteo SMOC values.
 const MARC_URL = `${API_BASE}/api/v1/marine/marc`;
 
 const cache = new Map<string, { data: MarineHourly; fetchedAt: number }>();
 const CACHE_TTL = 30 * 60 * 1000;
+/** A point the atlases failed to answer is asked again soon: keeping it for
+    half an hour would keep the coarse current long after they came back. */
+const UNREACHABLE_TTL = 60 * 1000;
 // Shared by the spot page and the route corridors (see `fetchMarineCorridor`),
 // 16 to 28 KiB an entry: room for the spots of a session and a dozen
 // corridors, a few megabytes at most.
 const MARINE_CACHE_MAX = 300;
+
+interface RawPoint {
+  latitude?: number | null;
+  longitude?: number | null;
+  hourly?: RawHourly;
+}
 
 interface RawHourly {
   time?: string[];
@@ -54,21 +79,29 @@ interface RawHourly {
 
 export interface MarcOverlay {
   covered: boolean;
+  // Client side only: the server was asked and did not answer. Not the same
+  // as "not covered", where the global model is the right answer.
+  unreachable?: true;
   // More than about 2 km inland: the server answers nothing rather than an
   // atlas cell found within its 5 km search radius.
   land?: boolean;
   current_source?: string;
-  // Only when SHOM primes: how far the sampled C2D point is (km).
-  shom_nearest_km?: number;
-  atlas_resolution_m?: number;
-  z0_hydro_m?: number;
+  atlas_resolution_m?: number | null;
+  // Revision of the atlas set. Absent on a server that predates it.
+  atlas_version?: string | null;
+  z0_hydro_m?: number | null;
   times?: string[];
   tide_height_m?: (number | null)[];
   current_speed_kn?: (number | null)[];
   current_direction_to_deg?: (number | null)[];
   // Set when the server withholds the current at this point: a documented
   // zone, or dead water of a coastal atlas (``reason: "model_edge"``, no zone).
-  unknown?: { zone?: string | null; reason?: string; fields?: string[] };
+  // ``fields`` may name the height alone: the current then stands.
+  unknown?: OverlayUnknown;
+  // How far the current here can be trusted (``domain/currentConfidence``).
+  // Sent whether or not an atlas covers the point: the global model is
+  // assessed too, and answers where ``covered`` is false.
+  confidence?: unknown;
   // National tidal coefficient at the start of the requested window
   // (Brest-anchored, integer in [20, 120]). Surfaced by the server when
   // the SHOM registry has Brest constants loaded; null otherwise.
@@ -82,23 +115,26 @@ function pad(arr: (number | null)[] | undefined, n: number): (number | null)[] {
   return out;
 }
 
+const UNREACHABLE: MarcOverlay = { covered: false, unreachable: true };
+
 async function fetchMarcOverlay(
   lat: number,
   lon: number,
   startUtcIso: string,
   endUtcIso: string,
-): Promise<MarcOverlay | null> {
+  timeoutMs: number = SPOT_TIMEOUT_MS,
+): Promise<MarcOverlay> {
   const url =
     `${MARC_URL}?lat=${lat}&lon=${lon}` +
     `&start=${encodeURIComponent(startUtcIso)}` +
     `&end=${encodeURIComponent(endUtcIso)}` +
     `&step_minutes=60`;
   try {
-    const resp = await fetch(url);
-    if (!resp.ok) return null;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!resp.ok) return UNREACHABLE;
     return (await resp.json()) as MarcOverlay;
   } catch {
-    return null;
+    return UNREACHABLE;
   }
 }
 
@@ -237,6 +273,9 @@ function storeCoverage(atlases: MarcAtlasBox[]): void {
   }
 }
 
+/** Short: without the boxes every point is simply asked about. */
+const COVERAGE_TIMEOUT_MS = 8000;
+
 let coverageInFlight: Promise<MarcAtlasBox[] | null> | undefined;
 
 /**
@@ -253,13 +292,15 @@ function fetchMarcCoverage(): Promise<MarcAtlasBox[] | null> {
     const stored = readStoredCoverage(Date.now());
     if (stored) return stored;
     try {
-      const resp = await fetch(COVERAGE_URL);
+      const resp = await fetch(COVERAGE_URL, { signal: AbortSignal.timeout(COVERAGE_TIMEOUT_MS) });
       if (!resp.ok) return null;
       const atlases = parseMarcCoverage(await resp.json());
       if (!atlases) return null;
       storeCoverage(atlases);
       return atlases;
     } catch {
+      // No answer at all says nothing about the route: asked again next time.
+      coverageInFlight = undefined;
       return null;
     }
   })();
@@ -271,16 +312,24 @@ export function clearMarcCoverageCache(): void {
   coverageInFlight = undefined;
 }
 
-/** The overlay for one point, or nothing when the atlases cannot cover it. */
-function fetchMarcOverlayIfCovered(
+/** How long a spot outside every atlas waits for the server. What it can
+    bring there is the confidence in the global model, never a value: the
+    forecast is not held back for it. */
+const UNCOVERED_TIMEOUT_MS = 2500;
+
+/** The overlay for one spot. Outside every atlas the server is still asked,
+    briefly: it is the one to say how far the global model can be trusted, and
+    no answer there is no loss of atlas to report. */
+async function fetchSpotOverlay(
   lat: number,
   lon: number,
   startUtcIso: string,
   endUtcIso: string,
   atlases: MarcAtlasBox[] | null,
 ): Promise<MarcOverlay | null> {
-  if (!marcMayCover(lat, lon, atlases)) return Promise.resolve(null);
-  return fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso);
+  if (marcMayCover(lat, lon, atlases)) return fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso);
+  const answer = await fetchMarcOverlay(lat, lon, startUtcIso, endUtcIso, UNCOVERED_TIMEOUT_MS);
+  return answer.unreachable ? null : answer;
 }
 
 // ── MARC overlays for a whole corridor ───────────────────────────────────────
@@ -298,7 +347,7 @@ function fetchMarcOverlayIfCovered(
 // per-point path and remembers for the page load. Every other failure is
 // treated as "no overlay", which is what a failed per-point GET already did:
 // the corridor keeps its Open-Meteo SMOC values rather than losing its marine
-// data altogether.
+// data altogether, and each point says its atlases were out of reach.
 
 const MARC_BATCH_URL = `${MARC_URL}/batch`;
 
@@ -317,8 +366,8 @@ export function resetMarcBatchSupport(): void {
  * One POST for up to `MARC_BATCH_MAX_POINTS` points.
  *
  * Returns `null` when the route is absent, so the caller can fall back;
- * returns an array of nulls when the route is there but the call failed, which
- * is the per-point behaviour on a failed GET.
+ * returns ``UNREACHABLE`` for every point when the route is there but the call
+ * failed, which is the per-point behaviour on a failed GET.
  */
 async function fetchMarcOverlayBatch(
   points: { lat: number; lon: number }[],
@@ -336,25 +385,26 @@ async function fetchMarcOverlayBatch(
         end: endUtcIso,
         step_minutes: 60,
       }),
+      signal: AbortSignal.timeout(ATLAS_CORRIDOR_TIMEOUT_MS),
     });
   } catch {
     // Transport failure. Not a verdict on the route: the next corridor may
     // well succeed, so the availability flag is left alone.
-    return points.map(() => null);
+    return points.map(() => UNREACHABLE);
   }
   if (resp.status === 404 || resp.status === 405) return null;
-  if (!resp.ok) return points.map(() => null);
+  if (!resp.ok) return points.map(() => UNREACHABLE);
   let body: unknown;
   try {
     body = await resp.json();
   } catch {
-    return points.map(() => null);
+    return points.map(() => UNREACHABLE);
   }
   const overlays = (body as { overlays?: unknown })?.overlays;
   // A length mismatch would silently attach one point's tide to another's
   // position, so it is rejected whole.
   if (!Array.isArray(overlays) || overlays.length !== points.length) {
-    return points.map(() => null);
+    return points.map(() => UNREACHABLE);
   }
   return overlays.map((o) =>
     o && typeof o === "object" ? (o as MarcOverlay) : null,
@@ -403,7 +453,7 @@ async function fetchMarcOverlays(
   }
 
   const perPoint = await Promise.all(
-    covered.map((i) => fetchMarcOverlay(points[i].lat, points[i].lon, startUtcIso, endUtcIso)),
+    covered.map((i) => fetchMarcOverlay(points[i].lat, points[i].lon, startUtcIso, endUtcIso, ATLAS_CORRIDOR_TIMEOUT_MS)),
   );
   covered.forEach((i, k) => {
     out[i] = perPoint[k];
@@ -411,24 +461,40 @@ async function fetchMarcOverlays(
   return out;
 }
 
-// Merge MARC overlay into the OM-shaped MarineHourly, index-by-index. Tide
-// and current arrays from MARC override SMOC on matching hours; uncovered or
-// non-matching hours keep SMOC. Always populates ``tide_height_zh_m`` when
-// MARC covers (chart-datum reference, always ≥ 0 — what nautical charts and
-// SHOM annuals display).
+/** What the server says about the current, beside its values: carried whether
+    or not an atlas answered. */
+function withServerJudgement(data: MarineHourly, overlay: MarcOverlay | null): MarineHourly {
+  const confidence = readConfidence(overlay?.confidence);
+  const version = overlay?.atlas_version;
+  if (!confidence && !version) return data;
+  return { ...data, ...(confidence ? { confidence } : {}), ...(version ? { atlas_version: version } : {}) };
+}
+
+/** What the server withholds at a point, with the source it withholds: named
+    apart when it is, else the one of the answer itself. */
+function toldUnknown(overlay: MarcOverlay | null): UnknownCurrent | null {
+  if (!overlay?.unknown) return null;
+  return fromOverlay({ ...overlay.unknown, source: overlay.unknown.source ?? overlay.current_source });
+}
+
+// Merge the atlas overlay into the OM-shaped MarineHourly, index by index.
+// The current and the height are two separate answers: only the MARC atlases
+// carry both, BSH and the Copernicus ones hold the current alone. Each series
+// the overlay brings overrides the global model on matching hours, the other
+// keeps it. ``tide_height_zh_m`` (chart datum, what nautical charts and SHOM
+// annuals display) exists only when the overlay has a height and its datum.
 export function mergeMarcOverlay(
-  data: MarineHourly,
+  base: MarineHourly,
   overlay: MarcOverlay | null,
 ): MarineHourly {
-  if (!overlay || !overlay.covered) return data;
-  if (
-    !overlay.times ||
-    !overlay.tide_height_m ||
-    !overlay.current_speed_kn ||
-    !overlay.current_direction_to_deg
-  ) {
-    return data;
-  }
+  if (overlay?.unreachable) return { ...base, atlas_unreachable: true };
+  const data = withServerJudgement(base, overlay);
+  if (!overlay || !overlay.covered || !overlay.times) return data;
+  const heights = overlay.tide_height_m;
+  const speeds = overlay.current_speed_kn;
+  const directions = overlay.current_direction_to_deg;
+  const hasCurrent = speeds != null && directions != null;
+  if (!heights && !hasCurrent) return data;
   const marcIdxByMinuteMs = new Map<number, number>();
   for (let i = 0; i < overlay.times.length; i++) {
     const ms = Date.parse(overlay.times[i]);
@@ -439,37 +505,45 @@ export function mergeMarcOverlay(
 
   const n = data.time.length;
   const tideMsl = data.tide_height_m.slice();
-  const tideZh: (number | null)[] = new Array(n).fill(null);
+  const z0 = overlay.z0_hydro_m;
+  const tideZh: (number | null)[] | undefined =
+    heights && z0 != null ? new Array(n).fill(null) : undefined;
   const speed = data.current_speed_kn.slice();
   const dirTo = data.current_direction_to_deg.slice();
-  const z0 = overlay.z0_hydro_m;
 
   for (let i = 0; i < n; i++) {
     const utcMs = parisIsoToUtcMs(data.time[i]);
     const key = Math.floor(utcMs / 60000) * 60000;
     const j = marcIdxByMinuteMs.get(key);
     if (j == null) continue;
-    const tm = overlay.tide_height_m[j];
-    const sp = overlay.current_speed_kn[j];
-    const dr = overlay.current_direction_to_deg[j];
+    const tm = heights?.[j];
     if (tm != null) {
       tideMsl[i] = tm;
-      if (z0 != null) tideZh[i] = tm - z0;
+      if (tideZh && z0 != null) tideZh[i] = tm - z0;
     }
-    if (sp != null) speed[i] = sp;
-    if (dr != null) dirTo[i] = dr;
+    if (hasCurrent) {
+      const sp = speeds[j];
+      const dr = directions[j];
+      if (sp != null) speed[i] = sp;
+      if (dr != null) dirTo[i] = dr;
+    }
   }
 
   return {
     ...data,
     tide_height_m: tideMsl,
-    tide_height_zh_m: tideZh,
+    ...(tideZh ? { tide_height_zh_m: tideZh, z0_hydro_m: z0! } : {}),
     current_speed_kn: speed,
     current_direction_to_deg: dirTo,
-    z0_hydro_m: z0,
-    current_source: overlay.current_source,
-    shom_nearest_km: overlay.shom_nearest_km,
-    marc_resolution_m: overlay.atlas_resolution_m,
+    // The label names the source of the current: without one from the overlay,
+    // the numbers on screen are still the global model's.
+    ...(hasCurrent
+      ? {
+          current_source: overlay.current_source,
+          marc_resolution_m: overlay.atlas_resolution_m ?? undefined,
+          ...(overlay.atlas_version ? { atlas_version: overlay.atlas_version } : {}),
+        }
+      : {}),
     tide_coefficient: overlay.tide_coefficient ?? null,
   };
 }
@@ -487,6 +561,10 @@ function marcWindow(): [string, string] {
   return [new Date(startMs).toISOString(), new Date(endMs).toISOString()];
 }
 
+function isFresh(entry: { data: MarineHourly; fetchedAt: number }, now: number): boolean {
+  return now - entry.fetchedAt < (entry.data.atlas_unreachable ? UNREACHABLE_TTL : CACHE_TTL);
+}
+
 /** Cache key. 4 decimals is ~11 m: two points closer than that would have
     returned the same forecast anyway. Shared by the single-point and the
     corridor paths so one fills the other's cache. */
@@ -495,7 +573,7 @@ function marineCacheKey(lat: number, lon: number): string {
 }
 
 /** Open-Meteo's hourly block, reshaped into our units and null-padded. */
-function toMarineHourly(raw: { hourly?: RawHourly } | null): MarineHourly | null {
+function toMarineHourly(raw: RawPoint | null): MarineHourly | null {
   const h = raw?.hourly;
   if (!h || !h.time) return null;
   const n = h.time.length;
@@ -514,33 +592,87 @@ function toMarineHourly(raw: { hourly?: RawHourly } | null): MarineHourly | null
 
 const MARINE_QUERY = `hourly=${MARINE_VARS}&timezone=Europe/Paris&forecast_days=7`;
 
+/**
+ * How far off the grid of an answer is, `null` when it does not say.
+ *
+ * Each element names the cell it was read at: on a multiple of 1/12° when the
+ * grid is right, half a cell further when it is not. A multiple of 0.25° proves
+ * nothing: it may come from the ECMWF wave model that stands in when the
+ * Météo-France one is late.
+ */
+function marineGridShift(answer: (RawPoint | null)[]): number | null {
+  for (const el of answer) {
+    if (el?.latitude == null || el.longitude == null) continue;
+    const cells = [el.latitude * 12, el.longitude * 12];
+    const off = cells.map((c) => Math.abs(c - Math.round(c)));
+    if (Math.min(...off) > 0.4) return MARINE_GRID_SHIFT_DEG;
+    if (Math.max(...off) < 0.1 && cells.some((c) => Math.round(c) % 3 !== 0)) return 0;
+  }
+  return null;
+}
+
+/** Five decimals, about a metre: enough to choose a cell of 9 km. */
+function shifted(deg: number, by: number): number {
+  return Math.round((deg + by) * 1e5) / 1e5;
+}
+
+/**
+ * One Open-Meteo Marine request for all the points, one element per point in
+ * the same order, `null` when it was refused or failed. Asked a second time
+ * only when the answer shows that the grid is not the one it was written for.
+ * May reject, like `fetch`.
+ */
+async function askMarine(
+  points: { lat: number; lon: number }[],
+  timeoutMs: number,
+): Promise<(RawPoint | null)[] | null> {
+  let answer: (RawPoint | null)[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const shift = gridShift;
+    const lats = points.map((p) => shifted(p.lat, shift)).join(",");
+    const lons = points
+      .map((p) => shifted(p.lon, p.lon + shift > 180 ? shift - 360 : shift))
+      .join(",");
+    const resp = await fetch(`${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    // A 429 is recorded for the screens to name the quota; it is not a
+    // forecast, so it answers null like any other failure.
+    if (await noteIfRefused(resp)) return null;
+    if (!resp.ok) return null;
+    const json: unknown = await resp.json();
+    // Multi-coordinate answers with an array; a single coordinate comes back
+    // as a bare object, so normalise before aligning to the points.
+    const arr: unknown[] = Array.isArray(json) ? json : [json];
+    answer = points.map((_, k) => (arr[k] ?? null) as RawPoint | null);
+    const shown = marineGridShift(answer);
+    if (shown === null || shown === shift) break;
+    gridShift = shown;
+  }
+  return answer;
+}
+
 export async function fetchMarine(lat: number, lon: number): Promise<MarineHourly | null> {
   const key = marineCacheKey(lat, lon);
   const cached = cache.get(key);
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+  if (cached && isFresh(cached, Date.now())) {
     return cached.data;
   }
-  const url = `${MARINE_URL}?latitude=${lat}&longitude=${lon}&${MARINE_QUERY}`;
   const [startIso, endIso] = marcWindow();
-  let raw: { hourly?: RawHourly } | null;
+  let raw: RawPoint | null;
   let overlay: MarcOverlay | null = null;
   try {
     // Coverage is resolved in parallel with the forecast, and the overlay
     // chains off it, so the only cost of asking is on a cold session: after
     // that the answer comes from memory or from localStorage.
-    const [omResp, marcOverlay] = await Promise.all([
-      fetch(url).then(async (r) => {
-        // A 429 is recorded for the screens to name the quota; it is not a
-        // forecast, so it answers null like any other failure.
-        if (await noteIfRefused(r)) return null;
-        return r.ok ? ((await r.json()) as { hourly?: RawHourly }) : null;
-      }),
+    const [answer, marcOverlay] = await Promise.all([
+      askMarine([{ lat, lon }], SPOT_TIMEOUT_MS),
       fetchMarcCoverage().then((atlases) =>
-        fetchMarcOverlayIfCovered(lat, lon, startIso, endIso, atlases),
+        fetchSpotOverlay(lat, lon, startIso, endIso, atlases),
       ),
     ]);
-    if (!omResp) return null;
-    raw = omResp;
+    if (!answer) return null;
+    raw = answer[0];
     overlay = marcOverlay;
   } catch {
     return null;
@@ -548,18 +680,60 @@ export async function fetchMarine(lat: number, lon: number): Promise<MarineHourl
   const baseData = toMarineHourly(raw);
   if (!baseData) return null;
   const merged = mergeMarcOverlay(baseData, overlay);
-  const data = await withTidalGap(
+  const told = toldUnknown(overlay);
+  const shown = told ? withhold(merged, told) : merged;
+  const data = await withUnderestimated(
     lat,
     lon,
-    overlay?.unknown ? withhold(merged, fromOverlay(overlay.unknown)) : await withUnknown(lat, lon, merged),
+    told?.fields.includes("current") ? shown : await withUnknown(lat, lon, shown),
   );
   storeBounded(cache, key, { data, fetchedAt: Date.now() }, CACHE_TTL, MARINE_CACHE_MAX);
   return data;
 }
 
+/** When the marine data of a point now in memory was fetched, null when none is. */
+export function marineFetchedAt(lat: number, lon: number): number | null {
+  return cache.get(marineCacheKey(lat, lon))?.fetchedAt ?? null;
+}
+
+/**
+ * The atlas current of a point over hours that may be behind us, computed
+ * again by the server and passed through the same rules as the table's.
+ *
+ * A tidal atlas gives yesterday as well as tomorrow. The global model does
+ * not: null then, as for any failure, and nothing is made up in its place.
+ */
+export async function fetchAtlasCurrent(
+  lat: number,
+  lon: number,
+  startMs: number,
+  endMs: number,
+): Promise<MarineHourly | null> {
+  const overlay = await fetchMarcOverlay(
+    lat, lon, new Date(startMs).toISOString(), new Date(endMs).toISOString(),
+  );
+  if (!overlay.covered || !overlay.times) return null;
+  const none = overlay.times.map(() => null);
+  const merged = mergeMarcOverlay(
+    {
+      time: overlay.times.map((t) => utcMsToParisIso(Date.parse(t))),
+      wave_height_m: none,
+      wave_period_s: none,
+      wave_direction_deg: none,
+      current_speed_kn: none,
+      current_direction_to_deg: none,
+      tide_height_m: none,
+    },
+    overlay,
+  );
+  const told = overlay.unknown ? fromOverlay(overlay.unknown) : null;
+  if (told?.fields.includes("current")) return withhold(merged, told);
+  return merged.current_source ? withUnknown(lat, lon, merged) : null;
+}
+
 /**
  * Blank what we know we do not know (domain/unknownCurrent): a documented
- * zone, or a pass the spot's source cannot see. Best-effort like the gap: a
+ * zone, or a pass the spot's source cannot see. Best-effort: a
  * failure to load the pass list leaves the data untouched.
  */
 async function withUnknown(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
@@ -572,16 +746,15 @@ async function withUnknown(lat: number, lon: number, data: MarineHourly): Promis
 }
 
 /**
- * Stamp the tidal gap on a spot whose currents come from the global model or
- * a coarse atlas, so the currents panel can warn. Best-effort: a failure to
- * load the gap file leaves the data untouched.
+ * Stamp the pass next to a spot whose current the source was measured to read
+ * too low. Where nothing was compared, the source is trusted: no mark.
+ * Best-effort: a failure to load the pass list leaves the data untouched.
  */
-async function withTidalGap(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
+async function withUnderestimated(lat: number, lon: number, data: MarineHourly): Promise<MarineHourly> {
   if (data.current_unknown) return data;
   try {
-    const gap = await tidalGapForSource(lat, lon, data.current_source, data.marc_resolution_m);
-    if (!gap) return data;
-    return { ...data, tidal_gap: { zone: gap.zone, kind: gap.kind, max_spring_kt: gap.maxSpringKt } };
+    const low = await underestimatedPassAt(lat, lon, data.current_source ?? GLOBAL_CURRENT_SOURCE);
+    return low ? { ...data, underestimated: { zone: low.zone, max_spring_kt: low.maxSpringKt, ratio: low.ratio } } : data;
   } catch {
     return data;
   }
@@ -619,7 +792,7 @@ export async function fetchMarineCorridor(
   for (let i = 0; i < coords.length; i++) {
     const key = marineCacheKey(coords[i].lat, coords[i].lon);
     const hit = cache.get(key);
-    if (hit && now - hit.fetchedAt < CACHE_TTL) {
+    if (hit && isFresh(hit, now)) {
       out[i] = hit.data;
       continue;
     }
@@ -643,20 +816,12 @@ export async function fetchMarineCorridor(
   const overlaysPromise = fetchMarcCoverage()
     .then((atlases) => fetchMarcOverlays(missingPoints, startIso, endIso, atlases))
     .catch(() => missingPoints.map((): MarcOverlay | null => null));
-  const lats = missing.map((i) => coords[i].lat).join(",");
-  const lons = missing.map((i) => coords[i].lon).join(",");
-  const url = `${MARINE_URL}?latitude=${lats}&longitude=${lons}&${MARINE_QUERY}`;
 
-  let byMissingIndex: ({ hourly?: RawHourly } | null)[];
+  let byMissingIndex: (RawPoint | null)[];
   try {
-    const resp = await fetch(url);
-    if (await noteIfRefused(resp)) return out;
-    if (!resp.ok) return out;
-    const json: unknown = await resp.json();
-    // Multi-coordinate answers with an array; a single coordinate may come
-    // back as a bare object, so normalise before aligning to `missing`.
-    const arr: unknown[] = Array.isArray(json) ? json : [json];
-    byMissingIndex = missing.map((_, k) => (arr[k] ?? null) as { hourly?: RawHourly } | null);
+    const answer = await askMarine(missingPoints, CORRIDOR_TIMEOUT_MS);
+    if (!answer) return out;
+    byMissingIndex = answer;
   } catch {
     return out;
   }
@@ -671,9 +836,10 @@ export async function fetchMarineCorridor(
     // Documented zones only: the pass rule needs the 360 kB gap file, and
     // the passage engine applies it again on the server for every leg.
     const merged = mergeMarcOverlay(baseData, overlays[k]);
-    const told = overlays[k]?.unknown;
-    const zone = told ? fromOverlay(told) : unknownZoneAt(coords[i].lat, coords[i].lon);
-    const data = zone ? withhold(merged, zone) : merged;
+    const told = toldUnknown(overlays[k]);
+    const shown = told ? withhold(merged, told) : merged;
+    const zone = told?.fields.includes("current") ? null : unknownZoneAt(coords[i].lat, coords[i].lon);
+    const data = zone ? withhold(shown, zone) : shown;
     const key = marineCacheKey(coords[i].lat, coords[i].lon);
     storeBounded(cache, key, { data, fetchedAt }, CACHE_TTL, MARINE_CACHE_MAX);
     for (const idx of indicesByKey.get(key) ?? [i]) out[idx] = data;
@@ -681,18 +847,23 @@ export async function fetchMarineCorridor(
   return out;
 }
 
-/** Test seam: drop every cached point. Not used by the app. */
+/** Test seam: drop every cached point, and what was learned of the grid. Not
+    used by the app. */
 export function clearMarineCache(): void {
   cache.clear();
+  gridShift = MARINE_GRID_SHIFT_DEG;
 }
 
 export function isCurrentsRelevant(marine: MarineHourly | null): boolean {
   if (!marine) return false;
-  // Withheld currents still get their tab: it is where the spot says why.
-  if (marine.current_unknown) return true;
+  // Withheld currents still get their tab: it is where the spot says why. So
+  // do the global model's when the atlases did not answer: 0.1 kt there may
+  // be 7 kt in the atlas.
+  if (marine.current_unknown || marine.atlas_unreachable) return true;
   return marine.current_speed_kn.some(
     (v): v is number => v != null && v >= CURRENT_RELEVANCE_THRESHOLD_KN
-  );
+    // A pass read at 2 % of its current looks calm: the tab is where it says so.
+  ) || marine.underestimated != null;
 }
 
 export function isTidesRelevant(marine: MarineHourly | null): boolean {

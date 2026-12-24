@@ -15,16 +15,31 @@
 import type { FeatureCollection, Geometry } from "geojson";
 
 import type { MarineHourly } from "../types";
-import { blindPassAt, inGeometry } from "./tidalGaps";
+import { blindPassAt, GLOBAL_CURRENT_SOURCE, inGeometry } from "./tidalGaps";
 import zonesJson from "./unknownZones.json";
 
-type UnknownReason = "managed" | "unresolved" | "non_tidal" | "model_edge";
+const UNKNOWN_REASONS = ["managed", "unresolved", "too_weak", "non_tidal", "model_edge"] as const;
+export type UnknownReason = (typeof UNKNOWN_REASONS)[number];
 type WithheldField = "current" | "tide";
 
 export interface UnknownCurrent {
   zone: string;
   reason: UnknownReason;
   fields: WithheldField[];
+  /** The label of the source whose value is withheld, when there is one. */
+  source?: string;
+  /** How strong the current gets there at springs: the one figure the warning
+      gives, since « unknown » alone could read as « nothing much ». */
+  max_spring_kt?: number;
+}
+
+/** ``unknown`` as the server sends it. */
+export interface OverlayUnknown {
+  zone?: string | null;
+  reason?: string;
+  fields?: string[];
+  source?: string | null;
+  max_spring_kt?: number | null;
 }
 
 interface ZoneProps {
@@ -55,17 +70,31 @@ export async function unknownCurrentAt(
 ): Promise<UnknownCurrent | null> {
   const zone = unknownZoneAt(lat, lon);
   if (zone) return zone;
-  const blind = await blindPassAt(lat, lon, data.current_source, data.marc_resolution_m);
-  return blind ? { zone: blind.zone, reason: "unresolved", fields: ["current"] } : null;
+  const source = data.current_source ?? GLOBAL_CURRENT_SOURCE;
+  const blind = await blindPassAt(lat, lon, source, data.marc_resolution_m);
+  if (!blind) return null;
+  return {
+    zone: blind.zone,
+    reason: "unresolved",
+    fields: ["current"],
+    source,
+    ...(blind.maxSpringKt != null ? { max_spring_kt: blind.maxSpringKt } : {}),
+  };
 }
 
 /** The server's own "unknown" (overlay ``unknown``), in the shape the screens read:
-    a documented zone, or dead water of a coastal atlas (``model_edge``, no zone). */
-export function fromOverlay(u: { zone?: string | null; reason?: string; fields?: string[] }): UnknownCurrent {
-  const reasons: UnknownReason[] = ["managed", "unresolved", "non_tidal", "model_edge"];
-  const reason = reasons.includes(u.reason as UnknownReason) ? (u.reason as UnknownReason) : "model_edge";
+    a documented zone, a pass whose source sees too little of its current
+    (``too_weak``), or dead water of a coastal atlas (``model_edge``, no zone). */
+export function fromOverlay(u: OverlayUnknown): UnknownCurrent {
+  const reason = UNKNOWN_REASONS.find((r) => r === u.reason) ?? "model_edge";
   const fields = (u.fields ?? ["current"]).filter((f): f is WithheldField => f === "current" || f === "tide");
-  return { zone: u.zone ?? "", reason, fields: fields.length ? fields : ["current"] };
+  return {
+    zone: u.zone ?? "",
+    reason,
+    fields: fields.length ? fields : ["current"],
+    ...(u.source ? { source: u.source } : {}),
+    ...(u.max_spring_kt != null ? { max_spring_kt: u.max_spring_kt } : {}),
+  };
 }
 
 /** The series with what `unknown` lists blanked, and the mark the screens read. */
@@ -80,7 +109,10 @@ export function withhold(data: MarineHourly, unknown: UnknownCurrent): MarineHou
     tide_height_m: noTide ? blank(data.tide_height_m) : data.tide_height_m,
     tide_height_zh_m: noTide && data.tide_height_zh_m ? blank(data.tide_height_zh_m) : data.tide_height_zh_m,
     current_source: noCurrent ? "unknown" : data.current_source,
-    tidal_gap: undefined,
-    current_unknown: unknown,
+    // A height withheld alone says nothing against the current.
+    underestimated: noCurrent ? undefined : data.underestimated,
+    // Nothing is announced: there is nothing to trust or not.
+    confidence: noCurrent ? undefined : data.confidence,
+    current_unknown: noCurrent ? unknown : data.current_unknown,
   };
 }

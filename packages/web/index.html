@@ -15,7 +15,7 @@
     <!-- ... l'en-tete ajoute les marges de securite a son propre padding
          (.app-header dans index.css) ; le bas n'est volontairement pas
          reserve, l'indicateur d'accueil passe sur la derniere ligne. -->
-    <title>OhMyWind</title>
+    <title>OhMyWind : météo marine et trajets à la voile</title>
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#030712" />
     <!-- Le nom standard d'abord, la variante Apple ensuite : Chrome previent en
@@ -33,20 +33,25 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="OhMyWind" />
 
-    <meta name="description" content="OhMyWind, free sailing passage planner: departure windows, leg-by-leg ETA and sea conditions from public marine forecasts and tidal atlases.">
+    <meta name="description" content="Quand partir à la voile, et par où : OhMyWind calcule votre trajet avec le vent, la mer, les marées et les courants des côtes européennes. Sans abonnement ni compte.">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://ohmywind.fr/">
-    <meta property="og:title" content="OhMyWind, sailing passage planner">
-    <meta property="og:description" content="OhMyWind, free sailing passage planner: departure windows, leg-by-leg ETA and sea conditions from public marine forecasts and tidal atlases.">
-    <meta property="og:image" content="https://ohmywind.fr/icon-512.png">
+    <meta property="og:title" content="OhMyWind : météo marine et trajets à la voile">
+    <meta property="og:description" content="Quand partir à la voile, et par où : OhMyWind calcule votre trajet avec le vent, la mer, les marées et les courants des côtes européennes. Sans abonnement ni compte.">
+    <!-- Rendue par marketing/share-image/build.sh. -->
+    <meta property="og:image" content="https://ohmywind.fr/partage.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Deux écrans d'OhMyWind : un trajet calculé au large de Lorient, et ses autres départs comparés.">
+    <meta property="og:site_name" content="OhMyWind">
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="OhMyWind, sailing passage planner">
-    <meta name="twitter:description" content="OhMyWind, free sailing passage planner: departure windows, leg-by-leg ETA and sea conditions from public marine forecasts and tidal atlases.">
-    <meta name="twitter:image" content="https://ohmywind.fr/icon-512.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="OhMyWind : météo marine et trajets à la voile">
+    <meta name="twitter:description" content="Quand partir à la voile, et par où : OhMyWind calcule votre trajet avec le vent, la mer, les marées et les courants des côtes européennes. Sans abonnement ni compte.">
+    <meta name="twitter:image" content="https://ohmywind.fr/partage.png">
 
     <!-- Canonical -->
     <link rel="canonical" href="https://ohmywind.fr/">
@@ -72,6 +77,92 @@
          un attribut sizes, l'icone n'apparaissait pas sur l'ecran d'accueil
          (iPhone, 2026-09-04) : Safari retombait sur une capture de la page. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <!-- Un fichier du site recu casse, et garde ainsi.
+         Pendant une mise en ligne, la page peut arriver quelques secondes
+         avant ses fichiers. Cloudflare Pages repond alors index.html a leur
+         place, statut 200, avec le Cache-Control d'un an de /assets/ : le
+         navigateur garde la mauvaise reponse, et la page reste blanche a
+         chaque visite, meme une fois la mise en ligne finie (dev, 2026-12-23).
+         Ici, hors du bundle puisque c'est lui qui manque : retirer les
+         mauvaises reponses, attendre les bons fichiers, recharger. Trois fois
+         au plus par onglet. LazyPageBoundary appelle la meme fonction. -->
+    <script id="file-recovery">
+      (function () {
+        var KEY = "ow_file_recovery";
+        var running = false;
+        function isPage(response) {
+          return (response.headers.get("content-type") || "").indexOf("text/html") === 0;
+        }
+        function assetUrls() {
+          var urls = {};
+          var add = function (url) {
+            if (url && url.indexOf(location.origin + "/assets/") === 0) urls[url] = true;
+          };
+          document.querySelectorAll("script[src], link[href]").forEach(function (el) {
+            add(el.src || el.href);
+          });
+          performance.getEntriesByType("resource").forEach(function (entry) {
+            add(entry.name);
+          });
+          return Object.keys(urls);
+        }
+        async function forgetPages() {
+          if (!("caches" in window)) return;
+          for (var name of await caches.keys()) {
+            var cache = await caches.open(name);
+            for (var request of await cache.keys()) {
+              if (request.url.indexOf("/assets/") < 0) continue;
+              var kept = await cache.match(request);
+              if (kept && isPage(kept)) await cache.delete(request);
+            }
+          }
+        }
+        async function allThere() {
+          // "reload" asks the network and replaces what the browser had kept.
+          var answers = await Promise.all(
+            assetUrls().map(function (url) {
+              return fetch(url, { cache: "reload" });
+            })
+          );
+          return answers.every(function (response) {
+            return response.ok && !isPage(response);
+          });
+        }
+        window.owRecoverFiles = async function () {
+          if (running || !navigator.onLine) return false;
+          running = true;
+          try {
+            var tries = Number(sessionStorage.getItem(KEY)) || 0;
+            if (tries >= 3) return false;
+            sessionStorage.setItem(KEY, String(tries + 1));
+            await forgetPages();
+            for (var i = 0; i < 6; i++) {
+              if (await allThere()) {
+                location.reload();
+                return true;
+              }
+              await new Promise(function (done) {
+                setTimeout(done, 5000);
+              });
+            }
+          } catch {
+            // No network, or no storage: the page stays as it is.
+          } finally {
+            running = false;
+          }
+          return false;
+        };
+        window.addEventListener(
+          "error",
+          function (event) {
+            var el = event.target;
+            if (el && el.tagName === "SCRIPT" && el.type === "module") window.owRecoverFiles();
+          },
+          true
+        );
+      })();
+    </script>
 
     <!-- Structured data: Organization logo for Google search -->
     <script type="application/ld+json">

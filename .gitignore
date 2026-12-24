@@ -28,8 +28,15 @@ dist-ssr
 *.sln
 *.sw?
 
-# Claude Code
-.claude/
+# Claude Code : skills, relecteurs, hooks et réglages communs sont versionnés,
+# pour que chaque worktree, chaque clone et chaque agent de CI les reçoive.
+# Le reste (permissions personnelles, mémoire, worktrees) reste local.
+.claude/*
+!.claude/agents/
+!.claude/hooks/
+!.claude/rules/
+!.claude/skills/
+!.claude/settings.json
 
 # Internal scoping/decision docs (not part of the public repo)
 /plan/

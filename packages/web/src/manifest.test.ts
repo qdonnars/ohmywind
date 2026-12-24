@@ -150,6 +150,7 @@ describe("identite du manifeste web", () => {
     expect(webManifest.lang).toBe("fr");
     expect(webManifest.dir).toBe("ltr");
     expect(webManifest.description).toMatch(/Planificateur de navigation/);
+    expect(webManifest.description).toContain("côtes européennes");
   });
 
   it("garde le theme aligne sur celui de la page", () => {

@@ -16,11 +16,16 @@ therefore the one that runs in production more often than not.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from openwind_data.compute import ComputeGate
+from openwind_data.currents.agreement import Sources
 from openwind_data.currents.land_mask import LandMask as _LandMask
 from openwind_data.currents.marc_atlas import MarcAtlasRegistry as _MarcAtlasRegistry
 from openwind_data.currents.shom_c2d_registry import ShomC2dRegistry as _ShomC2dRegistry
@@ -38,18 +43,28 @@ SERVICES = SimpleNamespace(
     marc=_MarcAtlasRegistry.from_directory(""),
     shom=_ShomC2dRegistry.from_directory(""),
     land=_LandMask.empty(),
+    atlas_version="d4083d02591b",
+    # Nothing to compare with: what atlases say of each other is tested in the engine.
+    sources=SimpleNamespace(agreement=lambda lat, lon, source: None),
+    parts=None,
+    compute=ComputeGate(),
 )
+
+_TIDAL = Path(__file__).parents[2] / "web/public/methodologie/tidal"
 
 START = datetime(2026, 5, 1, 6, 0, tzinfo=UTC)
 BREST = (48.39, -4.49)
 
 
 class _FakeRequest:
-    """The two attributes the marine handlers touch."""
+    """What the marine handlers touch."""
 
     def __init__(self, params: dict[str, str] | None = None) -> None:
         self.query_params = params or {}
         self.app = SimpleNamespace(state=SimpleNamespace(services=SERVICES))
+
+    async def receive(self) -> dict:
+        return await asyncio.Future()
 
 
 class _FakeAssetRequest:
@@ -87,7 +102,11 @@ class TestLand:
         monkeypatch.setattr(SERVICES, "land", mask)
         resp = await marine_routes.api_marc_overlay(_FakeRequest(_params()))
         assert resp.status_code == 200
-        assert _payload(resp) == {"covered": False, "land": True}
+        assert _payload(resp) == {
+            "covered": False,
+            "land": True,
+            "atlas_version": "d4083d02591b",
+        }
         assert resp.headers["cache-control"] == "public, max-age=86400"
         # Outside the bitmap the mask says nothing and the usual path runs.
         resp = await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="43.3", lon="5.4")))
@@ -146,7 +165,8 @@ class TestDeclined:
     ) -> None:
         """ATLNE off Brittany holds a 0.08 kt tide: the 2 km atlas passes, the
         global model answers with the general current, and the overlay names
-        the atlas and its tide so the map can say so."""
+        the atlas and its tide so the map can say so. The tide height is still
+        the atlas's: only the current passed."""
         import polars as pl
         from openwind_data.currents.marc_atlas import MarcAtlasRegistry
 
@@ -175,7 +195,8 @@ class TestDeclined:
         monkeypatch.setattr(SERVICES, "marc", MarcAtlasRegistry.from_directory(tmp_path))
         resp = await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.0", lon="-12.0")))
         body = _payload(resp)
-        assert body["covered"] is False
+        assert "current_speed_kn" not in body and "current_source" not in body
+        assert max(abs(h) for h in body["tide_height_m"]) > 0.8
         [declined] = body["declined"]
         assert declined["atlas"] == "ATLNE" and declined["label"] == "marc_atlne_2000m"
         assert declined["reason"] == "weak_tide" and declined["max_tide_kt"] < 0.2
@@ -213,14 +234,17 @@ class TestDeadWater:
         )
         pl.DataFrame(
             {
-                "lat": [47.30, 47.44],
-                "lon": [-2.30, -2.40],
-                "M2_h_amp": [2.5, 0.0],
-                "M2_h_g": [100.0, 0.0],
-                "M2_u_amp": [0.6, 0.0],
-                "M2_u_g": [100.0, 0.0],
-                "M2_v_amp": [0.2, 0.0],
-                "M2_v_g": [190.0, 0.0],
+                # The open sea, the river, and a harbour basin: a full tide in
+                # height, no current.
+                "lat": [47.30, 47.44, 47.15],
+                "lon": [-2.30, -2.40, -2.15],
+                "M2_h_amp": [2.5, 0.0, 2.4],
+                "M2_h_g": [100.0, 0.0, 101.0],
+                "M2_u_amp": [0.6, 0.0, 0.0],
+                "M2_u_g": [100.0, 0.0, 0.0],
+                "M2_v_amp": [0.2, 0.0, 0.0],
+                "M2_v_g": [190.0, 0.0, 0.0],
+                "z0_hydro_m": [-3.0, None, -2.9],
             }
         ).write_parquet(tile / "data.parquet")
         monkeypatch.setattr(SERVICES, "marc", MarcAtlasRegistry.from_directory(tmp_path))
@@ -230,11 +254,20 @@ class TestDeadWater:
         assert body == {
             "covered": False,
             "unknown": {"zone": None, "reason": "model_edge", "fields": ["current", "tide"]},
+            "atlas_version": "d4083d02591b",
         }
         alive = _payload(
             await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.30", lon="-2.30")))
         )
         assert alive["covered"] is True and alive["current_source"] == "marc_mane_250m"
+        basin = _payload(
+            await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="47.15", lon="-2.15")))
+        )
+        assert basin["covered"] is True
+        assert basin["unknown"] == {"zone": None, "reason": "model_edge", "fields": ["current"]}
+        assert max(abs(h) for h in basin["tide_height_m"]) > 1.0
+        assert basin["z0_hydro_m"] is not None
+        assert "current_speed_kn" not in basin and "current_source" not in basin
 
 
 class TestExplain:
@@ -304,6 +337,217 @@ class TestExplain:
     async def test_a_bad_point_is_refused(self) -> None:
         resp = await self._get("95", "0")
         assert resp.status_code == 422  # waypoint_out_of_range, as the overlay
+
+
+ETEL_BAR = (47.6395, -3.2105)
+GIRONDE_BAR = (45.6026, -1.2247)
+
+
+def _write_one_cell_atlas(
+    root, name: str, rank: int, resolution_m: int, lat: float, lon: float, u_ms: float = 0.2
+):
+    """An atlas whose one cell, at (lat, lon), holds 0.4 kt of M2 by default."""
+    import math
+
+    import polars as pl
+
+    atlas = root / name
+    tile = (
+        atlas
+        / f"tile_lat={math.floor(lat * 2) / 2:.1f}"
+        / f"tile_lon={math.floor(lon * 2) / 2:.1f}"
+    )
+    tile.mkdir(parents=True)
+    (atlas / "metadata.json").write_text(
+        json.dumps({"atlas": name, "rank": rank, "resolution_m": resolution_m, "schema_version": 3})
+    )
+    w, s, e, n = lon - 1, lat - 1, lon + 1, lat + 1
+    ring = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+    (atlas / "coverage.geojson").write_text(
+        json.dumps({"features": [{"geometry": {"type": "Polygon", "coordinates": [ring]}}]})
+    )
+    row = {"lat": lat, "lon": lon, "M2_h_amp": 1.5, "M2_h_g": 100.0}
+    row |= {"M2_u_amp": u_ms, "M2_u_g": 100.0, "M2_v_amp": 0.05, "M2_v_g": 190.0}
+    pl.DataFrame({k: [v] for k, v in row.items()}).write_parquet(tile / "data.parquet")
+    return _MarcAtlasRegistry.from_directory(root)
+
+
+class TestUnderestimated:
+    """A pass the source reads far too low: the values stand, the field says so."""
+
+    async def _both(self, lat: float, lon: float) -> tuple[dict, dict]:
+        params = _params(lat=str(lat), lon=str(lon))
+        overlay = _payload(await marine_routes.api_marc_overlay(_FakeRequest(params)))
+        explain = _payload(await marine_routes.api_marc_explain(_FakeRequest(params)))
+        return overlay, explain
+
+    async def test_the_etel_bar_under_sudbzh(self, tmp_path, monkeypatch) -> None:
+        """2 % of the published current: the value goes, the height and the figure stay."""
+        lat, lon = ETEL_BAR
+        registry = _write_one_cell_atlas(tmp_path, "SUDBZH", 2, 250, lat, lon)
+        monkeypatch.setattr(SERVICES, "marc", registry)
+        overlay, explain = await self._both(lat, lon)
+        assert overlay["covered"] and overlay["tide_height_m"]
+        assert "current_speed_kn" not in overlay and "current_source" not in overlay
+        assert overlay["unknown"] == {
+            "zone": "Barre d'Étel",
+            "reason": "too_weak",
+            "fields": ["current"],
+            "source": "marc_sudbzh_250m",
+            "max_spring_kt": 6.0,
+        }
+        assert overlay["underestimated"]["zone"] == "Barre d'Étel"
+        assert overlay["underestimated"]["max_spring_kt"] == 6.0
+        assert 0 <= overlay["underestimated"]["ratio"] < 0.1
+        assert "confidence" not in overlay and "confidence" not in explain
+        for key in ("unknown", "underestimated", "atlas_version"):
+            assert explain[key] == overlay[key]
+        # The card still names what would have answered.
+        assert explain["answer"]["source"] == "marc_sudbzh_250m"
+        assert explain["plan"] == {}
+
+        # Two kilometres off the bar, the same atlas is taken at its word.
+        overlay, explain = await self._both(lat - 0.02, lon)
+        assert max(overlay["current_speed_kn"]) > 0.1
+        for body in (overlay, explain):
+            assert "underestimated" not in body and "unknown" not in body
+
+    async def test_a_low_value_that_stands(self, tmp_path, monkeypatch) -> None:
+        """The bar of the Gironde under AQUI, 40 %: value, warning and a poor level."""
+        lat, lon = GIRONDE_BAR
+        registry = _write_one_cell_atlas(tmp_path, "AQUI", 2, 250, lat, lon)
+        monkeypatch.setattr(SERVICES, "marc", registry)
+        overlay, explain = await self._both(lat, lon)
+        assert overlay["current_speed_kn"] and "unknown" not in overlay
+        assert overlay["underestimated"]["max_spring_kt"] == 4.5
+        assert overlay["confidence"]["basis"] == "published"
+        assert overlay["confidence"]["speed"] == {
+            "level": "poor",
+            "error_pct": 100,
+            "error_over": True,
+            "under": True,
+        }
+        assert explain["confidence"] == overlay["confidence"]
+
+    async def test_the_global_model_gone_too_at_cordemais(self) -> None:
+        """No atlas: the client would fall back to a model that holds a fifth of it."""
+        overlay, explain = await self._both(47.2748, -1.8889)
+        assert overlay["covered"] is False
+        assert overlay["unknown"]["reason"] == "too_weak"
+        assert overlay["unknown"]["source"] == "openmeteo_smoc"
+        assert overlay["underestimated"]["max_spring_kt"] == 3.0
+        assert explain["unknown"] == overlay["unknown"]
+
+    async def test_silent_where_the_source_is_blind(self, tmp_path, monkeypatch) -> None:
+        # Jack Sound under ATLNE 2 km: measured at half the published stream,
+        # but it sets the wrong way for hours every day, so it reads "unknown".
+        lat, lon = 51.735, -5.259
+        monkeypatch.setattr(
+            SERVICES, "marc", _write_one_cell_atlas(tmp_path, "ATLNE", 1, 2000, lat, lon, 0.6)
+        )
+        overlay, explain = await self._both(lat, lon)
+        assert "current_speed_kn" not in overlay and overlay["tide_height_m"]
+        assert overlay["unknown"]["reason"] == "unresolved"
+        assert overlay["unknown"]["source"] == "marc_atlne_2000m"
+        assert explain["plan"]["blind_pass"]["name"] == "Jack Sound"
+        assert "underestimated" not in overlay and "underestimated" not in explain
+
+    @pytest.mark.parametrize(
+        ("lat", "lon", "source"),
+        [
+            (53.415, 1.548, "cmems_nws_1500m"),  # off Norfolk, nothing compared
+            (55.28, -5.80, "cmems_nws_1500m"),  # beside the Mull of Kintyre, the same
+            (55.30, -5.80, "cmems_nws_1500m"),  # the Mull itself, good
+        ],
+    )
+    async def test_no_warning_without_a_comparison(self, monkeypatch, lat, lon, source) -> None:
+        monkeypatch.setattr(SERVICES, "marc", _Answering(source))
+        body, _ = marine_routes.explain_point(SERVICES, lat, lon)
+        assert body["answer"]["source"] == source
+        assert body["plan"] == {}
+        assert "underestimated" not in body and "unknown" not in body
+
+    async def test_a_pass_measured_weak_warns_and_a_blind_one_is_unknown(self, monkeypatch) -> None:
+        monkeypatch.setattr(SERVICES, "marc", _Answering("cmems_nws_1500m"))
+        pentland, _ = marine_routes.explain_point(SERVICES, 58.70, -3.20)
+        assert pentland["underestimated"]["max_spring_kt"] == 16.0
+        assert "unknown" not in pentland
+        corryvreckan, _ = marine_routes.explain_point(SERVICES, 56.155, -5.7278)
+        assert "Corryvreckan" in corryvreckan["plan"]["blind_pass"]["name"]
+        assert corryvreckan["unknown"]["reason"] == "unresolved"
+
+
+class TestConfidence:
+    async def test_water_a_radar_measured_without_any_atlas(self) -> None:
+        """``covered`` is false off Cornwall: the global model answers, and was judged."""
+        params = _params(lat="50.35", lon="-5.6")
+        overlay = _payload(await marine_routes.api_marc_overlay(_FakeRequest(params)))
+        assert overlay["covered"] is False
+        assert overlay["confidence"] == {
+            "place": "Nord de la Cornouaille",
+            "basis": "measured",
+            "speed": {"level": "good", "error_pct": 10, "under": True},
+            "timing": {"level": "good"},
+        }
+        explain = _payload(await marine_routes.api_marc_explain(_FakeRequest(params)))
+        assert explain["confidence"] == overlay["confidence"]
+
+    async def test_nothing_measured_nothing_said(self) -> None:
+        overlay = _payload(
+            await marine_routes.api_marc_overlay(_FakeRequest(_params(lat="46.0", lon="-12.0")))
+        )
+        assert "confidence" not in overlay and "unknown" not in overlay
+
+    async def test_the_card_of_a_pass_says_what_the_map_shows(self, monkeypatch) -> None:
+        """``passes.json`` against ``/explain``, at every pass, the source it names answering."""
+        passes = json.loads((_TIDAL / "passes.json").read_text())["passes"]
+        for p in passes:
+            monkeypatch.setattr(SERVICES, "marc", _Answering(p["source"]))
+            monkeypatch.setattr(SERVICES, "shom", _Answering(p["source"]))
+            body, _ = marine_routes.explain_point(SERVICES, p["lat"], p["lon"])
+            assert body["answer"]["source"] == p["source"], p["name"]
+            # One source at a time here: two that agree need the real atlases.
+            if p.get("confidence", {}).get("basis") != "compared":
+                assert body.get("confidence") == p.get("confidence"), p["name"]
+            unknown = body.get("unknown")
+            assert (unknown and {"reason": unknown["reason"]}) == p.get("unknown"), p["name"]
+
+    @pytest.mark.skipif(
+        not os.environ.get("MARC_ATLAS_DIR"), reason="needs the real atlases (MARC_ATLAS_DIR)"
+    )
+    async def test_the_real_atlases_answer_at_a_pass_what_the_map_names(self, monkeypatch) -> None:
+        root = os.environ["MARC_ATLAS_DIR"]
+        monkeypatch.setattr(SERVICES, "marc", _MarcAtlasRegistry.from_directory(root))
+        monkeypatch.setattr(SERVICES, "shom", _ShomC2dRegistry.from_directory(root))
+        monkeypatch.setattr(SERVICES, "sources", Sources(SERVICES.marc, SERVICES.shom))
+        for p in json.loads((_TIDAL / "passes.json").read_text())["passes"]:
+            body, _ = marine_routes.explain_point(SERVICES, p["lat"], p["lon"])
+            assert body["answer"].get("source") == p["source"], p["name"]
+            assert body.get("confidence") == p.get("confidence"), p["name"]
+            unknown = body.get("unknown")
+            assert (unknown and {"reason": unknown["reason"]}) == p.get("unknown"), p["name"]
+
+
+class _Answering:
+    """Both registries at once, answering with one label wherever asked."""
+
+    def __init__(self, source: str) -> None:
+        self._source = source
+        self._shom = source.startswith("shom_")
+        self.atlases = () if self._shom or source == "openmeteo_smoc" else (source,)
+
+    def covers(self, lat: float, lon: float) -> bool:
+        return self._shom
+
+    def nearest_km(self, lat: float, lon: float) -> float | None:
+        return 0.1 if self._shom else None
+
+    def predict_current_series(self, lat: float, lon: float, times: list) -> tuple:
+        return [0.0], [0.0], self._source
+
+    def explain(self, lat: float, lon: float) -> list:
+        atlas = SimpleNamespace(name="X", source_label=self._source, rank=1, resolution_m=250)
+        return [SimpleNamespace(atlas=atlas, decision="used", max_tide_kt=None, box=None)]
 
 
 class TestUncoveredPath:

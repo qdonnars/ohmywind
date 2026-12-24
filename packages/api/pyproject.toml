@@ -48,8 +48,15 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "N", "RUF"]
+select = ["E", "F", "I", "B", "UP", "N", "RUF", "TID251"]
 ignore = ["E501"]
+
+# The deployment-agnostic split of docs/architecture.md, enforced.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"gradio".msg = "Not allowed in api: see docs/architecture.md, cloud-agnostic split."
+"huggingface_hub".msg = "Not allowed in api: see docs/architecture.md, cloud-agnostic split."
+"mcp".msg = "Not allowed in api: see docs/architecture.md, cloud-agnostic split."
+"openwind_mcp_core".msg = "Not allowed in api: see docs/architecture.md, cloud-agnostic split."
 
 
 # See packages/data-adapters/pyproject.toml for why basic and not strict.

@@ -1,15 +1,22 @@
 # openwind-mcp-core
 
-Cloud-agnostic FastMCP server for OhMyWind. Exposes 5 tools:
+Cloud-agnostic MCP server for OhMyWind. Exposes 6 tools:
 
 - `list_boat_archetypes` descriptive list, no server-side mapping
 - `get_marine_forecast` wind + sea around a point/window, plus current and tide where they matter
 - `get_tidal_stream` tidal stream and tide at a point from the tidal atlases alone (no weather request)
+- `check_passage` before planning: tide at both harbours, daylight, what to look up and ask (no weather request)
 - `plan_passage` end-to-end timing + complexity + ohmywind.fr deep-link; declares an MCP Apps UI resource so supporting hosts auto-render the iframe widget. Optional compare-windows mode (sweep N hourly departures over the same route).
 - `read_me` calculation methodology (polars, efficiency, VMG, defaults)
 
 `build_server()` is the single factory; no Gradio, no `huggingface_hub`. The
 HF Spaces wrapper (Sprint 4) and any future deployment use the same factory.
+
+It also serves one skill, `ohmywind-skipper`, through the MCP extension
+`io.modelcontextprotocol/skills`: how to prepare a trip with these tools. Its
+only copy is `src/openwind_mcp_core/skills/ohmywind-skipper/SKILL.md`. For the
+assistants that do not read the extension, `uv run python
+scripts/build_skill_zip.py` writes the same skill as a zip.
 
 ## Local install
 
@@ -47,7 +54,7 @@ other MCP client (Goose, Continue, Zed) that accepts a stdio command.
 ```
 
 Replace `/ABSOLUTE/PATH/TO/ohmywind` with your local repo path. Restart the
-client. The four tools should appear under the `ohmywind` server.
+client. The six tools should appear under the `ohmywind` server.
 
 ### Sanity check (without a chat client)
 
@@ -69,7 +76,7 @@ asyncio.run(main())
 Expected output:
 
 ```
-['read_me', 'list_boat_archetypes', 'get_marine_forecast', 'get_tidal_stream', 'plan_passage']
+['read_me', 'list_boat_archetypes', 'get_marine_forecast', 'get_tidal_stream', 'check_passage', 'plan_passage']
 ```
 
 ### Smoke conversation prompt

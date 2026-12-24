@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from openwind_data.currents.tide_facts import TideCurve, curve_times, tide_reading
+from openwind_data.currents.tide_facts import MAX_CURVE_SPAN, TideCurve, curve_times, tide_reading
 
 M2_H = 12.42  # hours
 T0 = datetime(2026, 11, 18, 0, 0, tzinfo=UTC)
@@ -67,6 +67,14 @@ def test_times_come_back_in_the_readings_offset() -> None:
 def test_outside_the_curve_is_no_reading() -> None:
     curve = _m2_curve(2.0, z0=None, start=T0, end=T0 + timedelta(hours=6))
     assert tide_reading(curve, T0 + timedelta(days=3)) is None
+
+
+def test_a_curve_has_a_longest_length() -> None:
+    """Whatever the window asked for, and enough for any plan the server computes."""
+    longest = curve_times(T0, T0 + MAX_CURVE_SPAN)
+    assert curve_times(T0, T0 + timedelta(days=4000)) == longest
+    assert timedelta(days=30) < MAX_CURVE_SPAN < timedelta(days=60)
+    assert curve_times(T0, T0 + timedelta(days=20))[-1] >= T0 + timedelta(days=20)
 
 
 def test_a_flat_curve_is_no_reading() -> None:

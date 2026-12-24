@@ -66,6 +66,17 @@ export function getLocation(): AppLocation {
   return snapshot;
 }
 
+let visit = 0;
+
+/**
+ * Bumped when a link names other content under what may be the path already
+ * on screen, never when a page rewrites its own address. Part of the page's
+ * key (`Routes.tsx`), so that the page mounts again and reads the link.
+ */
+export function getVisit(): number {
+  return visit;
+}
+
 /** Subscribe to location changes. The first subscriber wires `popstate`. */
 export function subscribe(listener: () => void): () => void {
   if (listeners.size === 0) {
@@ -102,10 +113,28 @@ export interface NavigateOptions {
    * navigation *away* from such a page wants: the panel is gone with it.
    */
   preserveState?: boolean;
+  /** Other content under what may be the same path: see `getVisit`. */
+  newVisit?: boolean;
+}
+
+/** For each page, the address of the page it was last reached from. */
+const cameFrom = new Map<string, string>();
+
+/**
+ * The page, query string included, from which the reader walked to `path`, or
+ * null when they opened it directly. For a page that hands the reader back to
+ * the exact place it was opened from, whichever that is.
+ */
+export function previousPageOf(path: string): string | null {
+  return cameFrom.get(path) ?? null;
 }
 
 /** Change the address bar, and tell the router. */
 export function navigate(url: string, options: NavigateOptions = {}): void {
+  const from = readLocation();
+  const to = normalisePath(new URL(url, window.location.href).pathname);
+  if (to !== from.path) cameFrom.set(to, from.path + from.search);
+  if (options.newVisit) visit += 1;
   if (options.replace) {
     const state = options.preserveState ? window.history.state : null;
     window.history.replaceState(state, "", url);

@@ -23,6 +23,8 @@ from __future__ import annotations
 import logging
 import math
 import os
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -67,10 +69,6 @@ def _resolve_web_base() -> str:
 
 
 WEB_BASE = _resolve_web_base()
-# Bare host for display, e.g. "dev.ohmywind.fr". The widget names the site it
-# is about to send you to, and naming production while linking to dev would be
-# worse than not naming it at all.
-WEB_HOST = urlsplit(WEB_BASE).netloc
 
 
 # ``plan_passage``'s ``efficiency`` default, the tool signature reads it from
@@ -84,6 +82,59 @@ def _short(x: float) -> str:
     return f"{x:g}"
 
 
+def _polyline(waypoints: list[dict[str, Any]]) -> str:
+    """``lat,lon;lat,lon``: three decimals, five for a route the server repaired.
+
+    Three decimals (about 100 m) for a route as the model drew it, the links'
+    historical form. A route the server repaired (a waypoint carries
+    ``by_server``) hugs the coast it was retraced round: rounded to 100 m a
+    point could fall ashore and the web app would repair it again,
+    differently. Five decimals, as the web app writes its own links, keep the
+    route the connector planned.
+    """
+    decimals = 5 if any(w.get("by_server") for w in waypoints) else 3
+    return ";".join(f"{w['lat']:.{decimals}f},{w['lon']:.{decimals}f}" for w in waypoints)
+
+
+@dataclass(frozen=True)
+class Slots:
+    """Several departures of one route: opens the site's comparison of hours.
+
+    ``first`` and ``last`` are the first and last departures computed, whether
+    or not the answer lists them all, ``step_h`` the hours between two.
+    """
+
+    first: str
+    last: str
+    step_h: int
+
+    def query(self) -> str:
+        return (
+            f"&compare=slots&from={quote(self.first, safe='')}"
+            f"&to={quote(self.last, safe='')}&step={self.step_h}"
+        )
+
+
+@dataclass(frozen=True)
+class Tracks:
+    """Several routes at one departure: opens the site's comparison of routes.
+
+    ``chosen`` names the route the link opens on (its ``wpts``), ``others``
+    are the ones it is compared with, each with its name.
+    """
+
+    chosen: str
+    others: Sequence[tuple[str, list[dict[str, Any]]]]
+
+    def query(self) -> str:
+        alts = "".join(f"&alt={_polyline(points)}" for _, points in self.others)
+        # "|" separates the names, so none may hold one.
+        names = "|".join(
+            name.replace("|", "/") for name in (self.chosen, *(name for name, _ in self.others))
+        )
+        return f"&compare=tracks{alts}&names={quote(names, safe='')}"
+
+
 def build_ohmywind_url(
     waypoints: list[dict[str, Any]],
     departure_iso: str,
@@ -92,6 +143,9 @@ def build_ohmywind_url(
     motor_threshold_kn: float | None = None,
     motor_speed_kn: float | None = None,
     efficiency: float = DEFAULT_EFFICIENCY,
+    draught_m: float | None = None,
+    night: bool | None = None,
+    compare: Slots | Tracks | None = None,
 ) -> str:
     """Build the ``/plan`` deep-link URL for the configured web app.
 
@@ -107,24 +161,20 @@ def build_ohmywind_url(
       :class:`BoatPolar`), so the link ignores it too.
     - ``eff=<efficiency>``, only when it differs from :data:`DEFAULT_EFFICIENCY`.
 
-    Both come after the historical parameters, whose order does not change.
+    - ``draught=<metres>`` and ``night=0`` or ``1``, only when known. The rule
+      of a harbour is never in the link.
 
-    Waypoints are written to three decimals, five for a route the server
-    repaired (see below).
+    They come after the historical parameters, whose order does not change.
+    ``compare`` comes last: ``wpts`` and ``departure`` name what is chosen in
+    any case, so an app that does not read it opens the right plan. The plan
+    card composes the same links for what the user picks (``planLink`` in
+    ``plan_card.html``): change both together.
 
     Deep-links emitted before the rebrand pointed at ``openwind.fr``; those
     keep working through the 301 that fronts the old domain.
     """
-    # Three decimals (about 100 m) for a route as the model drew it, the
-    # links' historical form. A route the server repaired (a waypoint carries
-    # ``by_server``) hugs the coast it was retraced round: rounded to 100 m a
-    # point could fall ashore and the web app would repair it again,
-    # differently. Five decimals, as the web app writes its own links, keep
-    # the route the connector planned.
-    decimals = 5 if any(w.get("by_server") for w in waypoints) else 3
-    wpts = ";".join(f"{w['lat']:.{decimals}f},{w['lon']:.{decimals}f}" for w in waypoints)
     dep = quote(departure_iso, safe="")
-    url = f"{WEB_BASE}/plan?wpts={wpts}&departure={dep}&archetype={archetype}"
+    url = f"{WEB_BASE}/plan?wpts={_polyline(waypoints)}&departure={dep}&archetype={archetype}"
     if motor_threshold_kn is not None and motor_speed_kn is not None:
         try:
             validate_motor(motor_threshold_kn, motor_speed_kn)
@@ -138,7 +188,11 @@ def build_ohmywind_url(
         and _short(efficiency) != _short(DEFAULT_EFFICIENCY)
     ):
         url += f"&eff={_short(efficiency)}"
-    return url
+    if draught_m is not None and math.isfinite(draught_m) and draught_m > 0:
+        url += f"&draught={_short(draught_m)}"
+    if night is not None:
+        url += f"&night={int(night)}"
+    return url + compare.query() if compare else url
 
 
 def build_explore_url(lat: float, lon: float, zoom: int = 11) -> str:

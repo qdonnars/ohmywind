@@ -23,7 +23,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.project.link": "Scoprire l'associazione Libramer",
   "explore.infoPanel.privacy.title": "I suoi dati",
   "explore.infoPanel.privacy.body":
-    "Nessun tracciamento, nessun account, nessuna schedatura che la riguardi. I suoi spot e le sue impostazioni restano sul dispositivo; le richieste meteo e i calcoli di rotta vanno ai servizi elencati nell'informativa sulla privacy.",
+    "Nessun tracciamento, nessun account. I suoi spot e le sue impostazioni restano sul dispositivo; una segnalazione sulle correnti parte solo se la invia; le richieste meteo e i calcoli di rotta vanno ai servizi elencati nell'informativa sulla privacy.",
   "explore.infoPanel.privacy.link": "Leggere l'informativa sulla privacy",
   "explore.infoPanel.privacy.termsLink": "Leggere le condizioni d'uso",
   "explore.infoPanel.sources.title": "Fonti dei dati e metodologia",
@@ -43,8 +43,6 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.infoPanel.support.cta": "Sostenere su Ko-fi",
   "explore.infoPanel.credits.basemap":
     "Sfondi cartografici: <osm>© i contributori di OpenStreetMap</osm> (dati con licenza ODbL), tile <ofm>OpenFreeMap</ofm> sullo schema <omt>© OpenMapTiles</omt>. Segnalamenti marittimi (boe, mede, fari, fanali): <seamap>© i contributori di OpenSeaMap</seamap>, tile con licenza CC BY-SA su dati OpenStreetMap. Questo livello è un aiuto alla preparazione, non un documento di navigazione: non sostituisce né le carte ufficiali dello SHOM né gli avvisi ai naviganti. Ricerca di luoghi: <photon>Photon</photon> e Open-Meteo Geocoding, entrambi su dati OpenStreetMap.",
-  "explore.infoPanel.credits.bathymetry":
-    "Fondali sotto i waypoint: <emodnet>EMODnet Bathymetry</emodnet> (CC BY 4.0), riferiti al livello di riferimento delle carte come su una carta nautica. La griglia è di circa 115 m: risponde bene alla domanda «quanta acqua c'è su questa tratta», ed è cieca allo scoglio isolato tra due nodi. Da non utilizzare per la navigazione.",
 
   // Metric pills
   "explore.pills.groupLabel": "Tipo di previsione",
@@ -56,6 +54,10 @@ export const explore: Record<keyof typeof frExplore, string> = {
 
   // Wind table
   "explore.windTable.empty": "Nessun dato disponibile per questo punto.",
+  "explore.windTable.unavailable": "Il servizio meteo non risponde. Verifichi la connessione, poi riprovi.",
+  "explore.sea.pending": "Caricamento di onde, maree e correnti.",
+  "explore.sea.failed": "Onde, maree e correnti: nessuna risposta.",
+  "explore.sea.from": "Onde, maree e correnti del {when}",
   "explore.windTable.fallbackTitle":
     "{description} (visualizzato al posto di {model}, che non copre questo punto).",
   "explore.windTable.fallbackBadge": "fallback da {model}",
@@ -64,6 +66,7 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.windTable.meanDirection": "Direzione media dei modelli, da {dir}°",
   "explore.windTable.spread": "Modelli in disaccordo: scarto di {deg}°",
   "explore.timeline.now": "Ora",
+  "explore.timeline.keys": "Previsioni ora per ora. Frecce sinistra e destra per cambiare ora.",
 
   // Wind cell
   "explore.windCell.aria.speed": "{speed} nodi",
@@ -89,38 +92,33 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.marineTable.aria.tideFalling": "Marea {value} {unit}, calante",
   "explore.marineTable.aria.current": "Corrente {value} kn",
 
-  // Nota sotto la tabella delle correnti: la fonte e il numero che la qualifica
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
-  "explore.marineTable.caveat.tidalGapPass": "Correnti probabilmente sbagliate qui · {zone} · maglia di {size}",
-  "explore.marineTable.caveat.tidalGapZone": "Correnti probabilmente sbagliate qui · maglia di {size}",
   "explore.marineTable.caveat.unknownAt": "Corrente sconosciuta qui · {zone}",
+  "explore.marineTable.caveat.unknownUpTo": "Corrente sconosciuta qui · {zone} · fino a {kt} kn",
+  "explore.marineTable.unreachable.current": "I nostri atlanti di marea non rispondono. Corrente del modello globale, spesso troppo debole vicino alla costa: riprovi tra un minuto.",
+  "explore.marineTable.unreachable.tide": "I nostri atlanti di marea non rispondono. Altezza del modello globale, intorno al livello medio del mare: riprovi tra un minuto.",
   "explore.marineTable.caveat.unknown": "Corrente sconosciuta qui",
   "explore.marineTable.caveat.method": "Come sono calcolate le correnti",
-  "explore.marineTable.tidalGap.pass": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. {zone} è una zona di forte corrente di marea e il calcolo dispone qui solo di una maglia di {size}, che non la vede. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
-  "explore.marineTable.tidalGap.zone": "Attenzione: le correnti indicate qui sono probabilmente sbagliate. La corrente di marea supera qui 1,5 kn e il calcolo dispone solo di una maglia di {size}, che non la vede. Stiamo lavorando per estendere la copertura, ma non tutti i dati sono in libero accesso.",
+  "explore.marineTable.caveat.underestimated": "Corrente più forte del previsto qui · {zone} · fino a {kt} kn",
+  "explore.marineTable.underestimated": "{zone}: la nostra fonte vede questa corrente troppo debole. La corrente reale è più forte dei valori mostrati, soprattutto nelle sizigie. Consultate il portolano o le tavole di corrente locali.",
   "explore.marineTable.unknown.managed": "Corrente sconosciuta qui ({zone}): un'opera regola le correnti e il livello, non la marea, e nessuna delle nostre fonti la descrive. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il gestore dell'opera e il portolano.",
-  "explore.marineTable.unknown.unresolved": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente che la maglia delle nostre fonti non vede. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
+  "explore.marineTable.unknown.unresolved": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente che le nostre fonti non sono abbastanza fini per vedere. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
+  "explore.marineTable.unknown.too_weak": "Corrente sconosciuta qui: {zone} è un passaggio di forte corrente e la nostra fonte quasi non lo vede. Piuttosto che un numero troppo basso, non mostriamo nulla. Consultate le tavole di corrente locali o il portolano.",
   "explore.marineTable.unknown.non_tidal": "Corrente sconosciuta qui ({zone}): la corrente dipende da altro che dalla marea (portata, vento), che nessuna delle nostre fonti descrive. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il portolano.",
   "explore.marineTable.unknown.model_edge": "Corrente sconosciuta qui: il modello di marea non descrive queste acque (fiume oltre il suo dominio, bacino, chiusa) e nessuna delle nostre altre fonti le vede. Piuttosto che un numero sbagliato, non mostriamo nulla. Consultate il portolano o le tavole locali.",
-  "explore.marineTable.currentSource.smoc":
-    "Corrente su griglia di 8 km: marea, circolazione e onde insieme, troppo grossolana per i passaggi.",
-  "explore.marineTable.currentSource.marc": "Solo corrente di marea, griglia {res}: vento ignorato.",
-  "explore.marineTable.currentSource.shom": "Solo corrente di marea, rilevata a {m} m: vento ignorato.",
-  "explore.marineTable.currentSource.shomClose": "Solo corrente di marea, rilevata sul posto: vento ignorato.",
-  "explore.marineTable.currentSource.shomNoDistance":
-    "Solo corrente di marea, rilevata al punto più vicino dell'atlante: vento ignorato.",
 
   // Tide curve
   "explore.tideChart.curve": "Curva di marea",
   "explore.tideChart.datum.zh": "Altezze sopra lo zero delle carte nautiche (ZH), non profondità: da sommare al fondale della carta.",
   "explore.tideChart.datum.msl": "Altezze rispetto al livello medio del mare (MSL), non profondità.",
 
-  // Onboarding
-  "explore.onboarding.title": "Pianificare una rotta?",
-  "explore.onboarding.body":
-    "Per tracciare un percorso tra due spot e stimarne la durata, aprire il menu e scegliere Pianificare.",
-  "explore.onboarding.dismiss": "Capito",
+  // First visit
+  "explore.welcome.promise":
+    "Quando salpare e da dove passare: vento, mare e correnti sul percorso. Senza abbonamento.",
+  "explore.welcome.plan": "Pianificare una rotta",
+  "explore.welcome.forecast": "Vedere il meteo",
+  "explore.welcome.close": "Chiudere la presentazione",
 
   // Spot search
   "explore.spotSearch.label": "Cercare un luogo",

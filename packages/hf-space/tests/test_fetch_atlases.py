@@ -18,6 +18,7 @@ import importlib.util
 import json
 import logging
 import pathlib
+import re
 import types
 
 import huggingface_hub
@@ -25,6 +26,7 @@ import pytest
 from openwind_data.currents.land_mask import LandMask
 
 _HF_DIR = pathlib.Path(__file__).parents[1].resolve()
+_REVISION = "0123456789abcdef0123456789abcdef01234567"
 
 
 def _load(name: str):
@@ -64,8 +66,10 @@ class _FakeHub:
         monkeypatch.setattr(huggingface_hub, "snapshot_download", self._download)
         monkeypatch.setattr(huggingface_hub, "HfApi", self._api)
 
-    def _download(self, repo_id, *, repo_type, local_dir, token):
-        self.calls.append({"repo_id": repo_id, "repo_type": repo_type, "token": token})
+    def _download(self, repo_id, *, repo_type, revision, local_dir, token):
+        self.calls.append(
+            {"repo_id": repo_id, "repo_type": repo_type, "revision": revision, "token": token}
+        )
         if self._error is not None:
             raise self._error
         if self._writer is not None:
@@ -78,7 +82,11 @@ class _FakeHub:
 
 
 def _env(tmp_path, **extra) -> dict[str, str]:
-    return {"ATLAS_DATA_DIR": str(tmp_path / "atlas"), "HF_TOKEN": "hf_test"} | extra
+    return {
+        "ATLAS_DATA_DIR": str(tmp_path / "atlas"),
+        "HF_TOKEN": "hf_test",
+        "HF_DATASET_REVISION": _REVISION,
+    } | extra
 
 
 def _complete(fetch):
@@ -96,11 +104,33 @@ def test_a_complete_dataset_builds(fetch, tmp_path, monkeypatch, capsys) -> None
     hub = _FakeHub(monkeypatch, writer=_complete(fetch))
     assert fetch.main(_env(tmp_path)) == 0
     assert hub.calls == [
-        {"repo_id": "Qdonnars/openwind-tidal-atlas", "repo_type": "dataset", "token": "hf_test"}
+        {
+            "repo_id": "Qdonnars/openwind-tidal-atlas",
+            "repo_type": "dataset",
+            "revision": _REVISION,
+            "token": "hf_test",
+        }
     ]
     out = capsys.readouterr().out
     assert "harmonic atlases (8)" in out
     assert "BSH_NORDSEE" in out
+
+
+@pytest.mark.parametrize("revision", ["", "main", _REVISION[:12]])
+def test_a_version_that_could_move_fails_the_build(
+    fetch, tmp_path, monkeypatch, capsys, revision
+) -> None:
+    hub = _FakeHub(monkeypatch, writer=_complete(fetch))
+    assert fetch.main(_env(tmp_path, HF_DATASET_REVISION=revision)) == 1
+    assert hub.calls == []
+    assert "HF_DATASET_REVISION" in capsys.readouterr().err
+
+
+def test_the_dockerfile_pins_a_dataset_commit() -> None:
+    dockerfile = (_HF_DIR / "Dockerfile").read_text()
+    assert re.search(r"^ENV HF_DATASET_REVISION=[0-9a-f]{40}$", dockerfile, re.MULTILINE)
+    # The API names these atlases in its answers, not another version.
+    assert "\nENV OPENWIND_ATLAS_VERSION=${HF_DATASET_REVISION}\n" in dockerfile
 
 
 def test_no_token_fails_the_build(fetch, tmp_path, monkeypatch, capsys) -> None:

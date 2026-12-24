@@ -48,17 +48,22 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.departure.plusTwoWeeks": "+2 sett.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "L'ora di partenza è passata. Ecco il piano così come è stato calcolato.",
   "panel.results.recapDeparture": "Partenza: {day} · {time}",
   "panel.results.recapArrival": "Arrivo: {day} · {time}",
   "panel.results.stale":
     "Itinerario modificato. Ricalcolare per aggiornare i dettagli.",
   "panel.results.forecastUpdated": "Previsioni del {when}",
+  "panel.results.decisionAid":
+    "Supporto alla decisione: leggete il bollettino ufficiale e le vostre carte prima di partire.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Impostazioni del link",
   "panel.link.motor":
     "motore a {speed} kn quando a vela si fanno meno di {threshold} kn",
   "panel.link.efficiency": "coefficiente di prestazione {percent} %",
+  "panel.link.avoidNight": "notte da evitare",
+  "panel.link.nightOk": "notte accettata",
   "panel.link.useMine": "Usa le mie impostazioni",
   // ── RouteRepairRow ────────────────────────────────────────────────────────
   "panel.routeRepair.lead": "Rotta adattata per restare in mare",
@@ -80,6 +85,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legs.pointOfSail.broadReach": "Lasco",
   "panel.legs.pointOfSail.run": "Poppa",
   "panel.legs.pointOfSail.motor": "A motore",
+  "panel.legs.overpowered": "Corrente più forte della barca",
   "panel.legs.seaFlag.windAgainstCurrent": "Vento contro corrente",
   "panel.legs.seaFlag.heavySea": "Mare agitato",
   "panel.legs.seaFlag.veryHeavySea": "Mare molto agitato",
@@ -108,6 +114,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legDetail.currentFoul": "{speed} kn contraria",
   "panel.legDetail.currentAcross": "{speed} kn al traverso",
   "panel.legDetail.currentPlain": "{speed} kn",
+  "panel.legDetail.currentPeak": "{current}, fino a {peak} kn",
   "panel.legDetail.currentUnknown": "sconosciuta",
   "panel.legDetail.buildUpPolar": "{value} polare",
   "panel.legDetail.buildUpSea": "{value} mare",
@@ -202,7 +209,28 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.alertKind.wind": "vento",
   "panel.results.alertKind.sea": "mare",
   "panel.results.alertKind.current": "corrente",
+  "panel.results.alertKind.night": "notte",
   "panel.results.alertKind.other": "altro",
+  // The ends of the passage at night, when the reader avoids it.
+  "panel.results.night.departure.sunrise": "Partenza di notte: il sole sorge alle {time}",
+  "panel.results.night.departure.sunset": "Partenza di notte: il sole tramonta alle {time}",
+  "panel.results.night.departure.noSun": "Partenza di notte: quel giorno il sole non sorge",
+  "panel.results.night.arrival.sunrise": "Arrivo di notte: il sole sorge alle {time}",
+  "panel.results.night.arrival.sunset": "Arrivo di notte: il sole tramonta alle {time}",
+  "panel.results.night.arrival.noSun": "Arrivo di notte: quel giorno il sole non sorge",
+
+  // ── WaterLevel ────────────────────────────────────────────────────────────
+  // The height of water under a clock. `chart`: above chart datum; `mean`:
+  // around the mean level, no height to add to a sounding.
+  "panel.water.atDeparture": "alla partenza:",
+  "panel.water.unknown": "altezza dell'acqua sconosciuta",
+  "panel.water.chart.rising": "altezza dell'acqua {height}\u00a0m, montante",
+  "panel.water.chart.falling": "altezza dell'acqua {height}\u00a0m, calante",
+  "panel.water.mean.above.rising": "acqua a {height}\u00a0m sopra il livello medio, montante",
+  "panel.water.mean.above.falling": "acqua a {height}\u00a0m sopra il livello medio, calante",
+  "panel.water.mean.below.rising": "acqua a {height}\u00a0m sotto il livello medio, montante",
+  "panel.water.mean.below.falling": "acqua a {height}\u00a0m sotto il livello medio, calante",
+
   "panel.window.every": "Ogni",
   "panel.window.adjustDates": "Regolare le date",
 };

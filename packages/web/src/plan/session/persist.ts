@@ -8,13 +8,15 @@
  *
  * | Medium | Written | Cleared |
  * |---|---|---|
- * | address bar | at mount when the cache supplied the route, when a result is committed, on reset, and put back after a back press | never (reset rewrites to `/plan`) |
+ * | address bar | at mount when the cache supplied the route or the link opens on a comparison, when a result is committed, when a comparison opens, closes or changes, on reset, and put back after a back press | never (reset rewrites to `/plan`) |
  * | `ow_last_simulation_v1` | when a result is committed | on reset |
  * | `ow_plan_draft_v1` | on every edit while the plan is stale | the moment it stops being stale |
  *
  * The first two are driven by the `PersistCommand` the reducer emits, so the
  * decision to write stays in the state machine; only the merge with what is
- * already on disk happens here, because that needs to read it.
+ * already on disk happens here, because that needs to read it. What the
+ * address says of a comparison on screen is not a command: it is read from
+ * the state at every change (`comparisonOnScreen`), so it cannot lag.
  */
 
 import {
@@ -72,7 +74,7 @@ function applyCacheWrite(write: CacheWrite): void {
     archetype: write.archetype,
     configFingerprint: write.configFingerprint,
     mode: "compare",
-    single: sameRoute ? previous?.single : undefined,
+    single: write.plan ?? (sameRoute ? previous?.single : undefined),
     compare: {
       sweepEarliest: write.sweepEarliest,
       sweepLatest: write.sweepLatest,
@@ -106,10 +108,8 @@ function applyCacheWrite(write: CacheWrite): void {
  * Goes through `navigate` rather than `history` directly so the router is told
  * about the rewrite; see `navigation.ts` for what silence cost.
  */
-export function applyUrlWrite(command: PersistCommand): void {
-  if (command.url !== undefined) {
-    navigate(command.url, { replace: true, preserveState: keepLayerState() });
-  }
+export function applyUrlWrite(url: string): void {
+  navigate(url, { replace: true, preserveState: keepLayerState() });
 }
 
 /** Whether the current entry may be an open layer's, whose token has to

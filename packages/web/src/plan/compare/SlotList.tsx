@@ -28,6 +28,7 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { PassageWindow } from "../types";
 import { usePlan } from "../session/planContext";
+import { useAvoidNight } from "../useAvoidNight";
 import { AlertChip } from "../../components/AlertChip";
 import { noticeText } from "../notices";
 import { StalePlaceholder } from "../sidebar/parts";
@@ -47,17 +48,20 @@ import {
   sortWindows,
   type SlotSort,
 } from "./slots";
+import { ComputingNotice } from "../sidebar/ComputeNotice";
 import { ChevronIcon } from "./icons";
 import { ColumnHeader, ColumnLabel, DurationPill } from "./rowParts";
 
 const MONO = { fontFamily: "var(--ow-font-mono)" } as const;
 
 /** Departure · arrival · duration · point of sail · wind · sea · chevron.
-    The fixed tracks hold their widest value (« 0,4–1,4 », the duration
-    pill); the point of sail takes what is left and wraps. */
+    The fixed tracks hold their widest value (« 0,4–1,4 », « 13–26 » and
+    its dot, the duration pill); the point of sail takes what is left and wraps, never narrower
+    than its longest word that cannot be hyphenated (« Portant » came out
+    « Por-tant », `.ow-sail-cell`). */
 const SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 50px 62px minmax(0,1fr) 46px 46px 8px",
+  gridTemplateColumns: "42px 50px 62px minmax(min-content,1fr) 50px 46px 8px",
   columnGap: 5,
 };
 
@@ -65,10 +69,11 @@ const SLOT_GRID: CSSProperties = {
 const SUB_LINE_INDENT = 42 + 5;
 
 /** On a phone the radio button takes the chevron's place, on the left: the
-    columns tighten a little to leave the point of sail some width. */
+    columns tighten a little to leave the point of sail some width. On the
+    narrowest the duration drops its clock too (`--ow-slot-duration`). */
 const PHONE_SLOT_GRID: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "42px 48px 60px minmax(0,1fr) 44px 44px",
+  gridTemplateColumns: "42px 48px var(--ow-slot-duration) minmax(min-content,1fr) 48px 44px",
   columnGap: 4,
 };
 const PHONE_RADIO_GAP = 8;
@@ -196,6 +201,7 @@ function SlotRow({
   phone = false,
   checked = false,
   status = null,
+  avoidNight,
 }: {
   w: PassageWindow;
   /** The plan's own departure, already on screen. */
@@ -207,6 +213,8 @@ function SlotRow({
   checked?: boolean;
   /** Phone: « dans le plan », or « sélectionné · 23 mn de moins ». */
   status?: { text: string; tone: "plan" | "pending" } | null;
+  /** The reader avoids the night: it counts among the alerts. */
+  avoidNight: boolean;
 }) {
   const { t, tn } = useT();
   // Defensive reads: an older deployment may omit fields newer types declare.
@@ -216,7 +224,7 @@ function SlotRow({
   const motor = motorShare(w.passage);
   // An engine that never ran says nothing a sailing passage does not.
   const motorText = motor !== null && motor > 0 ? t("panel.compare.row.motor", { pct: motor }) : null;
-  const alerts = alertCount(w);
+  const alerts = alertCount(w, avoidNight);
   const alertsText = alerts > 0 ? tn("panel.compare.row.alerts", alerts) : null;
   const time = fmtClock(w.departure);
   const arrival = fmtTimeSafe(w.arrival);
@@ -247,10 +255,10 @@ function SlotRow({
         {arrival}
       </span>
       <DurationPill>{duration}</DurationPill>
-      <span className="min-w-0 text-xs leading-tight break-words hyphens-auto" style={{ color: "var(--ow-fg-1)" }}>
+      <span className="ow-sail-cell min-w-0 text-xs leading-tight" style={{ color: "var(--ow-fg-1)" }}>
         {sailText}
       </span>
-      <span className="flex items-center gap-[5px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
+      <span className="flex items-center gap-[3px] text-xs font-semibold tabular-nums whitespace-nowrap" style={{ color: "var(--ow-fg-0)" }}>
         {cs.tws_max_kn != null && (
           <span
             aria-hidden="true"
@@ -293,12 +301,13 @@ function SlotRow({
         aria-checked={checked}
         onClick={onOpen}
         aria-label={status ? `${label}, ${status.text}` : label}
+        data-plan-slot={active ? "" : undefined}
         className="block w-full text-left pl-3 pr-3 py-[9px]"
         style={{ borderTop: "1px solid var(--ow-line)", ...(checked ? PLAN_ROW : null) }}
       >
         <span className="flex items-center" style={{ gap: PHONE_RADIO_GAP }}>
           <ChoiceRadio checked={checked} />
-          <span className="flex-1 min-w-0 items-center" style={PHONE_SLOT_GRID}>
+          <span className="ow-slot-phone flex-1 min-w-0 items-center" style={PHONE_SLOT_GRID}>
             {figures}
           </span>
         </span>
@@ -313,6 +322,7 @@ function SlotRow({
       onClick={onOpen}
       aria-label={`${label}. ${t("panel.compare.row.open")}`}
       aria-current={active ? "true" : undefined}
+      data-plan-slot={active ? "" : undefined}
       title={t("panel.compare.row.open")}
       className="block w-full text-left px-4 py-[9px] transition-colors hover:bg-[var(--ow-bg-2)]"
       style={{ borderTop: "1px solid var(--ow-line)", ...(active ? PLAN_ROW : null) }}
@@ -340,7 +350,7 @@ function RecomputeRow({ children, onClick }: { children: string; onClick: () => 
           type="button"
           onClick={onClick}
           className="w-full rounded-xl px-4 py-2.5 text-sm font-bold"
-          style={{ background: "var(--ow-accent)", color: "var(--ow-on-accent)" }}
+          style={{ background: "var(--ow-accent-strong)", color: "var(--ow-on-accent)" }}
         >
           {t("panel.parts.recompute")}
         </button>
@@ -394,6 +404,7 @@ export function SlotList() {
   const { windows, isStale, metaWarnings, departure, passage, pendingWindowAt } = state;
   const phone = !useMediaQuery(LG_MEDIA_QUERY);
   const [sort, setSort] = useState<SlotSort>("departure");
+  const avoidNight = useAvoidNight();
 
   const sorted = useMemo(() => (windows ? sortWindows(windows, sort) : []), [windows, sort]);
   const groups = useMemo(() => groupByDay(sorted), [sorted]);
@@ -410,6 +421,7 @@ export function SlotList() {
   if (state.pending?.kind === "sweep") {
     return (
       <div className="p-4 space-y-2 animate-fade-in" aria-busy="true">
+        <ComputingNotice key={state.pending.id} />
         {[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-lg" />)}
       </div>
     );
@@ -464,6 +476,7 @@ export function SlotList() {
                   phone={phone}
                   checked={checked}
                   status={status}
+                  avoidNight={avoidNight}
                 />
               );
             })}

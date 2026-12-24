@@ -7,7 +7,7 @@ OhMyWind est un planificateur de navigation à la voile open source, utilisable 
 - [Les sources de données](#les-sources-de-données)
   - [Vent : cascade multi-modèles](#vent--cascade-multi-modèles)
   - [Vagues et niveau de la mer](#vagues-et-niveau-de-la-mer)
-  - [Courants : produit SMOC global](#courants--produit-smoc-global)
+  - [Courants : trois parts additionnées](#courants--trois-parts-additionnées)
   - [Courants de marée](/methodologie/courants) (page dédiée)
 - [Comment on estime un passage](#comment-on-estime-un-passage)
   - [1. Choix du voilier-type](#1-choix-du-voilier-type)
@@ -34,32 +34,34 @@ Toutes les prévisions vent passent par **Open-Meteo Forecast API** (API = Appli
 - **ECMWF IFS** (European Centre for Medium-Range Weather Forecasts, Integrated Forecasting System, 25 km) couvre l'horizon 10 jours.
 - **GFS** (Global Forecast System, NOAA = National Oceanic and Atmospheric Administration, l'agence océanographique américaine, 25 km) sert de filet de sécurité jusqu'à 16 jours.
 
+Quand Open-Meteo ne répond plus, la dernière prévision reçue sert encore pendant six heures au plus, et un avertissement en donne l'heure.
+
 Vitesses toujours en nœuds. Directions toujours en convention météo **TWD** (True Wind Direction, "d'où vient le vent").
 
 ### Vagues et niveau de la mer
 
-**Open-Meteo Marine API**, redistribution sans clé du modèle de vagues WaveWatch III (NOAA) et du modèle Copernicus pour le niveau de la mer :
+**Open-Meteo Marine API**, redistribution sans clé de modèles de vagues (dont celui de Météo-France, distribué par Copernicus) et du modèle Copernicus pour le niveau de la mer :
 
 - Hauteur, période et direction des vagues totales, plus la décomposition en vagues de vent et houle.
 - Niveau de la mer relatif au MSL (Mean Sea Level), valeurs signées.
 
 Suffisant pour la planification en eau libre et pour l'essentiel de la Méditerranée.
 
-### Courants : produit SMOC global
+### Courants : trois parts additionnées
 
-Les courants proviennent du **produit SMOC** (Surface Merged Ocean Currents, courants de surface fusionnés) distribué par le Copernicus Marine Service, exposé via Open-Meteo. SMOC est une somme physique de trois composantes calculées à 1/12° de résolution (environ 8 km) :
+Le courant est la somme de trois parts : la marée, le courant général et la dérive des vagues. La marée vient de la meilleure source connue à chaque endroit. Les deux autres viennent du **produit SMOC** (Surface Merged Ocean Currents, courants de surface fusionnés) distribué par le Copernicus Marine Service. En Méditerranée, le courant général vient d'un modèle régional de Copernicus, plus juste. Ces deux parts comptent selon des poids réglés sur des bouées à la dérive, qui changent d'un endroit à l'autre, et s'effacent près des côtes et dans les eaux fermées. Le calcul et ses preuves sont décrits dans la page **[Les courants](/methodologie/courants#les-trois-parts-du-courant)**. SMOC donne ses parts à 1/12° de résolution (environ 8 km) :
 
 - Le courant de marée prédit par modélisation harmonique.
-- La circulation générale (issue du modèle global Mercator NEMO = Nucleus for European Modelling of the Ocean, à 1/12°, assimilé sur SST satellite (Sea Surface Temperature, température de surface de la mer), altimétrie et profileurs Argo).
+- La circulation générale, vent compris (issue du modèle global Mercator NEMO = Nucleus for European Modelling of the Ocean, à 1/12°, assimilé sur SST satellite (Sea Surface Temperature, température de surface de la mer), altimétrie et profileurs Argo).
 - La dérive de Stokes induite par les vagues.
 
 Référence académique : **Lellouche, J.-M. et al. (2018)**. *Recent updates to the Copernicus Marine Service global ocean monitoring and forecasting real-time 1/12° high-resolution system*. Ocean Science, 14, 1093 à 1126. [doi.org/10.5194/os-14-1093-2018](https://doi.org/10.5194/os-14-1093-2018)
 
-Limite assumée : 8 km est suffisant au large mais reste trop grossier pour les passes étroites de l'Atlantique français, où l'on bascule sur les atlas de marée décrits dans la page [Courants de marée](/methodologie/courants).
+Limite assumée : 8 km est suffisant au large mais reste trop grossier pour les passes étroites de l'Atlantique français, où la marée vient des atlas décrits dans la page [Les courants](/methodologie/courants).
 
 ### Courants de marée
 
-Près des côtes, le SMOC à 8 km ne suffit pas : OhMyWind sert les courants de marée depuis une cascade d'atlas harmoniques (SHOM, MARC, BSH, Copernicus), choisie point par point. Les sources, la règle de priorité, la précision de chacune, la carte de couverture et le calcul du courant en un point sont décrits dans une page dédiée : **[Courants de marée](/methodologie/courants)**.
+Près des côtes, le SMOC à 8 km ne suffit pas : OhMyWind sert les courants de marée depuis une cascade d'atlas harmoniques (SHOM, MARC, BSH, Copernicus), choisie point par point. Les sources, la règle de priorité, la précision de chacune, la carte de couverture et le calcul du courant en un point sont décrits dans une page dédiée : **[Les courants](/methodologie/courants)**.
 
 ## Comment on estime un passage
 
@@ -91,9 +93,11 @@ Conséquence concrète : un tronçon de 8 milles reste entier (1 segment, vent p
 
 ### 3. Vent au milieu de chaque sous-segment
 
-Pour chaque sous-segment, on estime d'abord un horaire de passage avec une vitesse heuristique de 6 nœuds. On récupère ensuite le vent **au milieu géographique** (point médian sur le grand cercle) et **au milieu temporel** de la fenêtre. Puis on calcule la vitesse réelle via le polaire interpolé.
+Pour chaque sous-segment, on lit le vent et la mer **au milieu géographique** (point médian sur le grand cercle) et **à l'heure où le bateau y passe**. Puis on calcule la vitesse réelle via le polaire interpolé. Le courant, lui, change en moins d'un mille dans un raz : là où un atlas de marée répond, il est lu **tous les demi-milles le long de la route**, à l'heure où le bateau s'y trouve. Sur une très longue route, les lectures s'espacent. Ailleurs, c'est celui du modèle global au milieu du sous-segment.
 
-C'est une approximation non itérative (un seul passage, pas d'itération jusqu'à convergence). Le biais est borné car la fenêtre vent qu'on rate est décalée de quelques heures au pire, ce qui reste dans la longueur de corrélation temporelle de la prévision.
+Cette heure dépend de la durée du sous-segment, qui dépend elle-même du vent et du courant du moment. OhMyWind avance donc sous-segment par sous-segment : il calcule la durée avec le vent d'une heure supposée, en déduit l'heure de passage, et recommence si le vent de cette heure-là n'est pas le même. Le sous-segment suivant part de l'heure ainsi obtenue, si bien que l'écart ne s'accumule pas le long de la route. Pour une arrivée choisie, le même calcul remonte de l'arrivée vers le départ.
+
+Le vent et les vagues sont ceux de l'heure la plus proche dans la prévision. Le courant, lui, peut s'inverser en une heure dans un raz : il est suivi heure par heure tout au long du sous-segment (voir l'[étape 6](#6-vitesse-au-sol-sog-courant-et-durée)). Si le trajet dure plus longtemps que la prévision du modèle de vent, ses dernières heures sont conservées pour la fin de la route.
 
 ### 4. Polaire, angle au vent et tactique au près
 
@@ -160,21 +164,35 @@ Cette modélisation est volontairement simple : pas de gestion de carburant, pas
 
 ### 6. Vitesse au sol (SOG), courant et durée
 
-La vitesse au sol (**SOG** = Speed Over Ground, vitesse par rapport au fond) ajoute la projection du courant sur le cap :
+La vitesse au sol (**SOG** = Speed Over Ground, vitesse par rapport au fond) vient du triangle des courants. Le courant a deux effets : une part porte dans l'axe de la route, l'autre en travers. Pour rester sur la route tracée, le bateau compense la part en travers en corrigeant son cap, et ce qu'il y consacre ne le fait plus avancer :
 
 $$
-\text{SOG} = \text{STW} + V_{\text{courant}} \cdot \cos(\text{cap} - \theta_{\text{courant}})
+\text{SOG} = \sqrt{\text{STW}^2 - V_{\text{travers}}^2} + V_{\text{axe}}
 $$
 
-La direction du courant $\theta_{\text{courant}}$ est en convention océanographique ("vers où il porte"), donc un courant aligné avec le cap s'ajoute, un courant opposé se retranche. La SOG est plafonnée à un minimum de $0{,}5$ nœud pour éviter une durée infinie en cas de courant très contraire.
-
-La durée du sous-segment vaut alors simplement :
-
 $$
-\text{durée} = \frac{\text{distance}_{\text{segment}}}{\text{SOG}}
+V_{\text{axe}} = V_{\text{courant}} \cdot \cos(\text{route} - \theta_{\text{courant}})
 $$
 
-et la durée totale du passage est la somme des durées des sous-segments.
+$$
+V_{\text{travers}} = V_{\text{courant}} \cdot \sin(\text{route} - \theta_{\text{courant}})
+$$
+
+La direction du courant $\theta_{\text{courant}}$ est en convention océanographique ("vers où il porte") : un courant dans le sens de la route s'ajoute, un courant opposé se retranche, un courant de travers ralentit toujours. À $5$ nœuds dans l'eau, $3$ nœuds de courant plein travers laissent $4$ nœuds sur le fond.
+
+- **Au louvoyage**, le bateau va plus vite dans l'eau qu'il ne progresse vers sa destination. Il compense le travers en allongeant un bord et en raccourcissant l'autre, sans perte de temps, jusqu'à la limite de ce que ses bords permettent.
+- **Au moteur**, la vitesse dans l'eau est la vitesse moteur que vous avez réglée.
+- **Si le courant est plus fort que le bateau**, aucun cap ne permet de tenir la route tracée. Un avertissement le dit, avec les chiffres. La durée y est approximative : la SOG est celle que donne le courant dans l'axe, avec un minimum de $0{,}5$ nœud pour éviter une durée infinie.
+
+Le courant change pendant que le bateau avance. OhMyWind parcourt donc le sous-segment par pas d'une heure, chacun avec le courant du moment, interpolé entre deux heures de prévision, jusqu'à ce que la distance soit couverte. Un courant contraire qui s'inverse en route ralentit le bateau, puis l'aide. La durée du sous-segment est la somme de ces pas, tels que :
+
+$$
+\sum \text{SOG}(t) \cdot \Delta t = \text{distance}
+$$
+
+**La durée est prudente quand le courant de travers s'inverse en route.** Le calcul suppose que le bateau reste sur la route à tout instant, et compense donc le courant dans un sens, puis dans l'autre. Sur une longue traversée, un équipage peut se laisser dériver et laisser les deux marées se compenser : il arrive alors plus tôt, en s'écartant de la route tracée.
+
+La vitesse sur le fond affichée est la moyenne sur le sous-segment, le courant affiché est celui du milieu du passage. Les avertissements, eux, tiennent compte du courant le plus fort rencontré en route. La durée totale du passage est la somme des durées des sous-segments.
 
 ## Comment on note la complexité
 
@@ -200,7 +218,9 @@ Deux signaux distincts viennent ensuite **incrémenter le niveau de +1** (plafon
 
 Les deux signaux peuvent coexister sur un même passage, mais **partagent un seul bump** (+1 total) : ils décrivent le même phénomène physique de mer cassée et ne se cumulent pas.
 
-Les avertissements (vent fort, mer formée, vent contre courant, clapot court) sont rattachés à la portion de route concernée et restitués tels quels. L'état de mer de chaque pas de la route (son palier, un clapot, un vent contre courant) est décidé une seule fois, par le serveur : l'application et l'assistant lisent la même décision, avec les mêmes mots.
+**Les rafales** sont dites, pas notées : le palier de vent reste celui du vent moyen. Quand la prévision en donne et qu'elles dépassent le vent moyen, elles figurent dans l'avertissement de vent, et à partir de 34 nœuds (force 8) elles font l'objet d'un avertissement à part, quelle que soit la taille du bateau.
+
+Les avertissements (vent fort, fortes rafales, mer formée, vent contre courant, clapot court) sont rattachés à la portion de route concernée et restitués tels quels. L'état de mer de chaque pas de la route (son palier, un clapot, un vent contre courant) est décidé une seule fois, par le serveur : l'application et l'assistant lisent la même décision, avec les mêmes mots.
 
 ## Les conventions du domaine
 
@@ -214,7 +234,9 @@ Le serveur normalise explicitement quand il compare vent et courant (détection 
 Côté niveaux de mer :
 
 - En Méditerranée et au large, l'affichage reste en MSL.
-- En zone MARC (Atlantique), on calcule un **zéro hydrographique** local (minimum de prédiction sur 19 ans par cellule) pour s'aligner sur la convention française.
+- En zone MARC (Atlantique, Manche), la hauteur d'eau est donnée au-dessus du **zéro des cartes**. L'atlas en donne une première valeur (la plus basse mer prédite sur 19 ans), recalée sur les niveaux que le Shom publie port par port. Hors de portée de ces ports, la valeur de l'atlas reste telle quelle.
+- Au fond d'un port, les mailles de l'atlas qui découvrent ont une marée coupée. La hauteur est alors lue dans la maille la plus proche dont la marée est entière, à 5 km au plus. S'il n'y en a pas, OhMyWind répond que la hauteur est inconnue. Le courant, lui, reste lu au plus près.
+- Il faut compter environ 30 cm d'écart avec un annuaire des marées, et davantage dans le bassin d'Arcachon et en Gironde, où l'atlas sous-estime le marnage. Le vent et la pression, qui font monter ou baisser la mer, ne sont pas compris.
 
 ## Ce qu'OhMyWind ne fait pas
 
@@ -226,21 +248,30 @@ Par choix de conception :
 
 Limites assumées des données :
 
-- **MARC ne capture que la marée et un résiduel moyen 2008-2009**, sur les passes critiques de l'Atlantique français (Manche, Finistère, Sud Bretagne, Aquitaine) où les marnages dépassent souvent 5 m et les courants peuvent excéder 5 nœuds dans les passes étroites. C'est cette donnée de marée haute précision qui justifie la cascade MARC → SMOC. Une surcote de tempête (composante atmosphérique non périodique) ne sera pas modélisée.
+- **MARC ne capture que la marée** : le courant général et la dérive des vagues viennent d'autres modèles. Il sert sur les passes critiques de l'Atlantique français (Manche, Finistère, Sud Bretagne, Aquitaine) où les marnages dépassent souvent 5 m et les courants peuvent excéder 5 nœuds dans les passes étroites. C'est cette donnée de marée haute précision qui justifie la cascade MARC → SMOC. Une surcote de tempête (composante atmosphérique non périodique) ne sera pas modélisée.
 - **Open-Meteo SMOC à 8 km** est insuffisant dans les passes étroites de l'Atlantique. C'est explicitement signalé en sortie.
 - **Atlas MARC figés en 2013**. Les amplitudes harmoniques sont stables dans le temps (variation millimétrique sur 10 ans), mais aucune actualisation n'est faite.
 
 ## Sources et licences
 
-| Source                        | Licence                                              | Citation                                                        |
-|-------------------------------|------------------------------------------------------|-----------------------------------------------------------------|
-| Open-Meteo Forecast / Marine  | CC BY 4.0                                            | open-meteo.com                                                  |
-| AROME (via Open-Meteo)        | Open Etalab 2.0                                      | Météo-France                                                    |
-| SHOM Atlas C2D                | Licence Ouverte Etalab 2.0                           | SHOM, via data.gouv.fr                                          |
-| Atlas MARC PREVIMER           | Engagement non-redistribution NetCDF brut            | Pineau-Guillou (2013)                                           |
-| Marégraphes REFMAR            | Libre, source obligatoire                            | REFMAR, dx.doi.org/10.17183/REFMAR#RONIM                        |
-| Trait de côte (réparation des routes) | ODbL 1.0                                       | © les contributeurs d'OpenStreetMap                            |
-| Code OhMyWind                 | AGPL-3.0-or-later, hors nom et identité visuelle     | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+<div class="methodo-credits">
+
+| Source | Licence | Mention et lien |
+|---|---|---|
+| Open-Meteo (vent, vagues, niveau de la mer, courants du modèle global) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Weather data by Open-Meteo.com](https://open-meteo.com/) |
+| AROME (via Open-Meteo) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Météo-France |
+| SHOM Atlas C2D, édition 2005 | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | SHOM, [Courants de marée des côtes de France, produit numérique](https://www.data.gouv.fr/datasets/courants-de-maree-des-cotes-de-france-manche-atlantique-produit-numerique-1). Données modifiées par OhMyWind : interpolées dans le temps et selon le coefficient. Ne pas utiliser pour la navigation. |
+| Références altimétriques maritimes (niveaux des ports) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence) | Shom, 2025, [doi.org/10.17183/MAREE_COURANTS_RAM](https://doi.org/10.17183/MAREE_COURANTS_RAM) |
+| MARC PREVIMER (Ifremer, SHOM) | Redistribution des fichiers d'origine interdite | [Pineau-Guillou (2013)](http://archimer.ifremer.fr/doc/00157/26801/) |
+| BSH, prévisions de courant (baie allemande, Elbe) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0. Données modifiées par OhMyWind : analyse harmonique des prévisions, seule la marée est gardée. |
+| Copernicus Marine, modèles régionaux de courant | [Licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information : plateau nord-ouest européen (NWS) [doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), façade ibérique, Gascogne et Irlande (IBI) [doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), Méditerranée (MED) [doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359). Données modifiées par OhMyWind : analyse harmonique, seule la marée est gardée ; en Méditerranée, le courant général est aussi calculé, prévision moins marée. |
+| Copernicus Marine, modèles globaux (via Open-Meteo) | [Licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence) | Generated using E.U. Copernicus Marine Service Information : courants et niveau de la mer [doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016), vagues [doi.org/10.48670/moi-00017](https://doi.org/10.48670/moi-00017) |
+| Marégraphes REFMAR (validation) | Libre, source obligatoire | REFMAR, [doi.org/10.17183/REFMAR#RONIM](https://doi.org/10.17183/REFMAR#RONIM) |
+| Trait de côte (réparation des routes) | ODbL 1.0 | © les contributeurs d'OpenStreetMap |
+| Code OhMyWind | AGPL-3.0-or-later, hors nom et identité visuelle | [TRADEMARK.md](https://github.com/qdonnars/ohmywind/blob/main/TRADEMARK.md) |
+
+</div>
+
 
 Référence académique pour MARC : Pineau-Guillou Lucia (2013). PREVIMER, Validation des atlas de composantes harmoniques de hauteurs et courants de marée. Rapport Ifremer, 89 p. [archimer.ifremer.fr/doc/00157/26801](http://archimer.ifremer.fr/doc/00157/26801/)
 

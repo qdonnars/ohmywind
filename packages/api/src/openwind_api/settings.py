@@ -28,6 +28,14 @@ SHOM_C2D_DIR_ENV = "SHOM_C2D_DIR"
 # The route repair, shared with the MCP server (which reads the same two).
 ROUTE_REPAIR_ENV = "OPENWIND_ROUTE_REPAIR"
 ROUTE_GRIDS_DIR_ENV = "OPENWIND_ROUTE_GRIDS_DIR"
+# The global model's current in its parts, refreshed by the deployment.
+GLOBAL_PARTS_DIR_ENV = "OPENWIND_GLOBAL_PARTS_DIR"
+# Which atlases these are, in the deployment's own terms.
+ATLAS_VERSION_ENV = "OPENWIND_ATLAS_VERSION"
+# Enough of a commit hash to find it again, short enough for a sailor's report.
+ATLAS_VERSION_CHARS = 12
+# Where the current reports go when they go to a directory (development).
+REPORTS_DIR_ENV = "OPENWIND_REPORTS_DIR"
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +49,13 @@ class Settings:
             the engine falls back to Open-Meteo SMOC.
         shom_c2d_dir: directory holding the SHOM Atlas C2D artefacts. Same
             lifecycle.
+        global_parts_dir: ``OPENWIND_GLOBAL_PARTS_DIR``, the directory where
+            the deployment keeps the global model's current split into tide,
+            general circulation and wave drift
+            (``openwind_data.currents.surface``). It may appear, or be
+            replaced, while the server runs. Empty, or as long as nothing is
+            there: the tide alone where an atlas answers, Open-Meteo's total
+            elsewhere.
         static_dir: directory holding the landing page's media (the demo
             video's poster). ``None`` serves the landing without them, which
             is what a test or a bare redeployment gets. The landing HTML
@@ -63,15 +78,25 @@ class Settings:
             empty for the one bundled with ``openwind_data``, France and the
             coasts around it. The archive is served to the web app under
             ``/api/v1/land-tiles`` whatever ``route_repair`` says.
+        atlas_version: ``OPENWIND_ATLAS_VERSION``, the revision of the atlas
+            dataset, cut to twelve characters. Sent with every current so a
+            sailor's report names the atlases it speaks of; empty when the
+            deployment does not say.
+        reports_dir: ``OPENWIND_REPORTS_DIR``, the directory sailors' reports
+            on the currents are written to. ``None`` keeps none, and the route
+            answers 503, unless the deployment brings a store of its own.
     """
 
     marc_atlas_dir: str = ""
     shom_c2d_dir: str = ""
+    global_parts_dir: str = ""
     static_dir: Path | None = None
     upstream_budget_enabled: bool = True
     upstream_budget_limits: Mapping[str, float] | None = None
     route_repair: str = DEFAULT_REPAIR_MODE
     route_grids_dir: str = ""
+    atlas_version: str = ""
+    reports_dir: Path | None = None
 
     def upstream_budget(self) -> UpstreamBudget:
         """The budget these settings describe, as a fresh counter."""
@@ -84,13 +109,17 @@ class Settings:
     def from_env(cls, environ: dict[str, str] | None = None) -> Settings:
         env = os.environ if environ is None else environ
         raw_static = env.get("OPENWIND_STATIC_DIR", "")
+        raw_reports = env.get(REPORTS_DIR_ENV, "")
         budget = UpstreamBudget.from_env(env)
         return cls(
             marc_atlas_dir=env.get(MARC_ATLAS_DIR_ENV, ""),
             shom_c2d_dir=env.get(SHOM_C2D_DIR_ENV, ""),
+            global_parts_dir=env.get(GLOBAL_PARTS_DIR_ENV, ""),
             static_dir=Path(raw_static) if raw_static else None,
             upstream_budget_enabled=budget.enabled,
             upstream_budget_limits=budget.limits(),
             route_repair=parse_repair_mode(env.get(ROUTE_REPAIR_ENV)),
             route_grids_dir=env.get(ROUTE_GRIDS_DIR_ENV, ""),
+            atlas_version=env.get(ATLAS_VERSION_ENV, "").strip()[:ATLAS_VERSION_CHARS],
+            reports_dir=Path(raw_reports) if raw_reports else None,
         )

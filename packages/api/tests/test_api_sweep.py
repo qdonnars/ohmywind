@@ -134,6 +134,7 @@ def widened_sweep(monkeypatch):
             distance_nm=41.4,
             warnings=[],
             notices=[],
+            outdated_since=None,
             segments=[object()] * n_segments,
         )
         for i in range(int(span_h / interval_h) + 1)
@@ -154,6 +155,7 @@ def widened_sweep(monkeypatch):
     # shell; the stub reports here are namespaces the real ones cannot walk.
     monkeypatch.setattr(views, "build_conditions_summary", lambda r: {})
     monkeypatch.setattr(views, "to_json", lambda o: {})
+    monkeypatch.setattr(passage_routes, "daylight_view", lambda r, tz: {})
     return reports
 
 

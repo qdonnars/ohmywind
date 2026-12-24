@@ -230,7 +230,7 @@ export function InfoPanel({ whatsNewUnseen = false }: { whatsNewUnseen?: boolean
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
             style={{
-              background: "var(--ow-accent)",
+              background: "var(--ow-accent-strong)",
               color: "var(--ow-on-accent)",
             }}
           >
@@ -255,11 +255,6 @@ export function InfoPanel({ whatsNewUnseen = false }: { whatsNewUnseen?: boolean
             omt: ext("https://openmaptiles.org"),
             seamap: ext("https://www.openseamap.org"),
             photon: ext("https://photon.komoot.io"),
-          })}
-        </p>
-        <p className="text-xs leading-relaxed mt-2" style={{ color: "var(--ow-fg-2)" }}>
-          {rich(t("explore.infoPanel.credits.bathymetry"), {
-            emodnet: ext("https://emodnet.ec.europa.eu/en/bathymetry"),
           })}
         </p>
       </footer>

@@ -19,16 +19,22 @@ on:
         description: "Version to publish (defaults to server.json's)"
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Align server.json with the tag
+        env:
+          VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.inputs.version }}"
           if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           fi
@@ -45,11 +51,19 @@ jobs:
           cat server.json
 
       - name: Install mcp-publisher
+        # Pinned and checked: this binary is handed the key that owns the
+        # namespace. To upgrade, take a release at least a week old and the
+        # sha256 GitHub shows next to its file.
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.31
+          MCP_PUBLISHER_SHA256: ad97f2a32da996c6844e8c3d2b93973a6b1970cb5353cf902c94f7283877c88f
         run: |
           set -euo pipefail
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
-            | tar xz mcp-publisher
-          sudo mv mcp-publisher /usr/local/bin/
+          archive="$RUNNER_TEMP/mcp-publisher.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  $archive" | sha256sum --check
+          tar xzf "$archive" -C "$RUNNER_TEMP" mcp-publisher
+          sudo mv "$RUNNER_TEMP/mcp-publisher" /usr/local/bin/
           mcp-publisher --help | head -3
 
       - name: Authenticate by domain
@@ -64,7 +78,18 @@ jobs:
           mcp-publisher login dns --domain ohmywind.fr --private-key "$MCP_REGISTRY_PRIVATE_KEY"
 
       - name: Publish
-        run: mcp-publisher publish
+        # A second promotion on the same day keeps the version and moves its tag:
+        # the registry already has it, and says so with an error. Nothing to do.
+        run: |
+          set -euo pipefail
+          if out=$(mcp-publisher publish 2>&1); then
+            echo "$out"
+          elif grep -q "cannot publish duplicate version" <<<"$out"; then
+            echo "::notice::already published: $(jq -r .version server.json)"
+          else
+            echo "$out"
+            exit 1
+          fi
 
       - name: Confirm it is live
         run: |

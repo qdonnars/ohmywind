@@ -151,6 +151,30 @@ async def test_outside_marc_passes_through(fixture_atlas: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_weak_tide_leaves_the_current_and_keeps_the_height(fixture_atlas: Path) -> None:
+    """An open-sea atlas under its threshold: the global current stands, under
+    its own name, and the tide height is still the atlas's."""
+    meta = fixture_atlas / "FINIS" / "metadata.json"
+    meta.write_text(
+        meta.read_text().replace('"FINIS"', '"ATLNE"').replace('"rank": 2', '"rank": 1')
+    )
+    [tile] = fixture_atlas.glob("FINIS/tile_lat=*/tile_lon=*/data.parquet")
+    weak = [pl.lit(0.2).alias("M2_u_amp"), pl.lit(0.1).alias("M2_v_amp")]
+    pl.read_parquet(tile).with_columns(weak).write_parquet(tile)
+    composite = CompositeMarineAdapter(
+        upstream=_MockUpstream(_make_bundle(48.355, -4.795)),
+        marc=MarcAtlasRegistry.from_directory(fixture_atlas),
+    )
+    bundle = _make_bundle(48.355, -4.795)
+    for adapter in (composite, composite.for_sweep()):
+        out = await adapter.fetch(48.355, -4.795, bundle.start, bundle.end)
+        assert {(p.current_source, p.current_speed_kn) for p in out.sea.points} == {
+            ("openmeteo_smoc", 0.2)
+        }
+        assert all(p.tide_height_m not in (None, 0.0) for p in out.sea.points)
+
+
+@pytest.mark.asyncio
 async def test_inside_marc_overrides_currents(fixture_atlas: Path) -> None:
     """FINIS coverage: currents and tide come from MARC, source label set."""
     reg = MarcAtlasRegistry.from_directory(fixture_atlas)
@@ -308,6 +332,11 @@ async def test_shom_overrides_marc_when_both_cover(fixture_atlas: Path, tmp_path
         assert p.current_source is not None and p.current_source.startswith("shom_c2d_")
         # Wave fields untouched.
         assert p.wave_height_m == 1.0
+    # The C2D ships no height: the tide is MARC's, not the global model's.
+    times = [p.time for p in out.sea.points]
+    predicted = marc.predict_height_series(48.355, -4.795, times)
+    assert predicted is not None
+    assert [p.tide_height_m for p in out.sea.points] == pytest.approx(list(predicted[0]))
 
 
 @pytest.mark.asyncio

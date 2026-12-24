@@ -5,7 +5,7 @@
 
 Written after the 2026-08-01 cosmetic rebrand shipped with the server name
 still on the old brand. The sweep that renamed everything else matched
-``OpenWind`` and ``openwind.fr``; ``FastMCP("openwind")`` is lowercase and
+``OpenWind`` and ``openwind.fr``; ``MCPServer("openwind")`` is lowercase and
 bare, so it slipped through, and nothing failed. The commit message and the PR
 both claimed it was done.
 
@@ -94,5 +94,13 @@ def test_no_stale_brand_in_strings_shown_to_users() -> None:
 
         if leftovers:
             found[source.name] = sorted(leftovers)
+
+    # The plan card is a page of its own: every line of it is served.
+    for page in sorted(package.rglob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        for legacy in DELIBERATE_LEGACY:
+            text = text.replace(legacy, "")
+        if leftovers := {m.group(0) for m in pattern.finditer(text)}:
+            found[page.name] = sorted(leftovers)
 
     assert found == {}, f"pre-rebrand strings left in mcp-core: {found}"

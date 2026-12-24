@@ -20,6 +20,8 @@ const MARINE: MarineHourly = {
   tide_height_m: TIMES.map(() => null),
 };
 
+const POINT = { lat: 48.03, lon: -4.77 };
+
 function rowOf(label: string): HTMLElement[] {
   const tr = screen.getByText(label).closest("tr")!;
   return Array.from(tr.querySelectorAll<HTMLElement>("td[role='cell']"));
@@ -29,6 +31,7 @@ function renderTable(metric: "waves" | "currents", selectedHour: string | null =
   render(
     <MarineTable
       metric={metric}
+      point={POINT}
       marine={MARINE}
       forecasts={[]}
       selectedHour={selectedHour}
@@ -62,9 +65,9 @@ describe("MarineTable, waves", () => {
       "var(--ow-wave-3)",
       "var(--ow-wave-4)",
     ]);
-    // Light ink on the dark blues under a metre, dark ink from there.
-    expect(fills[1].style.color).toBe("var(--ow-fg-0)");
-    expect(fills[2].style.color).toBe("var(--ow-cell-ink)");
+    // The theme's own ink on the two quietest blues, dark ink from there.
+    expect(fills[0].style.color).toBe("var(--ow-fg-0)");
+    expect(fills[1].style.color).toBe("var(--ow-cell-ink)");
   });
 
   it("says the period where it changes, and draws a line over the hours it holds", () => {
@@ -126,25 +129,62 @@ describe("MarineTable, currents", () => {
   });
 });
 
-describe("MarineTable, currents warning", () => {
-  const withGap: MarineHourly = { ...MARINE, tidal_gap: { zone: "Raz de Sein", kind: "pass", max_spring_kt: 6 } };
-
-  function renderCurrents(marine: MarineHourly) {
-    render(<MarineTable metric="currents" marine={marine} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />);
+describe("MarineTable, currents source", () => {
+  function renderSource(over: Partial<MarineHourly>) {
+    render(
+      <MarineTable metric="currents" point={POINT} marine={{ ...MARINE, ...over }} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />,
+    );
   }
 
-  it("says the warning on one line, and the full sentence only once unfolded", () => {
-    renderCurrents(withGap);
-    const line = screen.getByRole("button", { name: /^Courants probablement faux ici · Raz de Sein · maille de / });
-    expect(line.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/zone de fort courant de marée/)).toBeNull();
+  const line = () => screen.getByRole("link", { name: /Détail$/ });
+  const gauges = () => [...line().querySelectorAll(".ow-gauge")].map((g) => g.querySelectorAll(".is-on").length);
 
-    fireEvent.click(line);
-    expect(line.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/Raz de Sein est une zone de fort courant de marée/)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
-    expect(link.getAttribute("href")).toBe("/methodologie/courants");
+  it("names the source, and trusts it as far as the weaker of its speed and its hours", () => {
+    renderSource({ current_source: "shom_c2d_558_morbihan", confidence: { speed: { level: "good" }, timing: { level: "fair" } } });
+    expect(line().getAttribute("aria-label")).toBe("Source SHOM. Résolution point à moins de 500\u00a0m. Confiance moyenne. Détail");
+    expect(gauges()).toEqual([2]);
   });
+
+  it("shows the only one that was assessed, and says so where neither was", () => {
+    renderSource({ confidence: { speed: { level: "poor" } } });
+    expect(line().getAttribute("aria-label")).toBe("Source Mercator. Résolution 8\u00a0km. Confiance faible. Détail");
+    expect(gauges()).toEqual([1]);
+    cleanup();
+    renderSource({ confidence: { timing: { level: "good" } } });
+    expect(gauges()).toEqual([3]);
+    cleanup();
+    renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
+    expect(line().getAttribute("aria-label")).toBe("Source BSH. Résolution 90\u00a0m. Confiance pas encore évalué. Détail");
+    expect(line().textContent).toMatch(/Confiancepas encore évalué/);
+  });
+
+  it("opens the page about this very point", () => {
+    renderSource({ current_source: "marc_finis_250m" });
+    expect(line().getAttribute("href")).toBe("/methodologie/courants?lat=48.03&lon=-4.77");
+  });
+
+  it("lays one hatched band over a withheld current, and still names the source that was withheld", () => {
+    renderSource({
+      current_source: "unknown",
+      current_unknown: { reason: "too_weak", zone: "Barre d'Étel", fields: ["current"], source: "marc_sudbzh_250m", max_spring_kt: 6 },
+    });
+    expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["Inconnu"]);
+    expect(rowOf("Portant vers").every((c) => c.textContent === "")).toBe(true);
+    expect(line().getAttribute("aria-label")).toBe("Source Ifremer. Résolution 250\u00a0m. Détail");
+    // The one figure the warning keeps: « unknown » must not read as « calm ».
+    expect(screen.getByRole("button", { name: "Courant inconnu ici · Barre d'Étel · jusqu'à 6 kn" })).toBeTruthy();
+  });
+
+  it("says that no source describes the water where none does", () => {
+    renderSource({ current_source: "unknown", current_unknown: { reason: "managed", zone: "Rance", fields: ["current", "tide"] } });
+    expect(line().getAttribute("aria-label")).toBe("Source Aucune. Détail");
+  });
+});
+
+describe("MarineTable, currents warning", () => {
+  function renderCurrents(marine: MarineHourly) {
+    render(<MarineTable metric="currents" point={POINT} marine={marine} forecasts={[]} selectedHour={null} onSelectHour={vi.fn()} />);
+  }
 
   it("names the place of an unknown current, and no place at the edge of the model", () => {
     renderCurrents({ ...MARINE, current_unknown: { reason: "unresolved", zone: "Saltstraumen", fields: ["current"] } });
@@ -154,8 +194,24 @@ describe("MarineTable, currents warning", () => {
     expect(screen.getByRole("button", { name: "Courant inconnu ici" })).toBeTruthy();
   });
 
-  it("keeps the small print of the source when there is nothing to warn about", () => {
+  it("keeps the values of an underestimated pass, with the figure on the line and the sentence once unfolded", () => {
+    renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
+    expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
+    const line = screen.getByRole("button", { name: "Courant plus fort qu'annoncé ici · Barre d'Étel · jusqu'à 6 kn" });
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(/Le courant réel est plus fort/)).toBeNull();
+    fireEvent.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(/Le courant réel est plus fort que les valeurs affichées/)).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Comment les courants sont calculés" });
+    expect(link.getAttribute("href")).toBe("/methodologie/courants#methode");
+    cleanup();
+    renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
+    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kn$/ })).toBeTruthy();
+  });
+
+  it("has only the line of the source when there is nothing to warn about", () => {
     renderCurrents(MARINE);
-    expect(screen.queryByRole("button", { name: /probablement faux|inconnu/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /probablement faux|inconnu|plus fort/ })).toBeNull();
   });
 });

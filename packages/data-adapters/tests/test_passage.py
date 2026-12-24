@@ -319,8 +319,10 @@ class TestSampleCap:
         )
         assert len(report.segments) <= 11  # may overshoot by 1 due to per-leg ceil
         assert any("trajet long" in w for w in report.warnings)
-        # Each fetch maps to one sampled point — confirms API budget cap holds.
-        assert len(adapter.calls) == len(report.segments)
+        # One sampled point per segment: confirms the API budget cap holds. A
+        # point may be read again at the hour the boat gets there, from the
+        # adapter's cache (test_passage_crossing_time.py counts the requests).
+        assert len({(lat, lon) for lat, lon, _, _ in adapter.calls}) == len(report.segments)
 
     async def test_very_long_route_clamped_at_max_seg(self) -> None:
         # Synthetic ~600 nm leg → target=60 nm > MAX_SEG (30 nm). Effective L=30,
@@ -843,6 +845,28 @@ class TestEstimatePassageWindows:
         assert len(reports) == 1
         assert reports[0].departure_time == t
 
+    async def test_the_range_is_capped_whatever_the_step(self) -> None:
+        # No forecast reaches past fourteen days, however far apart the departures.
+        earliest = datetime(2026, 5, 1, 0, 0, tzinfo=UTC)
+        args = ([MARSEILLE, PORQUEROLLES], earliest)
+        adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
+        with pytest.raises(ValueError, match="at most 14 days"):
+            await estimate_passage_windows(
+                *args,
+                earliest + timedelta(days=40),
+                "cruiser_40ft",
+                sweep_interval_hours=24,
+                adapter=adapter,
+            )
+        reports = await estimate_passage_windows(
+            *args,
+            earliest + timedelta(days=14),
+            "cruiser_40ft",
+            sweep_interval_hours=24,
+            adapter=adapter,
+        )
+        assert len(reports) == 15
+
     async def test_window_cap_raises(self) -> None:
         adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
         earliest = datetime(2026, 5, 1, 0, 0, tzinfo=UTC)
@@ -1161,8 +1185,8 @@ class TestEstimatePassageForArrival:
         assert plan.report.segments[-1].end_time == target
         assert plan.report.segments[0].start_time == plan.report.departure_time
 
-    async def test_one_fetch_per_segment(self) -> None:
-        # Backward solver issues one fetch per segment, no iteration multiplier.
+    async def test_one_sampled_point_per_segment(self) -> None:
+        # Backward solver samples one point per segment, like the forward one.
         adapter = StubAdapter(tws_kn=10.0, twd_deg=0.0)
         target = datetime(2026, 5, 1, 14, 0, tzinfo=UTC)
         plan = await estimate_passage_for_arrival(
@@ -1172,7 +1196,7 @@ class TestEstimatePassageForArrival:
             adapter=adapter,
             segment_length_nm=10.0,
         )
-        assert len(adapter.calls) == len(plan.report.segments)
+        assert len({(lat, lon) for lat, lon, _, _ in adapter.calls}) == len(plan.report.segments)
 
     async def test_naive_target_rejected(self) -> None:
         adapter = StubAdapter()
@@ -1843,11 +1867,10 @@ class TestBoatAwareLayout:
             adapter=adapter,
             segment_length_nm=10.0,
         )
-        # 10 kn TWS sails slightly under the 12 kn reference layout; the
-        # residual drift must stay well inside the forecast's temporal
-        # correlation length.
+        # 10 kn TWS sails under the 12 kn reference layout, and each segment
+        # is still read at the hour it is crossed.
         assert report.max_sampling_drift_h is not None
-        assert report.max_sampling_drift_h < 2.0
+        assert report.max_sampling_drift_h < 0.1
 
     async def test_explicit_heuristic_still_wins(self) -> None:
         # Pinning heuristic_speed_kn keeps the historical layout even for a
@@ -1941,55 +1964,60 @@ class TestSweepSimulationBudget:
             assert b.departure_time - a.departure_time == spacing
 
 
-class TestTidalGapNotice:
-    """The ``currents.tidal_gap`` notice: raised where the current is not from a fine source."""
+class TestCurrentNotices:
+    """What the passage says of a current. A warning needs a comparison: where
+    nothing was compared, the source is trusted and nothing is said."""
 
-    async def test_cuxhaven_to_helgoland_names_the_elbe(self) -> None:
-        # The stub adapter carries a current with no source label, which the
-        # engine reads as "not from a fine source"; Cuxhaven roads sit within
-        # 15 km of the Elbe entry the gap dataset lists.
-        adapter = StubAdapter(tws_kn=12.0, twd_deg=180.0, current_kn=0.4, current_to_deg=90.0)
+    @pytest.mark.parametrize(
+        ("lat", "lon", "source"),
+        [
+            (53.415, 1.548, "cmems_nws_1500m"),  # off Norfolk, a strong tide, no pass
+            (55.30, -5.80, "cmems_nws_1500m"),  # Mull of Kintyre: nine tenths
+            (55.25, -5.80, "cmems_nws_1500m"),  # three miles south: not compared
+            (52.98, 4.77, "cmems_nws_1500m"),  # Marsdiep: 1.4 times the stream
+            (51.87, -5.33, "marc_atlne_2000m"),  # Ramsey: 61 % of it, over the threshold
+            (54.0, 8.0, None),  # a current without a label, 45 km off the Elbe
+        ],
+    )
+    async def test_without_a_low_comparison_the_source_is_trusted(self, lat, lon, source) -> None:
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=3.0,
+            current_to_deg=10.0,
+            current_source=source,
+        )
         report = await estimate_passage(
-            [Point(53.87, 8.70), Point(54.18, 7.89)],
+            [Point(lat, lon - 0.005), Point(lat, lon + 0.005)],
             DEPARTURE,
             "cruiser_30ft",
             adapter=adapter,
         )
-        gap = [n for n in report.notices if n.code == "currents.tidal_gap"]
-        assert len(gap) == 1
-        assert "Elbe" in gap[0].params["zones"] or "Cuxhaven" in gap[0].params["zones"]
-        assert gap[0].params["count"] >= 1
-        assert "maille de 2 à 8 km" in gap[0].message
-        assert any("courants de marée probablement forts" in w for w in report.warnings)
+        assert all(s.current_speed_kn == 3.0 for s in report.segments)
+        assert [
+            n.code
+            for n in report.notices
+            if n.code.startswith("currents.") and n.code != "currents.overpowered"
+        ] == []
 
-    async def test_marseille_to_porquerolles_is_quiet(self) -> None:
-        adapter = StubAdapter(tws_kn=12.0, twd_deg=0.0, current_kn=0.3, current_to_deg=90.0)
+    async def test_a_pass_measured_weak_still_warns(self) -> None:
+        # Pentland Firth under Copernicus 1.5 km: 41 % of the published 16 kt.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=3.0,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
         report = await estimate_passage(
-            [Point(43.29, 5.37), Point(43.00, 6.20)],
+            [Point(58.70, -3.205), Point(58.70, -3.195)],
             DEPARTURE,
             "cruiser_30ft",
             adapter=adapter,
         )
-        assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
-
-    async def test_a_fine_source_silences_the_notice(self) -> None:
-        # Same Elbe passage, but the legs carry a high-confidence current
-        # (what a 90 m atlas will give): nothing to warn about.
-        from openwind_data.routing.passage import engine as engine_module
-
-        adapter = StubAdapter(tws_kn=12.0, twd_deg=180.0, current_kn=2.0, current_to_deg=300.0)
-        original = engine_module.confidence_for_leg
-        engine_module.confidence_for_leg = lambda *a: "high"  # type: ignore[assignment]
-        try:
-            report = await estimate_passage(
-                [Point(53.87, 8.70), Point(54.18, 7.89)],
-                DEPARTURE,
-                "cruiser_30ft",
-                adapter=adapter,
-            )
-        finally:
-            engine_module.confidence_for_leg = original
-        assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
+        assert all(s.current_speed_kn == 3.0 for s in report.segments)
+        [low] = [n for n in report.notices if n.code == "currents.underestimated"]
+        assert "Pentland Firth" in low.params["zones"] and low.params["spring_range"] == "16"
 
     async def test_a_fine_atlas_blind_to_the_pass_withholds_the_current(self, monkeypatch) -> None:
         # Bodø roads to Saltstraumen with NorKyst 800 m answering: the grid
@@ -2007,7 +2035,6 @@ class TestTidalGapNotice:
             tidal_gaps,
             "_load",
             lambda: tidal_gaps._Gaps(
-                rings=(),
                 passes=passes,
                 pass_lat=np.array([67.2281]),
                 pass_lon=np.array([14.6164]),
@@ -2030,7 +2057,6 @@ class TestTidalGapNotice:
         unknown = [n for n in report.notices if n.code == "currents.unknown"]
         assert len(unknown) == 1 and unknown[0].params["zones"] == "Saltstraumen"
         assert "courant inconnu" in unknown[0].message
-        assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
 
         def km_to_pass(s: SegmentReport) -> float:
             # Closest end of the leg: the rule measures from the whole leg.
@@ -2065,7 +2091,7 @@ class TestTidalGapNotice:
             tidal_gaps,
             "_load",
             lambda: tidal_gaps._Gaps(
-                rings=(), passes=passes, pass_lat=np.array([67.2281]), pass_lon=np.array([14.6164])
+                passes=passes, pass_lat=np.array([67.2281]), pass_lon=np.array([14.6164])
             ),
         )
         adapter = StubAdapter(
@@ -2090,7 +2116,7 @@ class TestTidalGapNotice:
         assert len(unknown) == 1 and unknown[0].params["zones"] == "Saltstraumen"
 
     async def test_a_coarse_source_beside_a_listed_pass_withholds_the_current(self) -> None:
-        # Messina with the 4.2 km Mediterranean atlas: the pass is on file
+        # Euripus with the 4.2 km Mediterranean atlas: the pass is on file
         # because no fine source serves it, so any coarse value there is a
         # cell's average of the race. Withheld within 3 km, kept beyond.
         adapter = StubAdapter(
@@ -2101,7 +2127,7 @@ class TestTidalGapNotice:
             current_source="cmems_med_4200m",
         )
         report = await estimate_passage(
-            [Point(38.40, 15.70), Point(38.2458, 15.6325)],
+            [Point(38.40, 23.70), Point(38.4628, 23.5894)],
             DEPARTURE,
             "cruiser_30ft",
             adapter=adapter,
@@ -2110,10 +2136,74 @@ class TestTidalGapNotice:
         assert report.segments[0].current_source == "cmems_med_4200m"
         assert report.segments[-1].current_source == "unknown"
         unknown = [n for n in report.notices if n.code == "currents.unknown"]
-        assert len(unknown) == 1 and "Messina" in unknown[0].params["zones"]
-        # The approach legs sit within 15 km of the same pass: named once,
-        # as unknown, not again as "probably too weak".
-        assert not [n for n in report.notices if n.code == "currents.tidal_gap"]
+        assert len(unknown) == 1 and "Euripus" in unknown[0].params["zones"]
+
+    async def test_a_pass_served_low_keeps_its_current_and_says_so(self) -> None:
+        # Dorus Mor under Copernicus 1.5 km: 47 % of the published 8 kt, but
+        # turning at the right time. The leg keeps it, and the passage quotes
+        # the published figure once. Corryvreckan, 8 km away, is another matter.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=0.8,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
+        report = await estimate_passage(
+            [Point(56.12, -5.615), Point(56.13, -5.60)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=1.0,
+        )
+        assert {s.current_source for s in report.segments} == {"cmems_nws_1500m"}
+        assert all(s.current_speed_kn == 0.8 for s in report.segments)
+        [low] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert low.code == "currents.underestimated"
+        assert low.params == {"zones": "Dorus Mor", "spring_range": "8", "count": 1}
+        assert "atteint 8 kn en vives-eaux" in low.message
+
+    async def test_under_a_quarter_of_the_current_the_leg_is_unknown(self) -> None:
+        # Kyle Rhea under the same atlas: 11 % of the published 8 kt. No value,
+        # an arrival computed without current, and the figure to count with.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            current_kn=0.8,
+            current_to_deg=10.0,
+            current_source="cmems_nws_1500m",
+        )
+        report = await estimate_passage(
+            [Point(57.23, -5.66), Point(57.28, -5.63)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=5.0,
+        )
+        assert {s.current_source for s in report.segments} == {"unknown"}
+        assert all(s.current_speed_kn is None and s.sog_kn is None for s in report.segments)
+        [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert unknown.code == "currents.unknown"
+        assert unknown.params == {"zones": "Kyle Rhea 8 kn", "count": 1}
+
+    async def test_a_current_withheld_upstream_still_names_its_pass(self) -> None:
+        # Cordemais on the global model: the cascade already took the value and
+        # its label away, no atlas is read along the leg.
+        adapter = StubAdapter(
+            tws_kn=12.0,
+            twd_deg=270.0,
+            hs_m=0.3,
+            current_source="unknown",
+        )
+        report = await estimate_passage(
+            [Point(47.276, -1.90), Point(47.273, -1.87)],
+            DEPARTURE,
+            "cruiser_30ft",
+            adapter=adapter,
+            segment_length_nm=5.0,
+        )
+        [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
+        assert unknown.params == {"zones": "Loire - Cordemais 3 kn", "count": 1}
 
     async def test_the_rance_basin_has_no_current(self) -> None:
         # Saint-Malo roads to Saint-Suliac, above the tidal power plant: the
@@ -2125,7 +2215,7 @@ class TestTidalGapNotice:
             twd_deg=270.0,
             current_kn=1.0,
             current_to_deg=0.0,
-            current_source="marc_manw_250m",
+            current_source="marc_finis_250m",
         )
         report = await estimate_passage(
             [Point(48.66, -2.05), Point(48.6181, -2.0233), Point(48.567, -1.975)],
@@ -2135,7 +2225,7 @@ class TestTidalGapNotice:
             segment_length_nm=1.0,
         )
         first, last = report.segments[0], report.segments[-1]
-        assert first.current_source == "marc_manw_250m" and first.current_speed_kn == 1.0
+        assert first.current_source == "marc_finis_250m" and first.current_speed_kn == 1.0
         assert last.current_source == "unknown" and last.current_speed_kn is None
         assert last.sog_kn is None
         assert last.duration_h == pytest.approx(last.distance_nm / last.boat_speed_kn)

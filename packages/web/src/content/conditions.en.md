@@ -3,7 +3,7 @@
 *This page is a translation. The French version ([/conditions](/conditions)) is the
 reference in the event of any discrepancy.*
 
-*Last updated: 24 November 2026*
+*Last updated: 23 December 2026*
 
 ## Publisher
 
@@ -50,8 +50,8 @@ or using it abusively is not allowed.
 
 ## Personal data
 
-OhMyWind asks for no account and keeps no file on you; its technical logs are
-described in the [privacy policy](/confidentialite).
+OhMyWind asks for no account; its technical logs and the reports on the currents that you
+choose to send are described in the [privacy policy](/confidentialite).
 
 ## Intellectual property
 
@@ -65,7 +65,7 @@ licence and remain reserved: see the
 
 The data shown comes from third parties, each under its own licence: Open-Meteo (wind
 and sea forecasts), SHOM, Ifremer and other hydrographic services (tides and currents),
-OpenStreetMap and its contributors (maps and place names), EMODnet (bathymetry). The
+OpenStreetMap and its contributors (maps and place names). The
 full list and attributions are in the
 [methodology](/methodologie#sources-and-licences).
 

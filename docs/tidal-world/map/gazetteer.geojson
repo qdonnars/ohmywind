@@ -1,7 +1,7 @@
 {
  "type": "FeatureCollection",
  "name": "tidal_world_gazetteer",
- "description": "Passes, raz et estuaires à fort courant de marée, avec le courant de vive-eau typique en nœuds tel que publié (chiffre brut dans max_spring_text, valeur numérique extraite dans max_spring_kt). confidence : high = service hydrographique ou publication revue, medium = encyclopédie ou guide nautique, low = source non ouverte directement ou forte dispersion. open_source_status : current / ok / partial / clarify / none / not_tidal. Recherche du 2026-09-19 ; aucune valeur n'est une donnée de navigation.",
+ "description": "Passes, raz et estuaires à fort courant de marée, avec le courant de vive-eau typique en nœuds tel que publié (chiffre brut dans max_spring_text, valeur numérique extraite dans max_spring_kt). confidence : high = service hydrographique ou publication revue, medium = encyclopédie ou guide nautique, low = source non ouverte directement ou forte dispersion. open_source_status : current / ok / partial / clarify / none / not_tidal. Recherche du 2026-09-19 ; aucune valeur n'est une donnée de navigation. Ajouts du 2026-12-22 (read_at) : valeur lue à la source citée. engine: pending = passe pas encore lue par le moteur (tidal_gaps.geojson, kind underestimated_pass seulement) ; engine_point = position que le moteur garde jusque-là. max_spring_high_kt = haut de la référence publiée : confiance, avertissement et chiffre affiché « jusqu'à ». max_spring_low_kt = bas, seulement quand la source donne une vraie plage pour le même courant (pas un écart flot/jusant, ni un écart selon le coefficient). max_spring_kt reste la référence de la règle qui retire la valeur (unresolved_by). global_peak_kt = plus fort courant du modèle mondial au point, sur la quinzaine du script.",
  "features": [
   {
    "type": "Feature",
@@ -10,19 +10,20 @@
     "country": "France-Guernsey",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 12.0,
+    "max_spring_high_kt": 12.0,
     "max_spring_text": "~12 (flot 6-12 selon coef; jusant 4-9)",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Raz_Blanchard",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-24 sur le point SHOM de l'est du raz, le plus fort courant servi (était 49.7178 / -2.0686, au milieu, où MANW donne 7 kt).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -2.0686,
-     49.7178
+     -1.998,
+     49.716
     ]
    }
   },
@@ -33,19 +34,20 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 9.0,
+    "max_spring_high_kt": 9.0,
     "max_spring_text": "9 (~7 mi-maree de vives-eaux sur tout le passage)",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Passage_du_Fromveur",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 dans le chenal, entre Ouessant et Kéréon (était 48,4267 / -5,0167, sur les hauts-fonds de Molène).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -5.0167,
-     48.4267
+     -5.025,
+     48.445
     ]
    }
   },
@@ -56,19 +58,20 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6 (fr.wikipedia avance \">10\" - contradiction)",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://en.wikipedia.org/wiki/Raz_de_Sein",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Référence haute : 6 kt retenu, le Sailing Directions NGA Pub. 143 (2022) dit aussi « jusqu'à 6 nœuds » ; le « >10 » de Wikipédia n'est repris par aucune source nautique lue. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 48.0345 / -4.7722, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.7722,
-     48.0345
+     -4.7537,
+     48.0399
     ]
    }
   },
@@ -79,6 +82,8 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "4-5",
     "confidence": "medium",
     "uncertain": false,
@@ -102,42 +107,44 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 9.0,
+    "max_spring_high_kt": 9.0,
     "max_spring_text": "~9 (4 m/s; source citee SHOM)",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.5433 / -2.92, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
      -2.92,
-     47.5433
+     47.5501
     ]
    }
   },
   {
    "type": "Feature",
    "properties": {
-    "name": "Courant de la Jument (ile de Berder)",
+    "name": "Courant de la Jument (île de Berder)",
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 9.1,
+    "max_spring_high_kt": 9.1,
     "max_spring_text": "9.1",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 entre Berder et la Jument (était 47,5878 / -2,8836, hors du chenal).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -2.8836,
-     47.5878
+     -2.8885,
+     47.5733
     ]
    }
   },
@@ -148,19 +155,21 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "4-6",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://cap-nautique.fr/destinations/houat-hoedic-voilier-escale-mouillages/",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Sources contradictoires : 4 à 6 ici, 3,7 dans NGA Pub. 143, 4 dans les cartes du SHOM citées par J. Marteil. Le haut de la plage publiée est gardé, prudent. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.437 / -3.0364, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.0364,
-     47.437
+     -3.0347,
+     47.4281
     ]
    }
   },
@@ -171,12 +180,13 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 4.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "4 vives-eaux (7-8 avance ailleurs)",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://www.bateaux.com/article/31514/navigation-delicate-le-passage-d-un-raz",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Sources contradictoires : 4 (bateaux.com, valeur de max_spring_kt), environ 5 (NGA Pub. 143), 5,5 à 6 en vive-eau ordinaire à 2 milles au large (H.O. 132), 7 à 8 avancé ailleurs dans le raz même. Référence haute : 6, le chiffre d'instructions nautiques le plus détaillé.",
     "read_at": "2026-09-19"
    },
    "geometry": {
@@ -194,19 +204,354 @@
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "~5",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Courant_de_mar%C3%A9e",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-22 dans le chenal, à la Vinotière (était 48,4 / -4,78, hors du chenal).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.78,
-     48.4
+     -4.795,
+     48.36
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre d'Étel",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
+    "max_spring_text": "5 au flot, 6 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 1.28 : « The current in the river can reach 5 knots on the flood and 6 knots on the ebb ».",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans l'axe du chenal, au large du Bout du Havre, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23 ; barre mobile, position approchée"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.2142,
+     47.6401
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pont Lorois (ria d'Étel)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 10.0,
+    "max_spring_high_kt": 10.0,
+    "max_spring_text": "jusqu'à 10",
+    "confidence": "medium",
+    "uncertain": true,
+    "source_url": "https://voileaviron.org/wp/wp-content/uploads/2018/11/TOPOFVA39Etel.pdf",
+    "open_source_status": "current",
+    "notes": "Topo FVA 39 : « jusqu'à 10 nœuds par vives eaux ». Position : le pont (OpenStreetMap).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.2002,
+     47.6759
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Embouchure de l'Adour",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 5.0,
+    "max_spring_low_kt": 3.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "2-4 au flot, 3-5 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.12, vives-eaux ; 6 à 7 nœuds de jusant en crue.",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "entre les digues, contrôlée sur le Plan IGN le 2026-12-23"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.5228,
+     43.5291
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lorient (chenal de la Citadelle)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.8,
+    "max_spring_high_kt": 3.8,
+    "max_spring_text": "3,8",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 1.26 : entre la Jument et la Citadelle, vives-eaux. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.7066 / -3.3683, à côté).",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "sur le chenal, entre la Jument et la Citadelle, 17 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.3621,
+     47.7119
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Saint-Malo (entrée du port)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 2.5,
+    "max_spring_low_kt": 2.0,
+    "max_spring_high_kt": 2.5,
+    "max_spring_text": "2-2,5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-D5-PURL-gpo10259/pdf/GOVPUB-D5-PURL-gpo10259.pdf",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 191, § 3.32. Le chenal extérieur, jusqu'au Grand Jardin, atteint 3,2 nœuds.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.037,
+     48.642
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chenal du Ferlas (Bréhat)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://voileaviron.org/wp/wp-content/uploads/2017/01/TOPFVA20-IleDeBrehat.pdf",
+    "open_source_status": "current",
+    "notes": "Topo FVA 20 : courant E à marée montante, W à marée descendante, 4 nœuds en vives-eaux. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 48.835 / -2.985, à côté).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.9705,
+     48.841
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sound de Chausey",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://www.attitude-manche.fr/wp-content/uploads/2023/03/guide-plaisanciers-chausey.pdf",
+    "open_source_status": "current",
+    "notes": "Guide « Bien naviguer à Chausey » : « En vives eaux, le courant dans le Sound peut atteindre 4 nœuds ».",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans le chenal, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.8223,
+     48.8733
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rivière d'Auray (pointe du Blair)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
+    "open_source_status": "current",
+    "notes": "Entre la pointe du Blair et le Grand Huernic. Position : milieu des deux (OpenStreetMap).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.9363,
+     47.5846
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre d'Arcachon",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.5,
+    "max_spring_high_kt": 3.5,
+    "max_spring_text": "2 au flot, 3,5 au jusant",
+    "confidence": "high",
+    "uncertain": true,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.9. Bancs mobiles : position approchée.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.27,
+     44.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Entrée du bassin d'Arcachon (Cap Ferret)",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
+    "max_spring_text": "jusqu'à 6",
+    "confidence": "medium",
+    "uncertain": true,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ». Mesuré : de l'ordre de 5 nœuds en vive-eau dans les passes (F. Cayocca, thèse, 1996, https://archimer.ifremer.fr/doc/00000/4520/4030.pdf). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 44.6166 / -1.2375, à côté).",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "position_source": "dans la fosse du Cap Ferret, 13 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23 ; l'ancien point tombait sur l'estran"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.2528,
+     44.6138
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Barre de la Gironde",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.5,
+    "max_spring_high_kt": 4.5,
+    "max_spring_text": "2,5 au flot, 4,5 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
+    "open_source_status": "current",
+    "notes": "NGA Pub. 143, § 3.3 : flot 5 h avant la pleine mer de la pointe de Grave, jusant 20 min avant. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 45.6 / -1.23, à côté).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.2247,
+     45.6026
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Loire - Montoir",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
+    "max_spring_text": "3,6 au flot, 4 au jusant (étiage)",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://nantes.port.fr/sites/default/files/2025-02/WEB-%20Corrections%20relatives%20aux%20renverses%20de%20courantok.pdf",
+    "open_source_status": "current",
+    "notes": "Nantes Saint-Nazaire Port, table 5, coefficient 95, 200 m3/s à Montjean ; 4,4 en débit moyen, 6 en crue.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.13,
+     47.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Loire - Cordemais",
+    "country": "France",
+    "region": "EUROPE - FRANCE",
+    "max_spring_kt": 3.0,
+    "max_spring_high_kt": 3.0,
+    "max_spring_text": "2,9 au flot, 3 au jusant (étiage)",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://nantes.port.fr/sites/default/files/2025-02/WEB-%20Corrections%20relatives%20aux%20renverses%20de%20courantok.pdf",
+    "open_source_status": "current",
+    "notes": "Nantes Saint-Nazaire Port, table 5, coefficient 95, 200 m3/s à Montjean ; 4 en débit moyen, 5 en crue.",
+    "read_at": "2026-12-23",
+    "engine": "warn",
+    "global_peak_kt": 0.63,
+    "position_source": "dans le chenal, contrôlée sur le Plan IGN le 2026-12-23 ; l'ancien point tombait sur le quai de la centrale"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.8889,
+     47.2748
     ]
    }
   },
@@ -217,13 +562,17 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 16.0,
+    "max_spring_high_kt": 16.0,
     "max_spring_text": "16 (30 km/h)",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://en.wikipedia.org/wiki/Pentland_Firth",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -240,6 +589,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 10.0,
+    "max_spring_high_kt": 10.0,
     "max_spring_text": "10 (>19 km/h)",
     "confidence": "medium",
     "uncertain": false,
@@ -263,6 +613,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 8.5,
+    "max_spring_high_kt": 8.5,
     "max_spring_text": "8.5",
     "confidence": "medium",
     "uncertain": false,
@@ -286,13 +637,17 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://en.wikipedia.org/wiki/Kyle_Rhea",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -309,6 +664,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 7.0,
+    "max_spring_high_kt": 7.0,
     "max_spring_text": "7 (West Coast of Scotland Pilot)",
     "confidence": "high",
     "uncertain": false,
@@ -332,6 +688,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 12.0,
+    "max_spring_high_kt": 12.0,
     "max_spring_text": "12 mesure SAMS (pilote officiel: 6)",
     "confidence": "medium",
     "uncertain": false,
@@ -355,13 +712,17 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -378,13 +739,17 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -401,6 +766,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5",
     "confidence": "medium",
     "uncertain": false,
@@ -423,20 +789,26 @@
     "name": "Lundy race",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 4.0,
-    "max_spring_text": ">4",
-    "confidence": "medium",
+    "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "high",
     "uncertain": false,
-    "source_url": "https://www.yachtingmonthly.com/sailing-skills/the-uks-11-fiercest-tide-races-75304",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "NGA Pub. 142, § 7.11 : le courant portant à l'ENE atteint « about 5 knots at springs off the N extremity ». Même vitesse dans les Sailing Directions de l'Amirauté de 1891 (p. 38), qui font tourner le courant à la pleine et à la basse mer entre Hartland Point et Lundy.",
+    "read_at": "2026-12-23",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ],
+    "position_source": "à 1,1 km au nord de l'île, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23 et la bathymétrie EMODnet (43 m) ; l'ancien point tombait sur l'île"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.67,
-     51.18
+     -4.675,
+     51.212
     ]
    }
   },
@@ -446,20 +818,23 @@
     "name": "Menai Strait - The Swellies",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 4.8,
-    "max_spring_text": "4.8 aux Swellies (>7 dans le chenal)",
-    "confidence": "medium",
+    "max_spring_kt": 8.0,
+    "max_spring_low_kt": 7.0,
+    "max_spring_high_kt": 8.0,
+    "max_spring_text": "7 à 8",
+    "confidence": "high",
     "uncertain": false,
-    "source_url": "https://en.wikipedia.org/wiki/Menai_Strait",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "NGA Pub. 142, § 8.17 : « the tidal currents here attain rates of up to 7 to 8 knots at springs ». Le port de Caernarfon donne la même pointe, 8 nœuds en vive-eau, 5 en morte-eau (https://caernarfonharbour.org.uk/wp-content/uploads/Swellies.pdf).",
+    "read_at": "2026-12-23",
+    "position_source": "entre les deux ponts, à 180 m de la terre, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.18,
-     53.217
+     -4.176,
+     53.22
     ]
    }
   },
@@ -470,13 +845,18 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "~8 dans le sound (12-18 sur le recif; tres disperse)",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://www.ramseyisland.co.uk/the-islands/the-bitches-rocks/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -493,6 +873,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6",
     "confidence": "medium",
     "uncertain": false,
@@ -516,13 +897,19 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 5.0,
+    "max_spring_low_kt": 5.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "5-6 carte (jusqu'a 8)",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://sailingsilvergirl.com/posts/richard-smiths-guide-to-sailing-through-bardsey-sound/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Sources contradictoires : 5 à 6 sur la carte, « jusqu'à 8 » dans un guide de plaisance. Référence haute : 6, comme les instructions de l'Amirauté.",
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -539,13 +926,18 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://pccsail.com/tides/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -558,23 +950,29 @@
   {
    "type": "Feature",
    "properties": {
-    "name": "Bristol Channel (general)",
+    "name": "Lavernock Point (Bristol Channel)",
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
-    "max_spring_kt": 3.0,
-    "max_spring_text": "3-5",
+    "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "4,5 au flot, 5 au jusant",
     "confidence": "medium",
     "uncertain": false,
-    "source_url": "https://pccsail.com/tides/",
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "NGA Pub. 142, § 7.45 : « Off Lavernock Point, the flood current sets E at a rate of 4.5 knots and the ebb current sets W at a rate of 5 knots ». Le texte ne précise pas « vive-eau ». Remplace une valeur générale de 3 nœuds pour tout le canal.",
+    "read_at": "2026-12-23",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_atlne_2000m"
+    ],
+    "position_source": "entre Lavernock Point et Flat Holm, à 2,1 km de la terre, contrôlée sur le trait de côte OpenStreetMap le 2026-12-23 et la bathymétrie EMODnet (13 m)"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.17,
-     51.4
+     -3.145,
+     51.393
     ]
    }
   },
@@ -585,6 +983,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 7.8,
+    "max_spring_high_kt": 7.8,
     "max_spring_text": "~7.8 (4 m/s en vives-eaux)",
     "confidence": "medium",
     "uncertain": true,
@@ -608,6 +1007,8 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 3.0,
+    "max_spring_low_kt": 3.0,
+    "max_spring_high_kt": 4.0,
     "max_spring_text": "3-4",
     "confidence": "medium",
     "uncertain": false,
@@ -631,6 +1032,8 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 4.5,
+    "max_spring_low_kt": 4.5,
+    "max_spring_high_kt": 4.8,
     "max_spring_text": "4.5-4.8",
     "confidence": "medium",
     "uncertain": false,
@@ -654,6 +1057,7 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 4.4,
+    "max_spring_high_kt": 4.4,
     "max_spring_text": "4.4 jusant / 3.9 flot",
     "confidence": "high",
     "uncertain": false,
@@ -677,19 +1081,20 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 3.4,
+    "max_spring_high_kt": 3.4,
     "max_spring_text": "3.4 jusant / 3.1 flot",
     "confidence": "high",
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/routes/45/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 50.662 / -1.6, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.6,
-     50.662
+     -1.6035,
+     50.6707
     ]
    }
   },
@@ -700,6 +1105,7 @@
     "country": "UK-France",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 2.4,
+    "max_spring_high_kt": 2.4,
     "max_spring_text": "2.4",
     "confidence": "low",
     "uncertain": true,
@@ -723,13 +1129,17 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 7.8,
+    "max_spring_high_kt": 7.8,
     "max_spring_text": "~7.8 (4 m/s)",
     "confidence": "medium",
     "uncertain": true,
     "source_url": "https://en.wikipedia.org/wiki/Strangford_Lough",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -746,19 +1156,20 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6 vives-eaux / 4 mortes-eaux",
     "confidence": "high",
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/harbours/151/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.27 / -6.22, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -6.22,
-     55.27
+     -6.218,
+     55.2633
     ]
    }
   },
@@ -769,19 +1180,270 @@
     "country": "UK",
     "region": "EUROPE - ILES BRITANNIQUES",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/harbours/151/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.195 / -6.064, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -6.064,
-     55.195
+     -6.0445,
+     55.1967
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Westray Firth (Fall of Warness)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.3,
+    "max_spring_high_kt": 7.3,
+    "max_spring_text": "7,3",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 14.35 : entre Muckle Green Holm et War Ness, vives-eaux ; 4,8 au milieu du firth.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.808,
+     59.134
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Stronsay Firth",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 4.3,
+    "max_spring_high_kt": 4.3,
+    "max_spring_text": "4,3",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.esru.strath.ac.uk/EandE/Web_sites/03-04/marine/Resource_Map_2.htm",
+    "open_source_status": "partial",
+    "notes": "Carte 2249, losange L, relevé par l'ESRU (Strathclyde) ; NGA Pub. 141, § 14.41 : environ 4 nœuds dans les deux sens.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.75,
+     59.1017
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eynhallow Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.0,
+    "max_spring_high_kt": 7.0,
+    "max_spring_text": "7",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 14.45 : dans les chenaux de part et d'autre d'Eynhallow, vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.125,
+     59.137
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bluemull Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 7.0,
+    "max_spring_low_kt": 6.0,
+    "max_spring_high_kt": 7.0,
+    "max_spring_text": "6-7",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 15.71 : dans les parties étroites, dans les deux sens, vives-eaux.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.9871,
+     60.6993
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mull of Galloway",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
+    "max_spring_text": "6",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub142-2022.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 142, § 10.19 : raz jusqu'à 2 milles au large, 6 nœuds en vives-eaux, 4 en mortes-eaux ; 4,5 au losange E de la carte 1411.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.865,
+     54.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sound of Islay (Port Askaig)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://apps.hisse-et-oh.com/store/medias/sailing/5dd/234/5d3/original/5dd2345d39819f3668e1d75c.pdf",
+    "open_source_status": "partial",
+    "notes": "Clyde Cruising Club : portant au nord à Oban +4h40, au sud à Oban -1h40.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.0977,
+     55.8481
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dorus Mor",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
+    "max_spring_text": "8",
+    "confidence": "medium",
+    "uncertain": false,
+    "source_url": "https://www.esru.strath.ac.uk/EandE/Web_sites/03-04/marine/Resource_Map_2.htm",
+    "open_source_status": "partial",
+    "notes": "Flèche de la carte 2326, relevée par l'ESRU (Strathclyde) : 8 portant à l'ouest, 6 à l'est. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 56.125 / -5.6083, à côté).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6229,
+     56.1212
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sanda Sound",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
+    "open_source_status": "partial",
+    "notes": "NGA Pub. 141, § 1.43 : 5 nœuds vers l'est et vers l'ouest. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.2833 / -5.6, à côté).",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.598,
+     55.2766
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Grey Dogs (Bealach a' Choin Ghlais)",
+    "country": "UK",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 8.5,
+    "max_spring_high_kt": 8.5,
+    "max_spring_text": "jusqu'à 8,5",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://whirlpool-scotland.co.uk/oldsite/images/whirlpool/pilot.doc",
+    "open_source_status": "partial",
+    "notes": "Extrait des instructions nautiques de l'Amirauté, § 7.259 : portant à l'ouest à Oban +4h20, à l'est à Oban -2h05. Entre Scarba et Lunga, moins de 200 m de large.",
+    "read_at": "2026-12-22",
+    "engine": "warn"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6944,
+     56.2008
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dursey Sound",
+    "country": "Ireland",
+    "region": "EUROPE - ILES BRITANNIQUES",
+    "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
+    "max_spring_text": "4",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://eoceanic.com/sailing/routes/6/navigating_through_dursey_sound",
+    "open_source_status": "partial",
+    "notes": "Portant au sud à Cobh -4h50, au nord à Cobh +1h35.",
+    "read_at": "2026-12-22"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -10.1568,
+     51.6096
     ]
    }
   },
@@ -792,6 +1454,7 @@
     "country": "Norway",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8 (Norwegian Pilot; Compton 2013 avance ~21)",
     "confidence": "medium",
     "uncertain": true,
@@ -815,12 +1478,14 @@
     "country": "Norway",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 6.0,
+    "max_spring_low_kt": 6.0,
+    "max_spring_high_kt": 11.0,
     "max_spring_text": "~6-11 (3 a 5 m/s selon etudes; tres dispute)",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://en.wikipedia.org/wiki/Moskstraumen",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Plage entre études, de 3 à 5 m/s ; le pilote norvégien lu ne donne pas de chiffre.",
     "read_at": "2026-09-19"
    },
    "geometry": {
@@ -838,13 +1503,17 @@
     "country": "Netherlands",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 3.5,
+    "max_spring_high_kt": 3.5,
     "max_spring_text": "~3.5 (1.8 m/s max observe ADCP)",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://os.copernicus.org/articles/18/1805/2022/",
     "open_source_status": "partial",
     "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -861,42 +1530,72 @@
     "country": "Netherlands",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 4.5,
+    "max_spring_high_kt": 4.5,
     "max_spring_text": "4.5 jusant / 3 flot",
     "confidence": "low",
     "uncertain": true,
     "source_url": "https://www.vliz.be/imisdocs/publications/214759.pdf",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 51.43 / 3.58, à côté).",
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_nws_1500m",
+     "marc_manga_700m"
+    ]
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     3.58,
-     51.43
+     3.5817,
+     51.4256
     ]
    }
   },
   {
    "type": "Feature",
    "properties": {
-    "name": "Elbe - Scharhoern Riff (Cuxhaven)",
+    "name": "Westerschelde (Bath)",
+    "country": "Netherlands",
+    "region": "EUROPE - SCANDINAVIE / MER DU NORD",
+    "max_spring_kt": 3.6,
+    "max_spring_high_kt": 3.6,
+    "max_spring_text": "3,6 au flot, 2,6 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.vliz.be/imisdocs/publications/ocrd/261131.pdf",
+    "open_source_status": "partial",
+    "notes": "Mesuré par le Rijkswaterstaat les 21 et 22 février 2000 au-dessus de Bath (ADCP, moyenne sur la verticale, marée 1,2 fois la moyenne) : 1,83 m/s au flot, 1,32 m/s au jusant. Copernicus (1,5 km) ne voit pas le chenal : 0,3 nœud.",
+    "read_at": "2026-12-24"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.215,
+     51.385
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Elbe - Scharhörn Riff (Cuxhaven)",
     "country": "Germany",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
     "max_spring_text": "4 au jusant",
     "confidence": "low",
     "uncertain": true,
     "source_url": "http://www.kissen.co.uk/delivery5.html",
     "open_source_status": "ok",
-    "notes": "Source ouverte disponible (voir registre).",
+    "notes": "Source ouverte disponible (voir registre). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 53.95 / 8.4, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     8.4,
-     53.95
+     8.3928,
+     53.9484
     ]
    }
   },
@@ -907,6 +1606,8 @@
     "country": "Germany",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "4-5 au jusant (Boehlich BAW 2013)",
     "confidence": "medium",
     "uncertain": false,
@@ -930,6 +1631,7 @@
     "country": "Germany",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 1.8,
+    "max_spring_high_kt": 1.8,
     "max_spring_text": "1.8 vive-eau surface (mesure)",
     "confidence": "high",
     "uncertain": false,
@@ -953,13 +1655,17 @@
     "country": "Italy",
     "region": "EUROPE - MEDITERRANEE / DETROITS TURCS",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5 (jusqu'a 5.5 Tyrrhenienne->Ionienne; 2.5-3 inverse)",
     "confidence": "medium",
     "uncertain": false,
     "source_url": "https://imray.com/destinations/mediterranean-sea/the-strait-of-messina/",
     "open_source_status": "none",
-    "notes": "Aucune source ouverte de courants trouvée (voir README, section 9).",
-    "read_at": "2026-09-19"
+    "notes": "Aucune source ouverte de courants trouvée (voir README, section 9). 5 en vive-eau ordinaire ; les 5,5 cités vers la mer Ionienne sont un maximum, le Mediterranean Pilot s'arrête à 5.",
+    "read_at": "2026-09-19",
+    "served_by": [
+     "cmems_med_4200m"
+    ]
    },
    "geometry": {
     "type": "Point",
@@ -976,6 +1682,7 @@
     "country": "Greece",
     "region": "EUROPE - MEDITERRANEE / DETROITS TURCS",
     "max_spring_kt": 6.5,
+    "max_spring_high_kt": 6.5,
     "max_spring_text": "6.5 (12 km/h)",
     "confidence": "medium",
     "uncertain": false,
@@ -998,14 +1705,20 @@
     "name": "Strait of Gibraltar (Tarifa narrows)",
     "country": "Spain-Morocco",
     "region": "EUROPE - MEDITERRANEE / DETROITS TURCS",
-    "max_spring_kt": 2.0,
-    "max_spring_text": "2 au centre / 3 pres des cotes",
-    "confidence": "medium",
+    "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 5.0,
+    "max_spring_text": "4-5",
+    "confidence": "high",
     "uncertain": false,
-    "source_url": "https://www.sea-seek.com/en/The-Strait-of-Gibraltar",
+    "source_url": "https://www.mdpi.com/2077-1312/7/1/3",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
-    "read_at": "2026-09-19"
+    "notes": "Radar du détroit : pointes à 2,5 m/s (4,9 kt), limite de la mesure (Lorente et al. 2019). En janvier et juillet 2026, 4 kt ou plus un jour sur deux ou presque (20 jours sur 45). Courant total, afflux atlantique et marée ensemble. Les guides parlent de 2 à 3 kt, trop peu.",
+    "read_at": "2026-12-23",
+    "served_by": [
+     "openmeteo_smoc"
+    ],
+    "global_peak_kt": 3.1
    },
    "geometry": {
     "type": "Point",
@@ -1022,6 +1735,8 @@
     "country": "Turkey",
     "region": "EUROPE - MEDITERRANEE / DETROITS TURCS",
     "max_spring_kt": 7.0,
+    "max_spring_low_kt": 7.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "7-8 (NON tidal: densite + vent)",
     "confidence": "medium",
     "uncertain": false,
@@ -1045,6 +1760,8 @@
     "country": "Turkey",
     "region": "EUROPE - MEDITERRANEE / DETROITS TURCS",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "~4 (jusqu'a 5; NON tidal)",
     "confidence": "low",
     "uncertain": true,
@@ -1068,6 +1785,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8 a mi-maree (RASC Observer's Handbook 2012)",
     "confidence": "medium",
     "uncertain": false,
@@ -1091,6 +1809,8 @@
     "country": "Canada",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 5.0,
+    "max_spring_low_kt": 5.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "5-8 au jusant",
     "confidence": "low",
     "uncertain": true,
@@ -1114,6 +1834,7 @@
     "country": "Canada-USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 9.3,
+    "max_spring_high_kt": 9.3,
     "max_spring_text": "~9.3 (27.6 km/h)",
     "confidence": "low",
     "uncertain": true,
@@ -1137,6 +1858,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5",
     "confidence": "medium",
     "uncertain": false,
@@ -1160,6 +1882,8 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "4-5+",
     "confidence": "low",
     "uncertain": true,
@@ -1183,6 +1907,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5+",
     "confidence": "low",
     "uncertain": true,
@@ -1206,6 +1931,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 4.5,
+    "max_spring_high_kt": 4.5,
     "max_spring_text": "4.5 (5.2 mph au jusant)",
     "confidence": "medium",
     "uncertain": false,
@@ -1229,6 +1955,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 4.0,
+    "max_spring_high_kt": 4.0,
     "max_spring_text": "4 courant / 7 exceptionnel",
     "confidence": "medium",
     "uncertain": false,
@@ -1252,6 +1979,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - EST / FUNDY",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6",
     "confidence": "medium",
     "uncertain": false,
@@ -1275,6 +2003,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 4.2,
+    "max_spring_high_kt": 4.2,
     "max_spring_text": "4.2 predit NOAA (>5 possible)",
     "confidence": "low",
     "uncertain": true,
@@ -1298,6 +2027,8 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 4.0,
+    "max_spring_low_kt": 4.0,
+    "max_spring_high_kt": 7.0,
     "max_spring_text": "4-7 (>8 sur grosse maree descendante)",
     "confidence": "medium",
     "uncertain": false,
@@ -1321,6 +2052,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8 (WA Dept of Ecology GRP 2012)",
     "confidence": "high",
     "uncertain": false,
@@ -1344,6 +2076,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 15.0,
+    "max_spring_high_kt": 15.0,
     "max_spring_text": "15",
     "confidence": "medium",
     "uncertain": false,
@@ -1367,6 +2100,8 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 16.0,
+    "max_spring_low_kt": 16.0,
+    "max_spring_high_kt": 17.7,
     "max_spring_text": "16 a 17.68",
     "confidence": "medium",
     "uncertain": false,
@@ -1390,6 +2125,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 16.0,
+    "max_spring_high_kt": 16.0,
     "max_spring_text": "~16 (14.5-18.5 selon sources)",
     "confidence": "medium",
     "uncertain": true,
@@ -1413,6 +2149,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 10.0,
+    "max_spring_high_kt": 10.0,
     "max_spring_text": "10 au flot / 7 au jusant",
     "confidence": "medium",
     "uncertain": false,
@@ -1436,6 +2173,8 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 8.0,
+    "max_spring_low_kt": 8.0,
+    "max_spring_high_kt": 9.0,
     "max_spring_text": "8-9",
     "confidence": "medium",
     "uncertain": false,
@@ -1459,6 +2198,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": ">8",
     "confidence": "medium",
     "uncertain": false,
@@ -1482,6 +2222,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 7.0,
+    "max_spring_high_kt": 7.0,
     "max_spring_text": "7 au flot (cote Mayne Island)",
     "confidence": "medium",
     "uncertain": false,
@@ -1505,6 +2246,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": ">5",
     "confidence": "medium",
     "uncertain": false,
@@ -1528,6 +2270,7 @@
     "country": "Canada",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5 jusant / 3.5 flot (Sailing Directions BC Coast)",
     "confidence": "high",
     "uncertain": false,
@@ -1551,6 +2294,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 7.0,
+    "max_spring_high_kt": 7.0,
     "max_spring_text": "7",
     "confidence": "low",
     "uncertain": true,
@@ -1574,6 +2318,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6 (>5 en plein flux)",
     "confidence": "medium",
     "uncertain": false,
@@ -1597,6 +2342,7 @@
     "country": "USA",
     "region": "NORTH AMERICA - PACIFIQUE / ALASKA",
     "max_spring_kt": 10.0,
+    "max_spring_high_kt": 10.0,
     "max_spring_text": ">10",
     "confidence": "low",
     "uncertain": true,
@@ -1620,6 +2366,7 @@
     "country": "Japan",
     "region": "ASIE",
     "max_spring_kt": 9.4,
+    "max_spring_high_kt": 9.4,
     "max_spring_text": "9.4 (17.4 km/h - Japan Tourism Agency)",
     "confidence": "high",
     "uncertain": false,
@@ -1643,6 +2390,7 @@
     "country": "Japan",
     "region": "ASIE",
     "max_spring_kt": 10.8,
+    "max_spring_high_kt": 10.8,
     "max_spring_text": "~10.8 en vives-eaux (20 km/h)",
     "confidence": "medium",
     "uncertain": true,
@@ -1666,6 +2414,7 @@
     "country": "Japan",
     "region": "ASIE",
     "max_spring_kt": 8.7,
+    "max_spring_high_kt": 8.7,
     "max_spring_text": "8.7 (4.5 m/s)",
     "confidence": "medium",
     "uncertain": false,
@@ -1689,6 +2438,7 @@
     "country": "Japan",
     "region": "ASIE",
     "max_spring_kt": 10.0,
+    "max_spring_high_kt": 10.0,
     "max_spring_text": "10 (18 km/h)",
     "confidence": "medium",
     "uncertain": false,
@@ -1712,6 +2462,7 @@
     "country": "Japan",
     "region": "ASIE",
     "max_spring_kt": 10.3,
+    "max_spring_high_kt": 10.3,
     "max_spring_text": "10.3 (chiffre Japan Coast Guard cite)",
     "confidence": "low",
     "uncertain": true,
@@ -1735,6 +2486,7 @@
     "country": "South Korea",
     "region": "ASIE",
     "max_spring_kt": 11.5,
+    "max_spring_high_kt": 11.5,
     "max_spring_text": "11.5 (Encyclopedia of Korean Culture)",
     "confidence": "medium",
     "uncertain": false,
@@ -1758,6 +2510,7 @@
     "country": "China",
     "region": "ASIE",
     "max_spring_kt": 21.6,
+    "max_spring_high_kt": 21.6,
     "max_spring_text": "~21.6 (40 km/h - MASCARET, pas courant etabli)",
     "confidence": "medium",
     "uncertain": true,
@@ -1781,6 +2534,7 @@
     "country": "India",
     "region": "ASIE",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6 a mi-maree (3 m/s)",
     "confidence": "low",
     "uncertain": true,
@@ -1804,6 +2558,8 @@
     "country": "India",
     "region": "ASIE",
     "max_spring_kt": 3.0,
+    "max_spring_low_kt": 3.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "3-5 au centre / 1.5-2.5 a l'entree",
     "confidence": "low",
     "uncertain": true,
@@ -1827,6 +2583,7 @@
     "country": "New Zealand",
     "region": "OCEANIE",
     "max_spring_kt": 8.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "8 (4 m/s; Stevens et al. 2008)",
     "confidence": "high",
     "uncertain": false,
@@ -1850,6 +2607,7 @@
     "country": "New Zealand",
     "region": "OCEANIE",
     "max_spring_kt": 5.0,
+    "max_spring_high_kt": 5.0,
     "max_spring_text": "5 (2.5 m/s)",
     "confidence": "medium",
     "uncertain": false,
@@ -1873,6 +2631,7 @@
     "country": "New Zealand",
     "region": "OCEANIE",
     "max_spring_kt": 7.0,
+    "max_spring_high_kt": 7.0,
     "max_spring_text": "~7 (3.6 m/s - chiffre promoteur hydrolien)",
     "confidence": "low",
     "uncertain": true,
@@ -1896,6 +2655,7 @@
     "country": "Australia",
     "region": "OCEANIE",
     "max_spring_kt": 6.0,
+    "max_spring_high_kt": 6.0,
     "max_spring_text": "6 (7+ ailleurs)",
     "confidence": "low",
     "uncertain": true,
@@ -1919,6 +2679,7 @@
     "country": "Australia",
     "region": "OCEANIE",
     "max_spring_kt": 5.8,
+    "max_spring_high_kt": 5.8,
     "max_spring_text": "~5.8 (>3 m/s mesure)",
     "confidence": "low",
     "uncertain": true,
@@ -1942,6 +2703,8 @@
     "country": "Australia",
     "region": "OCEANIE",
     "max_spring_kt": 4.5,
+    "max_spring_low_kt": 4.5,
+    "max_spring_high_kt": 5.8,
     "max_spring_text": "~4.5-5.8 (2.3-3 m/s)",
     "confidence": "low",
     "uncertain": true,
@@ -1965,6 +2728,8 @@
     "country": "Chile",
     "region": "AMERIQUE DU SUD / AFRIQUE",
     "max_spring_kt": 8.0,
+    "max_spring_low_kt": 8.0,
+    "max_spring_high_kt": 9.7,
     "max_spring_text": "~8-9.7 au flot (4-5 m/s; Guerra et al. 2017)",
     "confidence": "high",
     "uncertain": true,
@@ -1988,6 +2753,8 @@
     "country": "Chile",
     "region": "AMERIQUE DU SUD / AFRIQUE",
     "max_spring_kt": 7.0,
+    "max_spring_low_kt": 7.0,
+    "max_spring_high_kt": 8.0,
     "max_spring_text": "7-8 (pointes ~9 avancees)",
     "confidence": "low",
     "uncertain": true,
@@ -2011,6 +2778,7 @@
     "country": "Mozambique",
     "region": "AMERIQUE DU SUD / AFRIQUE",
     "max_spring_kt": 1.5,
+    "max_spring_high_kt": 1.5,
     "max_spring_text": "~1.5 (0.75 m/s)",
     "confidence": "low",
     "uncertain": true,

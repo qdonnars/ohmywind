@@ -26,6 +26,7 @@ import time
 import zlib
 from collections import OrderedDict, deque
 from collections.abc import Iterable
+from datetime import UTC, date, datetime
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -228,8 +229,31 @@ def bucket_id(scope: Scope) -> str:
     Only ever reports the caller's own bucket, and never the address itself.
     Unsalted on purpose: a salt would change on every process restart and
     would make two clients' readings incomparable, which is the whole point.
+    Hence never in a log: 32 bits of an IPv4 address are found again by trying
+    them all. The log has :class:`DailyFingerprint`.
     """
     return hashlib.sha256(rate_limit_key(scope).encode()).hexdigest()[:8]
+
+
+class DailyFingerprint:
+    """The caller as the access log names it: the same all day, nobody after.
+
+    Keyed with a secret drawn anew each UTC day, held in memory and never
+    written. Two lines of one day can be told to come from one caller, which is
+    what spotting an abuse takes; neither the address nor the same caller on
+    another day can be found again, by us included.
+    """
+
+    def __init__(self) -> None:
+        self._day: date | None = None
+        self._secret = b""
+
+    def of(self, scope: Scope) -> str:
+        today = datetime.now(UTC).date()
+        if today != self._day:
+            self._day, self._secret = today, os.urandom(16)
+        key = rate_limit_key(scope).encode()
+        return hashlib.blake2b(key, key=self._secret, digest_size=4).hexdigest()
 
 
 # -------------------------------------------------------------- rate limiter
@@ -316,7 +340,13 @@ class _SlidingWindowCounter:
 # both for our own CPU and to stay a good citizen on a keyless public API.
 # GET /archetypes is a constant and /mcp is left alone so a legitimate MCP
 # session doing many tool calls is never throttled.
-DEFAULT_LIMITED_PATHS = ("/api/v1/passage", "/api/v1/passage-by-eta")
+# The current reports join it for the opposite reason: a write, sent by hand a
+# few times a day at most. ``DailyCap`` below bounds the day.
+DEFAULT_LIMITED_PATHS = (
+    "/api/v1/passage",
+    "/api/v1/passage-by-eta",
+    "/api/v1/currents/reports",
+)
 
 # The tidal-atlas overlay gets its own, wider bucket rather than the blanket
 # exemption it used to have. It reads local atlases so it never touches an
@@ -448,6 +478,33 @@ class RateLimitMiddleware:
             },
         )
         await response(scope, receive, send)
+
+
+# Reports of what a sailor saw, per network and per 24 hours. A crew filing a
+# whole cruise at once when the wifi comes back stays under it, and so does a
+# marina sharing one address.
+REPORTS_PER_DAY = int(os.environ.get("OPENWIND_REPORTS_PER_DAY", "40"))
+DAY_S = 24 * 3600.0
+
+
+class DailyCap:
+    """How many times one network may do something in a day, in memory only.
+
+    A day is a long time to hold an address, so none is held: the key is a
+    digest under a secret drawn at start, which means nothing to anyone,
+    ourselves included, once the process is gone.
+    """
+
+    def __init__(self, max_per_day: int = REPORTS_PER_DAY) -> None:
+        self._secret = os.urandom(16)
+        self._counter = _SlidingWindowCounter(
+            max_requests=max_per_day, window_s=DAY_S, max_tracked_ips=RATE_LIMIT_MAX_IPS
+        )
+
+    def check(self, scope: Scope) -> int | None:
+        """Count one and return None, or return the seconds to wait."""
+        key = hashlib.blake2b(rate_limit_key(scope).encode(), key=self._secret, digest_size=16)
+        return self._counter.check(key.hexdigest())
 
 
 # ------------------------------------------------------------- body ceiling

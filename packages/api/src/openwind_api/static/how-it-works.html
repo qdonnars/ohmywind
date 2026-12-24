@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{t:title}}</title>
+  <link rel="icon" type="image/svg+xml" href="https://ohmywind.fr/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://ohmywind.fr/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://ohmywind.fr/icon-512.png">
+  <link rel="apple-touch-icon" href="https://ohmywind.fr/icon-maskable-512.png">
+  <link rel="preload" href="/static/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="description" content="{{t:meta_description}}">
+  <meta property="og:title" content="{{t:title}}">
+  <meta property="og:description" content="{{t:og_description}}">
+  <meta property="og:image" content="https://ohmywind.fr/icon-512.png">
+  <meta property="og:url" content="{{page_url}}">
+  <meta name="twitter:card" content="summary">
+{{alternates}}
+  <style>
+{{include:shared.css}}
+
+    /* The lanes of the drawing: the assistant's is tinted, the web's bluer. */
+    :root { --lane: #e9edf4; --lane-assistant: #dcefeb; --lane-web: #e3e9f3; }
+    @media (prefers-color-scheme: dark) {
+      :root { --lane: #0f141c; --lane-assistant: #0b2321; --lane-web: #101a2b; }
+    }
+
+    header.top { margin-top: 24px; }
+    /* The way back, first thing on the page: a 44px target whose arrow
+       lines up with the text below it. */
+    a.back {
+      width: 44px; height: 44px; margin: 0 -8px 0 -12px; flex: none; display: flex;
+      align-items: center; justify-content: center; color: var(--text); border-radius: 10px;
+    }
+    a.back svg { width: 20px; height: 20px; }
+    a.back:hover { background: var(--soft); }
+    .head { padding: 52px 0 32px; max-width: 760px; }
+    .head h1 { text-wrap: balance; }
+    .head .lede { margin-bottom: 0; }
+
+    /* Who does what: the drawing, and beside it what it means. */
+    .duo { display: grid; grid-template-columns: 760px minmax(0, 1fr); gap: 44px; align-items: start; padding-bottom: 72px; }
+    /* The drawing: text in boxes at fixed places, the arrows under them in
+       one SVG with the same coordinates. */
+    .drawing { position: relative; width: 760px; height: 714px; }
+    .drawing svg { position: absolute; inset: 0; color: var(--muted); }
+    .lane { position: absolute; left: 0; right: 0; border-radius: 14px; padding: 12px 16px 12px 46px; background: var(--lane); }
+    .lane.assistant { background: var(--lane-assistant); }
+    .lane.web { background: var(--lane-web); }
+    .lane b { font-size: 14px; }
+    .lane span { font-size: 12.5px; color: var(--muted); margin-left: 6px; }
+    .box { position: absolute; border-radius: 11px; background: var(--card); border: 1px solid var(--line-2); padding: 10px 12px; }
+    .box b { display: block; font-size: 14px; line-height: 1.25; }
+    .box span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+    .box.key { border: 2px solid var(--accent); padding: 9px 11px; }
+    .on-arrow { position: absolute; font-size: 12px; line-height: 1.25; font-weight: 600; color: var(--accent); }
+    .on-arrow.left { text-align: right; }
+
+    /* The same thing as a list. It is the one a screen reader gets: on a
+       wide screen the drawing covers for it and it is only out of sight. */
+    .walk { list-style: none; padding: 0; }
+    .walk li { display: grid; grid-template-columns: 30px 1fr; gap: 0 12px; padding-bottom: 18px; position: relative; }
+    .walk li:not(:last-child)::before {
+      content: ""; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line-2);
+    }
+    .walk .n {
+      width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+      font-size: 13.5px; font-weight: 700; background: var(--soft); color: var(--text);
+    }
+    .walk .n svg { width: 14px; height: 14px; }
+    .walk .by-assistant .n { background: var(--accent-strong); color: #fff; }
+    .walk .who { display: block; font-size: 12.5px; font-weight: 600; color: var(--faint); }
+    .walk .by-assistant .who { color: var(--accent); }
+    .walk b { display: block; font-size: 16px; line-height: 1.3; }
+    .walk p { margin-top: 2px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+
+    .means h2 { font-size: 22px; }
+    .means h3 { margin-top: 20px; font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .means p { margin-top: 5px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+
+    /* Instructions to give the assistant. */
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
+    .panel { background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 22px; }
+    .panel h3 { font-size: 17px; font-weight: 700; }
+    .panel p { margin-top: 5px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+    .asks { list-style: none; margin: 12px 0; padding: 0; font-size: 14.5px; line-height: 1.5; }
+    .asks li { display: flex; gap: 9px; padding: 3px 0; }
+    .asks li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); margin-top: 8px; }
+    .panel a.button { margin-top: 16px; }
+    .panel p.small { margin-top: 12px; font-size: 13px; color: var(--faint); }
+    .say { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 11px 11px 11px 14px; border-radius: 12px; background: var(--soft); }
+    .say span { flex: 1; font-size: 14.5px; line-height: 1.45; }
+    .say button.copy { position: relative; flex: none; min-height: 30px; color: var(--text); }
+    /* 44px to the finger, 30px to the eye. */
+    .say button.copy::after { content: ""; position: absolute; inset: -7px; }
+    .memory { margin-top: 16px; font-size: 12.5px; line-height: 1.5; color: var(--faint); max-width: 60rem; }
+
+    .add { padding-bottom: 64px; }
+    .add .steps { max-width: 620px; }
+    /* At the top, so that unfolding Vibe's steps does not push the text down. */
+    .add .band-box { align-items: flex-start; }
+    .add .assistants { justify-content: flex-end; margin-top: 6px; }
+
+    @media (max-width: 1140px) {
+      .duo { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+      .means { max-width: 760px; }
+    }
+    @media (min-width: 841px) {
+      .walk { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    }
+    @media (max-width: 840px) {
+      .drawing { display: none; }
+      .add .band-box { flex-direction: column; }
+      .add .assistants { justify-content: flex-start; margin-top: 0; }
+    }
+    @media (max-width: 700px) {
+      header.top { margin-top: 16px; }
+      .head { padding: 28px 0 24px; }
+      .duo { padding-bottom: 44px; gap: 20px; }
+      .panel { padding: 18px; }
+      .add { padding-bottom: 40px; }
+      /* So that the three assistants hold on one line at 390px. */
+      .add .band-box { padding: 20px 16px; }
+    }
+    /* The narrowest phones: the arrow and the name are enough. */
+    @media (max-width: 380px) {
+      header.top .logo { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+{{include:symbols.html}}
+  </svg>
+
+  <div class="wrap">
+  <header class="top">
+    <a class="back" href="/?lang={{lang}}" aria-label="{{t:back}}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg></a>
+    <span class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span class="word">OhMy<b>Wind</b></span></span>
+{{language_switcher}}
+    <a class="open-app" href="{{url:app}}">{{t:open_app}}<svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </header>
+
+  <main>
+  <div class="head">
+    <h1>{{t:h1}}</h1>
+    <p class="lede">{{t:lede}}</p>
+  </div>
+
+  <div class="duo">
+    <div>
+      <!-- Four lanes, one per actor, and the path of a question through
+           them. Hidden from screen readers, which get the list below. -->
+      <div class="drawing" aria-hidden="true">
+        <div class="lane" style="top:0;height:158px"><b>{{t:who_you}}</b></div>
+        <div class="lane assistant" style="top:174px;height:170px"><b>{{t:who_assistant}}</b></div>
+        <div class="lane" style="top:360px;height:192px"><b>OhMyWind</b></div>
+        <div class="lane web" style="top:568px;height:146px"><b>{{t:who_web}}</b><span>{{t:who_web_note}}</span></div>
+        <svg width="760" height="714" viewBox="0 0 760 714" fill="none" stroke="currentColor" stroke-width="1.6">
+          <defs><marker id="tip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"/></marker></defs>
+          <g marker-end="url(#tip)">
+            <path d="M34 134V211"/>
+            <path d="M34 326V399"/>
+            <path d="M176 467H190V269H203"/>
+            <path d="M250 212V136"/>
+            <path d="M320 134V211"/>
+            <path d="M250 326V607"/>
+            <path d="M320 608V328"/>
+            <path d="M364 269H393"/>
+            <path d="M472 326V399"/>
+            <path d="M554 467H566V269H579"/>
+            <path d="M664 212V136"/>
+            <path d="M580 86H430V211" stroke-dasharray="5 5"/>
+          </g>
+        </svg>
+        <div class="box" style="left:14px;top:38px;width:160px;height:96px"><b>{{t:box_ask_title}}</b><span>{{t:box_ask}}</span></div>
+        <div class="box" style="left:204px;top:38px;width:160px;height:96px"><b>{{t:box_reply_title}}</b><span>{{t:box_reply}}</span></div>
+        <div class="box" style="left:580px;top:38px;width:166px;height:96px"><b>{{t:box_decide_title}}</b><span>{{t:box_decide}}</span></div>
+        <div class="box" style="left:14px;top:212px;width:160px;height:114px"><b>1. {{t:box_1_title}}</b><span>{{t:box_1}}</span></div>
+        <div class="box key" style="left:204px;top:212px;width:160px;height:114px"><b>3. {{t:box_3_title}}</b><span>{{t:box_3}}</span></div>
+        <div class="box" style="left:394px;top:212px;width:156px;height:114px"><b>4. {{t:box_4_title}}</b><span>{{t:box_4}}</span></div>
+        <div class="box" style="left:580px;top:212px;width:166px;height:114px"><b>6. {{t:box_6_title}}</b><span>{{t:box_6}}</span></div>
+        <div class="box" style="left:14px;top:400px;width:162px;height:134px"><b>2. {{t:box_2_title}}</b><span>{{t:box_2}}</span></div>
+        <div class="box" style="left:394px;top:400px;width:160px;height:134px"><b>5. {{t:box_5_title}}</b><span>{{t:box_5}}</span></div>
+        <div class="box" style="left:204px;top:608px;width:160px;height:90px"><b>{{t:box_web_title}}</b><span>{{t:box_web}}</span></div>
+        <div class="on-arrow left" style="right:516px;top:141px">{{t:arrow_questions}}</div>
+        <div class="on-arrow" style="left:328px;top:150px">{{t:arrow_replies}}</div>
+        <div class="on-arrow" style="left:438px;top:150px">{{t:arrow_again}}</div>
+        <div class="on-arrow left" style="right:516px;top:552px">{{t:arrow_web}}</div>
+      </div>
+      <ol class="walk" aria-label="{{t:steps_label}}">
+        <li class="by-assistant"><span class="n" aria-hidden="true">1</span><div><span class="who">{{t:who_assistant}}</span><b>{{t:step_1_title}}</b><p>{{t:step_1}}</p></div></li>
+        <li><span class="n" aria-hidden="true">2</span><div><span class="who">OhMyWind</span><b>{{t:step_2_title}}</b><p>{{t:step_2}}</p></div></li>
+        <li class="by-assistant"><span class="n" aria-hidden="true">3</span><div><span class="who">{{t:who_assistant}}</span><b>{{t:step_3_title}}</b><p>{{t:step_3}}</p></div></li>
+        <li class="by-assistant"><span class="n" aria-hidden="true">4</span><div><span class="who">{{t:who_assistant}}</span><b>{{t:step_4_title}}</b><p>{{t:step_4}}</p></div></li>
+        <li><span class="n" aria-hidden="true">5</span><div><span class="who">OhMyWind</span><b>{{t:step_5_title}}</b><p>{{t:step_5}}</p></div></li>
+        <li class="by-assistant"><span class="n" aria-hidden="true">6</span><div><span class="who">{{t:who_assistant}}</span><b>{{t:step_6_title}}</b><p>{{t:step_6}}</p></div></li>
+        <li><span class="n" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div><span class="who">{{t:who_you}}</span><b>{{t:step_7_title}}</b><p>{{t:step_7}}</p></div></li>
+      </ol>
+    </div>
+
+    <section class="means" aria-labelledby="means">
+      <h2 id="means">{{t:means_title}}</h2>
+      <h3>{{t:means_1_title}}</h3><p>{{t:means_1}}</p>
+      <h3>{{t:means_2_title}}</h3><p>{{t:means_2}}</p>
+      <h3>{{t:means_3_title}}</h3><p>{{t:means_3}}</p>
+      <h3>{{t:means_4_title}}</h3><p>{{t:means_4}}</p>
+    </section>
+  </div>
+
+  <section class="block" aria-labelledby="tell">
+    <div class="block-head">
+      <h2 id="tell">{{t:tell_title}}</h2>
+      <p class="sub">{{t:tell_sub}}</p>
+    </div>
+    <div class="panels">
+<!-- skill: only where the deployment serves the file -->
+      <div class="panel" id="skill">
+        <h3>{{t:skill_title}}</h3>
+        <p>{{t:skill_intro}}</p>
+        <ul class="asks"><li>{{t:skill_1}}</li><li>{{t:skill_2}}</li><li>{{t:skill_3}}</li><li>{{t:skill_4}}</li><li>{{t:skill_5}}</li></ul>
+        <p>{{t:skill_after}}</p>
+        <a class="button" href="{{skill_path}}" download>{{t:skill_download}}</a>
+        <p class="small">{{t:skill_how}}</p>
+      </div>
+<!-- /skill -->
+      <div class="panel" id="say">
+        <h3>{{t:say_title}}</h3>
+        <p>{{t:say_sub}}</p>
+        <div class="say"><span id="say-1">{{t:say_1}}</span><button class="copy" type="button" data-copy="say-1" data-copied="{{t:copied}}" aria-describedby="say-1">{{t:copy}}</button></div>
+        <div class="say"><span id="say-2">{{t:say_2}}</span><button class="copy" type="button" data-copy="say-2" data-copied="{{t:copied}}" aria-describedby="say-2">{{t:copy}}</button></div>
+        <div class="say"><span id="say-3">{{t:say_3}}</span><button class="copy" type="button" data-copy="say-3" data-copied="{{t:copied}}" aria-describedby="say-3">{{t:copy}}</button></div>
+        <div class="say"><span id="say-4">{{t:say_4}}</span><button class="copy" type="button" data-copy="say-4" data-copied="{{t:copied}}" aria-describedby="say-4">{{t:copy}}</button></div>
+      </div>
+    </div>
+    <p class="memory">{{t:memory_note}}</p>
+  </section>
+
+  <!-- Adding OhMyWind stands apart from the skill's file: side by side, the
+       two would read as "add this and the skill comes with it". -->
+  <section class="add" aria-labelledby="add">
+    <div class="band-box">
+      <div>
+        <h2 id="add">{{t:add_title}}</h2>
+        <p>{{t:add_body}}</p>
+      </div>
+      <div>
+{{include:assistants.html}}
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <footer class="foot">
+    <span class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span class="word">OhMy<b>Wind</b></span></span>
+    <span class="links">
+      <a href="/?lang={{lang}}">{{t:footer_home}}</a>
+      <a href="{{url:app}}">{{t:footer_app}}</a>
+      <a href="{{url:methodology}}">{{t:footer_method}}</a>
+    </span>
+  </footer>
+  </div>
+
+  <span class="sr-only" id="copy-status" role="status"></span>
+
+  <script>
+{{include:shared.js}}
+  </script>
+</body>
+</html>
