@@ -24,6 +24,8 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Chaque hauteur d'eau donnée par votre assistant vient avec un rappel : calculée, elle peut être fausse dans un port, l'annuaire des marées fait foi (#704).
 - Sur le site pour les assistants (mcp.ohmywind.fr), une page « Comment ça marche » montre qui fait quoi entre vous, votre assistant et OhMyWind, avec des consignes prêtes à copier (#700).
 - La revue de presse accueille l'article de Peter Gustafsson sur BLUR.SE, qui cite OhMyWind parmi les logiciels de voile nés avec l'intelligence artificielle (#702).
+- Votre plan reste à l'écran une fois en mer, même sans réseau : l'application indique que l'heure de départ est passée (#749).
+- La météo laissée ouverte se met à jour toute seule, « Maint. » suit l'heure et la date de la prévision est toujours lisible (#749).
 
 ### Corrections
 
@@ -64,6 +66,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - L'alerte « Vent contre courant » précise que le courant est opposé au vent. En allemand, en espagnol et en italien, elle parlait d'un courant contraire, même quand il poussait le bateau (#716).
 - Chaque source de courant est créditée, et les courants du SHOM sont présentés pour ce qu'ils sont, des valeurs calculées. Quand nos atlas de marée ne répondent pas, l'application le dit au lieu de changer de source sans prévenir (#689).
 - Comparer les départs d'une route que vous venez de modifier n'affiche plus l'ancien passage au retour sur le plan. Dans l'application installée, un lien vers un trajet s'ouvre même quand un plan est déjà à l'écran (#684).
+- Si un calcul n'aboutit pas, le plan affiché reste en place, avec un bouton pour réessayer (#749).
+- Le vent s'affiche sans attendre les vagues et les marées. Sans réponse, l'application montre la dernière prévision gardée, avec sa date (#749).
+- Une panne du service météo est annoncée comme telle, et non plus comme une absence de données (#749).
+- Hors de l'heure de Paris, le jour affiché correspond aux heures, et un plan partagé garde son heure de départ d'un fuseau à l'autre (#749).
 
 ### Coulisses
 
