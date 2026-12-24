@@ -590,10 +590,12 @@ uses unless overridden by tool parameters.
   below, the global model's own tide is enough. Coastal and pass atlases
   keep every cell.
 - The rest of the current is added to that tide, the same way everywhere:
-  current = tide + A x general current + B x wave drift, both from
-  SMOC. A and B change smoothly from place to place (about 0.3 to 0.9),
-  fitted on 364 surface drifting buoys in European waters, 0.6 and 0.7
-  far from any buoy; the tide is never altered. The two parts fade out near the shore
+  current = tide + A x general current + B x wave drift. The wave drift
+  is SMOC's; the general current is that of the model the buoys prefer in
+  each sea: Copernicus MED (4.2 km) in the Mediterranean, SMOC elsewhere.
+  A and B change smoothly inside a sea, fitted on 287 surface drifting
+  buoys in European waters: about 0.4 to 0.8 and 0.3 to 0.9, with B at zero in
+  the Mediterranean; the tide is never altered. The two parts fade out near the shore
   and are zero in enclosed water (Rade de Brest, Golfe du Morbihan), which
   the 8 km grid does not see. They cover European waters, nine days ahead:
   beyond, the tide alone where an atlas answers, and SMOC's total read
@@ -734,9 +736,10 @@ but the underlying complexity is unchanged.
   https://doi.org/10.48670/moi-00054, https://doi.org/10.48670/moi-00027
   and https://doi.org/10.48670/mds-00359.
 - The tidal streams are modified by OhMyWind: our own tidal analysis, to
-  which a share of the global model's general current and wave drift is
-  added (Generated using E.U. Copernicus Marine Service Information,
-  https://doi.org/10.48670/moi-00016).
+  which a share of the general current and wave drift of Copernicus
+  models is added (Generated using E.U. Copernicus Marine Service
+  Information, https://doi.org/10.48670/moi-00016 and, in the
+  Mediterranean, https://doi.org/10.48670/mds-00359).
 - Shoreline of the route repair: © OpenStreetMap contributors, ODbL 1.0
   (https://www.openstreetmap.org/copyright).
 

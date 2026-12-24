@@ -24,13 +24,22 @@ OhMyWind makes the same sum everywhere:
 
 > current = tide + A × general current + B × wave drift
 
-**The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus global model. Their weights, A and B, **change smoothly from place to place**: from about 0.3 to 0.8 for the general current, from 0.3 to 0.9 for the waves. They stay under 1 because this model often puts an eddy in the wrong place: counting it in full adds more errors than it removes.
+**The tide** comes from the best source known at that place ([see below](#sources-priority-and-coverage)). It is never altered. **The other two parts** come from the Copernicus models: the regional one for the general current in the Mediterranean, the global one everywhere else. Their weights, A and B, **change from place to place**: from about 0.4 to 0.8 for the general current, from 0 to 0.9 for the waves. They stay under 1 because these models often put an eddy in the wrong place: counting them in full adds more errors than it removes.
 
 **Near the coast**, these two parts fade out. The global model has an 8 km grid: it sees neither a roadstead nor a narrow entrance. The general current therefore falls to zero over the last three kilometres. In enclosed water, such as the Rade de Brest or the Golfe du Morbihan, only the tide counts.
 
 ![Map of Brittany. The general current counts for a little over half offshore, fades out along the coast, and falls to zero in the Rade de Brest and the Golfe du Morbihan.](/methodologie/tidal/coefficients-servis.en.webp)
 
 On the map at the top of this page, tap a point at sea: the "Calculation" line gives the weight of each part there.
+
+### How the model of the general current is chosen
+
+A finer model is not always a more accurate one. We tried three Copernicus models made for a single region against the global model, on the same drifting buoys.
+
+- **In the Mediterranean**, the regional model at 4 km clearly wins. The global model draws eddies of the right strength there, but often in the wrong place. On 38 buoys that were not used for the setting, the mean error falls from 0.37 to 0.31 knots, and the wrong way when the current is strong from 15% to 5%.
+- **In the Atlantic, the Channel and the North Sea**, the two regional models do worse than the global one, despite their finer grid. We therefore keep the global model.
+
+Between the two, west of Gibraltar, one hands over to the other gradually.
 
 ### How these weights were set
 
@@ -39,11 +48,11 @@ Buoys drift on every sea and measure the current that carries them. We gathered 
 The setting looks for two maps, A and B, that meet two demands at once:
 
 - **stick to the measurements**: the gap between the computed current and that of the buoys must be as small as possible;
-- **stay continuous**: two neighbouring points at sea must have close weights. A place without a buoy thus takes the value of its neighbours.
+- **stay continuous**: two neighbouring points at sea must have close weights. A place without a buoy thus takes the value of its neighbours. Continuity stops at Gibraltar and at the Dardanelles, where the model of the general current changes.
 
-Far from any buoy, as in the Black Sea, the weights come back to the mean of Europe: 0.6 for the general current and 0.7 for the waves. The tide keeps a weight of 1 everywhere. Buoys almost never go through the passes: we do not let them weaken the atlases where those are the reference.
+Far from any buoy, as in the Black Sea, the weights come back to the mean of Europe: 0.6 for the general current and 0.7 for the waves. In the Mediterranean the waves count for zero: next to the regional model, adding them took the result away from the buoys. The tide keeps a weight of 1 everywhere. Buoys almost never go through the passes: we do not let them weaken the atlases where those are the reference.
 
-![Two maps of Europe. The general current counts for less in the Mediterranean than in the Atlantic, the wave drift counts most west of Ireland and in the Bay of Biscay. The orange dots are the buoys.](/methodologie/tidal/coefficients-europe.en.webp)
+![Two maps of Europe. The general current counts for a little more in the Mediterranean than in the Atlantic. The wave drift counts most west of Ireland and in the Bay of Biscay, and for zero in the Mediterranean. The orange dots are the buoys.](/methodologie/tidal/coefficients-europe.en.webp)
 
 We did the same work with the 1,402 surface buoys of the whole world, for the day the app goes further than Europe. Elsewhere both weights are a little higher, around 0.75.
 
@@ -57,7 +66,7 @@ We did the same work with the 1,402 surface buoys of the whole world, for the da
 | The global model alone | 0.43 knots | 8% |
 | The sum | 0.37 knots | 4% |
 
-**Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and about half in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).
+**Its limits.** Far from the coast the calculation stays cautious: it finds three quarters of the strength of the peaks on these same buoys, and a little over 60% in the Mediterranean, where the general current dominates. Buoys seldom go through the passes: there, the tidal atlases and their checks are what counts. When a new source of currents comes in, we redo the setting on the same buoys. The method and the full results are [published with the code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md) (in French).
 
 Buoy measurements: "Generated using E.U. Copernicus Marine Service Information", [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
 
@@ -106,9 +115,9 @@ For the critical passes, OhMyWind does not settle for SMOC at 8 km. Tidal curren
 
 **3. BSH (Bundesamt für Seeschifffahrt und Hydrographie, the German hydrographic office).** The German Bight at 926 m and the Elbe at 90 m, from its mouth to Brunsbüttel. These are surface current forecasts (0 to 5 m), from which we extract the tide by harmonic analysis. The series analysed runs from 21 October to 22 December 2026 (from 19 October for the Elbe), two months. Credit: "Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0", [licence text](https://creativecommons.org/licenses/by/4.0/), data modified.
 
-**4. Copernicus Marine, three regional models.** The North-West European Shelf at 1.5 km (NWS), Iberia, Biscay and Ireland at 3 km (IBI), the Mediterranean at 4.2 km (MED). We analyse one year of hourly surface currents and keep only the tide. Credit: "Generated using E.U. Copernicus Marine Service Information", [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), data modified.
+**4. Copernicus Marine, three regional models.** The North-West European Shelf at 1.5 km (NWS), Iberia, Biscay and Ireland at 3 km (IBI), the Mediterranean at 4.2 km (MED). We analyse one year of hourly surface currents and keep only the tide. In the Mediterranean we also read the forecast twice a day, for its general current. Credit: "Generated using E.U. Copernicus Marine Service Information", [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [Copernicus Marine licence](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), data modified.
 
-**5. The global SMOC model.** An 8 km grid. It gives the tide (from FES2014), the general current, wind included, and the wave drift separately. We read these three parts twice a day, for nine days. Its tide serves where no atlas answers, its other two parts are added everywhere. Beyond those nine days, or outside Europe, we take its total current, read through [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Credit: "Generated using E.U. Copernicus Marine Service Information", [global model, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
+**5. The global SMOC model.** An 8 km grid. It gives the tide (from FES2014), the general current, wind included, and the wave drift separately. We read these three parts twice a day, for nine days. Its tide serves where no atlas answers, its other two parts are added everywhere, except in the Mediterranean where the general current comes from the regional model. Beyond those nine days, or outside Europe, we take its total current, read through [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Credit: "Generated using E.U. Copernicus Marine Service Information", [global model, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
 
 All the licences are gathered in the "Sources and licences" table of the [methodology](/methodologie).
 

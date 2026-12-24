@@ -4,7 +4,7 @@ Page de référence pour qui touche aux courants. Les seuils ne sont pas recopi�
 
 ## Table de décision
 
-Le courant est une somme : la marée, plus une part du courant général et de la dérive des vagues, qui change d'un endroit à l'autre (`weights.npz`, [`tidal-world/surface-current.md`](tidal-world/surface-current.md), `currents/surface.py`). Cette table choisit la source de la **marée**. Les règles se lisent dans l'ordre, la première qui s'applique décide.
+Le courant est une somme : la marée, plus une part du courant général et de la dérive des vagues, qui change d'un endroit à l'autre (`weights.npz`, [`tidal-world/surface-current.md`](tidal-world/surface-current.md), `currents/surface.py`). Le courant général est celui du modèle mondial SMOC, sauf en Méditerranée, où le modèle régional de Copernicus est plus juste. Cette table choisit la source de la **marée**. Les règles se lisent dans l'ordre, la première qui s'applique décide.
 
 | # | Condition au point demandé | Réponse | Où dans le code |
 |---|---|---|---|

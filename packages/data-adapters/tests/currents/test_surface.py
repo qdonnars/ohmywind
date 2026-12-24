@@ -117,13 +117,21 @@ def test_offshore_every_part_has_its_weight(parts: GlobalParts) -> None:
 @pytest.mark.shipped
 def test_the_weights_change_from_place_to_place_without_a_step(parts: GlobalParts) -> None:
     west_of_ireland, balearic = (shipped_weights().at(*p) for p in ((52.0, -12.0), (39.5, 2.0)))
-    assert west_of_ireland[0] > balearic[0] + 0.1 and west_of_ireland[1] > balearic[1] + 0.2
+    # Next to the regional model of the Mediterranean the waves add nothing.
+    assert balearic[0] > 0.6 and balearic[1] < 0.05
+    assert west_of_ireland[0] > 0.6 and west_of_ireland[1] > 0.7
     # Two points 5 km apart anywhere: no jump a sailor would see on the map.
     grid = shipped_weights()
     for lat in np.arange(27.0, 65.9, 0.5):
         line = np.array([grid.at(float(lat), float(lon)) for lon in np.arange(-32, 42, 0.05)])
         assert line.min() >= 0 and line.max() <= 1
-        assert np.abs(np.diff(line, axis=0)).max() < 0.02
+        step = np.abs(np.diff(line, axis=0)).max(1)
+        # Where the general current changes model, over half a degree: west of
+        # Gibraltar, at the Dardanelles, on land at Suez.
+        at = np.arange(-32, 42, 0.05)[:-1]
+        joint = (np.abs(at + 6.25) < 0.3) | (np.abs(at - 26.5) < 0.6) | (np.abs(at - 32.2) < 0.3)
+        assert step[~joint].max() < 0.02
+        assert step.max() < 0.08
     # Far from every buoy, and off the map: the default.
     assert grid.at(43.0, 34.0) == pytest.approx((GENERAL_WEIGHT, WAVES_WEIGHT), abs=0.05)
     assert grid.at(10.0, 60.0) == (GENERAL_WEIGHT, WAVES_WEIGHT)
@@ -181,6 +189,21 @@ def test_outside_its_area_or_its_days_nothing_is_added(parts: GlobalParts) -> No
     assert added is not None and total is not None
     assert added[1][1] > 0 and added[1][2] == 0
     assert list(np.isnan(total[0])) == [False, False, True]
+
+
+def test_the_model_of_the_general_current_is_named_cell_by_cell(tmp_path: Path) -> None:
+    root = write_parts(tmp_path / "parts")
+    assert GlobalParts(root).weights_at(50.1, -8.1).general_source == "smoc"
+    rows = np.load(root / "rows.npy")
+    source = np.zeros(rows.max() + 1, np.uint8)
+    source[rows[:, 40:]] = 1  # east of 5 W
+    np.save(root / "source.npy", source)
+    meta = json.loads((root / "meta.json").read_text()) | {"regional": ["cmems_med"]}
+    (root / "meta.json").write_text(json.dumps(meta))
+    parts = GlobalParts(root)
+    assert parts.weights_at(50.1, -8.1).general_source == "smoc"
+    assert parts.weights_at(50.1, 2.1).general_source == "cmems_med"
+    assert parts.weights_at(50.1, 2.1).as_json()["general_source"] == "cmems_med"
 
 
 def test_a_refreshed_file_is_picked_up(tmp_path: Path, monkeypatch) -> None:

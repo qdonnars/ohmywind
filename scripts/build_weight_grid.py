@@ -13,18 +13,21 @@ buoy of the evaluation set, by making as small as possible the sum of
 - ``SMOOTH`` x the squared difference between neighbouring cells, at sea only:
   the Mediterranean and the Atlantic talk to each other through Gibraltar, not
   across Spain;
+- where the general circulation changes model (Gibraltar, the Dardanelles) the
+  two seas are apart: a weight belongs to the model it was fitted on;
 - a pull towards the default weights, felt over ``RETURN_KM``: a cell without a
-  buoy takes the value of its neighbours, and far from any buoy the default.
+  buoy takes the value of its neighbours, and far from any buoy the default:
+  the mean over the buoys of its sea.
 
 The tide keeps a weight of one. Left free the buoys would lower it to 0.75 at
 the Raz de Sein, where next to none goes: they must not weaken the SHOM there.
 
-    python scripts/build_weight_grid.py build/bouees/buoys.parquet \\
+    python scripts/build_weight_grid.py build/bouees/buoys-served.parquet \\
         --atlases <atlas dir> --ocean build/natural_earth/ne_10m_ocean.geojson \\
         --out packages/data-adapters/src/openwind_data/currents/weights.npz \\
         --report docs/tidal-world/surface-weights.json
 
-The report judges the maps on buoys, then on whole areas of 4 by 5 degrees,
+The table is the one of ``add_regional_current.py``. The report judges the maps on buoys, then on whole areas of 4 by 5 degrees,
 that did not take part in the fit.
 """
 
@@ -52,6 +55,13 @@ KM_PER_DEG = 111.2
 UNITS = 10_000
 
 
+def sea_of(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """1 where the regional model of the Mediterranean gives the current, else 0."""
+    med = (lat > 30) & (lat < 46) & (lon > -6.2) & (lon < 36.5)
+    biscay, black_sea = (lat > 42.5) & (lon < 0), (lat > 40.2) & (lon > 26.3)
+    return (med & ~biscay & ~black_sea).astype(int)
+
+
 class Maps:
     """Two unknowns per cell at sea, and the rows of the buoys that see them."""
 
@@ -74,8 +84,13 @@ class Maps:
         node[self.sea] = np.arange(self.sea.sum())
         self.n = int(self.sea.sum())
         self.at = self._bilinear(node, y, x)
+        at_lat, at_lon = np.mgrid[0:ny, 0:nx] * STEP + np.array([south, west])[:, None, None]
+        self.of = sea_of(at_lat, at_lon)
+        self.row_of = sea_of(self.lat, self.lon)
         cos = np.cos(np.radians(south + STEP * np.arange(ny)))[:, None] * np.ones((1, nx))
-        self.everywhere = self._continuity(np.arange(node.size).reshape(node.shape), cos)
+        self.everywhere = self._continuity(
+            np.arange(node.size).reshape(node.shape), cos, apart=False
+        )
         self.pull = self._continuity(node, cos) + sp.diags(
             (((STEP * KM_PER_DEG) ** 2) * cos)[self.sea] / RETURN_KM**2
         )
@@ -96,11 +111,20 @@ class Maps:
         )
         return sp.diags(1 / np.asarray(m.sum(1)).ravel()) @ m
 
-    def _continuity(self, node: np.ndarray, cos: np.ndarray) -> sp.csr_matrix:
+    def _continuity(
+        self, node: np.ndarray, cos: np.ndarray, *, apart: bool = True
+    ) -> sp.csr_matrix:
         a = np.concatenate([node[:, :-1].ravel(), node[:-1].ravel()])
         b = np.concatenate([node[:, 1:].ravel(), node[1:].ravel()])
         w = np.concatenate([(1 / cos)[:, :-1].ravel(), cos[:-1].ravel()])
         both = (a >= 0) & (b >= 0)
+        if apart:
+            both &= np.concatenate(
+                [
+                    (self.of[:, :-1] == self.of[:, 1:]).ravel(),
+                    (self.of[:-1] == self.of[1:]).ravel(),
+                ]
+            )
         a, b, w = a[both], b[both], np.sqrt(w[both])
         edge = np.arange(len(a))
         d = sp.csr_matrix(
@@ -112,7 +136,10 @@ class Maps:
         """The two maps, a value per cell at sea, from the rows of ``mask``."""
         s = self.rows
         parts = s.x[mask][:, :, 1:]
-        left = s.obs[mask] - s.x[mask][:, :, 0] - parts @ np.array(DEFAULTS)
+        base = np.stack([DEFAULTS, self.mean(mask & (self.row_of == 1))])
+        start = base[self.of[self.sea]].T
+        left = s.obs[mask] - s.x[mask][:, :, 0]
+        left -= np.einsum("icp,ip->ic", parts, (self.at[mask] @ start.T))
         at, w = self.at[mask], sp.diags(s.w[mask])
         h = sp.block_diag([SMOOTH * self.pull] * 2).tocsc()
         g = np.zeros(2 * self.n)
@@ -120,9 +147,19 @@ class Maps:
             m = sp.hstack([sp.diags(parts[:, comp, k]) @ at for k in (0, 1)]).tocsr()
             h = h + m.T @ w @ m
             g += m.T @ (s.w[mask] * left[:, comp])
-        found = splu(h.tocsc()).solve(g).reshape(2, self.n) + np.array(DEFAULTS)[:, None]
+        found = splu(h.tocsc()).solve(g).reshape(2, self.n) + start
         # A part never counts for more than the model gives, nor against it.
         return np.clip(found, 0.0, 1.0)
+
+    def mean(self, mask: np.ndarray) -> np.ndarray:
+        """One pair of weights for the rows of ``mask``, none of them negative."""
+        pair = self.rows.fit(mask, whole_tide=True)
+        if pair.min() < 0:
+            s, k = self.rows, int(pair.argmax())
+            x, y = s.x[mask][:, :, 1 + k], s.obs[mask] - s.x[mask][:, :, 0]
+            pair = np.zeros(2)
+            pair[k] = (s.w[mask, None] * x * y).sum() / (s.w[mask, None] * x * x).sum()
+        return pair
 
     def with_land(self, values: np.ndarray) -> np.ndarray:
         """The map with its land cells filled by the same continuity: a point by
@@ -149,11 +186,13 @@ def report(maps: Maps) -> dict:
     rng = np.random.default_rng(0)
     block = (np.floor(maps.lat / 4) * 1000 + np.floor(maps.lon / 5)).astype(int)
     _, block = np.unique(block, return_inverse=True)
-    fixed = s.x @ np.array([1.0, *DEFAULTS])
+    pair = np.stack([DEFAULTS, maps.mean(maps.row_of == 1)])
+    print("means:", pair.round(2).tolist())
+    fixed = s.x[:, :, 0] + np.einsum("icp,ip->ic", s.x[:, :, 1:], pair[maps.row_of])
     candidates = {
         "tide alone": s.x[:, :, 0],
         "global model": s.model,
-        "one weight everywhere": fixed,
+        "one weight for each sea": fixed,
         "maps, buoys left aside": maps.unseen(rng.integers(0, FOLDS, s.n)[s.buoy]),
         "maps, areas left aside": maps.unseen((rng.permutation(block.max() + 1) % FOLDS)[block]),
     }

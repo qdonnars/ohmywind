@@ -43,10 +43,42 @@ def model(hours: int = HOURS, empty_from: int | None = None) -> xr.Dataset:
     return xr.Dataset(data, {"time": time, "latitude": LAT, "longitude": LON})
 
 
+def regional_model(hours: int = HOURS, empty_from: int | None = None) -> xr.Dataset:
+    """The whole current of a finer model, 1 kt east (the tide) and 1 kt south."""
+    start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    time = [
+        np.datetime64(start - timedelta(days=2) + timedelta(hours=h), "ns")
+        for h in range(hours + 24)
+    ]
+    lat, lon = np.arange(41, 47, 0.02), np.arange(-16, -11, 0.02)
+    data = {}
+    for name, kt in (("uo", 1.0), ("vo", -1.0)):
+        a = np.full((len(time), lat.size, lon.size), kt * KT, dtype=np.float32)
+        a[:, :, lon > -12] = np.nan
+        if empty_from is not None:
+            a[empty_from + 24 :] = np.nan
+        data[name] = (("time", "latitude", "longitude"), a)
+    return xr.Dataset(data, {"time": time, "latitude": lat, "longitude": lon})
+
+
+REGION = fgp.Regional("cmems_med", "regional", 42.0, 46.0, -11.5, (-15.0, -14.0))
+
+
 @pytest.fixture
 def served(monkeypatch):
-    def serve(ds: xr.Dataset) -> None:
-        monkeypatch.setattr(copernicusmarine, "open_dataset", lambda **_: ds)
+    monkeypatch.setattr(fgp, "REGIONAL", ())
+
+    def serve(ds: xr.Dataset, regional: xr.Dataset | Exception | None = None) -> None:
+        def open_dataset(dataset_id: str, **_: object) -> xr.Dataset:
+            if dataset_id != "regional":
+                return ds
+            if isinstance(regional, Exception):
+                raise regional
+            assert regional is not None
+            return regional
+
+        monkeypatch.setattr(copernicusmarine, "open_dataset", open_dataset)
+        monkeypatch.setattr(fgp, "REGIONAL", (REGION,) if regional is not None else ())
 
     return serve
 
@@ -63,6 +95,49 @@ def test_each_part_is_written_as_the_model_gives_it(tmp_path, served) -> None:
     # No wave model in the strait: its current stays, without the drift.
     assert (slow[rows[5, 30]] == [0, 2000, 0, 0]).all()
     assert GlobalParts(tmp_path / fgp.CURRENT_LINK).status["loaded"]
+
+
+def at(run, name: str, lat: float, lon: float) -> np.ndarray:
+    rows = np.load(run / "rows.npy")
+    row = rows[np.abs(LAT - lat).argmin(), np.abs(LON - lon).argmin()]
+    return np.load(run / f"{name}.npy")[row]
+
+
+def test_a_regional_model_gives_the_general_current_of_its_sea(tmp_path, served) -> None:
+    served(model(), regional_model(hours=HOURS + 48))
+    run = fgp.fetch(tmp_path)
+    # Its current less the tide; the tide and the waves stay the global model's.
+    assert (at(run, "slow", 44, -13) == [0, -1000, 500, 0]).all()
+    assert (at(run, "tide", 44, -13) == [1000, 0]).all()
+    # Outside, over its land, and west of the fade: the global model's.
+    for lat, lon in ((48, -13), (44, -11.7), (44, -16)):
+        assert (at(run, "slow", lat, lon) == [0, 2000, 500, 0]).all()
+        assert at(run, "source", lat, lon) == 0
+    halfway = at(run, "slow", 44, -14.5)[:, 1]
+    assert (np.abs(halfway - 500) < 100).all()
+    assert json.loads((run / "meta.json").read_text())["regional"] == ["cmems_med"]
+    assert at(run, "source", 44, -13) == 1
+
+
+def test_the_regional_model_hands_over_before_it_ends(tmp_path, served) -> None:
+    served(model(), regional_model(empty_from=60))
+    run = fgp.fetch(tmp_path)
+    north = at(run, "slow", 44, -13)[:, 1]
+    assert (north[: (60 - 24) // 3 - 1] == -1000).all()
+    assert (np.diff(north) >= 0).all() and np.diff(north).max() < 500
+    assert (north[60 // 3 :] == 2000).all()
+
+
+def test_without_the_regional_model_the_first_run_goes_on_and_the_next_waits(
+    tmp_path, served
+) -> None:
+    served(model(), RuntimeError("away"))
+    run = fgp.fetch(tmp_path)
+    assert (at(run, "slow", 44, -13) == [0, 2000, 500, 0]).all()
+    assert json.loads((run / "meta.json").read_text())["regional"] == []
+    with pytest.raises(RuntimeError, match="away"):
+        fgp.fetch(tmp_path)
+    assert (tmp_path / fgp.CURRENT_LINK).resolve() == run
 
 
 def test_an_empty_end_of_forecast_is_not_still_water(tmp_path, served) -> None:

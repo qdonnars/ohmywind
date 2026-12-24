@@ -22,13 +22,22 @@ Partout, OhMyWind fait la même addition :
 
 > courant = marée + A × courant général + B × dérive des vagues
 
-**La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent du modèle mondial de Copernicus. Leurs poids, A et B, **changent d'un endroit à l'autre**, en douceur : de 0,3 à 0,8 environ pour le courant général, de 0,3 à 0,9 pour les vagues. Ils restent inférieurs à 1 parce que ce modèle place souvent un tourbillon au mauvais endroit : le compter en entier ajoute plus d'erreurs qu'il n'en enlève.
+**La marée** vient de la meilleure source connue à cet endroit ([voir plus bas](#sources-priorité-et-couverture)). Elle n'est jamais modifiée. **Les deux autres parts** viennent des modèles de Copernicus : le modèle régional pour le courant général en Méditerranée, le modèle mondial partout ailleurs. Leurs poids, A et B, **changent d'un endroit à l'autre** : de 0,4 à 0,8 environ pour le courant général, de 0 à 0,9 pour les vagues. Ils restent inférieurs à 1 parce que ces modèles placent souvent un tourbillon au mauvais endroit : les compter en entier ajoute plus d'erreurs que cela n'en enlève.
 
 **Près des côtes**, ces deux parts s'effacent. La maille du modèle mondial fait 8 km : elle ne voit ni une rade ni un goulet. Le courant général descend donc à zéro sur les trois derniers kilomètres. Dans une eau fermée, comme la rade de Brest ou le golfe du Morbihan, seule la marée compte.
 
 ![Carte de la Bretagne. Le courant général compte pour un peu plus de la moitié au large, s'efface le long des côtes, et tombe à zéro dans la rade de Brest et le golfe du Morbihan.](/methodologie/tidal/coefficients-servis.webp)
 
 Sur la carte en haut de cette page, touchez un point en mer : la ligne « Calcul » donne le poids de chaque part à cet endroit.
+
+### Comment le modèle du courant général est choisi
+
+Un modèle plus fin n'est pas toujours plus juste. Nous en avons essayé trois de Copernicus, faits pour une seule région, contre le modèle mondial et sur les mêmes bouées à la dérive.
+
+- **En Méditerranée**, le modèle régional à 4 km gagne nettement. Le modèle mondial y dessine des tourbillons de la bonne force, mais souvent au mauvais endroit. Sur 38 bouées qui n'ont pas servi au réglage, l'erreur moyenne passe de 0,37 à 0,31 nœud, et le mauvais sens quand le courant est fort de 15 % à 5 %.
+- **En Atlantique, en Manche et en mer du Nord**, les deux modèles régionaux font moins bien que le modèle mondial, malgré leur maille plus fine. Nous gardons donc le modèle mondial.
+
+Entre les deux, à l'ouest de Gibraltar, le passage de l'un à l'autre se fait en douceur.
 
 ### Comment ces poids ont été réglés
 
@@ -37,11 +46,11 @@ Des bouées dérivent sur toutes les mers et mesurent le courant qui les emporte
 Le réglage cherche deux cartes, A et B, qui satisfont en même temps deux demandes :
 
 - **coller aux mesures** : l'écart entre le courant calculé et celui des bouées doit être le plus petit possible ;
-- **rester continues** : deux points voisins en mer doivent avoir des poids proches. Un endroit sans bouée prend ainsi la valeur de ses voisins.
+- **rester continues** : deux points voisins en mer doivent avoir des poids proches. Un endroit sans bouée prend ainsi la valeur de ses voisins. La continuité s'arrête à Gibraltar et aux Dardanelles, là où le modèle du courant général change.
 
-Loin de toute bouée, comme en mer Noire, les poids reviennent à la moyenne de l'Europe : 0,6 pour le courant général et 0,7 pour les vagues. La marée, elle, garde partout un poids de 1. Les bouées ne vont presque jamais dans les passes : nous ne les laissons pas affaiblir les atlas là où ceux-ci font référence.
+Loin de toute bouée, comme en mer Noire, les poids reviennent à la moyenne de l'Europe : 0,6 pour le courant général et 0,7 pour les vagues. En Méditerranée, les vagues comptent pour zéro : à côté du modèle régional, les ajouter éloignait le calcul des bouées. La marée, elle, garde partout un poids de 1. Les bouées ne vont presque jamais dans les passes : nous ne les laissons pas affaiblir les atlas là où ceux-ci font référence.
 
-![Deux cartes de l'Europe. Le courant général compte moins en Méditerranée qu'en Atlantique, la dérive des vagues compte le plus à l'ouest de l'Irlande et dans le golfe de Gascogne. Les points orange sont les bouées.](/methodologie/tidal/coefficients-europe.webp)
+![Deux cartes de l'Europe. Le courant général compte un peu plus en Méditerranée qu'en Atlantique. La dérive des vagues compte le plus à l'ouest de l'Irlande et dans le golfe de Gascogne, et pour zéro en Méditerranée. Les points orange sont les bouées.](/methodologie/tidal/coefficients-europe.webp)
 
 Nous avons fait le même travail avec les 1 402 bouées de surface du monde entier, pour le jour où l'application ira plus loin que l'Europe. Ailleurs, les deux poids sont un peu plus forts, autour de 0,75.
 
@@ -55,7 +64,7 @@ Nous avons fait le même travail avec les 1 402 bouées de surface du monde ent
 | Le modèle mondial seul | 0,43 nœud | 8 % |
 | L'addition | 0,37 nœud | 4 % |
 
-**Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et environ la moitié en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).
+**Ses limites.** Loin des côtes, le calcul reste prudent : il retrouve les trois quarts de la force des pointes sur ces mêmes bouées, et un peu plus de 60 % en Méditerranée, où le courant général domine. Les bouées passent rarement dans les passes : là, ce sont les atlas de marée et leurs vérifications qui comptent. Quand une nouvelle source de courants arrive, nous refaisons le réglage sur les mêmes bouées. La méthode et les résultats complets sont [publiés avec le code](https://github.com/qdonnars/ohmywind/blob/main/docs/tidal-world/surface-current.md).
 
 Mesures des bouées : « Generated using E.U. Copernicus Marine Service Information », [doi.org/10.48670/moi-00041](https://doi.org/10.48670/moi-00041).
 
@@ -104,9 +113,9 @@ Pour les passes critiques, OhMyWind ne se contente pas du SMOC à 8 km. Les cour
 
 **3. BSH (Bundesamt für Seeschifffahrt und Hydrographie, le service hydrographique allemand).** La baie allemande à 926 m et l'Elbe à 90 m, de l'embouchure à Brunsbüttel. Ce sont des prévisions de courant de surface (0 à 5 m), dont nous extrayons la marée par analyse harmonique. La série analysée va du 21 octobre au 22 décembre 2026 (dès le 19 octobre pour l'Elbe), soit deux mois. Mention : « Data provided by Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0 », [texte de la licence](https://creativecommons.org/licenses/by/4.0/), données modifiées.
 
-**4. Copernicus Marine, trois modèles régionaux.** Le plateau nord-ouest européen à 1,5 km (NWS), la façade ibérique, Gascogne et Irlande à 3 km (IBI), la Méditerranée à 4,2 km (MED). Nous analysons un an de courants horaires de surface et n'en gardons que la marée. Mention : « Generated using E.U. Copernicus Marine Service Information », [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), données modifiées.
+**4. Copernicus Marine, trois modèles régionaux.** Le plateau nord-ouest européen à 1,5 km (NWS), la façade ibérique, Gascogne et Irlande à 3 km (IBI), la Méditerranée à 4,2 km (MED). Nous analysons un an de courants horaires de surface et n'en gardons que la marée. En Méditerranée, nous lisons aussi la prévision deux fois par jour, pour son courant général. Mention : « Generated using E.U. Copernicus Marine Service Information », [NWS, doi.org/10.48670/moi-00054](https://doi.org/10.48670/moi-00054), [IBI, doi.org/10.48670/moi-00027](https://doi.org/10.48670/moi-00027), [MED, doi.org/10.48670/mds-00359](https://doi.org/10.48670/mds-00359), [licence Copernicus Marine](https://marine.copernicus.eu/user-corner/service-commitments-and-licence), données modifiées.
 
-**5. Le modèle mondial SMOC.** Maille de 8 km. Il donne séparément la marée (issue de FES2014), le courant général, vent compris, et la dérive des vagues. Nous lisons ces trois parts deux fois par jour, pour neuf jours. Sa marée sert là où aucun atlas ne répond, ses deux autres parts s'ajoutent partout. Au-delà de ces neuf jours, ou hors d'Europe, nous prenons son courant total, lu par [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Mention : « Generated using E.U. Copernicus Marine Service Information », [modèle global, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
+**5. Le modèle mondial SMOC.** Maille de 8 km. Il donne séparément la marée (issue de FES2014), le courant général, vent compris, et la dérive des vagues. Nous lisons ces trois parts deux fois par jour, pour neuf jours. Sa marée sert là où aucun atlas ne répond, ses deux autres parts s'ajoutent partout, sauf en Méditerranée où le courant général vient du modèle régional. Au-delà de ces neuf jours, ou hors d'Europe, nous prenons son courant total, lu par [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Mention : « Generated using E.U. Copernicus Marine Service Information », [modèle global, doi.org/10.48670/moi-00016](https://doi.org/10.48670/moi-00016).
 
 Toutes les licences sont réunies dans le tableau « Sources et licences » de la [méthodologie](/methodologie).
 

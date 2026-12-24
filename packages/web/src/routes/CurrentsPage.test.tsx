@@ -112,7 +112,7 @@ describe("the card of a point", () => {
   });
 
   it("folds the calculation: each part, its source and its weight, as the server says them", async () => {
-    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" }, mix: { tide: 1, general: 0.6, waves: 0.7 } });
+    explain = () => ({ answer: { kind: "atlas", source: "marc_manga_700m" }, mix: { tide: 1, general: 0.6, waves: 0.7, general_source: "smoc" } });
     await open("/methodologie/courants?lat=47.5&lon=-5&zoom=9");
     const button = within(sheet()).getByRole("button", { name: "Calcul" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -121,6 +121,14 @@ describe("the card of a point", () => {
     const parts = within(sheet()).getAllByRole("listitem").map((li) => li.textContent);
     expect(parts).toEqual(["Marée×\u00a01Ifremer", "Courant général×\u00a00,6Mercator", "Dérive des vagues×\u00a00,7Mercator"]);
     expect(within(sheet()).getByRole("link", { name: "Comprendre le calcul" }).getAttribute("href")).toBe("#les-trois-parts-du-courant");
+  });
+
+  it("names the regional model where the general current is its own", async () => {
+    explain = () => ({ answer: { kind: "global", source: "openmeteo_smoc" }, mix: { tide: 1, general: 0.72, waves: 0, general_source: "cmems_med" } });
+    await open("/methodologie/courants?lat=39.5&lon=2&zoom=9");
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Calcul" }));
+    const parts = within(sheet()).getAllByRole("listitem").map((li) => li.textContent);
+    expect(parts).toEqual(["Marée×\u00a01Mercator", "Courant général×\u00a00,72Copernicus", "Dérive des vagues×\u00a00Mercator"]);
   });
 
   it("keeps the anchor of a link of the text, on an address it did not write itself", async () => {
@@ -135,7 +143,7 @@ describe("the card of a point", () => {
   });
 
   it("says that only the tide counts in enclosed water, and nothing of a calculation the server does not explain", async () => {
-    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" }, mix: { tide: 1, general: 0, waves: 0 } });
+    explain = () => ({ answer: { kind: "shom", source: "shom_c2d_560_rade_brest" }, mix: { tide: 1, general: 0, waves: 0, general_source: "smoc" } });
     await open("/methodologie/courants?lat=48.335&lon=-4.45&zoom=11");
     fireEvent.click(within(sheet()).getByRole("button", { name: "Calcul" }));
     expect(sheet().textContent).toContain("seule la marée compte");
