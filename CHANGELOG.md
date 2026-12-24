@@ -69,6 +69,10 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 
 - Comparer une semaine de départs est environ cinq fois plus rapide, et le serveur utilise bien moins de mémoire (#673, #713).
 - Pour les programmes branchés sur notre serveur d'assistants : `favourable` et `adverse` deviennent `stream_with_you` et `stream_against_you` dans `get_tidal_stream` (#716).
+- Le serveur installe exactement les versions que les tests ont vérifiées, et une seule mise en ligne à la fois (#746).
+- Le serveur et le site sont contrôlés automatiquement toutes les demi-heures (#746).
+- Le sens des courants est vérifié sur les vrais atlas à chaque changement du calcul (#746).
+- Une page explique comment signaler une faille en privé (#746).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 
