@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import { describe, expect, it } from "vitest";
-import { readCurrentHours } from "./currentHours";
+import { fromNow, readCurrentHours } from "./currentHours";
 
 const times = ["2026-12-24T13:00:00+00:00", "2026-12-24T14:00:00+00:00"];
 const flow = { speed_kn: [0.4, null], direction_to_deg: [90, null] };
@@ -33,5 +33,23 @@ describe("readCurrentHours", () => {
     expect(readCurrentHours({ covered: false })).toBeNull();
     expect(readCurrentHours({ ...answer, current_speed_kn: [null, null] })).toBeNull();
     expect(readCurrentHours({ ...answer, times: ["?", "?"] })).toBeNull();
+  });
+});
+
+describe("fromNow", () => {
+  const [first, next] = times.map((v) => Date.parse(v));
+  const turning = { times: [first, next], total: { speedKn: [2, 1], toDeg: [180, 0] } };
+
+  it("reads between the hour under way and the next: at 13:55 the stream has turned", () => {
+    const at = fromNow(turning, first + 55 * 60_000).total;
+    expect(at.speedKn[0]).toBeCloseTo(0.75);
+    expect(at.toDeg[0]).toBeCloseTo(0);
+    expect(at.speedKn[1]).toBe(1);
+  });
+
+  it("changes nothing on the hour, nor next to an unknown one", () => {
+    expect(fromNow(turning, first)).toBe(turning);
+    const unknown = { ...turning, total: { speedKn: [2, null], toDeg: [180, null] } };
+    expect(fromNow(unknown, first + 60_000).total).toEqual(unknown.total);
   });
 });

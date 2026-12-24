@@ -30,6 +30,35 @@ function readFlow(speed: unknown, to: unknown, n: number): Flow | null {
   return series(speed) && series(to) ? { speedKn: speed, toDeg: to } : null;
 }
 
+/** The first hour brought to `now`, between it and the next: at the turn of a
+    stream, the hour under way can still show the opposite direction. */
+export function fromNow(hours: CurrentHours, now: number): CurrentHours {
+  const [first, next] = hours.times;
+  const w = (now - first) / (next - first);
+  if (!(w > 0 && w < 1)) return hours;
+  const moved = ({ speedKn, toDeg }: Flow): Flow => {
+    const vector = (i: number) => {
+      const [kt, to] = [speedKn[i], toDeg[i]];
+      return kt === null || to === null ? null : [kt * Math.sin((to * Math.PI) / 180), kt * Math.cos((to * Math.PI) / 180)];
+    };
+    const [a, b] = [vector(0), vector(1)];
+    if (!a || !b) return { speedKn, toDeg };
+    const [east, north] = [0, 1].map((k) => a[k] + w * (b[k] - a[k]));
+    return {
+      speedKn: [Math.hypot(east, north), ...speedKn.slice(1)],
+      toDeg: [((Math.atan2(east, north) * 180) / Math.PI + 360) % 360, ...toDeg.slice(1)],
+    };
+  };
+  const { total, detail } = hours;
+  return {
+    ...hours,
+    total: moved(total),
+    ...(detail && {
+      detail: { ...detail, parts: { tide: moved(detail.parts.tide), general: moved(detail.parts.general), waves: moved(detail.parts.waves) } },
+    }),
+  };
+}
+
 /** Reads an answer of `/marine/marc?parts=1`; `null` when it gives no current. */
 export function readCurrentHours(raw: unknown): CurrentHours | null {
   if (typeof raw !== "object" || raw === null) return null;

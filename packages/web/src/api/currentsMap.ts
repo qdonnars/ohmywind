@@ -12,7 +12,7 @@
 
 import type { CurrentConfidence } from "../domain/currentConfidence";
 import { readConfidence } from "../domain/currentConfidence";
-import { readCurrentHours, type CurrentHours } from "../domain/currentHours";
+import { fromNow, readCurrentHours, type CurrentHours } from "../domain/currentHours";
 import { readPasses, readServedSources, type Pass, type ServedSource } from "../domain/currentPasses";
 import { fromOverlay, type OverlayUnknown, type UnknownReason } from "../domain/unknownCurrent";
 import { API_BASE } from "./config";
@@ -100,10 +100,11 @@ const HOUR_MS = 3_600_000;
 /** Two days: past them, the forecast of the spot takes over. */
 const HOURS_SHOWN = 48;
 
-/** The current of the coming hours at a point and its parts, from the hour
-    under way; `null` when the server gives none. */
+/** The current of the coming hours at a point and its parts, now first, then
+    every hour; `null` when the server gives none. */
 export async function fetchPointHours(lat: number, lon: number): Promise<CurrentHours | null> {
-  const from = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+  const now = Date.now();
+  const from = Math.floor(now / HOUR_MS) * HOUR_MS;
   const query = new URLSearchParams({
     lat: lat.toFixed(5),
     lon: lon.toFixed(5),
@@ -111,5 +112,6 @@ export async function fetchPointHours(lat: number, lon: number): Promise<Current
     end: new Date(from + (HOURS_SHOWN - 1) * HOUR_MS).toISOString(),
     parts: "1",
   });
-  return readCurrentHours(await getJson<unknown>(`${MARC_URL}?${query}`));
+  const hours = readCurrentHours(await getJson<unknown>(`${MARC_URL}?${query}`));
+  return hours && fromNow(hours, now);
 }

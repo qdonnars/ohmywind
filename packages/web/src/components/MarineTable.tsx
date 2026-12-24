@@ -10,7 +10,7 @@ import { nowParisHourPrefix } from "../domain/datetime";
 import { currentsLevel, tidesLevel, waveInk, waveLevel, windLevelVar, windSoftVar, windTextVar } from "../domain/thresholds";
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
 import { t, useLang, useT, type Key } from "../i18n";
-import { numFixed } from "../plan/format";
+import { numFixed, springKt } from "../plan/format";
 import { PanelNote } from "./PanelNote";
 import { CurrentCaveat } from "./CurrentCaveat";
 import { CurrentSourceLine } from "./CurrentSourceLine";
@@ -26,9 +26,6 @@ const UNKNOWN_NOTE = {
   non_tidal: "explore.marineTable.unknown.non_tidal",
   model_edge: "explore.marineTable.unknown.model_edge",
 } as const;
-
-/** "8,5" but "9": the figure as its source prints it. */
-const springKt = (kt: number) => numFixed(kt, Number.isInteger(kt) ? 0 : 1);
 
 /** What the warning of a withheld current says on its one line: the place,
     and how strong it gets there when that is known. */
