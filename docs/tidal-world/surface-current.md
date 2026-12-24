@@ -192,6 +192,33 @@ force des pointes du jour retrouvée, en %.
 | Nouvelle-Zélande | 58 | 0,73 [0,65 ; 0,79] | 0,68 [0,55 ; 0,82] | 0,47 / 35 / 16 | 0,38 / 8 / 87 | 0,36 / 8 / 59 |
 | Large, reste du monde | 226 | 0,73 [0,67 ; 0,79] | 0,79 [0,66 ; 0,90] | 0,57 / 43 / 7 | 0,42 / 4 / 88 | 0,41 / 4 / 57 |
 
+## L'épreuve des bouées retirées
+
+`scripts/validate_surface_current.py` demande si le calcul aurait été bon là où aucune
+bouée n'est passée. Il écrit les chiffres de l'article
+[Prévoir le courant là où personne ne le mesure](https://ohmywind.fr/libramer/recherche/courant-sans-bouee) :
+
+```
+python scripts/validate_surface_current.py build/bouees/buoys-served.parquet \
+    --world build/bouees/buoys.parquet --atlases <dossier des atlas> \
+    --ocean build/natural_earth/ne_10m_ocean.geojson \
+    --out packages/web/src/content/recherche/courant-sans-bouee.json
+```
+
+- **Retirer une bouée et toutes ses voisines** : 0,336 nd seule, 0,342 nd sans aucune
+  autre bouée à moins de 800 km, contre 0,387 pour le modèle d'océan entier et 0,425
+  pour la marée seule. Les valeurs par défaut sont recalculées elles aussi.
+- **Les cartes par endroit n'apportent presque rien** : -0,6 % contre un couple de poids
+  par mer, et rien dès que la bouée la plus proche est à 100 km. Des poids parfaits, réglés
+  sur la bouée elle-même, ne descendraient qu'à 0,306 nd. Chercher le prochain gain dans
+  la marée et le courant général, pas dans les poids.
+- **Une marée se branche sans refaire le réglage** : -13 % partout où un atlas répond,
+  -27 % là où sa marée dépasse un demi-nœud ; refaire le réglage ensuite ne change rien.
+- **À surveiller** : l'avance se resserre sur les bouées récentes (-5 % depuis 2024,
+  -4 % [-10 ; +1] depuis 2025), cause inconnue.
+
+Après une nouvelle source : relancer, relire l'article. Un test compare ses chiffres au rapport.
+
 ## Pourquoi ces valeurs
 
 - **0,6 par défaut pour le courant général.** Les 393 bouées de surface d'Europe donnent

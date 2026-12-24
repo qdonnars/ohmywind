@@ -13,6 +13,7 @@ Die öffentlichen Wetter- und Meeresdaten sind von hoher Qualität, lassen sich 
 - **OhMyWind**: ein Hilfsmittel zur Törnvorbereitung, ohne Konto und ohne Abonnement. Es ist unter [ohmywind.fr](https://ohmywind.fr) und auf Mobilgeräten verfügbar.
 - **Offener Code**: Alles ist unter freier Lizenz auf [GitHub](https://github.com/qdonnars/ohmywind) veröffentlicht, und unsere Berechnungen sind in der [Methodik](/methodologie) erklärt.
 - **Gezeitenströme**: Wir arbeiten an einer offenen, gemeinschaftlichen Datenbank.
+- **Forschung**: Wir veröffentlichen unsere Versuche, ob gelungen oder nicht, auf der Seite [Forschung](/libramer/recherche).
 
 ## Wie wir arbeiten
 

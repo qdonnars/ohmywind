@@ -174,6 +174,7 @@ export const config: Record<keyof typeof frConfig, string> = {
   "config.docs.terms": "Condiciones de uso",
   "config.docs.association": "Asociación",
   "config.docs.associationTitle": "Libramer, la asociación que edita OhMyWind",
+  "config.docs.research": "Investigación",
 
   "config.notFound.title": "Esta página no existe",
   "config.notFound.body":

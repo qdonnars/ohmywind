@@ -67,10 +67,10 @@ describe("the built legal pages", () => {
     const heading = markdown.match(/^# (.+)$/m)![1];
     const sentence = markdown
       .split("\n")
-      .find((l) => /^[A-Z][^*_[\]()`&'"<>|#]{40,}$/.test(l.trim()))!
+      .find((l) => /^[A-Z][^*_[\]()`&"<>|#]{40,}$/.test(l.trim()))!
       .trim();
     expect(html).toContain(`<h1>${heading}</h1>`);
-    expect(html).toContain(sentence);
+    expect(html.replaceAll("&#x27;", "'")).toContain(sentence);
     expect(html).toContain("Libramer");
 
     // Same entry script as index.html: the SPA boots and takes over.
@@ -90,7 +90,7 @@ describe("the built legal pages", () => {
     expect(html).toContain(`<link rel="canonical" href="https://ohmywind.fr${page.canonicalPath}">`);
   });
 
-  it("serves the association's page in French, the others in English", () => {
+  it("serves the association's pages in French, the others in English", () => {
     const langs = LEGAL_PAGES.map((p) => {
       const html = readFileSync(join(out, p.file), "utf8");
       return [p.file, html.match(/<html lang="([^"]*)">/)![1]];
@@ -100,6 +100,8 @@ describe("the built legal pages", () => {
       "conditions.html": "en",
       "terms.html": "en",
       "libramer.html": "fr",
+      "libramer/recherche.html": "fr",
+      "libramer/recherche/courant-sans-bouee.html": "fr",
     });
     // What an organisation checking the association looks for.
     const libramer = readFileSync(join(out, "libramer.html"), "utf8");
@@ -108,10 +110,17 @@ describe("the built legal pages", () => {
     }
   });
 
-  it("gives the association's page its own tab icon, the others the app's", () => {
+  it("gives a figure the page draws as its text, with no broken image", () => {
+    const html = readFileSync(join(out, "libramer/recherche/courant-sans-bouee.html"), "utf8");
+    expect(html).not.toContain("#figure-");
+    expect(html).toContain("<p>Erreur moyenne selon les bouées retirées");
+    expect(html).toContain('<a href="/libramer/recherche" class=');
+  });
+
+  it("gives the association's pages their own tab icon, the others the app's", () => {
     for (const page of LEGAL_PAGES) {
       const html = readFileSync(join(out, page.file), "utf8");
-      const icon = page.file === "libramer.html" ? "/libramer-favicon.svg" : "/favicon.svg";
+      const icon = page.file.startsWith("libramer") ? "/libramer-favicon.svg" : "/favicon.svg";
       expect(html.match(/<link rel="icon"[^>]*href="([^"]*)">/)![1], page.file).toBe(icon);
       expect(existsSync(join(out, icon)), icon).toBe(true);
     }

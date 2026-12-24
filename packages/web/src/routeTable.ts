@@ -23,6 +23,8 @@ export type RouteName =
   | "confidentialite"
   | "conditions"
   | "libramer"
+  | "research"
+  | "research-buoys"
   | "press"
   | "about"
   | "whats-new"
@@ -49,6 +51,8 @@ const ROUTES = new Map<string, RouteName>([
   ["/terms", "conditions"],
   // The association's own website address, given to third parties: keep it.
   ["/libramer", "libramer"],
+  ["/libramer/recherche", "research"],
+  ["/libramer/recherche/courant-sans-bouee", "research-buoys"],
   ["/presse", "press"],
   ["/a-propos", "about"],
   ["/a-propos/nouveautes", "whats-new"],

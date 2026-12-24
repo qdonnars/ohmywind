@@ -102,7 +102,7 @@ describe("the bottom safe area", () => {
 
   it("is reserved at the end of the pages to read", () => {
     expect(read("index.css")).toMatch(/\.ow-page-end \{\s*padding-bottom: env\(safe-area-inset-bottom, 0px\);/);
-    for (const page of ["AboutPage", "MethodologiePage", "ConfidentialitePage", "ConditionsPage", "LibramerPage", "WhatsNewPage", "PressPage", "PressReleasePage"]) {
+    for (const page of ["AboutPage", "MethodologiePage", "ConfidentialitePage", "ConditionsPage", "LibramerLayout", "WhatsNewPage", "PressPage", "PressReleasePage"]) {
       expect(read(`routes/${page}.tsx`), page).toContain("min-h-screen ow-page-end");
     }
   });
