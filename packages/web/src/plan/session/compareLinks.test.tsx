@@ -376,8 +376,8 @@ describe("the address while a comparison is on screen", () => {
     const first = open(CONTRACT.slots);
     await waitFor(() => expect(first.result.current.state.windows).toHaveLength(12));
     expect(decoded()).toBe(
-      `/plan?wpts=48.64100,-2.02800;48.83800,-1.60300&departure=${day23("10:00")}&archetype=cruiser_30ft` +
-        `&compare=slots&from=${day23("07:00")}&to=${day23("18:00")}&step=1`,
+      `/plan?wpts=48.64100,-2.02800;48.83800,-1.60300&departure=${toTzAware(day23("10:00"))}&archetype=cruiser_30ft` +
+        `&compare=slots&from=${toTzAware(day23("07:00"))}&to=${toTzAware(day23("18:00"))}&step=1`,
     );
     first.unmount();
 

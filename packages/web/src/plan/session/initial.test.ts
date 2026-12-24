@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   resolveInitialSession,
   tomorrowRoundedLocal,
@@ -27,8 +27,8 @@ const TOULON: [number, number] = [43.1, 5.93];
 
 const passage = (): PassageReport => ({
   archetype: "cruiser_30ft",
-  departure_time: "2026-09-10T08:00:00+02:00",
-  arrival_time: "2026-09-10T18:00:00+02:00",
+  departure_time: toTzAware(FUTURE),
+  arrival_time: toTzAware("2026-09-10T18:00"),
   duration_h: 10,
   distance_nm: 55,
   efficiency: 0.75,
@@ -602,5 +602,24 @@ describe("resolveInitialSession: the settings a link carries (#534)", () => {
     });
     expect(s.link).toEqual({ motor: null, efficiency: 0.9 });
     expect(s.mount.rewriteUrl).toBe(true);
+  });
+});
+
+describe("resolveInitialSession: the phone changed time zone since the plan", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["the plan last computed", ""],
+    ["the address of that plan", `?wpts=${wptsParam([MARSEILLE, PORQUEROLLES])}&archetype=cruiser_30ft&departure=${encodeURIComponent("2026-09-10T08:00:00+02:00")}`],
+  ])("keeps the instant and the figures of %s", (_label, search) => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const kept = cache({ single: single(FUTURE, 10) });
+    vi.stubEnv("TZ", "Europe/London");
+    const s = resolve({ url: parsePlanUrl(search), cache: kept });
+    expect(s.departure).toBe("2026-09-10T07:00");
+    expect(s.passage).not.toBeNull();
+    expect(s.mount.fetch).toBeNull();
   });
 });

@@ -327,7 +327,9 @@ export function resolveInitialSession(input: InitialSessionInput): InitialSessio
   // ── departure ──────────────────────────────────────────────────────────────
   // Prefer the single-mode departure, then the sweep's earliest timestamp so a
   // compare-only cache still seeds the slider.
-  const cachedDeparture = seedCache?.single?.departure ?? seedCache?.compare?.sweepEarliest;
+  const cachedDeparture = seedCache?.single
+    ? departureOf(seedCache.single.passage)
+    : seedCache?.compare?.sweepEarliest;
   let departure: string;
   let departureSource: DepartureSource;
   if (underWay) {
@@ -562,7 +564,7 @@ function restoreFrom(
   const single =
     cache.single &&
     (opts.requireDepartureMatch === undefined ||
-      cache.single.departure === opts.requireDepartureMatch)
+      departureOf(cache.single.passage) === opts.requireDepartureMatch)
       ? cache.single
       : null;
   return {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   buildPlanUrl,
+  withCompare,
   isParsedOk,
   parseEffParam,
   parseMotorParam,
@@ -158,5 +159,43 @@ describe("buildPlanUrl", () => {
     });
     expect(onlyMotor).toContain("&motor=3,6");
     expect(onlyMotor).not.toContain("eff=");
+  });
+});
+
+describe("a link read on another clock", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const wpts: [number, number][] = [[50.72, -1.52], [49.65, -1.62]];
+  const query = (url: string) => url.slice(url.indexOf("?"));
+
+  it("keeps the instant of the departure and of the departures compared", () => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const link = withCompare(buildPlanUrl(wpts, "2026-09-10T08:00", "cruiser_30ft"), {
+      axis: "slots",
+      sweep: { earliest: "2026-09-10T06:00", latest: "2026-09-10T18:00", intervalHours: 1 },
+    });
+    vi.stubEnv("TZ", "Europe/London");
+    const there = parsed(query(link));
+    expect(there.departure).toBe("2026-09-10T07:00");
+    expect(there.compare).toEqual({
+      axis: "slots",
+      sweep: { earliest: "2026-09-10T05:00", latest: "2026-09-10T17:00", intervalHours: 1 },
+    });
+  });
+
+  it("writes the offset of the departure's own date", () => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    expect(buildPlanUrl(wpts, "2026-10-30T08:00", "cruiser_30ft")).toContain(
+      `departure=${encodeURIComponent("2026-10-30T08:00:00+01:00")}`,
+    );
+  });
+
+  it("still reads a link without an offset on the reader's clock", () => {
+    for (const zone of ["Europe/Paris", "Europe/London"]) {
+      vi.stubEnv("TZ", zone);
+      expect(parsed(`?${ROUTE}`).departure).toBe("2026-09-10T08:00");
+    }
   });
 });

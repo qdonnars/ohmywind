@@ -716,7 +716,7 @@ describe("the comparison's history entry", () => {
     });
     const { result } = renderHook(() => useSessionWithCompareLayer(initial));
     // The address says the comparison while it is on screen, and only then.
-    const comparison = "&compare=slots&from=2026-09-10T08%3A00&to=2026-09-12T08%3A00&step=3";
+    const comparison = `&compare=slots&from=${encodeURIComponent(toTzAware("2026-09-10T08:00"))}&to=${encodeURIComponent(toTzAware("2026-09-12T08:00"))}&step=3`;
     expect(here()).toContain("wpts=43.29000,5.37000;43.00000,6.20000");
     expect(here().endsWith(comparison)).toBe(true);
     const planUrl = here().replace(comparison, "");
