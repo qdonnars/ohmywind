@@ -36,6 +36,9 @@ export const plan = {
   "plan.states.empty.body.touch":
     "Touchez la carte pour placer un départ et une arrivée. Vous pourrez ensuite calculer le passage, puis comparer d'autres départs ou d'autres itinéraires.",
   "plan.states.error.title": "Erreur",
+  "plan.states.computing.title": "Calcul en cours",
+  "plan.states.computing.slow":
+    "C'est plus long que d'habitude. Le serveur se réveille peut-être, ce qui prend une à deux minutes, ou votre connexion est lente.",
   "plan.states.waking.title": "Le serveur météo se réveille",
   "plan.states.waking.body":
     "Il était en veille : le calcul repart tout seul dans {seconds} s (essai {attempt} sur {max}).",

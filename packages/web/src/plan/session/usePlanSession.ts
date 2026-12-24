@@ -57,6 +57,7 @@ import type { PassageWindow } from "../types";
 import type { TimeAnchor } from "../ModeToggle";
 import { defaultSweep, type CompareAxis, type SweepParams } from "../compare/slots";
 import { isVariantComplete, PLAN_TRACK_ID } from "../compare/tracks";
+import { SERVER_TIMEOUT_MS, withDeadline } from "../../api/deadline";
 import { prepareRoute } from "../repair/client";
 import { noteIfOffline } from "../../offline/offlineNotice";
 import { t } from "../../i18n";
@@ -141,6 +142,59 @@ export function currentConfigFingerprint(link: LinkSettings | null = null): stri
   if (!link || (link.motor === null && link.efficiency === null)) return base;
   const motor = link.motor ? `${link.motor.thresholdKn}/${link.motor.speedKn}` : "";
   return `${base}|link:m${motor}|e${link.efficiency ?? ""}`;
+}
+
+/**
+ * One passage, from the route on the map to the server's answer: the one path
+ * the plan and each option of the track axis go through.
+ *
+ * The settings are read here, before anything is asked, so that the
+ * fingerprint persisted with the result is that of the settings it was
+ * computed on.
+ *
+ * The route corridor is sampled in the browser and attached so the server
+ * reads weather from this payload instead of calling Open-Meteo itself
+ * (distributes the upstream load off the Space's single IP). On any failure
+ * the cache is undefined and the server fetches live. A route over land is
+ * repaired here first (see `prepareRoute`); the corridor is then sampled
+ * along the route that will be planned. Each step has its own limit; the
+ * server's starts when it is asked, and leaves it the time to wake up.
+ */
+async function computePassage(ask: {
+  waypoints: [number, number][];
+  archetype: string;
+  departure: string;
+  anchor: TimeAnchor;
+  link: LinkSettings | null;
+  /** Whether a route over land may be repaired (here, in the browser). */
+  repair: boolean;
+  signal: AbortSignal;
+}) {
+  const { archetype, anchor, link } = ask;
+  const overrides = resolveOverrides(link, archetype);
+  const efficiency = resolveEfficiency(link);
+  const configFingerprint = currentConfigFingerprint(link);
+  const departureIso = toTzAware(ask.departure);
+  const anchorMs = Date.parse(departureIso);
+  const route = await prepareRoute(ask.waypoints, ask.repair);
+  const window =
+    anchor === "arrival"
+      ? etaWindowMs(route.waypoints, anchorMs)
+      : singleWindowMs(route.waypoints, anchorMs);
+  const forecastCache = await buildForecastCacheSafe(route.waypoints, { window });
+  const res = await withDeadline(SERVER_TIMEOUT_MS, ask.signal, (signal) => {
+    const params = { waypoints: route.waypoints, archetype, efficiency, overrides, forecastCache, signal };
+    return anchor === "arrival"
+      ? fetchPassageByEta({ ...params, targetArrival: departureIso })
+      : fetchPassage({ ...params, departure: departureIso });
+  });
+  return {
+    configFingerprint,
+    passage: res.passage,
+    complexity: res.complexity,
+    forecastUpdatedAt: res.forecast_updated_at,
+    repairedRoute: route.repaired,
+  };
 }
 
 /** Everything `/plan` can do, as named intents rather than setters. */
@@ -324,54 +378,10 @@ export function usePlanSession(initial: InitialSession): PlanSession {
       repair: boolean = !stateRef.current.repairDeclined,
     ) => {
       const { requestId, signal } = startRequest("single");
-      const overrides = resolveOverrides(link, archetype);
-      const efficiency = resolveEfficiency(link);
-      const departureIso = toTzAware(departure);
-      const anchorMs = Date.parse(departureIso);
-      // Sample the route corridor in the browser and attach it so the server
-      // reads weather from this payload instead of calling Open-Meteo itself
-      // (distributes the upstream load off the Space's single IP). On any
-      // failure the cache is undefined and the server fetches live.
-      // A route over land is repaired here first (see `prepareRoute`); the
-      // corridor is then sampled along the route that will be planned.
-      prepareRoute(waypoints, repair)
-        .then(async (route) => {
-          const window_ =
-            anchor === "arrival"
-              ? etaWindowMs(route.waypoints, anchorMs)
-              : singleWindowMs(route.waypoints, anchorMs);
-          const forecastCache = await buildForecastCacheSafe(route.waypoints, { window: window_ });
-          const res =
-            anchor === "arrival"
-              ? await fetchPassageByEta({
-                  waypoints: route.waypoints,
-                  targetArrival: departureIso,
-                  archetype,
-                  efficiency,
-                  overrides,
-                  forecastCache,
-                  signal,
-                })
-              : await fetchPassage({
-                  waypoints: route.waypoints,
-                  departure: departureIso,
-                  archetype,
-                  efficiency,
-                  overrides,
-                  forecastCache,
-                  signal,
-                });
+      computePassage({ waypoints, archetype, departure, anchor, link, repair, signal })
+        .then((result) => {
           retryAttemptRef.current = 0;
-          dispatch({
-            type: "FETCH_SUCCEEDED",
-            requestId,
-            kind: "single",
-            configFingerprint: currentConfigFingerprint(link),
-            passage: res.passage,
-            complexity: res.complexity,
-            forecastUpdatedAt: res.forecast_updated_at,
-            repairedRoute: route.repaired,
-          });
+          dispatch({ type: "FETCH_SUCCEEDED", requestId, kind: "single", ...result });
           notePlanComputed();
         })
         .catch((error: unknown) => onFailure(requestId, error));
@@ -379,73 +389,80 @@ export function usePlanSession(initial: InitialSession): PlanSession {
     [startRequest, onFailure],
   );
 
-  // `sweep` overrides what the state holds: a caller that has just dispatched
-  // new bounds cannot read them back from `stateRef` in the same tick.
   // One controller per option: the options compute side by side, and a
-  // redraw of one must not cancel the others.
+  // redraw of one must not cancel the others. While the backend wakes up each
+  // is asked again by itself, like the plan; its row says « computing » all
+  // along, so nothing else has to show the wait.
   const trackAbortRef = useRef(new Map<string, AbortController>());
+  const trackTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const stopTrack = useCallback((id: string) => {
+    trackAbortRef.current.get(id)?.abort();
+    trackAbortRef.current.delete(id);
+    clearTimeout(trackTimersRef.current.get(id));
+    trackTimersRef.current.delete(id);
+  }, []);
+  const stopTracks = useCallback(() => {
+    for (const id of [...trackAbortRef.current.keys()]) stopTrack(id);
+  }, [stopTrack]);
+  const rerunTrackRef = useRef<(id: string, attempt: number) => void>(() => {});
   const runTrack = useCallback(
-    (track: { id: string; waypoints: [number, number][] }, departureOverride?: string) => {
-      const s = stateRef.current;
-      const departure = departureOverride ?? s.departure;
-      const { archetype, timeAnchor, link } = s;
-      trackAbortRef.current.get(track.id)?.abort();
+    (track: { id: string; waypoints: [number, number][] }, departureOverride?: string, attempt = 0) => {
+      const { departure, archetype, timeAnchor, link } = stateRef.current;
+      stopTrack(track.id);
       const controller = new AbortController();
       trackAbortRef.current.set(track.id, controller);
       const requestId = requestIdRef.current + 1;
       requestIdRef.current = requestId;
       dispatch({ type: "TRACK_STARTED", trackId: track.id, requestId });
-      const overrides = resolveOverrides(link, archetype);
-      const efficiency = resolveEfficiency(link);
-      const departureIso = toTzAware(departure);
-      const anchorMs = Date.parse(departureIso);
-      prepareRoute(track.waypoints, true)
-        .then(async (route) => {
-          const window_ =
-            timeAnchor === "arrival"
-              ? etaWindowMs(route.waypoints, anchorMs)
-              : singleWindowMs(route.waypoints, anchorMs);
-          const forecastCache = await buildForecastCacheSafe(route.waypoints, { window: window_ });
-          const params = {
-            waypoints: route.waypoints,
-            archetype,
-            efficiency,
-            overrides,
-            forecastCache,
-            signal: controller.signal,
-          };
-          const res =
-            timeAnchor === "arrival"
-              ? await fetchPassageByEta({ ...params, targetArrival: departureIso })
-              : await fetchPassage({ ...params, departure: departureIso });
-          dispatch({
-            type: "TRACK_COMPUTED",
-            trackId: track.id,
-            requestId,
-            configFingerprint: currentConfigFingerprint(link),
-            passage: res.passage,
-            complexity: res.complexity,
-            forecastUpdatedAt: res.forecast_updated_at,
-            repairedRoute: route.repaired,
-          });
-        })
+      computePassage({
+        waypoints: track.waypoints,
+        archetype,
+        departure: departureOverride ?? departure,
+        anchor: timeAnchor,
+        link,
+        repair: true,
+        signal: controller.signal,
+      })
+        .then((result) =>
+          dispatch({ type: "TRACK_COMPUTED", trackId: track.id, requestId, ...result }),
+        )
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") return;
+          const offline = noteIfOffline();
+          const delay = offline ? null : coldStartDelay(error);
+          if (delay !== null && attempt < MAX_COLD_START_RETRIES) {
+            trackTimersRef.current.set(
+              track.id,
+              setTimeout(() => rerunTrackRef.current(track.id, attempt + 1), delay * 1000),
+            );
+            return;
+          }
           dispatch({
             type: "TRACK_FAILED",
             trackId: track.id,
             requestId,
             // Without a network the toast says why; the row only says what
             // is missing, next to its « Réessayer ».
-            error: noteIfOffline()
+            error: offline
               ? t("panel.tracks.row.notComputed")
               : friendlyError(error instanceof Error ? error : String(error)),
           });
         });
     },
-    [],
+    [stopTrack],
   );
+  useEffect(() => {
+    // On the plan as it stands by then. Edited in between, every option waits
+    // for « Recalculer »: asking for this one alone would mix departures.
+    rerunTrackRef.current = (id, attempt) => {
+      const { tracks, tracksStale } = stateRef.current;
+      const track = tracks.find((candidate) => candidate.id === id);
+      if (track && !tracksStale) runTrack(track, undefined, attempt);
+    };
+  }, [runTrack]);
 
+  // `sweep` overrides what the state holds: a caller that has just dispatched
+  // new bounds cannot read them back from `stateRef` in the same tick.
   // `route` overrides the state's route and its repair flag, for the same
   // reason as `sweep`: « Revenir à mon tracé » recomputes in the same tick.
   const runSweep = useCallback((
@@ -469,17 +486,19 @@ export function usePlanSession(initial: InitialSession): PlanSession {
           Date.parse(latestIso),
         );
         const forecastCache = await buildForecastCacheSafe(route.waypoints, { window: window_ });
-        const res = await fetchPassageWindows({
-          waypoints: route.waypoints,
-          earliest: earliestIso,
-          latest: latestIso,
-          archetype,
-          intervalHours: sweepIntervalHours,
-          efficiency: resolveEfficiency(link),
-          overrides: resolveOverrides(link, archetype),
-          forecastCache,
-          signal,
-        });
+        const res = await withDeadline(SERVER_TIMEOUT_MS, signal, (limited) =>
+          fetchPassageWindows({
+            waypoints: route.waypoints,
+            earliest: earliestIso,
+            latest: latestIso,
+            archetype,
+            intervalHours: sweepIntervalHours,
+            efficiency: resolveEfficiency(link),
+            overrides: resolveOverrides(link, archetype),
+            forecastCache,
+            signal: limited,
+          }),
+        );
         retryAttemptRef.current = 0;
         dispatch({
           type: "FETCH_SUCCEEDED",
@@ -510,15 +529,12 @@ export function usePlanSession(initial: InitialSession): PlanSession {
 
   // Leaving the page cancels whatever is in flight, retry timer included.
   useEffect(() => {
-    // The map of controllers lives as long as the hook: reading it here
-    // rather than in the cleanup is what the lint asks, and the same object.
-    const trackAborts = trackAbortRef.current;
     return () => {
       abortRef.current?.abort();
-      for (const controller of trackAborts.values()) controller.abort();
+      stopTracks();
       clearRetryTimer();
     };
-  }, [clearRetryTimer]);
+  }, [clearRetryTimer, stopTracks]);
 
   // ── the one place this page writes to the outside world ───────────────────
   // One subscription to the state, in two phases. The commands the reducer
@@ -717,8 +733,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
           configFingerprint: currentConfigFingerprint(stateRef.current.link),
         }),
       removeTrack: (id) => {
-        trackAbortRef.current.get(id)?.abort();
-        trackAbortRef.current.delete(id);
+        stopTrack(id);
         dispatch({ type: "TRACK_REMOVED", id });
       },
       highlightTrack: (id) => dispatch({ type: "TRACK_HIGHLIGHTED", id }),
@@ -769,7 +784,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
       },
       reset: () => {
         abortRef.current?.abort();
-        for (const controller of trackAbortRef.current.values()) controller.abort();
+        stopTracks();
         const departure = tomorrowRoundedLocal(Date.now());
         dispatch({
           type: "RESET",
@@ -780,7 +795,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
       },
       restorePlan: (snapshot) => {
         abortRef.current?.abort();
-        for (const controller of trackAbortRef.current.values()) controller.abort();
+        stopTracks();
         clearRetryTimer();
         dispatch({
           type: "PLAN_RESTORED",
@@ -789,7 +804,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
         });
       },
     }),
-    [runSingle, runSweep, runTrack, clearRetryTimer],
+    [runSingle, runSweep, runTrack, stopTrack, stopTracks, clearRetryTimer],
   );
 
   return {

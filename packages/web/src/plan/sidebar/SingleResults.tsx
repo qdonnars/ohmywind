@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { ComplexityScore, PassageReport } from "../types";
 import { computeLegSegmentRanges, focusedSegmentIndex } from "../aggregateLegs";
 import { TimeAnchorToggle } from "../ModeToggle";
@@ -45,10 +45,13 @@ export function SingleResults({
   passage,
   complexity,
   boatLabel,
+  notice,
 }: {
   passage: PassageReport;
   complexity: ComplexityScore;
   boatLabel: string;
+  /** Where the computation of newer figures is, over the ones on screen. */
+  notice?: ReactNode;
 }) {
   const { t } = useT();
   const { state, actions, compute, isLoading } = usePlan();
@@ -91,6 +94,7 @@ export function SingleResults({
           Recalculer, filled in accent once the route was edited, and the
           trash. On a phone, the departure alone (see the doc above). */}
       <ResultsAnchor />
+      {notice && <div className="px-4 pt-3 pb-3.5">{notice}</div>}
       {isDesktop ? (
         <>
           <RecapButton

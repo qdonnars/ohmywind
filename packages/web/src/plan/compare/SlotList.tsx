@@ -48,6 +48,7 @@ import {
   sortWindows,
   type SlotSort,
 } from "./slots";
+import { ComputingNotice } from "../sidebar/ComputeNotice";
 import { ChevronIcon } from "./icons";
 import { ColumnHeader, ColumnLabel, DurationPill } from "./rowParts";
 
@@ -420,6 +421,7 @@ export function SlotList() {
   if (state.pending?.kind === "sweep") {
     return (
       <div className="p-4 space-y-2 animate-fade-in" aria-busy="true">
+        <ComputingNotice key={state.pending.id} />
         {[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-lg" />)}
       </div>
     );

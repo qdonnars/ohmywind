@@ -408,6 +408,51 @@ describe("usePlanSession", () => {
     expect(result.current.state.retry).toBeNull();
   }, 12000);
 
+  it("gives a silent server the time to wake up, then says it does not answer", async () => {
+    // Only the signal ends the request, as on a link that carries nothing.
+    fetchPassage.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+    );
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => usePlanSession(session({ passage: passage(), complexity: complexity() })));
+      act(() => result.current.actions.compute());
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      expect(result.current.isLoading).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.state.apiError).toMatch(/^traduit/);
+      // What was on screen is still there.
+      expect(result.current.state.passage).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks for an option again by itself while the backend wakes up", async () => {
+    fetchPassage
+      .mockRejectedValueOnce(new ApiError("backend temporarily unavailable", "upstream_unavailable", 1))
+      .mockResolvedValue({
+        passage: passage(),
+        complexity: complexity(),
+        forecast_updated_at: "2026-09-09T06:00:00Z",
+      });
+    const track = {
+      id: "v1", waypoints: [MARSEILLE, PORQUEROLLES] as [number, number][], createdAt: "",
+      passage: null, complexity: null, forecastUpdatedAt: null, error: null,
+    };
+    const { result } = renderHook(() =>
+      usePlanSession(session({ mode: "compare", compareAxis: "tracks", tracks: [track] })),
+    );
+    act(() => result.current.actions.computeTrack("v1"));
+    await waitFor(() => expect(fetchPassage).toHaveBeenCalledTimes(1));
+    // Still computing, not failed.
+    expect(result.current.state.tracks[0].error).toBeNull();
+    await waitFor(() => expect(result.current.state.tracks[0].passage).not.toBeNull(), { timeout: 4000 });
+    expect(fetchPassage).toHaveBeenCalledTimes(2);
+  });
+
   it("does not retry a failure that waiting will not fix", async () => {
     fetchPassage.mockRejectedValue(new ApiError("rate limit exceeded", "rate_limited", 30));
     const { result } = renderHook(() => usePlanSession(session()));

@@ -221,9 +221,34 @@ function asDesktop() {
 
 describe("PlanSidebar views", () => {
   it("shows a skeleton while computing, and no result", () => {
-    mount({ passage: passage(), complexity: complexity() }, { isLoading: true });
+    mount({ passage: passage(), complexity: complexity(), isStale: true }, { isLoading: true });
     expect(screen.queryByText(/Recalculer/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Nouveau plan" })).toBeNull();
+  });
+
+  it.each([
+    ["while newer figures are computed", {}, { isLoading: true }, "Calcul en cours"],
+    ["while the server wakes up", { retry: { at: Date.now() + 20_000, attempt: 1, max: 4 } }, {}, "Le serveur météo se réveille"],
+    ["when that computation fails", { apiError: "Impossible de joindre le serveur." }, {}, "Impossible de joindre le serveur."],
+  ])("keeps the plan on screen %s", (_label, over, context, said) => {
+    asDesktop();
+    mount({ passage: passage(), complexity: complexity(), ...over }, context);
+    expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^1 → 2/ })).toBeTruthy();
+  });
+
+  it("says after a while that the server may be waking up, with a way to ask again", () => {
+    vi.useFakeTimers();
+    try {
+      const value = mount({ pending: { id: 1, kind: "single", editSeq: 0 } }, { isLoading: true });
+      expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(screen.getByText(/Le serveur se réveille peut-être/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+      expect(value.actions.rerun).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the error, with the trash still reachable and a way to try again", async () => {

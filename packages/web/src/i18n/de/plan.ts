@@ -32,6 +32,9 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.states.empty.body.touch":
     "Tippen Sie auf die Karte, um Abfahrt und Ankunft zu setzen. Danach können Sie den Törn berechnen und dann andere Abfahrten oder andere Routen vergleichen.",
   "plan.states.error.title": "Fehler",
+  "plan.states.computing.title": "Berechnung läuft",
+  "plan.states.computing.slow":
+    "Es dauert länger als sonst. Vielleicht wacht der Server gerade auf, das braucht ein bis zwei Minuten, oder Ihre Verbindung ist langsam.",
   "plan.states.waking.title": "Der Wetterserver wacht auf",
   "plan.states.waking.body":
     "Er war im Ruhezustand: die Berechnung startet in {seconds} s von selbst neu (Versuch {attempt} von {max}).",

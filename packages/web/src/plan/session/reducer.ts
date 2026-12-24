@@ -1045,7 +1045,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
         // Older deployments answer the sweep without the per-window detail.
         // The shell computes instead; the table goes away so the two views
         // cannot disagree while it does.
-        return { ...base, windows: null };
+        // The plan too: the passage in hand left at another time.
+        return { ...base, windows: null, passage: null, complexity: null, forecastUpdatedAt: null };
       }
       // Windows are kept so toggling back to compare shows the table again
       // with no refetch.
