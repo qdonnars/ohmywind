@@ -56,6 +56,7 @@ export const explore = {
 
   // Table du vent
   "explore.windTable.empty": "Aucune donnée disponible pour ce point.",
+  "explore.windTable.unavailable": "Le service météo ne répond pas. Vérifiez votre connexion, puis réessayez.",
   "explore.windTable.fallbackTitle":
     "{description} (affiché à la place de {model}, qui ne couvre pas ce point).",
   "explore.windTable.fallbackBadge": "fallback depuis {model}",

@@ -132,6 +132,14 @@ function App() {
   // fetched (offline, issue #537): the epoch ms of their fetch, which the
   // panel shows. Null for a forecast fresh from the network.
   const [cachedAt, setCachedAt] = useState<number | null>(null);
+  // The weather service did not answer for this spot (as opposed to a point
+  // it has no data for), and the button that asks again.
+  const [windFailed, setWindFailed] = useState(false);
+  const [retrySeq, setRetrySeq] = useState(0);
+  const retryForecast = useCallback(() => {
+    setLoadedSpotKey(null);
+    setRetrySeq((n) => n + 1);
+  }, []);
   // Read in the fetch effect, which must not re-run when the panel loads.
   const loadedSpotKeyRef = useRef<string | null>(null);
   const askedSpotRef = useRef<Spot | null>(null);
@@ -198,7 +206,7 @@ function App() {
       return;
     }
     let cancelled = false;
-    loadSpotForecast(spot, { online, savedSpots: savedSpotsRef.current }).then(({ models: data, marine: marineData, cachedAt: at }) => {
+    loadSpotForecast(spot, { online, savedSpots: savedSpotsRef.current }).then(({ models: data, marine: marineData, cachedAt: at, failed }) => {
       if (!cancelled) {
         // Asked for without a network (a point tapped, the app opened on its
         // last spot): say once that nothing new could come, whether the
@@ -211,6 +219,7 @@ function App() {
         setForecasts(data);
         setMarine(marineData);
         setCachedAt(at);
+        setWindFailed(failed);
         setLoadedSpotKey(key);
         // Preserve the previously-selected hour across spot changes so users
         // don't have to scroll the timeline back to e.g. "tomorrow 14h" every
@@ -235,7 +244,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [spot, online, modelOrder]);
+  }, [spot, online, modelOrder, retrySeq]);
   useEffect(() => {
     if (!spot) return;
     let cancelled = false;
@@ -433,6 +442,8 @@ function App() {
                     isLoading={isLoading}
                     selectedHour={selectedHour}
                     onSelectHour={setSelectedHour}
+                    failed={windFailed}
+                    onRetry={retryForecast}
                   />
                 ) : effectiveView === "tides" ? (
                   <TideChart

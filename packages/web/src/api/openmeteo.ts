@@ -117,6 +117,12 @@ export function sanitizeHourly(hourly: HourlyData): HourlyData {
   };
 }
 
+/** Whether the service itself is in trouble (5xx, a proxy's page), as opposed
+    to a 400: that is how it says that a point is outside a model's grid. */
+function isOutage(resp: Response): boolean {
+  return resp.status >= 400 && resp.status !== 400;
+}
+
 // Fetch a single model's wind forecast. Returns null when the upstream call
 // fails OR when the payload has no ``hourly`` block (typical Open-Meteo
 // response shape when the requested point is outside the model grid, e.g.
@@ -124,7 +130,8 @@ export function sanitizeHourly(hourly: HourlyData): HourlyData {
 // the per-slot fallback to the next priority model.
 //
 // A 429 is null too, but `refused` says so: a spent quota is not a gap in
-// coverage, and the caller must not walk the fallback models over it.
+// coverage, and the caller must not walk the fallback models over it. The
+// same goes for `failed`: no answer, or an outage of the service.
 async function fetchOneModel(
   name: ModelName,
   base: string,
@@ -133,6 +140,7 @@ async function fetchOneModel(
   try {
     const resp = await fetch(`${endpoint.endpoint}${base}${endpoint.extraParams || ""}`);
     if (await noteIfRefused(resp)) return { forecast: null, refused: true };
+    if (isOutage(resp)) return { forecast: null, refused: false, failed: true };
     const data = await resp.json();
     if (!data.hourly) return { forecast: null, refused: false };
     return { forecast: { modelName: name, hourly: sanitizeHourly(data.hourly) }, refused: false };
@@ -143,10 +151,20 @@ async function fetchOneModel(
   }
 }
 
+/** The wind at a spot. */
+export interface SpotWind {
+  models: ModelForecast[];
+  /** Epoch ms of the fetch, which may be up to `CACHE_TTL` ago. */
+  fetchedAt: number;
+  /** One model at least got no answer: an empty list is then an outage, not
+      a point without data. */
+  failed: boolean;
+}
+
 export async function fetchAllModels(
   lat: number,
   lon: number
-): Promise<ModelForecast[]> {
+): Promise<SpotWind> {
   const config = loadModelConfig();
   const top = activeModels(config);
   const fallbackPool = config.order.slice(ACTIVE_LIMIT);
@@ -157,7 +175,7 @@ export async function fetchAllModels(
   const cacheKey = `${lat.toFixed(4)},${lon.toFixed(4)}|${config.order.join(",")}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
-    return cached.models;
+    return { ...cached, failed: false };
   }
 
   const base = `?latitude=${lat}&longitude=${lon}&${PARAMS}`;
@@ -173,13 +191,14 @@ export async function fetchAllModels(
   //
   // Not over a refusal, though: a spent quota answers every model the same
   // way, and the walk was up to a dozen requests refused one after the
-  // other. The table shows the quota instead (see `openMeteoQuota.ts`).
+  // other. The table shows the quota instead (see `openMeteoQuota.ts`). Nor
+  // over a model that got no answer: it may well cover the point.
   let refused = phase1.some((r) => r.refused);
   let failed = phase1.some((r) => r.failed === true);
   const pool = [...fallbackPool];
   const slots: (ModelForecast | null)[] = phase1.map((r) => r.forecast);
   for (let i = 0; i < slots.length && !refused; i++) {
-    if (slots[i] != null) continue;
+    if (slots[i] != null || phase1[i].failed) continue;
     const originalSlot = top[i];
     while (pool.length > 0) {
       const candidate = pool.shift() as ModelName;
@@ -203,10 +222,11 @@ export async function fetchAllModels(
   // the TTL runs out, past the moment the quota may be back. Nor is a request
   // that never got an answer: cached, a phone that lost its signal kept an
   // empty table for half an hour after the network came back.
+  const fetchedAt = Date.now();
   if (!refused && !failed) {
-    storeBounded(cache, cacheKey, { models, fetchedAt: Date.now() }, CACHE_TTL, SPOT_CACHE_MAX);
+    storeBounded(cache, cacheKey, { models, fetchedAt }, CACHE_TTL, SPOT_CACHE_MAX);
   }
-  return models;
+  return { models, fetchedAt, failed };
 }
 
 // Per-point cache for corridor wind, mirroring the 30 min TTL of
@@ -294,7 +314,8 @@ export async function fetchWindCorridor(
         // A refusal used to parse as a body without `hourly`, i.e. as a
         // corridor outside every grid, and was cached as such for half an
         // hour. It is a failed batch: served empty, never stored.
-        if (await noteIfRefused(resp)) return { name, arr: [] as unknown[], ok: false };
+        // An outage answers the same way, a JSON body without `hourly`.
+        if ((await noteIfRefused(resp)) || isOutage(resp)) return { name, arr: [] as unknown[], ok: false };
         const data = await resp.json();
         // Multi-coordinate → array; a 1-coord request may come back as a bare
         // object, so normalize to an array aligned to `missing`.

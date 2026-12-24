@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Quentin Donnars
 
 import type { MarineHourly, ModelForecast, Spot } from "../types";
-import { fetchAllModels } from "../api/openmeteo";
+import { fetchAllModels, type SpotWind } from "../api/openmeteo";
 import { fetchMarine } from "../api/marine";
 import { nowParisHourPrefix } from "../domain/datetime";
 import { forecastStore, spotKey, type ForecastStore } from "./forecastStore";
@@ -15,10 +15,13 @@ export interface SpotForecast {
   /** Epoch ms of the fetch when the forecast comes from the device, null
       when it was just fetched. The screens date the former. */
   cachedAt: number | null;
+  /** Nothing to show because the weather service did not answer, as opposed
+      to a point it has no data for. */
+  failed: boolean;
 }
 
 export interface SpotForecastDeps {
-  fetchModels: (lat: number, lon: number) => Promise<ModelForecast[]>;
+  fetchModels: (lat: number, lon: number) => Promise<SpotWind>;
   fetchSea: (lat: number, lon: number) => Promise<MarineHourly | null>;
   store: ForecastStore;
   nowHour: () => string;
@@ -53,19 +56,21 @@ export async function loadSpotForecast(
 ): Promise<SpotForecast> {
   const { latitude: lat, longitude: lon } = spot;
   let fetchedMarine: MarineHourly | null = null;
+  let failed = false;
   if (options.online) {
-    const [models, marine] = await Promise.all([deps.fetchModels(lat, lon), deps.fetchSea(lat, lon)]);
+    const [{ models, failed: windFailed }, marine] = await Promise.all([deps.fetchModels(lat, lon), deps.fetchSea(lat, lon)]);
     if (models.length > 0) {
       const savedKeys = new Set(options.savedSpots.map((s) => spotKey(s.latitude, s.longitude)));
       void deps.store
         .save({ spot, models, marine, fetchedAt: deps.now() }, savedKeys)
         .then(() => requestPersistentStorage());
-      return { models, marine, cachedAt: null };
+      return { models, marine, cachedAt: null, failed: false };
     }
     fetchedMarine = marine;
+    failed = windFailed;
   }
   const cached = await deps.store.load(lat, lon, deps.now());
   const trimmed = cached ? trimPastHours(cached.models, cached.marine, deps.nowHour()) : null;
-  if (cached && trimmed) return { ...trimmed, cachedAt: cached.fetchedAt };
-  return { models: [], marine: fetchedMarine, cachedAt: null };
+  if (cached && trimmed) return { ...trimmed, cachedAt: cached.fetchedAt, failed: false };
+  return { models: [], marine: fetchedMarine, cachedAt: null, failed };
 }
