@@ -41,6 +41,9 @@ const loadConfidentialite = () =>
   import("./routes/ConfidentialitePage").then((m) => ({ default: m.ConfidentialitePage }));
 const loadConditions = () => import("./routes/ConditionsPage").then((m) => ({ default: m.ConditionsPage }));
 const loadLibramer = () => import("./routes/LibramerPage").then((m) => ({ default: m.LibramerPage }));
+const loadResearch = () => import("./routes/ResearchPage").then((m) => ({ default: m.ResearchPage }));
+const loadResearchBuoys = () =>
+  import("./routes/ResearchBuoysPage").then((m) => ({ default: m.ResearchBuoysPage }));
 // Le journal des versions tire lui aussi react-markdown et les deux
 // CHANGELOG : meme traitement que les pages de documentation, a la demande.
 const loadWhatsNew = () => import("./routes/WhatsNewPage").then((m) => ({ default: m.WhatsNewPage }));
@@ -143,6 +146,10 @@ export function Routes() {
       return <LazyPageBoundary key={key} load={loadConditions} fallback={<AppPageFallback />} />;
     case "libramer":
       return <LazyPageBoundary key={key} load={loadLibramer} fallback={<AppPageFallback />} />;
+    case "research":
+      return <LazyPageBoundary key={key} load={loadResearch} fallback={<AppPageFallback />} />;
+    case "research-buoys":
+      return <LazyPageBoundary key={key} load={loadResearchBuoys} fallback={<AppPageFallback />} />;
     case "about":
       return <LazyPageBoundary key={key} load={loadAbout} fallback={<AppPageFallback />} />;
     case "whats-new":

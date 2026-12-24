@@ -17,6 +17,8 @@ describe("matchRoute", () => {
     expect(matchRoute("/conditions")).toBe("conditions");
     expect(matchRoute("/terms")).toBe("conditions");
     expect(matchRoute("/libramer")).toBe("libramer");
+    expect(matchRoute("/libramer/recherche")).toBe("research");
+    expect(matchRoute("/libramer/recherche/courant-sans-bouee")).toBe("research-buoys");
     expect(matchRoute("/presse")).toBe("press");
     expect(matchRoute("/a-propos")).toBe("about");
     expect(matchRoute("/a-propos/nouveautes")).toBe("whats-new");

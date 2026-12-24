@@ -117,7 +117,7 @@ Prompt type: « Exécute les parcours J2, J3, J5 de docs/qa/user-journeys.md con
 
 ### J16. Hors ligne (web et app)
 - Précondition: un spot enregistré dont les prévisions ont été affichées en ligne, un plan calculé (`ow_last_simulation_v1`), le service worker actif.
-- Étapes: couper le réseau (Playwright `context.setOffline(true)` ; sur l'émulateur `adb shell cmd connectivity airplane-mode enable`), fermer l'app de force puis la relancer. Observer la page d'ouverture. Retour Android. Ouvrir l'explorateur sur le spot. Charger en entier /plan, /config, /a-propos, /a-propos/nouveautes, /methodologie, /methodologie/courants, /comparer, /confidentialite, /conditions, /libramer, /presse, /presse/communique. Rétablir le réseau.
+- Étapes: couper le réseau (Playwright `context.setOffline(true)` ; sur l'émulateur `adb shell cmd connectivity airplane-mode enable`), fermer l'app de force puis la relancer. Observer la page d'ouverture. Retour Android. Ouvrir l'explorateur sur le spot. Charger en entier /plan, /config, /a-propos, /a-propos/nouveautes, /methodologie, /methodologie/courants, /comparer, /confidentialite, /conditions, /libramer, /libramer/recherche, /presse, /presse/communique. Rétablir le réseau.
 - Attendu: l'app (ou la PWA installée, jamais un onglet ordinaire) rouvre sur le dernier plan, totaux affichés, aucun POST ; le retour mène à l'explorateur sans quitter l'app. L'explorateur affiche le tableau du spot avec « Prévisions du <date> » (et l'avertissement au-delà de 48 h), sans les heures déjà passées (première colonne « Maint. »), y compris dans l'app. Aucun bandeau permanent : au moment où une mise à jour échoue faute de réseau (ouverture sur le dernier spot, point touché, calcul lancé, spot ajouté à la comparaison), une bulle « Hors ligne : mise à jour impossible » paraît une fois sous la recherche (sur /comparer aussi, par-dessus le tiroir s'il est au maximum), centrée sur la carte visible, sur une ligne tant que la largeur le permet, hors de la colonne de boutons, puis s'efface seule après environ 5 s ; une seconde demande la prolonge, n'en ajoute pas une autre ; le retour du réseau l'efface aussitôt. Un point touché sans prévisions gardées laisse la zone du bas vide, sans texte. Chaque page s'ouvre avec son titre ; /comparer sans données gardées en mémoire montre la bulle puis une zone de tableau vide, qui se remplit seule au retour du réseau. Aucune erreur JS hors les `no-response` de tuiles non cachées.
 
 ### J17. Invitation à installer l'app (web)
@@ -206,6 +206,11 @@ Prompt type: « Exécute les parcours J2, J3, J5 de docs/qa/user-journeys.md con
 - Précondition: connecteur retiré puis ajouté, pour qu'il relise la liste des outils.
 - Étapes: demander un trajet de Saint-Malo à Granville le lendemain, avec 1,8 m de tirant d'eau. Demander Lorient vers Belle-Île. Demander à quelle heure passer le raz de Sein. Ouvrir la page « Comment ça marche » du serveur dans les cinq langues et télécharger le skill.
 - Attendu: l'assistant vérifie l'accès au port, puis montre la carte ; son bouton ouvre la même comparaison dans OhMyWind. La route de Belle-Île contourne Groix. Le courant du raz est dit « avec vous » ou « contre vous », dans le même sens que l'application.
+
+### J33. Recherche (/libramer/recherche)
+- Précondition: aucune.
+- Étapes: depuis /libramer, suivre « Recherche », ouvrir l'article, remonter par « ← » deux fois. Ouvrir l'adresse de l'article directement, en français puis en allemand, à 360 px, en clair et en sombre.
+- Attendu: trois figures dont les traits verticaux restent alignés d'une ligne à l'autre, la carte des poids, aucun débordement. En allemand, la liste est en allemand et l'article en anglais.
 
 ## Historique des bugs trouvés via ces parcours
 

@@ -41,4 +41,5 @@ export const PRECACHE_GLOB_IGNORES = [
   "conditions.html",
   "terms.html",
   "libramer.html",
+  "libramer/**",
 ];

@@ -184,6 +184,7 @@ export const config = {
   "config.docs.terms": "Conditions d'utilisation",
   "config.docs.association": "Association",
   "config.docs.associationTitle": "Libramer, l'association qui édite OhMyWind",
+  "config.docs.research": "Recherche",
 
   // Aucune route ne correspond.
   "config.notFound.title": "Cette page n'existe pas",
