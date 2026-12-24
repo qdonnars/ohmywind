@@ -92,12 +92,12 @@ export const explore = {
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
   "explore.marineTable.caveat.unknownAt": "Courant inconnu ici · {zone}",
-  "explore.marineTable.caveat.unknownUpTo": "Courant inconnu ici · {zone} · jusqu'à {kt} kt",
+  "explore.marineTable.caveat.unknownUpTo": "Courant inconnu ici · {zone} · jusqu'à {kt} kn",
   "explore.marineTable.unreachable.current": "Nos atlas de marée ne répondent pas. Courant du modèle global, souvent trop faible près des côtes : réessayez dans une minute.",
   "explore.marineTable.unreachable.tide": "Nos atlas de marée ne répondent pas. Hauteur du modèle global, autour du niveau moyen de la mer : réessayez dans une minute.",
   "explore.marineTable.caveat.unknown": "Courant inconnu ici",
   "explore.marineTable.caveat.method": "Comment les courants sont calculés",
-  "explore.marineTable.caveat.underestimated": "Courant plus fort qu'annoncé ici · {zone} · jusqu'à {kt} kt",
+  "explore.marineTable.caveat.underestimated": "Courant plus fort qu'annoncé ici · {zone} · jusqu'à {kt} kn",
   "explore.marineTable.underestimated": "{zone} : notre source voit ce courant trop faible. Le courant réel est plus fort que les valeurs affichées, surtout en vive-eau. Consultez les instructions nautiques ou les tables de courant locales.",
   "explore.marineTable.unknown.managed": "Courant inconnu ici ({zone}) : un ouvrage y règle les courants et le niveau, pas la marée, et aucune de nos sources ne le décrit. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez l'exploitant de l'ouvrage et les instructions nautiques.",
   "explore.marineTable.unknown.unresolved": "Courant inconnu ici : {zone} est un passage de fort courant que nos sources ne sont pas assez fines pour voir. Plutôt qu'un chiffre faux, nous n'affichons rien. Consultez les tables de courant locales ou les instructions nautiques.",

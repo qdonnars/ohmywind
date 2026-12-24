@@ -41,7 +41,7 @@ FR_TEMPLATES: dict[str, str] = {
         "(probable hors zone de couverture) ; fallback automatique sur {others}"
     ),
     "currents.underestimated": (
-        "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kt en "
+        "courant plus fort qu'annoncé ({zones}) : il y atteint {spring_range} kn en "
         "vives-eaux, et nos sources en voient bien moins. L'heure d'arrivée est calculée avec "
         "leur valeur, trop faible. Consultez les instructions nautiques ou les tables locales."
     ),
@@ -56,7 +56,7 @@ FR_TEMPLATES: dict[str, str] = {
         "sans courant. Consultez les instructions nautiques ou les tables locales."
     ),
     "currents.overpowered": (
-        "courant plus fort que le bateau : {current_range} kt sur {nm} nm, pour {speed_range} kn "
+        "courant plus fort que le bateau : {current_range} kn sur {nm} nm, pour {speed_range} kn "
         "dans l'eau. La route tracée ne peut pas être tenue tant que ce courant dure, la durée "
         "y est approximative."
     ),
@@ -79,8 +79,8 @@ FR_TEMPLATES: dict[str, str] = {
     "complexity.sea.4": "Mer forte : Hs {hs_range} m sur {nm} nm",
     "complexity.sea.5": "Mer très forte : Hs {hs_range} m sur {nm} nm",
     "complexity.current": (
-        "Vent contre courant : courant {current_range} kt opposé au vent sur {nm} nm, "
-        "mer hachée probable"
+        "Vent contre courant : sur des tronçons de {nm} nm au total, courant opposé au vent, "
+        "{current_range} kn au plus fort, mer hachée probable"
     ),
     "complexity.chop_short": (
         "Clapot court : Hs {hs_range} m à Tp {tp_range} s sur {nm} nm, mer désagréable"

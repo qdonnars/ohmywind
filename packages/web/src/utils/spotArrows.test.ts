@@ -126,8 +126,8 @@ describe("windArrowItems", () => {
 describe("waveArrowItems", () => {
   it("labels the height and captions the period", () => {
     const items = waveArrowItems(marine(), HOUR, COLOR);
-    expect(items[0].displayText).toBe("1.4m");
-    expect(items[0].caption).toBe("8s");
+    expect(items[0].displayText).toBe("1,4 m");
+    expect(items[0].caption).toBe("8 s");
   });
 
   it("falls back to Hs when the period is missing", () => {
@@ -157,7 +157,7 @@ describe("currentArrowItems", () => {
 
   it("labels one line only, in knots", () => {
     const items = currentArrowItems(marine(), HOUR, COLOR);
-    expect(items[0].displayText).toBe("0.8 kn");
+    expect(items[0].displayText).toBe("0,8 kn");
     expect(items[0].caption).toBe("");
   });
 

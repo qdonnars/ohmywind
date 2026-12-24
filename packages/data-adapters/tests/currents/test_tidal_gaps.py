@@ -149,8 +149,8 @@ def test_the_passes_the_engine_withholds_change_on_purpose_only() -> None:
     for f in read:
         f["properties"].pop("max_spring_kt", None)
     digest = hashlib.sha256(json.dumps(read, sort_keys=True).encode()).hexdigest()
-    assert len(read) == 76
-    assert digest == "e21f30990b02d0d4fbad736930106924b6190b4135302ade830823e354ff2e7a"
+    assert len(read) == 77
+    assert digest == "1f6c4c7dfcf4f6fe4bc19ea87f417c13d4d50403f88c88957c309c4c14e9aa8e"
 
 
 @pytest.mark.parametrize(

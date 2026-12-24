@@ -86,6 +86,12 @@ function restyle(map: MaplibreMap, theme: ThemeMode): string | null {
   return water;
 }
 
+/** The Oosterschelde on OpenStreetMap, which files it under the lakes: its
+    barrier stands open and the tide runs through (docs/tidal-world/
+    zones-inconnues.md). */
+const TIDAL_LAKE = 6846427;
+const LAKES: ExpressionSpecification = ["all", ["==", ["get", "class"], "lake"], ["!=", ["get", "id"], TIDAL_LAKE]];
+
 /** The shoreline, from the water of the basemap: sharp at every zoom, and
     over the speeds. */
 function addCoast(map: MaplibreMap, water: string, speeds: string, theme: ThemeMode): void {
@@ -98,7 +104,7 @@ function addCoast(map: MaplibreMap, water: string, speeds: string, theme: ThemeM
       type: "line",
       source: from.source,
       "source-layer": "water",
-      filter: ["!=", ["get", "class"], "lake"],
+      filter: ["!", LAKES],
       layout: { "line-join": "round" },
       paint: {
         "line-color": INKS[theme].coast,
@@ -116,7 +122,7 @@ function addLakes(map: MaplibreMap, water: string, speeds: string, theme: ThemeM
   if (!from) return;
   const order = map.getLayersOrder();
   map.addLayer(
-    { id: "current-lakes", type: "fill", source: from.source, "source-layer": "water", filter: ["==", ["get", "class"], "lake"], paint: { "fill-color": INKS[theme].sea } },
+    { id: "current-lakes", type: "fill", source: from.source, "source-layer": "water", filter: LAKES, paint: { "fill-color": INKS[theme].sea } },
     order[order.indexOf(speeds) + 1],
   );
 }

@@ -181,6 +181,7 @@ function makeLeg(overrides: Partial<AggregatedLeg> = {}): AggregatedLeg {
     current_direction_to_deg: null,
     current_relative: null,
     current_unknown: false,
+    overpowered_kn: null,
     motor_used: false,
     ...overrides,
   };
@@ -375,6 +376,25 @@ describe("the server's sea verdict, carried from the segments to the leg", () =>
   it("reads the one current of an older server, and none where it is withheld", () => {
     expect(leg([seg({ current_speed_kn: 1.4 })]).current_max_kn).toBe(1.4);
     expect(leg([seg({ current_speed_kn: null, current_source: "unknown" })]).current_max_kn).toBeNull();
+  });
+
+  it("reads the sense of a current on its direction, even one stronger than the boat", () => {
+    // Pentland, 25° off the course: 9,3 kt add 3,9 kn, less than half of the
+    // current, and the leg used to call it across.
+    const pentland = seg({ bearing_deg: 84, current_speed_kn: 9.3, current_direction_to_deg: 109, boat_speed_kn: 5.5, sog_kn: 9.4 });
+    expect(leg([pentland]).current_relative).toBe("portant");
+    const at = (to: number) => leg([seg({ bearing_deg: 0, current_speed_kn: 2, current_direction_to_deg: to, boat_speed_kn: 5, sog_kn: 5 })]).current_relative;
+    expect([0, 59, 90, 121, 180].map(at)).toEqual(["portant", "portant", "travers", "contraire", "contraire"]);
+  });
+
+  it("names the steps where the current beats the boat before anything else", () => {
+    const l = leg([
+      seg({ sea_flag: "wind_against_current", current_speed_kn: 9.8 }),
+      seg({ overpowered: true, current_speed_kn: 1, current_max_kn: 9.3 }),
+    ]);
+    expect(l.overpowered_kn).toBe(9.3);
+    expect(buildLegSummaryCells(l).flag).toBe("Courant plus fort que le bateau");
+    expect(leg([seg({ current_speed_kn: 9.3 })]).overpowered_kn).toBeNull();
   });
 
   it("calls the chop following only when every chop of the leg follows", () => {

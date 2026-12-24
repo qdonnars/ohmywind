@@ -35,6 +35,13 @@ README.md``, "Périmètre servi"):
   25 % of the stream of its neighbours and a third to 85 % of their range
   (0.3 kt against 4.4 kt off Minehead, checked on 2026-12-22 against the
   Copernicus shelf model and MARC's own ATLNE, which agree with each other).
+- **MANGA is cut out of the Dutch Scheldts**, where the same model ends too.
+  In the Westerschelde it holds half of the stream of the Copernicus shelf
+  model off Flushing, a third at Terneuzen, and turns against it at Hansweert;
+  Rijkswaterstaat's stream atlas gives 1 to 2 m/s all along, as Copernicus
+  does as far as Terneuzen. In the Oosterschelde it holds a quarter to a third. Its height is
+  right up to Terneuzen (8 % under the gauge), then loses half of the range at
+  Hansweert and two thirds at Bath: there the height goes too (2026-12-24).
 - **The global model answers off the north coast of Cornwall**, where a radar
   measured every source over a summer and a winter month: it gives 88 % of the
   peaks, the Copernicus shelf model 74 %, ATLNE 60 %.
@@ -182,6 +189,15 @@ BRISTOL_CHANNEL: Box = (50.85, -7.5, 52.5, -2.0)
 CORNWALL_NORTH_WEST: Box = (50.17, -7.5, 50.85, -5.10)
 CORNWALL_NORTH_EAST: Box = (50.42, -5.10, 50.85, -4.45)
 
+# The two Scheldts. Off Flushing the box starts where MANGA leaves its usual 80
+# to 90 % of the Copernicus stream; in the Oosterschelde, behind the barrier.
+# The third box holds the head of both, where the height is wrong as well: at
+# the gauges, 1.0 m of M2 for 2.0 at Hansweert, 0.7 for 2.0 at Bath, 0 to 0.3
+# for 1.5 at the eastern end of the Oosterschelde.
+WESTERSCHELDE: Box = (51.20, 3.30, 51.47, 3.97)
+OOSTERSCHELDE: Box = (51.47, 3.73, 51.69, 3.97)
+SCHELDT_HEAD: Box = (51.20, 3.97, 51.69, 4.40)
+
 # The water the WHub radar measured, from St Ives to Hartland Point: the global
 # model answers for the current. ATLNE keeps the height there, which is right.
 CORNWALL_RADAR: Box = (50.17, -6.20, 51.02, -5.08)
@@ -204,16 +220,28 @@ BOX_NAMES: dict[Box, str] = {
     BRISTOL_CHANNEL: "bristol",
     CORNWALL_NORTH_WEST: "bristol",
     CORNWALL_NORTH_EAST: "bristol",
+    WESTERSCHELDE: "scheldt",
+    OOSTERSCHELDE: "scheldt",
+    SCHELDT_HEAD: "scheldt",
 }
 
 EXCLUDED_BOXES: dict[str, tuple[Box, ...]] = {
     "CMEMS_IBI": (GIBRALTAR,),
     "CMEMS_MED": (GIBRALTAR, ATLANTIC_NORTH, ATLANTIC_SOUTH),
-    "MANGA": (BRISTOL_CHANNEL, CORNWALL_NORTH_WEST, CORNWALL_NORTH_EAST),
+    "MANGA": (
+        BRISTOL_CHANNEL,
+        CORNWALL_NORTH_WEST,
+        CORNWALL_NORTH_EAST,
+        WESTERSCHELDE,
+        OOSTERSCHELDE,
+        SCHELDT_HEAD,
+    ),
     "ATLNE": (CORNWALL_RADAR,),
     "CMEMS_NWS": (CORNWALL_RADAR, NORWAY_WEST),
 }
 
 # Boxes where only the current of the atlas is set aside: its tide height is
 # right, and stays. In the others the whole tide is wrong.
-CURRENT_ONLY_BOXES: frozenset[Box] = frozenset({GIBRALTAR, CORNWALL_RADAR, NORWAY_WEST})
+CURRENT_ONLY_BOXES: frozenset[Box] = frozenset(
+    {GIBRALTAR, CORNWALL_RADAR, NORWAY_WEST, WESTERSCHELDE, OOSTERSCHELDE}
+)

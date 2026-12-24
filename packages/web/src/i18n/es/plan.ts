@@ -169,7 +169,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.currents.unknown": "Corriente desconocida ({zones}): ninguna de nuestras fuentes describe allí la corriente real, la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.unknown_water": "Corriente desconocida en {count} tramo(s): el modelo de marea no describe estas aguas (río más allá de su dominio, dársena, esclusa), la hora de llegada se calcula allí sin corriente. Consulte el derrotero o las tablas locales.",
   "plan.notice.currents.overpowered":
-    "corriente más fuerte que el barco: {current_range} kt en {nm} nm, para {speed_range} kn en el agua. La ruta trazada no puede mantenerse mientras dure esa corriente, la duración allí es aproximada.",
+    "corriente más fuerte que el barco: {current_range} kn en {nm} nm, para {speed_range} kn en el agua. La ruta trazada no puede mantenerse mientras dure esa corriente, la duración allí es aproximada.",
   "plan.notice.complexity.wind.3": "Viento fresco: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.4": "Viento fuerte: TWS {tws_range} kn en {nm} nm",
   "plan.notice.complexity.wind.5": "Viento muy fuerte: TWS {tws_range} kn en {nm} nm",
@@ -184,7 +184,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Fuerte marejada: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.sea.5": "Mar gruesa: Hs {hs_range} m en {nm} nm",
   "plan.notice.complexity.current":
-    "Viento contra corriente: corriente de {current_range} kt opuesta al viento en {nm} nm, mar corta probable",
+    "Viento contra corriente: en tramos de {nm} nm en total, corriente opuesta al viento, {current_range} kn como máximo, mar corta probable",
   "plan.notice.complexity.chop_short":
     "Mar corta: Hs {hs_range} m a Tp {tp_range} s en {nm} nm, mar incómoda",
   "plan.notice.complexity.chop_following":

@@ -92,12 +92,12 @@ export const explore: Record<keyof typeof frExplore, string> = {
   // The one line of a currents warning; the sentences below are what it
   // unfolds into.
   "explore.marineTable.caveat.unknownAt": "Current unknown here · {zone}",
-  "explore.marineTable.caveat.unknownUpTo": "Current unknown here · {zone} · up to {kt} kt",
+  "explore.marineTable.caveat.unknownUpTo": "Current unknown here · {zone} · up to {kt} kn",
   "explore.marineTable.unreachable.current": "Our tidal atlases are not answering. This is the global model's current, often too weak near the coast: try again in a minute.",
   "explore.marineTable.unreachable.tide": "Our tidal atlases are not answering. This is the global model's height, around mean sea level: try again in a minute.",
   "explore.marineTable.caveat.unknown": "Current unknown here",
   "explore.marineTable.caveat.method": "How the currents are computed",
-  "explore.marineTable.caveat.underestimated": "Current stronger than forecast here · {zone} · up to {kt} kt",
+  "explore.marineTable.caveat.underestimated": "Current stronger than forecast here · {zone} · up to {kt} kn",
   "explore.marineTable.underestimated": "{zone}: our source reads this stream too weak. The real stream is stronger than the values shown, above all at springs. Check the sailing directions or local tidal stream tables.",
   "explore.marineTable.unknown.managed": "Current unknown here ({zone}): an engineering work sets the streams and the water level, not the tide, and none of our sources describes it. Rather than a wrong figure, we show nothing. Check with the operator of the work and the sailing directions.",
   "explore.marineTable.unknown.unresolved": "Current unknown here: {zone} is a strong-stream passage that our sources are not fine enough to see. Rather than a wrong figure, we show nothing. Check local tidal stream tables or the sailing directions.",

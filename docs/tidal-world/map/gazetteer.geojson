@@ -16,14 +16,14 @@
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Raz_Blanchard",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-24 sur le point SHOM de l'est du raz, le plus fort courant servi (était 49.7178 / -2.0686, au milieu, où MANW donne 7 kt).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -2.0686,
-     49.7178
+     -1.998,
+     49.716
     ]
    }
   },
@@ -64,14 +64,14 @@
     "uncertain": true,
     "source_url": "https://en.wikipedia.org/wiki/Raz_de_Sein",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Référence haute : 6 kt retenu, le Sailing Directions NGA Pub. 143 (2022) dit aussi « jusqu'à 6 nœuds » ; le « >10 » de Wikipédia n'est repris par aucune source nautique lue.",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Référence haute : 6 kt retenu, le Sailing Directions NGA Pub. 143 (2022) dit aussi « jusqu'à 6 nœuds » ; le « >10 » de Wikipédia n'est repris par aucune source nautique lue. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 48.0345 / -4.7722, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -4.7722,
-     48.0345
+     -4.7537,
+     48.0399
     ]
    }
   },
@@ -113,21 +113,21 @@
     "uncertain": true,
     "source_url": "https://fr.wikipedia.org/wiki/Golfe_du_Morbihan",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC).",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.5433 / -2.92, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
      -2.92,
-     47.5433
+     47.5501
     ]
    }
   },
   {
    "type": "Feature",
    "properties": {
-    "name": "Courant de la Jument (ile de Berder)",
+    "name": "Courant de la Jument (île de Berder)",
     "country": "France",
     "region": "EUROPE - FRANCE",
     "max_spring_kt": 9.1,
@@ -162,14 +162,14 @@
     "uncertain": true,
     "source_url": "https://cap-nautique.fr/destinations/houat-hoedic-voilier-escale-mouillages/",
     "open_source_status": "current",
-    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Sources contradictoires : 4 à 6 ici, 3,7 dans NGA Pub. 143, 4 dans les cartes du SHOM citées par J. Marteil. Le haut de la plage publiée est gardé, prudent.",
+    "notes": "Dans la cascade actuelle (SHOM C2D, MARC). Sources contradictoires : 4 à 6 ici, 3,7 dans NGA Pub. 143, 4 dans les cartes du SHOM citées par J. Marteil. Le haut de la plage publiée est gardé, prudent. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.437 / -3.0364, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.0364,
-     47.437
+     -3.0347,
+     47.4281
     ]
    }
   },
@@ -312,7 +312,7 @@
     "uncertain": false,
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
-    "notes": "NGA Pub. 143, § 1.26 : entre la Jument et la Citadelle, vives-eaux.",
+    "notes": "NGA Pub. 143, § 1.26 : entre la Jument et la Citadelle, vives-eaux. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 47.7066 / -3.3683, à côté).",
     "read_at": "2026-12-23",
     "engine": "warn",
     "position_source": "sur le chenal, entre la Jument et la Citadelle, 17 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23"
@@ -320,8 +320,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -3.3683,
-     47.7066
+     -3.3621,
+     47.7119
     ]
    }
   },
@@ -364,15 +364,15 @@
     "uncertain": false,
     "source_url": "https://voileaviron.org/wp/wp-content/uploads/2017/01/TOPFVA20-IleDeBrehat.pdf",
     "open_source_status": "current",
-    "notes": "Topo FVA 20 : courant E à marée montante, W à marée descendante, 4 nœuds en vives-eaux.",
+    "notes": "Topo FVA 20 : courant E à marée montante, W à marée descendante, 4 nœuds en vives-eaux. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 48.835 / -2.985, à côté).",
     "read_at": "2026-12-22",
     "engine": "warn"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -2.985,
-     48.835
+     -2.9705,
+     48.841
     ]
    }
   },
@@ -465,7 +465,7 @@
     "uncertain": true,
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
-    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ». Mesuré : de l'ordre de 5 nœuds en vive-eau dans les passes (F. Cayocca, thèse, 1996, https://archimer.ifremer.fr/doc/00000/4520/4030.pdf).",
+    "notes": "NGA Pub. 143, § 3.9 : « It is reported that the tidal currents in the inner part of the entrance channel sometimes attain rates up to 6 knots ». Mesuré : de l'ordre de 5 nœuds en vive-eau dans les passes (F. Cayocca, thèse, 1996, https://archimer.ifremer.fr/doc/00000/4520/4030.pdf). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 44.6166 / -1.2375, à côté).",
     "read_at": "2026-12-23",
     "engine": "warn",
     "position_source": "dans la fosse du Cap Ferret, 13 m de fond, contrôlée sur le Plan IGN et la bathymétrie EMODnet le 2026-12-23 ; l'ancien point tombait sur l'estran"
@@ -473,8 +473,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.2375,
-     44.6166
+     -1.2528,
+     44.6138
     ]
    }
   },
@@ -491,15 +491,15 @@
     "uncertain": false,
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub143-2022.zip",
     "open_source_status": "current",
-    "notes": "NGA Pub. 143, § 3.3 : flot 5 h avant la pleine mer de la pointe de Grave, jusant 20 min avant.",
+    "notes": "NGA Pub. 143, § 3.3 : flot 5 h avant la pleine mer de la pointe de Grave, jusant 20 min avant. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 45.6 / -1.23, à côté).",
     "read_at": "2026-12-22",
     "engine": "warn"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.23,
-     45.6
+     -1.2247,
+     45.6026
     ]
    }
   },
@@ -1087,14 +1087,14 @@
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/routes/45/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 50.662 / -1.6, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -1.6,
-     50.662
+     -1.6035,
+     50.6707
     ]
    }
   },
@@ -1162,14 +1162,14 @@
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/harbours/151/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.27 / -6.22, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -6.22,
-     55.27
+     -6.218,
+     55.2633
     ]
    }
   },
@@ -1186,14 +1186,14 @@
     "uncertain": false,
     "source_url": "https://eoceanic.com/sailing/harbours/151/",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.195 / -6.064, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -6.064,
-     55.195
+     -6.0445,
+     55.1967
     ]
    }
   },
@@ -1361,15 +1361,15 @@
     "uncertain": false,
     "source_url": "https://www.esru.strath.ac.uk/EandE/Web_sites/03-04/marine/Resource_Map_2.htm",
     "open_source_status": "partial",
-    "notes": "Flèche de la carte 2326, relevée par l'ESRU (Strathclyde) : 8 portant à l'ouest, 6 à l'est.",
+    "notes": "Flèche de la carte 2326, relevée par l'ESRU (Strathclyde) : 8 portant à l'ouest, 6 à l'est. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 56.125 / -5.6083, à côté).",
     "read_at": "2026-12-22",
     "engine": "warn"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -5.6083,
-     56.125
+     -5.6229,
+     56.1212
     ]
    }
   },
@@ -1386,15 +1386,15 @@
     "uncertain": false,
     "source_url": "https://www.offshoreblue.com/assets/nav/dwnlds/pub141-2018.zip",
     "open_source_status": "partial",
-    "notes": "NGA Pub. 141, § 1.43 : 5 nœuds vers l'est et vers l'ouest.",
+    "notes": "NGA Pub. 141, § 1.43 : 5 nœuds vers l'est et vers l'ouest. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 55.2833 / -5.6, à côté).",
     "read_at": "2026-12-22",
     "engine": "warn"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -5.6,
-     55.2833
+     -5.598,
+     55.2766
     ]
    }
   },
@@ -1536,7 +1536,7 @@
     "uncertain": true,
     "source_url": "https://www.vliz.be/imisdocs/publications/214759.pdf",
     "open_source_status": "partial",
-    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille.",
+    "notes": "Une source ouverte couvre la zone mais ne résout pas une passe plus étroite que sa maille. Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 51.43 / 3.58, à côté).",
     "read_at": "2026-09-19",
     "served_by": [
      "cmems_nws_1500m",
@@ -1546,15 +1546,39 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     3.58,
-     51.43
+     3.5817,
+     51.4256
     ]
    }
   },
   {
    "type": "Feature",
    "properties": {
-    "name": "Elbe - Scharhoern Riff (Cuxhaven)",
+    "name": "Westerschelde (Bath)",
+    "country": "Netherlands",
+    "region": "EUROPE - SCANDINAVIE / MER DU NORD",
+    "max_spring_kt": 3.6,
+    "max_spring_high_kt": 3.6,
+    "max_spring_text": "3,6 au flot, 2,6 au jusant",
+    "confidence": "high",
+    "uncertain": false,
+    "source_url": "https://www.vliz.be/imisdocs/publications/ocrd/261131.pdf",
+    "open_source_status": "partial",
+    "notes": "Mesuré par le Rijkswaterstaat les 21 et 22 février 2000 au-dessus de Bath (ADCP, moyenne sur la verticale, marée 1,2 fois la moyenne) : 1,83 m/s au flot, 1,32 m/s au jusant. Copernicus (1,5 km) ne voit pas le chenal : 0,3 nœud.",
+    "read_at": "2026-12-24"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.215,
+     51.385
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Elbe - Scharhörn Riff (Cuxhaven)",
     "country": "Germany",
     "region": "EUROPE - SCANDINAVIE / MER DU NORD",
     "max_spring_kt": 4.0,
@@ -1564,14 +1588,14 @@
     "uncertain": true,
     "source_url": "http://www.kissen.co.uk/delivery5.html",
     "open_source_status": "ok",
-    "notes": "Source ouverte disponible (voir registre).",
+    "notes": "Source ouverte disponible (voir registre). Point déplacé le 2026-12-24 là où le courant servi est le plus fort dans la passe (était 53.95 / 8.4, à côté).",
     "read_at": "2026-09-19"
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     8.4,
-     53.95
+     8.3928,
+     53.9484
     ]
    }
   },

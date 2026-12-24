@@ -82,6 +82,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legs.pointOfSail.broadReach": "Lasco",
   "panel.legs.pointOfSail.run": "Poppa",
   "panel.legs.pointOfSail.motor": "A motore",
+  "panel.legs.overpowered": "Corrente più forte della barca",
   "panel.legs.seaFlag.windAgainstCurrent": "Vento contro corrente",
   "panel.legs.seaFlag.heavySea": "Mare agitato",
   "panel.legs.seaFlag.veryHeavySea": "Mare molto agitato",

@@ -270,10 +270,10 @@ describe("PlanSidebar views", () => {
     asDesktop();
     const value = mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
     // Folded: one line saying how many and about what, unfolded on a tap.
-    expect(screen.queryByText("vent faible : passage très lent")).toBeNull();
+    expect(screen.queryByText("Vent faible : passage très lent")).toBeNull();
     // The name computation drops the spaces around the middle dot.
     await userEvent.click(screen.getByRole("button", { name: /1 alerte.vent/ }));
-    expect(screen.getByText("vent faible : passage très lent")).toBeTruthy();
+    expect(screen.getByText("Vent faible : passage très lent")).toBeTruthy();
     expect(screen.getByText(/Croiseur 30 pieds/)).toBeTruthy();
     // Recalculer and the trash at the end of the one recap row.
     expect(screen.getByRole("button", { name: "Recalculer" })).toBeTruthy();
@@ -290,6 +290,32 @@ describe("PlanSidebar views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Un autre itinéraire" }));
     expect(value.actions.openCompare).toHaveBeenCalledWith("tracks");
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
+  });
+
+  it("says at once that the drawn route cannot be held, on the leg and by the arrival too", () => {
+    asDesktop();
+    const p = passage();
+    const message = "courant plus fort que le bateau : 9.3 kt";
+    mount({
+      passage: { ...p, segments: p.segments.map((s) => ({ ...s, overpowered: true, current_speed_kn: 9.3 })), warnings: [...p.warnings, message], notices: undefined },
+      complexity: complexity(),
+    });
+    // An older server's sentence has no code: it stays folded with the rest.
+    expect(screen.queryByText(/9\.3 kt/)).toBeNull();
+    cleanup();
+    mount({
+      passage: {
+        ...p,
+        segments: p.segments.map((s) => ({ ...s, overpowered: true, current_speed_kn: 9.3 })),
+        warnings: [message],
+        notices: [{ code: "currents.overpowered", params: { current_range: "9.3", nm: "12", speed_range: "5.5" }, message }],
+      },
+      complexity: { ...complexity(), warnings: [] },
+    });
+    expect(screen.getByText(/^Courant plus fort que le bateau : 9,3 kn sur 12 nm/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /alerte/ })).toBeNull();
+    expect(screen.getAllByText(/Courant plus fort que le bateau/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/^≈/)).toBeTruthy();
   });
 
   it("hides the legs, the alerts and the doors behind a recompute prompt from lg up once the route moved", () => {

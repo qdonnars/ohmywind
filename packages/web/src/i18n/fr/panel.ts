@@ -85,6 +85,7 @@ export const panel = {
   "panel.legs.pointOfSail.broadReach": "Largue",
   "panel.legs.pointOfSail.run": "Arrière",
   "panel.legs.pointOfSail.motor": "Moteur",
+  "panel.legs.overpowered": "Courant plus fort que le bateau",
   "panel.legs.seaFlag.windAgainstCurrent": "Vent contre courant",
   "panel.legs.seaFlag.heavySea": "Mer forte",
   "panel.legs.seaFlag.veryHeavySea": "Mer très forte",

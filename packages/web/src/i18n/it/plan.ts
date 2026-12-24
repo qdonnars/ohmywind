@@ -165,11 +165,11 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "vento debole: velocità minima {min_speed_kn} kn, traversata molto lenta",
   "plan.notice.passage.model_fallback":
     "modello {model} senza dati su {fallback_count}/{total} punti (probabilmente fuori copertura); ripiego automatico su {others}",
-  "plan.notice.currents.underestimated": "Corrente più forte del previsto ({zones}): vi raggiunge {spring_range} kt nelle sizigie e le nostre fonti ne vedono molta meno. L'orario di arrivo è calcolato con il loro valore, troppo debole. Consultate il portolano o le tavole locali.",
+  "plan.notice.currents.underestimated": "Corrente più forte del previsto ({zones}): vi raggiunge {spring_range} kn nelle sizigie e le nostre fonti ne vedono molta meno. L'orario di arrivo è calcolato con il loro valore, troppo debole. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown": "Corrente sconosciuta ({zones}): nessuna delle nostre fonti vi descrive la corrente reale, l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.unknown_water": "Corrente sconosciuta su {count} tratto/i: il modello di marea non descrive queste acque (fiume oltre il suo dominio, bacino, chiusa), l'orario di arrivo vi è calcolato senza corrente. Consultate il portolano o le tavole locali.",
   "plan.notice.currents.overpowered":
-    "corrente più forte della barca: {current_range} kt su {nm} nm, per {speed_range} kn nell'acqua. La rotta tracciata non può essere mantenuta finché dura questa corrente, la durata vi è approssimativa.",
+    "corrente più forte della barca: {current_range} kn su {nm} nm, per {speed_range} kn nell'acqua. La rotta tracciata non può essere mantenuta finché dura questa corrente, la durata vi è approssimativa.",
   "plan.notice.complexity.wind.3": "Vento teso: TWS {tws_range} kn su {nm} nm",
   "plan.notice.complexity.wind.4": "Vento forte: TWS {tws_range} kn su {nm} nm",
   "plan.notice.complexity.wind.5": "Vento molto forte: TWS {tws_range} kn su {nm} nm",
@@ -184,7 +184,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Mare agitato: Hs {hs_range} m su {nm} nm",
   "plan.notice.complexity.sea.5": "Mare molto agitato: Hs {hs_range} m su {nm} nm",
   "plan.notice.complexity.current":
-    "Vento contro corrente: corrente di {current_range} kt opposta al vento su {nm} nm, mare corto probabile",
+    "Vento contro corrente: su tratti di {nm} nm in totale, corrente opposta al vento, {current_range} kn al massimo, mare corto probabile",
   "plan.notice.complexity.chop_short":
     "Mare corto: Hs {hs_range} m a Tp {tp_range} s su {nm} nm, mare sgradevole",
   "plan.notice.complexity.chop_following":

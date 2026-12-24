@@ -112,7 +112,7 @@ describe("the card of a point", () => {
   it("warns, as the spot does, where the source reads the pass too low", async () => {
     explain = () => ({ answer: { kind: "atlas", source: "cmems_nws_1500m" } });
     await open("/methodologie/courants?lat=58.7&lon=-3.2");
-    await waitFor(() => expect(sheet().textContent).toMatch(/Courant plus fort qu'annoncé ici.*Pentland.*16\skt/));
+    await waitFor(() => expect(sheet().textContent).toMatch(/Courant plus fort qu'annoncé ici.*Pentland.*16\skn/));
   });
 
   it("says why a pass is unknown, and gives no figure at all", async () => {
@@ -163,7 +163,7 @@ describe("the card of a point", () => {
     expect(rows()).toEqual([
       "Courantnœuds | 0,5 nœuds, vers 53°",
       "MaréeIfremer ×\u00a01 | 0,4 nœuds, vers 90°",
-      "GénéralMercator ×\u00a00,6 | 0,3 nœuds, vers 0°",
+      "Courant généralMercator ×\u00a00,6 | 0,3 nœuds, vers 0°",
       "VaguesMercator ×\u00a00,7 | presque nul",
     ]);
     expect(within(sheet()).getByRole("link", { name: "Comprendre le calcul" }).getAttribute("href")).toBe("#les-trois-parts-du-courant");
@@ -174,7 +174,7 @@ describe("the card of a point", () => {
     hours = summed({ tide: 1, general: 0.72, waves: 0, general_source: "cmems_med" });
     await open("/methodologie/courants?lat=39.5&lon=2&zoom=9");
     fireEvent.click(within(sheet()).getByRole("button", { name: "Voir les composantes" }));
-    expect(rows()[2]).toContain("GénéralCopernicus ×\u00a00,72");
+    expect(rows()[2]).toContain("Courant généralCopernicus ×\u00a00,72");
   });
 
   it("keeps the anchor of a link of the text, on an address it did not write itself", async () => {

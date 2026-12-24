@@ -7,6 +7,7 @@ import { TimelineHeader } from "./TimelineHeader";
 import { PanelNote } from "./PanelNote";
 import { useTimezone } from "../hooks/useTimezone";
 import { nowParisHourPrefix, parisIsoToUtcMs } from "../domain/datetime";
+import { shareOfHour } from "../domain/marineNow";
 import { findTideExtrema } from "../domain/tideExtrema";
 import { formatHourMinute } from "../utils/format";
 import { useTimelineScroll } from "../hooks/useTimelineScroll";
@@ -117,7 +118,18 @@ export function TideChart({
 
   // Index of the "now" cell (or -1) for the vertical guide line.
   const nowIdx = masterTimeline.findIndex((t) => t.startsWith(nowHour));
+  // The hour under way is drawn at this very minute: the sea can rise by two
+  // metres within it.
+  const share = shareOfHour();
+  const nowAt = nowIdx + (nowIdx + 1 < masterTimeline.length ? share : 0);
   const selectedIdx = selectedHour ? masterTimeline.indexOf(selectedHour) : -1;
+  const selectedAt = selectedIdx >= 0 && selectedIdx === nowIdx ? nowAt : selectedIdx;
+  const heightAt = (at: number): number | null => {
+    const i = Math.floor(at);
+    const [from, to] = [tides[i] ?? null, tides[i + 1] ?? null];
+    return from == null || at === i ? from : to == null ? null : from + (at - i) * (to - from);
+  };
+  const selectedHeight = heightAt(selectedAt);
 
   return (
     // Flex column down to the scroller, no percentage height: see WindTable.
@@ -281,9 +293,9 @@ export function TideChart({
                     {/* "Now" indicator — vertical teal line. */}
                     {nowIdx >= 0 && (
                       <line
-                        x1={xForIdx(nowIdx)}
+                        x1={xForIdx(nowAt)}
                         y1={0}
-                        x2={xForIdx(nowIdx)}
+                        x2={xForIdx(nowAt)}
                         y2={SVG_HEIGHT}
                         stroke="var(--ow-accent)"
                         strokeWidth={1.5}
@@ -295,10 +307,10 @@ export function TideChart({
                         + value label. Label flips to the left of the dot when
                         the selection is within 4 cells of the right edge so
                         the text doesn't get clipped at the SVG boundary. */}
-                    {selectedIdx >= 0 && tides[selectedIdx] != null && (
+                    {selectedIdx >= 0 && selectedHeight != null && (
                       (() => {
-                        const sx = xForIdx(selectedIdx);
-                        const sh = tides[selectedIdx] as number;
+                        const sx = xForIdx(selectedAt);
+                        const sh = selectedHeight;
                         const sy = yForTide(sh);
                         const onRight = selectedIdx <= tides.length - 4;
                         const labelX = onRight ? sx + 9 : sx - 9;

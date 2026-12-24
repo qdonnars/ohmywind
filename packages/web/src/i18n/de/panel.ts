@@ -82,6 +82,7 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.legs.pointOfSail.broadReach": "Raumschots",
   "panel.legs.pointOfSail.run": "Vor dem Wind",
   "panel.legs.pointOfSail.motor": "Unter Motor",
+  "panel.legs.overpowered": "Strömung stärker als das Boot",
   "panel.legs.seaFlag.windAgainstCurrent": "Wind gegen Strom",
   "panel.legs.seaFlag.heavySea": "Grobe See",
   "panel.legs.seaFlag.veryHeavySea": "Hohe See",

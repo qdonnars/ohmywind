@@ -479,6 +479,7 @@ class _SegmentWalker:
             current_max_direction_to_deg=(
                 strongest.direction_to_deg if strongest is not None else None
             ),
+            overpowered=crossing.overpowered_kn is not None,
         )
 
 
@@ -565,7 +566,7 @@ def _low_pass(
 
 def _with_figure(p: UnderestimatedPass) -> str:
     """The value is gone: the published figure is what is left to count with."""
-    return f"{p.zone} {p.max_spring_kt:g} kt"
+    return f"{p.zone} {p.max_spring_kt:g} kn"
 
 
 # The two below answer by name, with what the notice says of each place. Both

@@ -14,7 +14,7 @@ import { t, useLang } from "../i18n";
 import { getLocale } from "../i18n/store";
 import { ChevronIcon } from "../plan/compare/icons";
 import { numFixed } from "../plan/format";
-import { formatHour } from "../utils/format";
+import { formatHour, zoneName } from "../utils/format";
 
 /** Where the text explains the three parts (a heading of the French and of the
     English text, each with its own anchor). */
@@ -79,6 +79,7 @@ export function HourlyCurrent({ hours, source }: { hours: CurrentHours; source: 
   const [open, setOpen] = useState(false);
   const id = useId();
   const columns = columnsOf(hours.times, mode);
+  const zone = hours.times.length > 0 ? zoneName(hours.times[0], mode, getLocale()) : null;
   const { detail } = hours;
   const from = { tide: source, general: detail?.mix.generalSource ?? "smoc", waves: "smoc" } as const;
   return (
@@ -88,7 +89,9 @@ export function HourlyCurrent({ hours, source }: { hours: CurrentHours; source: 
         <table>
           <thead>
             <tr>
-              <td />
+              <td>
+                <small>{zone}</small>
+              </td>
               {columns.map(({ at, hour, day }, i) => (
                 <th key={at} scope="col">
                   {i === 0 ? (

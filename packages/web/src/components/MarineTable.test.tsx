@@ -145,7 +145,7 @@ describe("MarineTable, currents source", () => {
     expect(gauges()).toEqual([2]);
   });
 
-  it("shows the only one that was assessed, and nothing where neither was", () => {
+  it("shows the only one that was assessed, and says so where neither was", () => {
     renderSource({ confidence: { speed: { level: "poor" } } });
     expect(line().getAttribute("aria-label")).toBe("Source Mercator. Résolution 8\u00a0km. Confiance faible. Détail");
     expect(gauges()).toEqual([1]);
@@ -154,8 +154,8 @@ describe("MarineTable, currents source", () => {
     expect(gauges()).toEqual([3]);
     cleanup();
     renderSource({ current_source: "bsh_ausalt_90m", marc_resolution_m: 90 });
-    expect(line().getAttribute("aria-label")).toBe("Source BSH. Résolution 90\u00a0m. Détail");
-    expect(line().textContent).not.toMatch(/Confiance/);
+    expect(line().getAttribute("aria-label")).toBe("Source BSH. Résolution 90\u00a0m. Confiance pas encore évalué. Détail");
+    expect(line().textContent).toMatch(/Confiancepas encore évalué/);
   });
 
   it("opens the page about this very point", () => {
@@ -172,7 +172,7 @@ describe("MarineTable, currents source", () => {
     expect(rowOf("Portant vers").every((c) => c.textContent === "")).toBe(true);
     expect(line().getAttribute("aria-label")).toBe("Source Ifremer. Résolution 250\u00a0m. Détail");
     // The one figure the warning keeps: « unknown » must not read as « calm ».
-    expect(screen.getByRole("button", { name: "Courant inconnu ici · Barre d'Étel · jusqu'à 6 kt" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Courant inconnu ici · Barre d'Étel · jusqu'à 6 kn" })).toBeTruthy();
   });
 
   it("says that no source describes the water where none does", () => {
@@ -197,7 +197,7 @@ describe("MarineTable, currents warning", () => {
   it("keeps the values of an underestimated pass, with the figure on the line and the sentence once unfolded", () => {
     renderCurrents({ ...MARINE, underestimated: { zone: "Barre d'Étel", max_spring_kt: 6, ratio: 0.02 } });
     expect(rowOf("Vitesse").map((c) => c.textContent)).toEqual(["0,4", "1,2", "2,5", "0,1", "—"]);
-    const line = screen.getByRole("button", { name: "Courant plus fort qu'annoncé ici · Barre d'Étel · jusqu'à 6 kt" });
+    const line = screen.getByRole("button", { name: "Courant plus fort qu'annoncé ici · Barre d'Étel · jusqu'à 6 kn" });
     expect(line.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText(/Le courant réel est plus fort/)).toBeNull();
     fireEvent.click(line);
@@ -207,7 +207,7 @@ describe("MarineTable, currents warning", () => {
     expect(link.getAttribute("href")).toBe("/methodologie/courants#methode");
     cleanup();
     renderCurrents({ ...MARINE, underestimated: { zone: "Lorient", max_spring_kt: 3.8, ratio: 0.1 } });
-    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kt$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /jusqu'à 3,8 kn$/ })).toBeTruthy();
   });
 
   it("has only the line of the source when there is nothing to warn about", () => {

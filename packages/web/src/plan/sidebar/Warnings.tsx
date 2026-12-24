@@ -19,15 +19,23 @@ const KIND_KEYS: Record<AlertKind, Key> = {
  * The alerts of a computed passage, folded into one line that says how
  * many and about what (« 2 alertes · vent, mer »), unfolded on a tap.
  * Three of them open took a third of the panel before the first leg.
+ * One that says the plan does not hold stays open above that line.
  */
-export function Warnings({ alerts }: { alerts: Alert[] }) {
+export function Warnings({ alerts: all }: { alerts: Alert[] }) {
   const { t, tn } = useT();
   const [open, setOpen] = useState(false);
-  if (alerts.length === 0) return null;
+  const urgent = all.filter((a) => a.urgent);
+  const alerts = all.filter((a) => !a.urgent);
+  if (all.length === 0) return null;
   const kinds = ALERT_KINDS.filter((k) => alerts.some((a) => a.kind === k));
   return (
     <div style={{ borderBottom: "1px solid var(--ow-line)" }}>
-      <button
+      {urgent.length > 0 && (
+        <div className="px-4 py-2.5 flex flex-col items-start gap-1.5">
+          {urgent.map((a, i) => <AlertChip key={i}>{a.message}</AlertChip>)}
+        </div>
+      )}
+      {alerts.length > 0 && <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -44,7 +52,7 @@ export function Warnings({ alerts }: { alerts: Alert[] }) {
         <span className="ml-auto flex" style={{ color: "var(--ow-fg-3)" }}>
           <ChevronIcon direction={open ? "down" : "right"} size={10} />
         </span>
-      </button>
+      </button>}
       {open && (
         <div className="px-4 pb-2.5 flex flex-col items-start gap-1.5">
           {alerts.map((a, i) => <AlertChip key={i}>{a.message}</AlertChip>)}

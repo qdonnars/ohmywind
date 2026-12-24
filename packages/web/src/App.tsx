@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { nowParisHourPrefix } from "./domain/datetime";
+import { currentAtPresent } from "./domain/marineNow";
 import { useT } from "./i18n";
 import type { Spot, ModelForecast, MarineHourly, MetricView } from "./types";
 import {
@@ -170,6 +171,12 @@ function App() {
   const shownMarine = useMemo(
     () => (onLand && marine ? withoutSea(marine) : marine),
     [onLand, marine],
+  );
+  // A tap or a change of view brings the current of « Maint. » to the minute.
+  const marineNow = useMemo(
+    () => shownMarine && currentAtPresent(shownMarine),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shownMarine, selectedHour, view],
   );
   const isLoading = activeSpotKey != null && loadedSpotKey !== activeSpotKey;
   // Re-run when the network comes back, so a forecast read from the device
@@ -350,7 +357,7 @@ function App() {
           onRemoveSpot={(s) => { removeSpot(s); if (spot?.latitude === s.latitude && spot?.longitude === s.longitude) clearSpot(); }}
           onRenameSpot={(s, name) => { renameSpot(s, name); if (spot?.latitude === s.latitude && spot?.longitude === s.longitude) setSpot({ ...s, name }); }}
           forecasts={forecasts}
-          marine={shownMarine}
+          marine={marineNow}
           metric={effectiveView}
           selectedHour={selectedHour}
           showSeamarks={seamarks}
@@ -420,7 +427,7 @@ function App() {
                   affichait quatre modeles. */}
               <div ref={dataPanelRef} className="flex-1 min-h-0 overflow-hidden flex flex-col">
                 {cachedAt != null && !isLoading && <ForecastStamp key={cachedAt} fetchedAt={cachedAt} />}
-                {effectiveView === "wind" || !shownMarine ? (
+                {effectiveView === "wind" || !shownMarine || !marineNow ? (
                   <WindTable
                     forecasts={forecasts}
                     isLoading={isLoading}
@@ -437,7 +444,7 @@ function App() {
                 ) : (
                   <MarineTable
                     metric={effectiveView}
-                    marine={shownMarine}
+                    marine={marineNow}
                     point={{ lat: spot.latitude, lon: spot.longitude }}
                     forecasts={forecasts}
                     selectedHour={selectedHour}

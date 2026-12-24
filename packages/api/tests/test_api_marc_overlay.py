@@ -334,7 +334,7 @@ class TestExplain:
 
 
 ETEL_BAR = (47.6395, -3.2105)
-CAP_FERRET = (44.6166, -1.2375)
+GIRONDE_BAR = (45.6026, -1.2247)
 
 
 def _write_one_cell_atlas(
@@ -407,17 +407,18 @@ class TestUnderestimated:
             assert "underestimated" not in body and "unknown" not in body
 
     async def test_a_low_value_that_stands(self, tmp_path, monkeypatch) -> None:
-        """The Cap Ferret under AQUI, 55 %: value, warning and a poor level."""
-        lat, lon = CAP_FERRET
+        """The bar of the Gironde under AQUI, 40 %: value, warning and a poor level."""
+        lat, lon = GIRONDE_BAR
         registry = _write_one_cell_atlas(tmp_path, "AQUI", 2, 250, lat, lon)
         monkeypatch.setattr(SERVICES, "marc", registry)
         overlay, explain = await self._both(lat, lon)
         assert overlay["current_speed_kn"] and "unknown" not in overlay
-        assert overlay["underestimated"]["max_spring_kt"] == 6.0
+        assert overlay["underestimated"]["max_spring_kt"] == 4.5
         assert overlay["confidence"]["basis"] == "published"
         assert overlay["confidence"]["speed"] == {
             "level": "poor",
-            "error_pct": 80,
+            "error_pct": 100,
+            "error_over": True,
             "under": True,
         }
         assert explain["confidence"] == overlay["confidence"]

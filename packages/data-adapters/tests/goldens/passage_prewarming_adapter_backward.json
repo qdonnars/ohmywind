@@ -40,7 +40,8 @@
       "sea_level": 2,
       "sea_flag": null,
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     },
     {
       "start": {
@@ -75,7 +76,8 @@
       "sea_level": 2,
       "sea_flag": null,
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     },
     {
       "start": {
@@ -110,7 +112,8 @@
       "sea_level": 2,
       "sea_flag": null,
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     },
     {
       "start": {
@@ -145,7 +148,8 @@
       "sea_level": 2,
       "sea_flag": "chop_short",
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     },
     {
       "start": {
@@ -180,7 +184,8 @@
       "sea_level": 3,
       "sea_flag": "chop_short",
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     },
     {
       "start": {
@@ -215,7 +220,8 @@
       "sea_level": 2,
       "sea_flag": null,
       "current_max_kn": null,
-      "current_max_direction_to_deg": null
+      "current_max_direction_to_deg": null,
+      "overpowered": false
     }
   ],
   "warnings": [

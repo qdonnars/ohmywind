@@ -10,6 +10,8 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 
+import pytest
+
 from openwind_data.adapters.base import (
     ForecastBundle,
     SeaPoint,
@@ -183,3 +185,26 @@ def test_the_vilaine_above_arzal_is_a_zone_and_its_estuary_is_not() -> None:
     assert unknown_zone_at(47.5008, -2.3845) is None  # 200 m below the dam
     assert unknown_zone_at(47.503, -2.393) is None  # Vieille Roche
     assert unknown_zone_at(47.497, -2.448) is None  # Tréhiguier
+
+
+@pytest.mark.parametrize(
+    ("zone_id", "inside", "outside"),
+    [
+        ("grevelingen", (51.745, 3.95), (51.75, 3.815)),
+        ("veerse_meer", (51.55, 3.68), (51.60, 3.75)),
+        ("haringvliet", (51.80, 4.18), (51.836, 4.035)),
+    ],
+)
+def test_the_dammed_arms_of_the_dutch_delta_are_zones(
+    zone_id: str, inside: tuple[float, float], outside: tuple[float, float]
+) -> None:
+    # MANGA runs a free tide through the dams: 1.02 m of M2 behind the sluices
+    # of the Haringvliet, where the gauges measure 0.10.
+    zone = unknown_zone_at(*inside)
+    assert zone is not None and zone.id == zone_id and zone.reason == "managed"
+    assert unknown_zone_at(*outside) is None
+
+
+def test_the_oosterschelde_keeps_its_tide() -> None:
+    # Its barrier is open in ordinary weather.
+    assert unknown_zone_at(51.62, 3.90) is None

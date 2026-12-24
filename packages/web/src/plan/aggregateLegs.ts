@@ -91,12 +91,15 @@ export interface AggregatedLeg {
   // leg, and the middle of the leg may lie in quiet water. Never below
   // `current_speed_kn`, equal to it where the server read one place only.
   current_max_kn: number | null;
-  // Sign of current_delta_kn translated to a sailor-friendly label.
+  // Where the current sets against the course (see `classifyCurrent`).
   current_relative: "portant" | "contraire" | "travers" | null;
   // True when the server withheld the current on at least one segment
   // (``current_source: "unknown"``: a documented zone or a pass its source
   // cannot see). The card then says "unknown" instead of leaving a gap.
   current_unknown: boolean;
+  // The strongest current of the segments where it was stronger than the
+  // boat (the server's `overpowered`), null when there is none.
+  overpowered_kn: number | null;
 
   // True when more than half of the leg's distance was covered with the
   // engine on (per-segment motor_used aggregated by distance share). Used to
@@ -195,12 +198,16 @@ export function buildLegSummaryCells(leg: AggregatedLeg): LegSummaryCells {
 
   const seaName = seaLevelName(leg.sea_level);
 
-  // One flag for the leg card, the rarest signal first: a wind against the
+  // One flag for the leg card, the rarest signal first: a current stronger
+  // than the boat, which the drawn route does not survive, a wind against the
   // current, then a sea of level 4 or more (it says more than the chop it
   // may also be), then a chop, then a formed sea.
   let flag: string | null = null;
   let alert: string | null = null;
-  if (leg.sea_flag === "wind_against_current") {
+  if (leg.overpowered_kn != null) {
+    flag = t("panel.legs.overpowered");
+    alert = t("panel.legs.alert.current", { flag, speed: num1(leg.overpowered_kn) });
+  } else if (leg.sea_flag === "wind_against_current") {
     flag = t("panel.legs.seaFlag.windAgainstCurrent");
     alert = t("panel.legs.alert.current", { flag, speed: num1(leg.sea_flag_current_kn ?? 0) });
   } else if (leg.sea_flag != null) {
@@ -334,10 +341,26 @@ function timeWeightedMean(segs: SegmentReport[]): (pick: (s: SegmentReport) => n
   return (pick) => segs.reduce((acc, seg, i) => acc + pick(seg) * weights[i], 0) / sum;
 }
 
-function classifyCurrent(deltaKn: number, currentSpeedKn: number | null): "portant" | "contraire" | "travers" {
-  // |delta| / current_speed ~ |cos(angle)|. > 0.5 → mostly along (portant or contraire); < 0.5 → mostly travers.
-  if (currentSpeedKn != null && currentSpeedKn > 0 && Math.abs(deltaKn) / currentSpeedKn < 0.5) return "travers";
-  return deltaKn >= 0 ? "portant" : "contraire";
+/**
+ * How the current sets against the course: with it or against it within 60°,
+ * across beyond. Read on its direction, never on what it changes to the
+ * speed: a current stronger than the boat sets 25° off the course and still
+ * adds less than half of itself, since the boat spends its own speed crabbing.
+ */
+function classifyCurrent(segs: SegmentReport[]): "portant" | "contraire" | "travers" | null {
+  let along = 0;
+  let whole = 0;
+  for (const s of segs) {
+    const to = currentSet(s);
+    const kn = strongestCurrent(s);
+    if (to == null || kn == null) continue;
+    along += kn * s.distance_nm * Math.cos(((to - s.bearing_deg) * Math.PI) / 180);
+    whole += kn * s.distance_nm;
+  }
+  if (whole <= 0) return null;
+  // cos(60°), less a hair for the rounding of a current right at 60°.
+  if (Math.abs(along) / whole < 0.5 - 1e-9) return "travers";
+  return along > 0 ? "portant" : "contraire";
 }
 
 /**
@@ -390,8 +413,11 @@ function aggregateSegments(
   const curDirs = segs.map(currentSet).filter((v): v is number => v != null);
   const current_direction_to_deg = curDirs.length > 0 ? circularMeanDeg(curDirs) : null;
   const current_relative = current_delta_kn != null
-    ? classifyCurrent(current_delta_kn, current_speed_kn)
+    ? classifyCurrent(segs)
     : null;
+
+  const beaten = segs.filter((s) => s.overpowered).map(strongestCurrent).filter((v): v is number => v != null);
+  const overpowered_kn = beaten.length > 0 ? Math.max(...beaten) : null;
 
   // Sea state
   const hsSegs = segs.filter((s) => s.hs_m != null);
@@ -473,6 +499,7 @@ function aggregateSegments(
     current_direction_to_deg,
     current_relative,
     current_unknown: segs.some((s) => s.current_source === "unknown"),
+    overpowered_kn,
     motor_used,
     segment_range: range,
   };

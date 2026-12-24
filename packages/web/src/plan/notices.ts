@@ -13,6 +13,7 @@
  */
 
 import { hasKey, t } from "../i18n";
+import { capitalise } from "../domain/datetime";
 import { numFixed } from "./format";
 import type { ComplexityWarning, Notice, PassageReport } from "./types";
 
@@ -39,6 +40,9 @@ export function passageNotices(p: PassageReport): Notice[] {
 /** A number as the server writes it: digits, a point, digits. */
 const SERVER_NUMBER = /^\d+(?:\.(\d+))?$/;
 
+/** The speed after a zone's name; « kt » from a cached passage. */
+const ZONE_SPEED = /(\d+(?:\.\d+)?) k[nt]\b/g;
+
 /** « 1.9 » in the active language (« 1,9 » in French), with the decimals
     the server chose; null for anything that is not a plain number. */
 function localNumber(value: string): string | null {
@@ -50,16 +54,22 @@ function localNumber(value: string): string | null {
  * The server formats its values itself, with a point and a hyphen
  * (« 1.9 », « 1.1-1.4 »): right in English, wrong in the four other
  * languages. A value that is a number, or a range of two, is written again
- * with the separator of the active language and an en dash; a zone name, a
- * model or a date goes through untouched.
+ * with the separator of the active language and an en dash. So is the speed
+ * beside a zone's name (« Saint-Malo 2.5 kn »); the rest of a text, a model
+ * or a date go through untouched.
  */
 export function localiseParams(params: Notice["params"]): Notice["params"] {
   const out: Notice["params"] = {};
   for (const [name, value] of Object.entries(params)) {
-    out[name] = value;
-    if (typeof value !== "string") continue;
+    if (typeof value !== "string") {
+      out[name] = value;
+      continue;
+    }
     const bounds = value.split("-").map(localNumber);
-    if (bounds.length <= 2 && bounds.every((b) => b != null)) out[name] = bounds.join("–");
+    out[name] =
+      bounds.length <= 2 && bounds.every((b) => b != null)
+        ? bounds.join("–")
+        : value.replace(ZONE_SPEED, (_, speed: string) => `${localNumber(speed)} kn`);
   }
   return out;
 }
@@ -76,8 +86,9 @@ function entryFor(n: Notice): string {
   return n.params.gust_range !== undefined && hasKey(withGusts) ? withGusts : key;
 }
 
-/** The notice in the active language, or the server's own sentence. */
+/** The notice in the active language, or the server's own sentence, with the
+    capital some of the server's sentences lack. */
 export function noticeText(n: Notice): string {
   const key = entryFor(n);
-  return n.code !== "" && hasKey(key) ? t(key, localiseParams(n.params)) : n.message;
+  return capitalise(n.code !== "" && hasKey(key) ? t(key, localiseParams(n.params)) : n.message);
 }
