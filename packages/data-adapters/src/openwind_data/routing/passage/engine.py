@@ -44,6 +44,7 @@ from openwind_data.routing.passage.constants import (
     MAX_STREAM_STATIONS,
     MAX_WIND_READINGS,
     MIN_BOAT_SPEED_KN,
+    STALE_WIND_LIMIT,
     STREAM_SPACING_NM,
 )
 from openwind_data.routing.passage.models import PassageReport, SegmentReport
@@ -810,6 +811,7 @@ async def _estimate_with_model(
     anchor = anchor_utc
     speed_guess_kn = sampling.layout_speed_kn
     max_gap = timedelta(0)
+    stale_nm = 0.0
     overpowered: list[tuple[SegmentReport, float]] = []
     low: list[tuple[UnderestimatedPass, ...]] = []
     withheld: list[dict[str, str]] = []
@@ -835,7 +837,10 @@ async def _estimate_with_model(
         withheld.append(walker.unknown_places(seg_report))
         if crossing.overpowered_kn is not None:
             overpowered.append((seg_report, crossing.overpowered_kn))
-        max_gap = max(max_gap, _reading_gap(crossing, start_time))
+        gap = _reading_gap(crossing, start_time)
+        max_gap = max(max_gap, gap)
+        if gap > STALE_WIND_LIMIT:
+            stale_nm += seg_report.distance_nm
         speed_guess_kn = crossing.sog if crossing.sog is not None else crossing.boat_speed
         anchor = seg_report.start_time if backward else seg_report.end_time
     reports = list(reversed(walked)) if backward else walked
@@ -852,6 +857,9 @@ async def _estimate_with_model(
         min_boat_speed_kn=min_boat_speed,
         model=model,
     )
+    if max_gap > STALE_WIND_LIMIT:
+        hours = max_gap.total_seconds() / 3600
+        warnings.append(notice("passage.stale_wind", nm=f"{stale_nm:.0f}", gap_h=f"{hours:.0f}"))
     warnings.extend(_overpowered_warnings(overpowered))
     # Named in the order they are met.
     if backward:

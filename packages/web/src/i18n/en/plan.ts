@@ -159,6 +159,8 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "long route ({route_nm} nm): {points} weather points sampled (~{spacing_nm} nm apart) instead of every {requested_nm} nm, to limit API requests.",
   "plan.notice.passage.light_wind":
     "light wind: minimum speed {min_speed_kn} kn, a very slow passage",
+  "plan.notice.passage.stale_wind":
+    "the wind forecast used ends before this route does: over {nm} nm the calculation keeps its last hours, up to {gap_h} h old. The duration and difficulty there are approximate. Run the plan again closer to departure.",
   "plan.notice.passage.model_fallback":
     "model {model} has no data at {fallback_count}/{total} points (probably outside its coverage); automatic fallback to {others}",
   "plan.notice.currents.underestimated": "Current stronger than forecast ({zones}): it reaches {spring_range} kn there at springs, and our sources see far less. The arrival time is computed with their value, which is too weak. Check the sailing directions or local tidal tables.",

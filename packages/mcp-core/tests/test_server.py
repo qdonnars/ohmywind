@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -807,6 +808,48 @@ class TestSkippedDepartures:
         out = await _call(build_server(adapter=StubAdapter()), "plan_passage", self._ARGS)
         assert out["sweep"]["window_count"] == 7
         assert not any("ignorée" in w for w in out["meta_warnings"])
+
+
+class _LightWindAdapter(_ShortForecastAdapter):
+    """3 kn of wind, for a boat far slower than the hours were laid out for."""
+
+    async def fetch(self, lat, lon, start, end, models=None) -> ForecastBundle:
+        bundle = await super().fetch(lat, lon, start, end, models)
+        return replace(
+            bundle,
+            wind_by_model={
+                m: replace(s, points=tuple(replace(p, speed_kn=3.0) for p in s.points))
+                for m, s in bundle.wind_by_model.items()
+            },
+        )
+
+
+class TestWindPastTheForecast:
+    """The boat outlasts the forecast: its last hours carry on, and it is said.
+
+    11 h of passage, in a forecast that stops after seven.
+    """
+
+    SAID = "s'arrête avant la fin"
+
+    async def test_one_passage(self) -> None:
+        server = build_server(adapter=_LightWindAdapter(datetime(2026, 5, 1, 13, 0, tzinfo=UTC)))
+        out = await _call(server, "plan_passage", _BASE_PLAN_ARGS)
+        assert any(self.SAID in w for w in out["passage"]["warnings"])
+
+    async def test_only_the_departures_it_concerns(self) -> None:
+        server = build_server(adapter=_LightWindAdapter(datetime(2026, 5, 2, 13, 0, tzinfo=UTC)))
+        out = await _call(
+            server,
+            "plan_passage",
+            _BASE_PLAN_ARGS
+            | {
+                "latest_departure": datetime(2026, 5, 2, 6, 0, tzinfo=UTC).isoformat(),
+                "sweep_interval_hours": 24,
+            },
+        )
+        said = [any(self.SAID in x for x in w["warnings"]) for w in out["windows"]]
+        assert said == [False, True]
 
 
 def _mask_with_a_cape() -> object:
