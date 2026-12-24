@@ -51,16 +51,24 @@ describe("noticeText", () => {
   });
 
   it("says a coded warning in the active language, with the server's values", async () => {
-    expect(noticeText(LIGHT_WIND)).toBe("vent faible : vitesse mini 2,6 kn, passage très lent");
+    expect(noticeText(LIGHT_WIND)).toBe("Vent faible : vitesse mini 2,6 kn, passage très lent");
     await setLang("en");
-    expect(noticeText(LIGHT_WIND)).toBe("light wind: minimum speed 2.6 kn, a very slow passage");
+    expect(noticeText(LIGHT_WIND)).toBe("Light wind: minimum speed 2.6 kn, a very slow passage");
   });
 
   it("falls back to the server's sentence for a code it does not know", async () => {
     await setLang("en");
     const newer = { code: "passage.something_new", params: {}, message: "phrase du serveur" };
-    expect(noticeText(newer)).toBe("phrase du serveur");
-    expect(noticeText({ code: "", params: {}, message: "sans code" })).toBe("sans code");
+    expect(noticeText(newer)).toBe("Phrase du serveur");
+    expect(noticeText({ code: "", params: {}, message: "sans code" })).toBe("Sans code");
+  });
+});
+
+describe("the speed beside a zone's name", () => {
+  it("wears the reader's separator and the app's unit, whichever server wrote it", () => {
+    const zones = (value: string) => localiseParams({ zones: value, count: 1 });
+    expect(zones("Saint-Malo (entrée du port) 2.5 kn")).toEqual({ zones: "Saint-Malo (entrée du port) 2,5 kn", count: 1 });
+    expect(zones("Dorus Mor 8 kt, Kyle Rhea 7.5 kt")).toEqual({ zones: "Dorus Mor 8 kn, Kyle Rhea 7,5 kn", count: 1 });
   });
 });
 
@@ -69,7 +77,7 @@ describe("a plan saved before a warning was withdrawn", () => {
     const message = "courants de marée probablement forts (Raz de Sein 6 kt) et mal vus par nos sources";
     const old = { code: "currents.tidal_gap", params: { zones: "Raz de Sein 6 kt", count: 1 }, message };
     const saved = passage({ warnings: [message], notices: [old] });
-    expect(alertsOf(saved, complexity(), false)).toEqual([{ message, kind: "current" }]);
+    expect(alertsOf(saved, complexity(), false)).toEqual([{ message: `C${message.slice(1)}`, kind: "current" }]);
   });
 });
 
@@ -204,7 +212,7 @@ describe("alertsOf", () => {
       false,
     );
     expect(alerts).toEqual([
-      { kind: "wind", message: "schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
+      { kind: "wind", message: "Schwacher Wind: Mindestgeschwindigkeit 2,6 kn, sehr langsame Passage" },
       { kind: "sea", message: "Mäßig bewegte See: Hs 1,2–1,9 m auf 15 nm" },
       { kind: "sea", message: "Mitlaufende Kabbelsee: Hs 0,9 m bei Tp 4 s auf 8 nm" },
     ]);
@@ -220,7 +228,7 @@ describe("alertsOf", () => {
     );
     expect(alerts).toEqual([
       { kind: "wind", message: "Vent soutenu : TWS 18 kn sur 5 nm" },
-      { kind: "wind", message: "vent faible : vitesse mini 2.6 kn, passage très lent" },
+      { kind: "wind", message: "Vent faible : vitesse mini 2.6 kn, passage très lent" },
     ]);
   });
 
@@ -250,7 +258,7 @@ describe("alertsOf", () => {
       { kind: "current", message: "Vent contre courant" },
       { kind: "night", message: `Départ de nuit : lever du soleil à ${fmtClock("2026-12-23T07:52:00Z")}` },
       { kind: "night", message: `Arrivée de nuit : coucher du soleil à ${fmtClock("2026-12-23T15:59:00Z")}` },
-      { kind: "other", message: "trajet long" },
+      { kind: "other", message: "Trajet long" },
     ]);
   });
 

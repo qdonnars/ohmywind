@@ -30,6 +30,20 @@ function readFlow(speed: unknown, to: unknown, n: number): Flow | null {
   return series(speed) && series(to) ? { speedKn: speed, toDeg: to } : null;
 }
 
+/** A current between two instants, `w` of the way from the first to the
+    second, as a vector: `null` when either is unknown. */
+export function between(
+  [kt0, to0]: readonly [number | null, number | null],
+  [kt1, to1]: readonly [number | null, number | null],
+  w: number,
+): [number, number] | null {
+  if (kt0 === null || to0 === null || kt1 === null || to1 === null) return null;
+  const rad = Math.PI / 180;
+  const east = (1 - w) * kt0 * Math.sin(to0 * rad) + w * kt1 * Math.sin(to1 * rad);
+  const north = (1 - w) * kt0 * Math.cos(to0 * rad) + w * kt1 * Math.cos(to1 * rad);
+  return [Math.hypot(east, north), (Math.atan2(east, north) / rad + 360) % 360];
+}
+
 /** The first hour brought to `now`, between it and the next: at the turn of a
     stream, the hour under way can still show the opposite direction. */
 export function fromNow(hours: CurrentHours, now: number): CurrentHours {
@@ -37,17 +51,8 @@ export function fromNow(hours: CurrentHours, now: number): CurrentHours {
   const w = (now - first) / (next - first);
   if (!(w > 0 && w < 1)) return hours;
   const moved = ({ speedKn, toDeg }: Flow): Flow => {
-    const vector = (i: number) => {
-      const [kt, to] = [speedKn[i], toDeg[i]];
-      return kt === null || to === null ? null : [kt * Math.sin((to * Math.PI) / 180), kt * Math.cos((to * Math.PI) / 180)];
-    };
-    const [a, b] = [vector(0), vector(1)];
-    if (!a || !b) return { speedKn, toDeg };
-    const [east, north] = [0, 1].map((k) => a[k] + w * (b[k] - a[k]));
-    return {
-      speedKn: [Math.hypot(east, north), ...speedKn.slice(1)],
-      toDeg: [((Math.atan2(east, north) * 180) / Math.PI + 360) % 360, ...toDeg.slice(1)],
-    };
+    const at = between([speedKn[0], toDeg[0]], [speedKn[1], toDeg[1]], w);
+    return at ? { speedKn: [at[0], ...speedKn.slice(1)], toDeg: [at[1], ...toDeg.slice(1)] } : { speedKn, toDeg };
   };
   const { total, detail } = hours;
   return {

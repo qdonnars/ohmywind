@@ -12,6 +12,8 @@ export type AlertKind = (typeof ALERT_KINDS)[number];
 export interface Alert {
   message: string;
   kind: AlertKind;
+  /** Read at once, without unfolding: the plan itself does not hold. */
+  urgent?: true;
 }
 
 /** The server's complexity warnings carry their kind; its passage warnings
@@ -24,12 +26,16 @@ function classifyAlert(message: string): AlertKind {
   return "other";
 }
 
+/** The current is stronger than the boat somewhere on the route. */
+const OVERPOWERED = "currents.overpowered";
+
 /** What a coded passage warning is about; the sentence decides otherwise. */
 const KIND_BY_CODE: Record<string, AlertKind> = {
   "passage.light_wind": "wind",
   "passage.long_route": "other",
   "passage.model_fallback": "other",
   "currents.underestimated": "current",
+  [OVERPOWERED]: "current",
 };
 
 function kindOfNotice(n: Notice): AlertKind {
@@ -54,7 +60,7 @@ export function alertsOf(passage: PassageReport, complexity: ComplexityScore, av
       message: noticeText(complexityNotice(w)),
       kind: kindOfComplexity(w),
     })),
-    ...passageNotices(passage).map((n) => ({ message: noticeText(n), kind: kindOfNotice(n) })),
+    ...passageNotices(passage).map((n) => ({ message: noticeText(n), kind: kindOfNotice(n), ...(n.code === OVERPOWERED && { urgent: true as const }) })),
     ...(avoidNight ? nightAlerts(passage).map((message) => ({ message, kind: "night" as const })) : []),
   ];
   return byKind(alerts, (a) => a.kind);

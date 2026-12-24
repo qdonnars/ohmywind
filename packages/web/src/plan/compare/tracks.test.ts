@@ -106,7 +106,7 @@ describe("reading the options", () => {
     const a = trackAlerts({ ...passage([segment(20, 1.4)]), warnings: ["vent faible : passage très lent"] }, score, false);
     // The server's figures, in the reader's decimals: none invented.
     expect(a.lines).toEqual(["Mer formée : Hs 1,1–1,4 m sur 13,8 nm"]);
-    expect(a.others).toEqual(["vent faible : passage très lent"]);
+    expect(a.others).toEqual(["Vent faible : passage très lent"]);
     expect(a.sea).toBe(true);
     // A wind warning does not paint the sea.
     const wind = { ...score, warnings: [{ ...score.warnings![0], kind: "wind" as const }] };

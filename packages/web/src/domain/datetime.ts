@@ -180,8 +180,8 @@ const PARIS_HOUR_PREFIX_DTF = new Intl.DateTimeFormat("en-US", {
 
 /** "YYYY-MM-DDTHH" for the current moment in Europe/Paris time. The heatmap
     timeline is keyed in Paris time, so "now" must be expressed there too. */
-export function nowParisHourPrefix(): string {
-  const parts = PARIS_HOUR_PREFIX_DTF.formatToParts(new Date());
+export function nowParisHourPrefix(now: number = Date.now()): string {
+  const parts = PARIS_HOUR_PREFIX_DTF.formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const h = get("hour");
   return `${get("year")}-${get("month")}-${get("day")}T${h === "24" ? "00" : h}`;

@@ -70,6 +70,19 @@ export function formatHourMinute(utcMs: number, mode: TimezoneMode = "local"): s
 }
 
 /**
+ * The zone the hours of a table are written in, « UTC+1 », in the reader's
+ * language: whoever sets them beside a printed tide table needs it.
+ */
+export function zoneName(utcMs: number, mode: TimezoneMode = "local", locale = "fr-FR"): string {
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: mode === "boat" ? "Europe/Paris" : mode === "utc" ? "UTC" : undefined,
+    hour: "numeric",
+    timeZoneName: "short",
+  }).formatToParts(utcMs);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+}
+
+/**
  * Format the day header for a timeline column group.
  * Uses boat mode (Paris time from the string) when requested,
  * falls back to local otherwise.

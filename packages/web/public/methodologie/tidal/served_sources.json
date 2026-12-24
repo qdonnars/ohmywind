@@ -5,8 +5,7 @@
    "labels": [
     "openmeteo_smoc"
    ],
-   "area_km2": 361794099,
-   
+   "area_km2": 361785022,
    "counts": {
     "good": 7,
     "fair": 12,
@@ -19,13 +18,12 @@
    "labels": [
     "cmems_nws_1500m"
    ],
-   "area_km2": 1179131,
-   
+   "area_km2": 1180383,
    "counts": {
-    "good": 4,
-    "fair": 1,
-    "poor": 4,
-    "unknown": 12
+    "good": 5,
+    "fair": 2,
+    "poor": 3,
+    "unknown": 13
    }
   },
   {
@@ -39,13 +37,12 @@
     "marc_manw_250m",
     "marc_sudbzh_250m"
    ],
-   "area_km2": 296788,
-   
+   "area_km2": 304475,
    "counts": {
     "good": 9,
-    "fair": 5,
-    "poor": 7,
-    "unknown": 8
+    "fair": 3,
+    "poor": 4,
+    "unknown": 7
    }
   },
   {
@@ -56,8 +53,7 @@
     "bsh_db_926m",
     "bsh_idb_926m"
    ],
-   "area_km2": 48816,
-   
+   "area_km2": 48991,
    "counts": {
     "good": 4,
     "fair": 0,
@@ -71,11 +67,10 @@
     "shom_c2d_"
    ],
    "area_km2": 8246,
-   
    "counts": {
-    "good": 4,
-    "fair": 4,
-    "poor": 0,
+    "good": 6,
+    "fair": 6,
+    "poor": 1,
     "unknown": 0
    }
   },
@@ -84,8 +79,7 @@
    "labels": [
     "cmems_med_4200m"
    ],
-   "area_km2": 1048,
-   
+   "area_km2": 980,
    "counts": {
     "good": 0,
     "fair": 1,
@@ -98,8 +92,7 @@
    "labels": [
     "cmems_ibi_3000m"
    ],
-   "area_km2": 892,
-   
+   "area_km2": 921,
    "counts": {
     "good": 0,
     "fair": 0,

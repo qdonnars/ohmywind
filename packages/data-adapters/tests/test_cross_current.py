@@ -201,6 +201,7 @@ async def test_a_current_stronger_than_the_boat_is_said_with_its_figures() -> No
         "nm": f"{report.distance_nm:.0f}",
     }
     assert said.message in report.warnings
+    assert seg.overpowered
 
 
 async def test_a_current_that_overpowers_the_boat_for_a_while_only_holds_it_that_long() -> None:
@@ -210,6 +211,7 @@ async def test_a_current_that_overpowers_the_boat_for_a_while_only_holds_it_that
     boat = still.segments[0].boat_speed_kn
     # The first hour in 6 kt, halfway to slack, at the floor. Then the way is free.
     assert boat < 6.0
+    assert report.segments[0].overpowered and not still.segments[0].overpowered
     assert report.duration_h == pytest.approx(1 + (report.distance_nm - MIN_BOAT_SPEED_KN) / boat)
     assert report.segments[0].current_speed_kn == 0.0
     (said,) = [n for n in report.notices if n.code == OVERPOWERED]

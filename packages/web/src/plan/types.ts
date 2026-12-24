@@ -28,6 +28,10 @@ export interface SegmentReport {
       or absent elsewhere, and from an older server. */
   current_max_kn?: number | null;
   current_max_direction_to_deg?: number | null;
+  /** True when the current was stronger than the boat somewhere on the
+      segment: the drawn route cannot be held there, and its duration is
+      approximate. Absent from an older server. */
+  overpowered?: boolean;
   sog_kn?: number | null;
   current_source?: string | null;
   gust_kn?: number | null;

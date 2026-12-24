@@ -36,7 +36,7 @@ DEPARTURE = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 # that the durations expected are exact.
 NORTH, SOUTH = Point(48.10, -5.40), Point(48.10 - 9.98 / 60, -5.40)
 ATLAS = "marc_finis_250m"
-CAP_FERRET = Point(44.6166, -1.2375)
+GIRONDE_BAR = Point(45.6026, -1.2247)
 SAINT_MALO = Point(48.642, -2.037)
 BEAM = (12.0, 90.0)
 LEG_NM = 9.98
@@ -254,20 +254,20 @@ async def test_a_race_already_in_the_weather_is_not_spread_past_its_atlas() -> N
 
 
 async def test_each_part_of_a_leg_is_held_against_the_atlas_read_there() -> None:
-    # Into the Arcachon basin: AQUI reads half of the current at the Cap Ferret,
+    # Into the Gironde: AQUI reads less than half of the current on the bar,
     # another atlas answers at the middle of the leg, where the report takes its
     # source.
     def drawn(lat: float) -> str:
-        return "marc_aqui_250m" if lat > 44.60 else ATLAS
+        return "marc_aqui_250m" if lat > 45.59 else ATLAS
 
-    route = [Point(44.50, CAP_FERRET.lon), CAP_FERRET]
+    route = [Point(45.49, GIRONDE_BAR.lon), GIRONDE_BAR]
     adapter = DrawnAdapter(lambda lat, lon, when: (0.1, 0.0), source_at=drawn)
     report = await estimate_passage(
         route, DEPARTURE, "cruiser_30ft", adapter=adapter, segment_length_nm=20.0
     )
     assert [s.current_source for s in report.segments] == [ATLAS]
     [low] = [n for n in report.notices if n.code == "currents.underestimated"]
-    assert low.params["zones"] == "Entrée du bassin d'Arcachon (Cap Ferret)"
+    assert low.params["zones"] == "Barre de la Gironde"
 
 
 async def test_a_harbour_mouth_too_weak_to_read_does_not_hide_the_stream_outside() -> None:
@@ -291,7 +291,7 @@ async def test_a_harbour_mouth_too_weak_to_read_does_not_hide_the_stream_outside
     )
     [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
     assert unknown.code == "currents.unknown"
-    assert unknown.params == {"zones": "Saint-Malo (entrée du port) 2.5 kt", "count": 1}
+    assert unknown.params == {"zones": "Saint-Malo (entrée du port) 2.5 kn", "count": 1}
 
 
 async def test_a_leg_whose_middle_is_in_the_pass_has_no_current() -> None:

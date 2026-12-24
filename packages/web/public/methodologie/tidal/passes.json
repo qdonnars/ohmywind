@@ -2,15 +2,15 @@
  "passes": [
   {
    "name": "Raz Blanchard / Alderney Race",
-   "lat": 49.7178,
-   "lon": -2.0686,
-   "source": "marc_manw_250m",
-   "peak_kt": 7.7,
+   "lat": 49.716,
+   "lon": -1.998,
+   "source": "shom_c2d_562_hague",
+   "peak_kt": 10.2,
    "confidence": {
     "basis": "compared",
     "speed": {
      "level": "good",
-     "error_pct": 10
+     "error_pct": 20
     },
     "timing": {
      "level": "good"
@@ -39,15 +39,15 @@
   },
   {
    "name": "Raz de Sein",
-   "lat": 48.0345,
-   "lon": -4.7722,
+   "lat": 48.0399,
+   "lon": -4.7537,
    "source": "shom_c2d_560_sein",
-   "peak_kt": 5.0,
+   "peak_kt": 6.1,
    "confidence": {
     "basis": "compared",
     "speed": {
      "level": "good",
-     "error_pct": 20,
+     "error_pct": 10,
      "under": true
     },
     "timing": {
@@ -76,7 +76,7 @@
   },
   {
    "name": "Golfe du Morbihan - goulet de Port-Navalo",
-   "lat": 47.5433,
+   "lat": 47.5501,
    "lon": -2.92,
    "source": "shom_c2d_558_morbihan",
    "peak_kt": 6.0,
@@ -93,7 +93,7 @@
    }
   },
   {
-   "name": "Courant de la Jument (ile de Berder)",
+   "name": "Courant de la Jument (île de Berder)",
    "lat": 47.5733,
    "lon": -2.8885,
    "source": "shom_c2d_558_morbihan",
@@ -107,21 +107,20 @@
     "timing": {
      "level": "good"
     },
-    "place": "Courant de la Jument (ile de Berder)"
+    "place": "Courant de la Jument (île de Berder)"
    }
   },
   {
    "name": "Passage de la Teignouse",
-   "lat": 47.437,
-   "lon": -3.0364,
-   "source": "marc_sudbzh_250m",
-   "peak_kt": 1.8,
+   "lat": 47.4281,
+   "lon": -3.0347,
+   "source": "shom_c2d_558_quiberon",
+   "peak_kt": 3.3,
    "confidence": {
     "basis": "compared",
     "speed": {
      "level": "fair",
-     "error_pct": 30,
-     "under": true
+     "error_pct": 30
     },
     "timing": {
      "level": "good"
@@ -194,11 +193,18 @@
   },
   {
    "name": "Lorient (chenal de la Citadelle)",
-   "lat": 47.7066,
-   "lon": -3.3683,
-   "source": "marc_sudbzh_250m",
-   "unknown": {
-    "reason": "too_weak"
+   "lat": 47.7119,
+   "lon": -3.3621,
+   "source": "shom_c2d_558_groix",
+   "peak_kt": 1.9,
+   "confidence": {
+    "place": "Lorient (chenal de la Citadelle)",
+    "basis": "published",
+    "speed": {
+     "level": "poor",
+     "error_pct": 100,
+     "under": true
+    }
    }
   },
   {
@@ -212,15 +218,15 @@
   },
   {
    "name": "Chenal du Ferlas (Bréhat)",
-   "lat": 48.835,
-   "lon": -2.985,
-   "source": "marc_manw_250m",
-   "peak_kt": 1.5,
+   "lat": 48.841,
+   "lon": -2.9705,
+   "source": "shom_c2d_562_brehat",
+   "peak_kt": 2.6,
    "confidence": {
     "basis": "compared",
     "speed": {
-     "level": "good",
-     "error_pct": 10
+     "level": "fair",
+     "error_pct": 40
     },
     "timing": {
      "level": "good"
@@ -272,33 +278,32 @@
   },
   {
    "name": "Entrée du bassin d'Arcachon (Cap Ferret)",
-   "lat": 44.6166,
-   "lon": -1.2375,
+   "lat": 44.6138,
+   "lon": -1.2528,
    "source": "marc_aqui_250m",
-   "peak_kt": 3.3,
+   "peak_kt": 5.5,
    "confidence": {
     "place": "Entrée du bassin d'Arcachon (Cap Ferret)",
     "basis": "published",
     "speed": {
-     "level": "poor",
-     "error_pct": 80,
+     "level": "good",
+     "error_pct": 10,
      "under": true
     }
    }
   },
   {
    "name": "Barre de la Gironde",
-   "lat": 45.6,
-   "lon": -1.23,
-   "source": "marc_aqui_250m",
-   "peak_kt": 1.7,
+   "lat": 45.6026,
+   "lon": -1.2247,
+   "source": "shom_c2d_559_gironde",
+   "peak_kt": 3.6,
    "confidence": {
     "place": "Barre de la Gironde",
     "basis": "published",
     "speed": {
-     "level": "poor",
-     "error_pct": 100,
-     "error_over": true,
+     "level": "good",
+     "error_pct": 20,
      "under": true
     }
    }
@@ -583,16 +588,16 @@
   },
   {
    "name": "The Bridge / The Shingles (Needles)",
-   "lat": 50.662,
-   "lon": -1.6,
+   "lat": 50.6707,
+   "lon": -1.6035,
    "source": "marc_manga_700m",
-   "peak_kt": 2.4,
+   "peak_kt": 3.2,
    "confidence": {
     "place": "The Bridge / The Shingles (Needles)",
     "basis": "published",
     "speed": {
-     "level": "fair",
-     "error_pct": 40,
+     "level": "good",
+     "error_pct": 10,
      "under": true
     }
    }
@@ -615,8 +620,8 @@
   },
   {
    "name": "Rathlin Sound",
-   "lat": 55.27,
-   "lon": -6.22,
+   "lat": 55.2633,
+   "lon": -6.218,
    "source": "cmems_nws_1500m",
    "unknown": {
     "reason": "unresolved"
@@ -624,8 +629,8 @@
   },
   {
    "name": "Torr Head (jusant)",
-   "lat": 55.195,
-   "lon": -6.064,
+   "lat": 55.1967,
+   "lon": -6.0445,
    "source": "cmems_nws_1500m",
    "unknown": {
     "reason": "unresolved"
@@ -707,34 +712,32 @@
   },
   {
    "name": "Dorus Mor",
-   "lat": 56.125,
-   "lon": -5.6083,
+   "lat": 56.1212,
+   "lon": -5.6229,
    "source": "cmems_nws_1500m",
-   "peak_kt": 3.8,
+   "peak_kt": 4.2,
    "confidence": {
     "place": "Dorus Mor",
     "basis": "published",
     "speed": {
      "level": "poor",
-     "error_pct": 100,
-     "error_over": true,
+     "error_pct": 90,
      "under": true
     }
    }
   },
   {
    "name": "Sanda Sound",
-   "lat": 55.2833,
-   "lon": -5.6,
+   "lat": 55.2766,
+   "lon": -5.598,
    "source": "cmems_nws_1500m",
-   "peak_kt": 2.1,
+   "peak_kt": 3.0,
    "confidence": {
     "place": "Sanda Sound",
     "basis": "published",
     "speed": {
-     "level": "poor",
-     "error_pct": 100,
-     "error_over": true,
+     "level": "fair",
+     "error_pct": 70,
      "under": true
     }
    }
@@ -792,27 +795,35 @@
   },
   {
    "name": "Westerschelde (Vlissingen)",
-   "lat": 51.43,
-   "lon": 3.58,
-   "source": "marc_manga_700m",
-   "peak_kt": 1.6,
+   "lat": 51.4256,
+   "lon": 3.5817,
+   "source": "cmems_nws_1500m",
+   "peak_kt": 4.3,
    "confidence": {
     "place": "Westerschelde (Vlissingen)",
     "basis": "published",
     "speed": {
-     "level": "poor",
-     "error_pct": 100,
-     "error_over": true,
+     "level": "good",
+     "error_pct": 10,
      "under": true
     }
    }
   },
   {
-   "name": "Elbe - Scharhoern Riff (Cuxhaven)",
-   "lat": 53.95,
-   "lon": 8.4,
+   "name": "Westerschelde (Bath)",
+   "lat": 51.385,
+   "lon": 4.215,
+   "source": "cmems_nws_1500m",
+   "unknown": {
+    "reason": "unresolved"
+   }
+  },
+  {
+   "name": "Elbe - Scharhörn Riff (Cuxhaven)",
+   "lat": 53.9484,
+   "lon": 8.3928,
    "source": "bsh_ausalt_90m",
-   "peak_kt": 1.8,
+   "peak_kt": 2.3,
    "confidence": {
     "basis": "recomputed",
     "speed": {
@@ -823,7 +834,7 @@
     "timing": {
      "level": "good"
     },
-    "place": "Elbe - Scharhoern Riff (Cuxhaven)"
+    "place": "Elbe - Scharhörn Riff (Cuxhaven)"
    }
   },
   {
@@ -831,7 +842,7 @@
    "lat": 53.895,
    "lon": 8.69,
    "source": "bsh_ausalt_90m",
-   "peak_kt": 6.2,
+   "peak_kt": 5.4,
    "confidence": {
     "basis": "recomputed",
     "speed": {
@@ -850,14 +861,13 @@
    "lat": 54.155,
    "lon": 7.89,
    "source": "bsh_db_926m",
-   "peak_kt": 1.6,
+   "peak_kt": 2.1,
    "confidence": {
     "place": "Helgoland - position F (BSH Bericht 27)",
     "basis": "published",
     "speed": {
      "level": "good",
-     "error_pct": 10,
-     "under": true
+     "error_pct": 20
     },
     "timing": {
      "level": "good"

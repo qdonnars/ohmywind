@@ -920,6 +920,44 @@ def test_manga_keeps_the_south_coast(tmp_path: Path, lat: float, lon: float) -> 
     assert atlas is not None and atlas.name == "MANGA"
 
 
+@pytest.mark.parametrize(
+    ("lat", "lon", "keeps_height"),
+    [
+        (51.40, 3.56, True),
+        (51.34, 3.82, True),
+        (51.62, 3.90, True),
+        (51.43, 4.00, False),
+        (51.38, 4.16, False),
+        (51.66, 4.10, False),
+    ],
+    ids=["Breskens", "Terneuzen", "Zierikzee", "Hansweert", "Bath", "Oosterschelde east"],
+)
+def test_manga_gives_way_in_the_scheldts(
+    tmp_path: Path, lat: float, lon: float, keeps_height: bool
+) -> None:
+    """The model ends there: too weak a stream, and the wrong way at Hansweert.
+    Its height stays as far as the gauges agree with it."""
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    _write_single_cell_atlas(tmp_path, "CMEMS_NWS", _meta("CMEMS_NWS", 1, 1500), lat, lon)
+    registry = MarcAtlasRegistry.from_directory(tmp_path)
+    atlas = registry.covers(lat, lon)
+    assert atlas is not None and atlas.name == "CMEMS_NWS"
+    assert [(d.box, d.keeps_height) for d in registry.declined_at(lat, lon)] == [
+        ("scheldt", keeps_height)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"),
+    [(51.38, 3.18), (51.52, 3.44), (51.62, 3.66), (51.25, 2.92)],
+    ids=["Zeebrugge", "Westkapelle", "Outside the barrier", "Ostend"],
+)
+def test_manga_keeps_the_sea_off_zeeland(tmp_path: Path, lat: float, lon: float) -> None:
+    _write_single_cell_atlas(tmp_path, "MANGA", _meta("MANGA", 1, 700), lat, lon)
+    atlas = MarcAtlasRegistry.from_directory(tmp_path).covers(lat, lon)
+    assert atlas is not None and atlas.name == "MANGA"
+
+
 def _meta(name: str, rank: int, resolution_m: int) -> dict:
     return {
         "atlas": name,

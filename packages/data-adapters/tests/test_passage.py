@@ -2139,7 +2139,7 @@ class TestCurrentNotices:
         [low] = [n for n in report.notices if n.code.startswith("currents.")]
         assert low.code == "currents.underestimated"
         assert low.params == {"zones": "Dorus Mor", "spring_range": "8", "count": 1}
-        assert "atteint 8 kt en vives-eaux" in low.message
+        assert "atteint 8 kn en vives-eaux" in low.message
 
     async def test_under_a_quarter_of_the_current_the_leg_is_unknown(self) -> None:
         # Kyle Rhea under the same atlas: 11 % of the published 8 kt. No value,
@@ -2162,7 +2162,7 @@ class TestCurrentNotices:
         assert all(s.current_speed_kn is None and s.sog_kn is None for s in report.segments)
         [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
         assert unknown.code == "currents.unknown"
-        assert unknown.params == {"zones": "Kyle Rhea 8 kt", "count": 1}
+        assert unknown.params == {"zones": "Kyle Rhea 8 kn", "count": 1}
 
     async def test_a_current_withheld_upstream_still_names_its_pass(self) -> None:
         # Cordemais on the global model: the cascade already took the value and
@@ -2181,7 +2181,7 @@ class TestCurrentNotices:
             segment_length_nm=5.0,
         )
         [unknown] = [n for n in report.notices if n.code.startswith("currents.")]
-        assert unknown.params == {"zones": "Loire - Cordemais 3 kt", "count": 1}
+        assert unknown.params == {"zones": "Loire - Cordemais 3 kn", "count": 1}
 
     async def test_the_rance_basin_has_no_current(self) -> None:
         # Saint-Malo roads to Saint-Suliac, above the tidal power plant: the

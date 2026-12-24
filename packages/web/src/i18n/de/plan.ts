@@ -162,7 +162,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
     "schwacher Wind: Mindestgeschwindigkeit {min_speed_kn} kn, sehr langsame Passage",
   "plan.notice.passage.model_fallback":
     "Modell {model} ohne Daten an {fallback_count}/{total} Punkten (vermutlich außerhalb der Abdeckung); automatischer Rückgriff auf {others}",
-  "plan.notice.currents.underestimated": "Strömung stärker als angesagt ({zones}): Sie erreicht dort bei Springtide {spring_range} kt, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
+  "plan.notice.currents.underestimated": "Strömung stärker als angesagt ({zones}): Sie erreicht dort bei Springtide {spring_range} kn, unsere Quellen erfassen deutlich weniger. Die Ankunftszeit wird mit deren zu schwachem Wert berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown": "Strömung unbekannt ({zones}): Keine unserer Quellen beschreibt dort die tatsächliche Strömung, die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.unknown_water": "Strömung unbekannt auf {count} Abschnitt(en): Das Gezeitenmodell beschreibt dieses Gewässer nicht (Fluss jenseits seines Gebiets, Becken, Schleuse), die Ankunftszeit wird dort ohne Strömung berechnet. Ziehen Sie das Seehandbuch oder örtliche Gezeitentafeln zu Rate.",
   "plan.notice.currents.overpowered":
@@ -181,7 +181,7 @@ export const plan: Record<keyof typeof frPlan, string> = {
   "plan.notice.complexity.sea.4": "Grobe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.sea.5": "Hohe See: Hs {hs_range} m auf {nm} nm",
   "plan.notice.complexity.current":
-    "Wind gegen Strom: {current_range} kn Strom gegen den Wind auf {nm} nm, kabbelige See wahrscheinlich",
+    "Wind gegen Strom: auf Teilstrecken von insgesamt {nm} nm Strom gegen den Wind, {current_range} kn in der Spitze, kabbelige See wahrscheinlich",
   "plan.notice.complexity.chop_short":
     "Kurze Kabbelsee: Hs {hs_range} m bei Tp {tp_range} s auf {nm} nm, unangenehme See",
   "plan.notice.complexity.chop_following":

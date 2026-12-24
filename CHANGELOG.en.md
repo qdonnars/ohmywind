@@ -27,6 +27,12 @@ This is a translation of [CHANGELOG.md](CHANGELOG.md), the French text being the
 
 ### Fixes
 
+- "Now" gives the current of this very minute, no longer that of the hour under way: near the turn of the tide, the direction shown could be the opposite of the real one (#744).
+- A trip that the current makes impossible to hold no longer looks like an ordinary one: the warning shows at once, the leg is marked and the arrival time carries a "≈" (#744).
+- On a leg, across, with or against you is read from the direction of the current, even where it is stronger than the boat. The warning of wind against current now says that its figure is the strongest met (#744).
+- In Zeeland, the currents of the Scheldt now come from Copernicus: the atlas used so far saw half of them at Vlissingen and gave them the wrong way round at Hansweert. At Bath, where no source sees the current, the app says "unknown". The Grevelingen, the Veerse Meer and the Haringvliet, closed by dams, no longer announce a tide (#744).
+- Fifteen passes were read beside their current, such as Port-Navalo, the Teignouse or the Alderney Race. Their point is now where it is strongest (#744).
+- The map of currents says that it shows the strongest values from 1 to 15 March 2026, and what a straight edge means. The tables give the time zone of their hours, and speeds are in "kn" or knots everywhere (#744).
 - Opening the app while the site was being updated could leave a blank page, at every visit. It now repairs itself within seconds, and a missing file is no longer kept (#724, #732).
 - Around Saint-Malo and Cap Fréhel, the current shown sometimes pointed the wrong way at neaps. The time of high water it is computed from is corrected (#712).
 - Passage times change. The wind, the sea and the current are those of the hour you are there, and the current is followed hour by hour: if it turns on the way, the duration takes it into account (#691, #695).

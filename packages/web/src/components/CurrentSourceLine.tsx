@@ -35,6 +35,8 @@ export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; poi
   const id = unknown ? (unknown.source ? currentSourceId(unknown.source) : null) : currentSourceId(marine.current_source);
   const name = id ? CURRENT_SOURCE_NAME[id] : unknown && !unknown.source ? t("currents.source.none") : null;
   const level = unknown ? null : weakestLevel(marine.confidence);
+  // Said in words where nothing was compared, as on the card of the currents.
+  const notYet = !unknown && !level && !!name;
   const resolution = id ? resolutionAt(unknown ? unknown.source : marine.current_source) : null;
   // Room for a figure only: the SHOM's points say « < 500 m ».
   const shown = id === "shom" ? `< ${SHOM_REACH_M}\u00a0m` : resolution;
@@ -42,6 +44,7 @@ export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; poi
     name && `${t("currents.source.label")} ${name}`,
     resolution && `${t("currents.resolution.label")} ${resolution}`,
     level && `${t("currents.confidence.label")} ${t(`currents.level.${level}`)}`,
+    notYet && `${t("currents.confidence.label")} ${t("currents.sheet.notYet")}`,
     t("currents.detail"),
   ]
     .filter(Boolean)
@@ -68,6 +71,11 @@ export function CurrentSourceLine({ marine, point }: { marine: MarineHourly; poi
             <ConfidenceGauge level={level} />
             {t(`currents.level.${level}`)}
           </span>
+        </Block>
+      )}
+      {notYet && (
+        <Block label={t("currents.confidence.label")}>
+          <span className="block text-[13px] whitespace-nowrap">{t("currents.sheet.notYet")}</span>
         </Block>
       )}
       <span

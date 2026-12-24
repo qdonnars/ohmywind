@@ -243,7 +243,7 @@ async def test_a_server_without_atlases_says_so() -> None:
     ("lat", "lon", "said"),
     [
         # Served, though the atlas holds a fraction of the published stream.
-        (56.125, -5.6083, "Dorus Mor: this atlas holds about 47%"),
+        (56.1212, -5.6229, "Dorus Mor: this atlas holds about 52%"),
         # A pass the atlas cannot see.
         (56.155, -5.7278, "Corryvreckan: "),
     ],

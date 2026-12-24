@@ -44,6 +44,11 @@ Chaque entité du GeoJSON porte :
 | Rance, en amont de l'usine marémotrice | `managed` | courant, hauteur | Contour tracé d'après les cellules mortes de MANW, dilatées de 300 à 500 m, puis le fleuve jusqu'à l'écluse du Châtelier. Le bassin est exploité par les vannes et turbines d'EDF. MARC MANW 250 m y lit une eau morte (M2 nulle de 48,539 à 48,615 N), MARC MANGA 700 m une marée libre. Vérifié sur l'API dev le 2026-10-11 : `covered: true`, hauteur et courant à 0 vers La Richardais, marée de ±2 m à 0,1 kt plus en amont. |
 | Vilaine, en amont du barrage d'Arzal | `managed` | courant, hauteur | Mis en eau en 1970 « en empêchant la marée de remonter La Vilaine » ([Eaux & Vilaine](https://www.eaux-et-vilaine.bzh/nos-actions/barrages/arzal/), qui gère l'ouvrage, lu le 2026-12-23 ; le SAGE Vilaine le dit aussi). Les atlas ignorent le barrage. Mesuré le 2026-12-23 : SUDBZH 250 m donne 4 à 5 m de marnage de vives-eaux dans la retenue, MANGA 700 m 3,6 m à La Roche-Bernard et 5,5 m à Redon, avec 0,2 à 0,8 kt de courant. Contour : la retenue et le fleuve jusqu'à Redon (IGN, BD TOPO), élargis de 300 m et coupés à l'axe du barrage. À l'aval, rien ne change. |
 | Seine maritime, du pont de Normandie à Rouen | `unresolved` | courant | MARC MANE ne résout pas le chenal : pour 7,6 m de marnage, 0,04 kt de courant de vives-eaux à l'aval de Tancarville, 1,42 kt à Tancarville, 0,2 kt vers Villequier, puis une eau morte de Caudebec à Rouen. Une marée de 7 m ne se propage pas sans courant dans un fleuve chenalisé. Corridor tracé le long du fleuve, méandres compris. |
+| Grevelingenmeer | `managed` | courant, hauteur | Bras de mer fermé par le Grevelingendam et, depuis 1971, par le Brouwersdam ([Rijkswaterstaat](https://www.rijkswaterstaat.nl/water/vaarwegenoverzicht/grevelingenmeer), lu le 2026-12-24). MANGA 700 m ignore les barrages : 3,6 m de marnage, 0,5 kt. |
+| Veerse Meer | `managed` | courant, hauteur | Lac fermé par le Veerse Gatdam et le Zandkreekdam ([Rijkswaterstaat](https://www.rijkswaterstaat.nl/water/vaarwegenoverzicht/veerse-meer), lu le 2026-12-24). MANGA : 3,5 m, 0,4 kt. |
+| Haringvliet, en amont des écluses | `managed` | courant, hauteur | Les vannes du Haringvlietdam règlent le niveau depuis 1970 ([Rijkswaterstaat](https://www.rijkswaterstaat.nl/water/waterbeheer/bescherming-tegen-het-water/waterkeringen/deltawerken/haringvlietsluizen), lu le 2026-12-24). Les marégraphes du bassin mesurent 0,10 à 0,14 m d'amplitude M2 (TICON-4), MANGA en donne 1,02. |
+
+Les trois contours néerlandais viennent d'OpenStreetMap, élargis de 100 m.
 
 ### Autres barrages d'estuaire, à documenter
 
@@ -52,13 +57,24 @@ Le dépôt ne connaissait que la Rance. En cherchant autour d'Arzal, d'autres ea
 | Lieu | Ce que nous servons |
 |---|---|
 | Baie de Cardiff, derrière son barrage | ATLNE : 10,7 m de marnage, 1,2 kt |
-| Grevelingen (Pays-Bas) | MANGA : 3,6 m, 0,5 kt |
-| Veerse Meer (Pays-Bas) | MANGA : 3,5 m, 0,4 kt |
-| Haringvliet, en amont des vannes (Pays-Bas) | MANGA : 2,8 m, pas de courant |
 | Lauwersmeer (Pays-Bas) | BSH baie allemande : 2,0 kt |
 | Vilaine en amont de Redon | MANGA : 5,5 m, 0,8 kt ; hors de la zone, l'eau n'y est plus maritime |
 
 L'Escaut oriental (Oosterschelde) n'est pas du nombre : son barrage est ouvert en temps normal, la marée y passe.
+
+### Les deux Escaut : ouverts, mais mal vus par MANGA
+
+Depuis le 2026-12-24, MANGA (Ifremer, 700 m) n'y répond plus, Copernicus NWS prend la suite (`serving_policy.py`, boîtes `scheldt`). Mesuré en vives-eaux, MANGA rapporté à NWS :
+
+| Lieu | Courant de MANGA | Hauteur de MANGA, contre le marégraphe |
+|---|---|---|
+| Vlissingen | 56 % | juste, gardée |
+| Terneuzen | 28 à 45 % | -8 %, gardée |
+| Hansweert | à contresens de NWS presque tout le temps aux heures fortes | la moitié, retirée |
+| Bath | NWS lui-même n'y voit que 7 % du courant mesuré | le tiers, retirée |
+| Est de l'Oosterschelde | un quart à un tiers | 0 à 0,3 m d'amplitude M2 pour 1,5, retirée |
+
+NWS n'est pas une mesure. Il est retenu parce qu'il donne à Vlissingen 96 % du courant publié par Rijkswaterstaat. À Hansweert et à Zierikzee, rien ne l'a encore vérifié. À Bath, où un navire de mesure a relevé 3,6 kt le 22 février 2000 ([Rijkswaterstaat](https://www.vliz.be/imisdocs/publications/ocrd/261131.pdf)), le courant est donné « inconnu ».
 
 ## Eau morte d'un atlas côtier (règle générique)
 
@@ -92,7 +108,7 @@ Appliquée depuis le 2026-12-22, quand le calcul s'est mis à lire le courant to
 |---|---|---|
 | Servir (`served_by`), avertir | Pentland Skerries, Kyle Rhea, Strangford, Kintyre, Ramsey, Bardsey | Renverse à 1 h près de l'heure publiée. À Kyle Rhea et dans d'autres chenaux étroits, l'atlas n'a de cellules que sur une partie du chenal : ailleurs le modèle global répondrait, il est retiré, et le tronçon reste souvent « inconnu ». |
 | Idem | Messine (Copernicus MED), Gibraltar (modèle global, meilleur que les atlas, écartés du détroit) | À Messine, les sources publiées se contredisent. À Gibraltar, le courant publié passe de 2 à 4 kt le 2026-12-23, d'après le radar du détroit ([`evaluation.md`](evaluation.md)). |
-| Idem, renverse **pas comparée** à une heure publiée (aucune trouvée le 2026-12-22) | Sumburgh, Marsdiep, Shoots, Lavernock Point (canal de Bristol), Westerschelde | Deux modèles d'accord entre eux aux Shoots (ATLNE s'oppose à NWS 0,8 h par jour), à Lavernock (2,0 h au nouveau point) et à Vlissingen (MANGA, jamais). À Lavernock, les deux portent bien vers l'est au flot et l'ouest au jusant, comme le texte. Une seule source à Sumburgh et Marsdiep : aucun contrôle, à faire avec les instructions nautiques. |
+| Idem, renverse **pas comparée** à une heure publiée (aucune trouvée le 2026-12-22) | Sumburgh, Marsdiep, Shoots, Lavernock Point (canal de Bristol), Westerschelde (Vlissingen) | Deux modèles d'accord entre eux aux Shoots (ATLNE s'oppose à NWS 0,8 h par jour), à Lavernock (2,0 h au nouveau point) et à Vlissingen (MANGA, jamais ; il n'y est plus servi depuis le 2026-12-24). À Lavernock, les deux portent bien vers l'est au flot et l'ouest au jusant, comme le texte. Une seule source à Sumburgh et Marsdiep : aucun contrôle, à faire avec les instructions nautiques. |
 | Idem, heure publiée tout près | Lundy (point déplacé le 2026-12-23, il était sur l'île) | L'Amirauté (1891) fait tourner le courant à la pleine et à la basse mer entre Hartland Point et Lundy. NWS tourne 30 min après la pleine mer, ATLNE 50 min après, et les deux portent à l'ENE au flot, comme publié. |
 | Avertir, ou « inconnu » sous le quart (`engine: warn`) | Étel, pont Lorois, Adour, Lorient, Saint-Malo, Ferlas, Chausey, Auray, Arcachon, Gironde, Montoir, Cordemais, Sound of Islay, Grey Dogs, Westray, Stronsay, Mull of Galloway | Déjà servies. Sens à mi-marée plausible à Auray, Arcachon et Montoir. À la barre de la Gironde, le flot commence 1,5 h trop tôt dans AQUI. |
 | Retirer | Jack Sound, Corryvreckan, Dursey, Cuan | Sens opposé 4,8 h par jour à Jack Sound ; renverse 1,5 h trop tard à Corryvreckan, 2,8 h trop tard à Dursey, 4 h trop tôt à Cuan (ATLNE). |
@@ -101,6 +117,8 @@ Appliquée depuis le 2026-12-22, quand le calcul s'est mis à lire le courant to
 | Avertir, à trancher | Bluemull, Eynhallow, Dorus Mor, Sanda | Heures publiées contradictoires à Bluemull ; pas de comparaison pour les trois autres. |
 
 `test_the_passes_the_engine_withholds_change_on_purpose_only` fige cette liste : changer une décision, c'est changer le gazetteer, régénérer (`--write-gaps`), mettre à jour ce tableau et ce test. L'empreinte du 2026-12-23 change parce que le masque est sorti du fichier : aucune passe n'a bougé.
+
+**Points déplacés le 2026-12-24.** Quinze points étaient posés à côté du courant de leur passe : contre un banc, sur une île, hors du goulet. Ils sont maintenant là où le courant servi est le plus fort dans la passe : raz de Sein, Port-Navalo, Teignouse, Ferlas, Lorient, Cap Ferret, barre de la Gironde, Scharhörn, Shingles, Rathlin, Torr Head, Sanda, Dorus Mor, Vlissingen, et le raz Blanchard, à l'est, sur le point du SHOM. Chaque entrée du gazetteer garde l'ancien point dans ses notes. Westerschelde (Bath) est ajoutée : 77 passes au lieu de 76.
 
 ### Sous le quart du courant publié
 

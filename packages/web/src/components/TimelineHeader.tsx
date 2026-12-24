@@ -3,7 +3,8 @@
 
 import { getLocale } from "../i18n/store";
 import { useMemo } from "react";
-import { formatHour } from "../utils/format";
+import { parisIsoToUtcMs } from "../domain/datetime";
+import { formatHour, zoneName } from "../utils/format";
 import type { ModelForecast } from "../types";
 import type { TimezoneMode } from "../hooks/useTimezone";
 import { useT } from "../i18n";
@@ -159,6 +160,12 @@ export function TimelineHeader({
   );
   const dayGroups = useMemo(() => buildDayGroups(times), [times]);
   const { t } = useT();
+  const locale = getLocale();
+  const first = times[0];
+  const zone = useMemo(
+    () => (first ? zoneName(parisIsoToUtcMs(first), timezoneMode, locale) : null),
+    [first, timezoneMode, locale],
+  );
   return (
     <>
       <tr>
@@ -167,7 +174,9 @@ export function TimelineHeader({
           className="sticky left-0 z-30 pl-2 pr-2 pb-1 align-bottom text-left whitespace-nowrap min-w-[54px] lg:min-w-[78px] text-[10px] leading-none"
           style={{ background: "var(--ow-bg-1)", color: "var(--ow-fg-2)" }}
         >
-          {cornerLabel}
+          {/* The zone of the hours, for whoever compares them with a tide table. */}
+          {zone}
+          {cornerLabel && <span className="block mt-1">{cornerLabel}</span>}
         </td>
         {dayGroups.map((g) => (
           <td

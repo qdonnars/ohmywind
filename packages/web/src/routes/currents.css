@@ -198,6 +198,7 @@
 }
 .cur-legend-levels { display: flex; flex-wrap: wrap; gap: 6px clamp(5px, 2.4vw, 10px); }
 .cur-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cur-legend-note { order: 1; flex-basis: 100%; }
 .cur-ramp { width: 96px; height: 12px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ow-line-2); }
 
 /* Full screen: pinned over the page, clear of the notch and the system's

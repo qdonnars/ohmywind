@@ -81,6 +81,10 @@ class SegmentReport:
     # one above.
     current_max_kn: float | None = None
     current_max_direction_to_deg: float | None = None
+    # True when the current met on the segment was at some point stronger than
+    # the boat: the drawn route cannot be held there, and its duration is the
+    # floor's speed. The notice ``currents.overpowered`` counts these.
+    overpowered: bool = False
 
 
 @dataclass(frozen=True, slots=True)

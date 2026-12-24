@@ -99,6 +99,7 @@ function Legend({ showConfidence }: { showConfidence: boolean }) {
         <span className="cur-ramp" style={{ background: rampGradient(resolvedTheme) }} aria-hidden="true" />
         <span>{t("currents.map.rampMax")}</span>
       </span>
+      <span className="cur-legend-note">{t("currents.map.note")}</span>
       {showConfidence && (
         <span className="cur-legend-levels">
           {([["good", 3], ["fair", 2], ["poor", 1], ["unknown", 0]] as const).map(([level, filled]) => (
