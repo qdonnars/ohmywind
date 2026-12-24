@@ -18,10 +18,10 @@ const ACCENT = { background: "var(--ow-accent-strong)", color: "var(--ow-on-acce
  * waiting for the server to wake up, or failed. Null when it is done.
  */
 export function ComputeNotice() {
-  const { state, isLoading } = usePlan();
+  const { state, actions, isLoading } = usePlan();
   if (isLoading) return <ComputingNotice key={state.pending?.id} />;
   if (state.retry) return <WakingNotice retry={state.retry} />;
-  if (state.apiError) return <FailureNotice message={state.apiError} />;
+  if (state.apiError) return <FailureNotice message={state.apiError} onRetry={actions.rerun} />;
   return null;
 }
 
@@ -52,18 +52,20 @@ export function ComputingNotice({ label = false }: { label?: boolean }) {
   );
 }
 
-function FailureNotice({ message }: { message: string }) {
+/** Why it failed, and « Réessayer » where no other button asks again. */
+export function FailureNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { t } = useT();
-  const { actions } = usePlan();
   return (
     <div>
-      <div className={FRAME} style={{ background: "var(--ow-err-soft)", color: "var(--ow-err)", border: "1px solid var(--ow-err-line)" }}>
+      <div role="alert" className={FRAME} style={{ background: "var(--ow-err-soft)", color: "var(--ow-err)", border: "1px solid var(--ow-err-line)" }}>
         <p className="font-semibold mb-1">{t("plan.states.error.title")}</p>
         <p className="leading-relaxed" style={{ color: "var(--ow-fg-0)" }}>{message}</p>
       </div>
-      <button type="button" onClick={actions.rerun} className={`${BUTTON} w-full`} style={ACCENT}>
-        {t("common.retry")}
-      </button>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className={`${BUTTON} w-full`} style={ACCENT}>
+          {t("common.retry")}
+        </button>
+      )}
     </div>
   );
 }
