@@ -55,6 +55,7 @@ const session: InitialSession = {
   compareAxis: "slots",
   fromCompareLink: false,
   tracks: [],
+  tracksStale: false,
   sweepEarliest: "2026-09-10T08:00",
   sweepLatest: "2026-09-12T08:00",
   sweepIntervalHours: 3,

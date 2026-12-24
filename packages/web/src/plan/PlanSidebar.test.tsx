@@ -117,6 +117,7 @@ const baseSession: InitialSession = {
   sweepIntervalHours: 3,
   fromCompareLink: false,
   tracks: [],
+  tracksStale: false,
   passage: null,
   complexity: null,
   windows: null,
@@ -290,6 +291,17 @@ describe("PlanSidebar views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Un autre itinéraire" }));
     expect(value.actions.openCompare).toHaveBeenCalledWith("tracks");
     expect(value.actions.startVariant).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["once the departure has passed", "2026-09-10T09:00:00+02:00", true],
+    ["not while it is ahead", "2026-09-10T07:00:00+02:00", false],
+  ])("says that the departure has passed, %s", (_label, now, said) => {
+    asDesktop();
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    mount({ passage: passage(), complexity: complexity(), forecastUpdatedAt: "2026-09-09T06:00:00Z" });
+    expect(screen.queryByText(/^Départ passé/) !== null).toBe(said);
+    vi.restoreAllMocks();
   });
 
   it("says at once that the drawn route cannot be held, on the leg and by the arrival too", () => {

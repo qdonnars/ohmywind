@@ -22,6 +22,8 @@ import { RecomputeButton, RefreshIcon, ResultsAnchor, RouteChangedBanner, StaleP
 import { DepartureRow } from "./DepartureRow";
 import { DepartureWater } from "./WaterLevel";
 import { isRouteStale } from "../session/reducer";
+import { hasDeparted } from "../session/underWay";
+import { useNow } from "../../hooks/useNow";
 import { LG_MEDIA_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { capitalise, fmtClock, fmtDay } from "../../domain/datetime";
 import { useT } from "../../i18n";
@@ -79,6 +81,7 @@ export function SingleResults({
   );
 
   const avoidNight = useAvoidNight();
+  const now = useNow();
   const { ends } = passage;
 
   return (
@@ -135,6 +138,17 @@ export function SingleResults({
             note={!isStale && <DepartureWater ends={ends} timeAnchor={timeAnchor} className="pl-[44px] pr-4 pb-2 -mt-1" />}
           />
         </>
+      )}
+
+      {/* Under way: said, never replaced by a coming date. Recomputing stays
+          the reader's own gesture. */}
+      {!isStale && hasDeparted(passage, now) && (
+        <p
+          className="px-4 py-2 text-[12.5px] leading-snug"
+          style={{ background: "var(--ow-bg-2)", color: "var(--ow-fg-1)", borderBottom: "1px solid var(--ow-line)" }}
+        >
+          {t("panel.results.departed")}
+        </p>
       )}
 
       {/* The link's engine and efficiency, when this plan runs on them. */}

@@ -132,6 +132,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   sweepIntervalHours: 3,
   fromCompareLink: false,
   tracks: [],
+  tracksStale: false,
   passage: null,
   complexity: null,
   windows: null,
@@ -482,6 +483,21 @@ describe("usePlanSession", () => {
     expect(cached.mode).toBe("single");
   });
 
+  it("compares from the coming hour when the plan has left", async () => {
+    fetchPassageWindows.mockReturnValue(new Promise(() => {}));
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-09-12T10:20").getTime());
+    const { result } = renderHook(() =>
+      usePlanSession(session({ passage: passage(), complexity: complexity(), windows: [aWindow()] })),
+    );
+    // Windows all behind us are not an answer: they are computed again.
+    act(() => result.current.actions.openCompare("slots"));
+    await waitFor(() => expect(fetchPassageWindows).toHaveBeenCalledTimes(1));
+    expect(fetchPassageWindows.mock.calls[0][0].earliest).toBe(toTzAware("2026-09-12T11:00"));
+    // The plan itself does not move.
+    expect(result.current.state.departure).toBe("2026-09-10T08:00");
+    expect(result.current.state.passage).not.toBeNull();
+  });
+
   it("falls back to computing when the picked window carries no detail", async () => {
     fetchPassageWindows.mockResolvedValue({
       windows: [aWindow()],
@@ -644,6 +660,7 @@ describe("the comparison's history entry", () => {
   });
 
   it("sits above the address bar rewritten at mount when the comparison is restored from the cache", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-09-10T07:00").getTime());
     window.history.pushState(null, "", "/plan");
     const initial = session({
       mode: "compare",

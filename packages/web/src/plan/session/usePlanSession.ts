@@ -578,7 +578,7 @@ export function usePlanSession(initial: InitialSession): PlanSession {
   // usually brings its passage (the slot of the plan's departure, the plan's
   // own option); a departure off the sweep's grid, a failure or a return
   // before the answer leaves none. Once, on the way back to the plan.
-  const planOwed = useRef(initial.fromCompareLink);
+  const planOwed = useRef(initial.fromCompareLink && !initial.tracksStale);
   useEffect(() => {
     if (!planOwed.current || state.mode === "compare") return;
     planOwed.current = false;
@@ -644,11 +644,19 @@ export function usePlanSession(initial: InitialSession): PlanSession {
       },
       openCompare: (axis = "slots") => {
         const s = stateRef.current;
-        // Windows still describing this route are shown as they are; a
-        // comparison that has none, or whose route moved, starts over from
-        // the plan's departure.
-        const fresh = s.windows !== null && s.windows.length > 0 && !s.isStale;
-        const sweep = axis === "slots" && !fresh ? defaultSweep(s.departure, Date.now()) : undefined;
+        // Windows still describing this route, one at least ahead of us, are
+        // shown as they are; a comparison that has none, or whose route
+        // moved, starts over from the plan's departure.
+        const now = Date.now();
+        const fresh =
+          !s.isStale && (s.windows ?? []).some((w) => new Date(w.departure).getTime() >= now);
+        // Under way, the plan's own departure is history: what is compared
+        // starts from the coming hour.
+        const from =
+          new Date(s.departure).getTime() >= now
+            ? s.departure
+            : toNaiveLocal(new Date(Math.ceil(now / 3_600_000) * 3_600_000));
+        const sweep = axis === "slots" && !fresh ? defaultSweep(from, now) : undefined;
         dispatch({ type: "COMPARE_OPENED", axis, sweep });
         if (sweep && s.waypoints.length >= 2) {
           retryAttemptRef.current = 0;

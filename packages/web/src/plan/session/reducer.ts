@@ -361,7 +361,7 @@ export function createInitialState(initial: InitialSession): PlanState {
     returnTo: null,
     tracks: initial.tracks,
     variant: null,
-    tracksStale: false,
+    tracksStale: initial.tracksStale,
     openedTrackId: null,
     highlightedTrackId: null,
     pendingTrackId: null,

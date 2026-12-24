@@ -48,6 +48,7 @@ export const panel = {
   "panel.departure.plusTwoWeeks": "+2 sem.",
 
   // ── SingleResults ──────────────────────────────────────────────────────────
+  "panel.results.departed": "Départ passé. Voici votre plan tel qu'il a été calculé.",
   "panel.results.recapDeparture": "Départ : {day} · {time}",
   "panel.results.recapArrival": "Arrivée : {day} · {time}",
   "panel.results.stale":

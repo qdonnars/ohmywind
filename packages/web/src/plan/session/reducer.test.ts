@@ -84,6 +84,7 @@ const session = (over: Partial<InitialSession> = {}): InitialSession => ({
   sweepIntervalHours: 3,
   fromCompareLink: false,
   tracks: [],
+  tracksStale: false,
   passage: null,
   complexity: null,
   windows: null,
