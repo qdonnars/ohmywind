@@ -2310,6 +2310,8 @@ def build_server(
         - ``daylight``: sunrise and sunset at the departure.
         - ``estimate_h``: duration without wind forecast or current, to size
           the day and nothing else. Never an arrival time.
+          ``estimate_notice``: the straight line crosses land, and what the
+          duration is then worth, if there is one.
         - ``departure_end`` / ``arrival_end``: ``high_waters`` and
           ``low_waters`` (time, height in metres above ``datum``, ``"ZH"``
           being chart datum) and ``day_max_range_m``. Instead, ``tide``
@@ -2331,7 +2333,13 @@ def build_server(
             except KeyError as exc:
                 raise ValueError(f"unknown archetype: {exc}") from exc
         dep, latest = read_departures(departure, latest_departure or None)
-        distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(pts))
+        faults = land_faults(pts)
+        around = (
+            await _detour(repair_pool, pts, faults)
+            if faults.crossings and repair_pool and land_check == "detour"
+            else None
+        )
+        distance = sum(haversine_distance(a, b) for a, b in itertools.pairwise(around or pts))
         estimate_h = distance / cruise_speed_kn(boat, DEFAULT_EFFICIENCY)
         lands = dep + timedelta(hours=estimate_h)
         ends = [
@@ -2360,6 +2368,7 @@ def build_server(
                 ),
                 draught_m=draught,
                 night_ok=night_ok,
+                land=("round" if around else "unknown") if faults.crossings else None,
             ),
             tz=dep.tzinfo,
         )

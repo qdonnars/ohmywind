@@ -77,6 +77,23 @@ def test_the_mediterranean_asks_nothing() -> None:
     assert "tide_notice" not in out
 
 
+def test_a_straight_line_over_land_gives_no_duration() -> None:
+    # Le Palais to Port Goulphar straight through Belle-Île: half an hour, for a
+    # trip of four. The assistant told it to the user, and computed nothing.
+    out = _check(BIG_TIDE, BIG_TIDE, 0.5, land="unknown", asked_at_night=True)
+    assert "estimate_h" not in out and "crosses land" in out["estimate_notice"]
+    assert "under way" not in out["next_step"]
+    assert "waypoints that go round the land" in out["next_step"]
+    nothing = End(None, "no_atlas", little_tide=True)
+    out = _check(nothing, nothing, 0.5, land="unknown")
+    assert out["next_step"].endswith("plan_passage now, with waypoints that go round the land.")
+
+
+def test_a_way_round_the_land_gives_its_duration_and_says_so() -> None:
+    out = _check(BIG_TIDE, BIG_TIDE, 3.1, land="round")
+    assert out["estimate_h"] == 3 and "shortest way round" in out["estimate_notice"]
+
+
 def test_a_small_tide_asks_nothing() -> None:
     small = End(_curve(1.3, 2.9))
     assert _check(small, small, 1.5)["suggest"] == {"look_up_access": [], "ask": []}

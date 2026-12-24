@@ -941,6 +941,14 @@ class TestLandCheck:
         out = await _call(server, "plan_passage", _SWEEP_ARGS | {"waypoints": _ROUND_THE_CAPE})
         assert out["mode"] == "multi_window"
 
+    async def test_the_check_gives_no_duration_straight_through_land(self) -> None:
+        server = build_server(adapter=StubAdapter(), land_mask=_mask_with_a_cape())
+        trip = {k: _BASE_PLAN_ARGS[k] for k in ("waypoints", "departure")}
+        out = await _call(server, "check_passage", trip)
+        assert "estimate_h" not in out and "crosses land" in out["estimate_notice"]
+        out = await _call(server, "check_passage", trip | {"waypoints": _ROUND_THE_CAPE})
+        assert out["estimate_h"] > 0 and "estimate_notice" not in out
+
     async def test_an_alternative_over_land_is_named(self) -> None:
         server = build_server(adapter=StubAdapter(), land_mask=_mask_with_a_cape())
         with pytest.raises(Exception, match='route "Au plus court": leg 1'):
