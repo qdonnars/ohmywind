@@ -54,6 +54,8 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.stale":
     "Route geändert. Berechnen Sie neu, um die Details zu aktualisieren.",
   "panel.results.forecastUpdated": "Vorhersage vom {when}",
+  "panel.results.decisionAid":
+    "Entscheidungshilfe: Lesen Sie vor der Abfahrt Seewetterbericht und Karten.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Einstellungen aus dem Link",

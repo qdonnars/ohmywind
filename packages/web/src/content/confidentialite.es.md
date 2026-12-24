@@ -56,6 +56,18 @@ Lo que sale de su dispositivo, y para qué:
   salida o de llegada, el barco (tipo de barco o polar), el coeficiente de rendimiento y
   los modelos elegidos, y realiza el cálculo en memoria.
 
+### Con un asistente de IA
+
+Si utiliza OhMyWind desde un asistente (Claude, ChatGPT, Vibe u otro), es el asistente quien
+nos escribe, no su dispositivo. Envía al backend de OhMyWind lo necesario para responder: los
+lugares o los puntos de paso, las fechas, el barco (tipo de barco o polar) y los límites que
+usted le ha dado, como el calado, la altura de las olas o la navegación nocturna. No pedimos
+ni su nombre, ni su cuenta, ni su conversación. El cálculo se realiza en memoria, como para
+la aplicación.
+
+La respuesta vuelve al asistente. Lo que usted le escribe, y lo que este conserva, depende de
+la política de privacidad de su editor.
+
 ### Sus avisos sobre las corrientes
 
 En la página «Su aviso», puede decirnos lo que ha visto de la corriente en un lugar. Nada
@@ -85,7 +97,9 @@ aplicación con conexión. Si no ha podido salir en cuatro semanas, se descarta.
 El backend de OhMyWind escribe una línea por solicitud: el método, la ruta de acceso sin
 sus parámetros (por ejemplo `/api/v1/passage`), el estado de la respuesta, su duración,
 su tamaño y una huella corta calculada a partir de la dirección de quien llama, que solo
-sirve para detectar un abuso. Nunca escribe en ella una dirección IP, coordenadas, texto
+sirve para detectar un abuso. Esta huella depende de una clave elegida al azar cada día y
+nunca escrita: no permite recuperar la dirección ni seguir a quien llama de un día a otro.
+Nunca escribe en ella una dirección IP, coordenadas, texto
 de búsqueda ni una ruta. Para limitar el número de solicitudes por minuto, la dirección
 se guarda en memoria durante ese límite, sin escribirse en ningún sitio. Para los avisos
 sobre las corrientes, limitados por día, solo se guarda en memoria durante 24 horas una

@@ -54,6 +54,18 @@ Che cosa esce dal dispositivo, e perché:
   arrivo, la barca (tipo di barca o polare), il coefficiente di prestazione e i modelli
   scelti, ed esegue il calcolo in memoria.
 
+### Con un assistente IA
+
+Se usa OhMyWind da un assistente (Claude, ChatGPT, Vibe o un altro), è l'assistente a
+scriverci, non il Suo dispositivo. Invia al backend OhMyWind ciò che serve per rispondere: i
+luoghi o i punti di passaggio, le date, la barca (tipo di barca o polare) e i limiti che Lei
+gli ha indicato, come il pescaggio, l'altezza delle onde o la navigazione notturna. Non
+chiediamo né il Suo nome, né il Suo account, né la Sua conversazione. Il calcolo avviene in
+memoria, come per l'applicazione.
+
+La risposta torna all'assistente. Ciò che Lei gli scrive, e ciò che esso conserva, ricade
+nell'informativa sulla privacy del suo fornitore.
+
 ### Le Sue segnalazioni sulle correnti
 
 Nella pagina «La sua segnalazione» può dirci che cosa ha visto della corrente in un luogo.
@@ -84,7 +96,9 @@ rete. Se non è potuta partire entro quattro settimane, viene abbandonata.
 Il backend OhMyWind scrive una riga per richiesta: il metodo, il percorso senza i suoi
 parametri (per esempio `/api/v1/passage`), lo stato della risposta, la sua durata, la
 sua dimensione e un'impronta breve calcolata a partire dall'indirizzo del chiamante, che
-serve soltanto a individuare un abuso. Non vi scrive mai un indirizzo IP, coordinate,
+serve soltanto a individuare un abuso. Questa impronta dipende da una chiave estratta a caso
+ogni giorno e mai scritta: non permette né di risalire all'indirizzo, né di seguire un
+chiamante da un giorno all'altro. Non vi scrive mai un indirizzo IP, coordinate,
 testo di ricerca né una rotta. Per limitare il numero di richieste al minuto, l'indirizzo
 è tenuto in memoria per la durata di questo limite, senza essere scritto da nessuna
 parte. Per le segnalazioni sulle correnti, limitate al giorno, è tenuta in memoria per 24

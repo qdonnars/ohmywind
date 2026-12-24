@@ -53,6 +53,8 @@ export const panel: Record<keyof typeof frPanel, string> = {
   "panel.results.recapArrival": "Arrival: {day} · {time}",
   "panel.results.stale": "Route changed. Recalculate to update the details.",
   "panel.results.forecastUpdated": "Forecast from {when}",
+  "panel.results.decisionAid":
+    "A decision aid: read the official forecast and your charts before you leave.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   "panel.link.lead": "Link settings",

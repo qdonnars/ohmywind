@@ -22,6 +22,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > • Sans compte, sans traqueur : vos plans restent sur votre téléphone
 >
 > Open source, édité par l'association Libramer. La méthode de calcul est publiée sur ohmywind.fr.
+>
+> Aide à la décision, pas un instrument de navigation : consultez le bulletin météo marine officiel et des cartes à jour.
 
 ### App Store
 
@@ -64,6 +66,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > • No account, no tracker: your plans stay on your phone
 >
 > Open source, published by the non-profit Libramer. The calculation method is published at ohmywind.fr.
+>
+> A decision aid, not a navigation instrument: check the official marine forecast and up-to-date charts.
 
 ### App Store
 
@@ -106,6 +110,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > • Kein Konto, kein Tracker: Ihre Törns bleiben auf Ihrem Telefon
 >
 > Open Source, herausgegeben vom Verein Libramer. Die Berechnungsmethode ist auf ohmywind.fr veröffentlicht.
+>
+> Entscheidungshilfe, kein Navigationsinstrument: Beachten Sie den amtlichen Seewetterbericht und aktuelle Seekarten.
 
 ### App Store
 
@@ -148,6 +154,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > • Senza account, senza tracker: i vostri piani restano sul vostro telefono
 >
 > Open source, pubblicata dall'associazione Libramer. Il metodo di calcolo è pubblicato su ohmywind.fr.
+>
+> Un supporto alla decisione, non uno strumento di navigazione: consultate il bollettino meteo marino ufficiale e carte aggiornate.
 
 ### App Store
 
@@ -190,6 +198,8 @@ Panneaux : 9 sur l'App Store, 8 sur Google Play (le panneau marqué « App Store
 > • Sin cuenta, sin rastreadores: sus planes se quedan en su teléfono
 >
 > Código abierto, editado por la asociación Libramer. El método de cálculo está publicado en ohmywind.fr.
+>
+> Una ayuda a la decisión, no un instrumento de navegación: consulte el boletín meteorológico marino oficial y cartas actualizadas.
 
 ### App Store
 

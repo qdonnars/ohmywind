@@ -32,6 +32,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Les noms de pays, de mers et de villes s'affichent dans votre langue (#751).
 - Au clavier, vous pouvez ouvrir vos spots, parcourir les heures et supprimer un point de route (#751).
 - Un lien partagé montre une image et une description de l'application (#751).
+- Sous chaque plan, un rappel : l'application aide à décider, le bulletin officiel et vos cartes restent à lire avant de partir (#753).
 - Quand le service météo ne répond pas, votre plan utilise la dernière prévision reçue et vous en donne l'heure (#752).
 
 ### Corrections
@@ -92,6 +93,7 @@ Chaque version est aussi publiée sur la page [Releases](https://github.com/qdon
 - Le serveur et le site sont contrôlés automatiquement toutes les demi-heures (#746).
 - Le sens des courants est vérifié sur les vrais atlas à chaque changement du calcul (#746).
 - Une page explique comment signaler une faille en privé (#746).
+- La politique de confidentialité décrit ce qu'un assistant IA nous envoie, et le journal du serveur ne permet plus de retrouver une adresse (#753).
 
 ## 1.16.3 · 2026-12-22 · La page de l'association
 

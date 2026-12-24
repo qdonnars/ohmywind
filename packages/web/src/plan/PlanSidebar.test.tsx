@@ -418,6 +418,7 @@ describe("the plan on a phone", () => {
   it("ends the list on the forecast's date and « Actualiser », which computes again", async () => {
     const value = mount(computed);
     expect(screen.getByText(/Prévisions du .*9 sept/)).toBeTruthy();
+    expect(screen.getByText(/^Aide à la décision/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Actualiser" }));
     expect(value.compute).toHaveBeenCalledTimes(1);
   });

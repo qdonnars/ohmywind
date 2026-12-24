@@ -56,6 +56,18 @@ Was Ihr Gerät verlässt, und wozu:
   das Abfahrts- oder Ankunftsdatum, das Boot (Bootstyp oder Polare), den Leistungsfaktor
   und die gewählten Modelle und führt die Berechnung im Arbeitsspeicher durch.
 
+### Mit einem KI-Assistenten
+
+Wenn Sie OhMyWind über einen Assistenten nutzen (Claude, ChatGPT, Vibe oder einen anderen),
+schreibt uns der Assistent, nicht Ihr Gerät. Er sendet dem OhMyWind-Backend, was für die
+Antwort nötig ist: die Orte oder Wegpunkte, die Daten, das Boot (Bootstyp oder Polare) und
+die Grenzen, die Sie ihm genannt haben, etwa Tiefgang, Wellenhöhe oder Nachtfahrt. Wir
+fragen weder nach Ihrem Namen noch nach Ihrem Konto noch nach Ihrem Gespräch. Die
+Berechnung erfolgt im Arbeitsspeicher, wie für die Anwendung.
+
+Die Antwort geht an den Assistenten zurück. Was Sie ihm schreiben und was er davon
+aufbewahrt, unterliegt der Datenschutzerklärung seines Anbieters.
+
 ### Ihre Rückmeldungen zu den Strömungen
 
 Auf der Seite „Ihre Rückmeldung“ können Sie uns mitteilen, was Sie an einem Ort von der
@@ -87,7 +99,9 @@ gesendet. Gelingt das innerhalb von vier Wochen nicht, wird sie verworfen.
 Das OhMyWind-Backend schreibt eine Zeile pro Anfrage: die Methode, den Pfad ohne seine
 Parameter (zum Beispiel `/api/v1/passage`), den Status der Antwort, ihre Dauer, ihre
 Größe und einen kurzen Fingerabdruck, der aus der Adresse des Aufrufers berechnet wird
-und nur dazu dient, Missbrauch zu erkennen. Es schreibt dort niemals eine IP-Adresse,
+und nur dazu dient, Missbrauch zu erkennen. Dieser Fingerabdruck hängt von einem Schlüssel
+ab, der jeden Tag zufällig erzeugt und nie geschrieben wird: Er lässt weder auf die Adresse
+schließen noch einen Aufrufer von einem Tag zum nächsten verfolgen. Es schreibt dort niemals eine IP-Adresse,
 Koordinaten, Suchtext oder eine Route. Um die Zahl der Anfragen pro Minute zu begrenzen,
 wird die Adresse für die Dauer dieser Begrenzung im Arbeitsspeicher gehalten, ohne
 irgendwo geschrieben zu werden. Für die Rückmeldungen zu den Strömungen, deren Zahl pro Tag

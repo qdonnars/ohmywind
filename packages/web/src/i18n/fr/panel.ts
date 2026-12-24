@@ -54,6 +54,8 @@ export const panel = {
   "panel.results.stale":
     "Itinéraire modifié. Recalculez pour mettre à jour les détails.",
   "panel.results.forecastUpdated": "Prévisions du {when}",
+  "panel.results.decisionAid":
+    "Aide à la décision : lisez le bulletin officiel et vos cartes avant de partir.",
 
   // ── LinkSettingsRow ───────────────────────────────────────────────────────
   // What a /plan link imposes on its plan (#534), over the saved settings.
