@@ -744,67 +744,33 @@ path.ow-spot-marker:focus-visible {
   animation: emptyPulse 3s ease-in-out infinite;
 }
 
-/* Planner-hint popup: halo around the compass FAB, card entry animation,
-   and caret arrows pointing from the card back to the FAB. The comparison
-   hint reuses the card and the carets, pointed at the two doors. */
-@keyframes onboardHalo {
-  0%, 100% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ow-accent) 70%, transparent),
-                0 0 0 10px color-mix(in srgb, var(--ow-accent) 20%, transparent),
-                0 0 28px 4px color-mix(in srgb, var(--ow-accent) 35%, transparent);
+/* The welcome of a first visit (components/WelcomeCard.tsx), under the
+   search. On a phone it takes the whole width, over the column of controls,
+   which is empty there; a mouse on a narrow window has the zoom buttons in
+   it, so the card keeps to the strip. */
+.ow-welcome {
+  width: 100%;
+  background: var(--ow-surface-pop);
+  border: 1px solid var(--ow-line-2);
+  box-shadow: var(--ow-shadow-pop);
+  backdrop-filter: blur(8px);
+  color: var(--ow-fg-0);
+}
+@media (min-width: 40rem) {
+  .ow-welcome {
+    width: 400px;
   }
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ow-accent) 85%, transparent),
-                0 0 0 18px color-mix(in srgb, var(--ow-accent) 8%, transparent),
-                0 0 40px 8px color-mix(in srgb, var(--ow-accent) 55%, transparent);
+}
+@media (max-width: 39.98rem) and (pointer: coarse) {
+  .ow-welcome {
+    align-self: flex-start;
+    width: calc(100% + 56px);
   }
 }
-.onboard-halo {
-  animation: onboardHalo 1.8s ease-in-out infinite;
-}
-
-@keyframes onboardCardIn {
-  from { opacity: 0; transform: translateY(6px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-.onboard-card-enter {
-  animation: onboardCardIn 0.28s ease-out;
-}
-
-.onboard-caret-up,
-.onboard-caret-left,
-.onboard-caret-right,
-.onboard-caret-down {
-  width: 0;
-  height: 0;
-}
-.onboard-caret-up {
-  top: -8px;
-  left: 50%;
-  margin-left: -8px;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-bottom: 8px solid var(--ow-accent-line);
-}
-.onboard-caret-left {
-  left: -8px;
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  border-right: 8px solid var(--ow-accent-line);
-}
-.onboard-caret-right {
-  right: -8px;
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
-  border-left: 8px solid var(--ow-accent-line);
-}
-.onboard-caret-down {
-  bottom: -8px;
-  left: 50%;
-  margin-left: -8px;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-top: 8px solid var(--ow-accent-line);
+/* The way to the planner, over the map and in the welcome. */
+.ow-plan-button {
+  background: var(--ow-accent-strong);
+  color: var(--ow-on-accent);
 }
 
 /* A halo that starts and ends on nothing, so dropping the class at the end

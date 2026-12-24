@@ -68,7 +68,7 @@ export interface Moment {
   layersOpen: number;
   /** A route drawn on the planner and not computed yet. */
   drafting: boolean;
-  /** Another dialog on screen: the planner hint, a spot dialog... */
+  /** Another dialog on screen (a spot dialog...), or the welcome. */
   otherDialog: boolean;
   /** Focus in a text field: the reader is typing a search. */
   typing: boolean;

@@ -95,7 +95,7 @@ export function InstallInvite() {
         sinceInputMs: now - lastInput,
         layersOpen: backStack.depth,
         drafting: hasPlanDraft(),
-        otherDialog: document.querySelector('[role="dialog"], [role="alertdialog"]') !== null,
+        otherDialog: document.querySelector('[role="dialog"], [role="alertdialog"], [data-ow-welcome]') !== null,
         typing: isTextField(document.activeElement),
         visible: document.visibilityState === "visible",
       };

@@ -113,11 +113,12 @@ export const explore: Record<keyof typeof frExplore, string> = {
   "explore.tideChart.datum.zh": "Höhen über Kartennull (ZH), keine Wassertiefen: zur Kartentiefe addieren.",
   "explore.tideChart.datum.msl": "Höhen bezogen auf den mittleren Meeresspiegel (MSL), keine Wassertiefen.",
 
-  // Onboarding
-  "explore.onboarding.title": "Eine Route planen?",
-  "explore.onboarding.body":
-    "Um einen Weg zwischen zwei Spots zu zeichnen und die Dauer abzuschätzen, öffnen Sie das Menü und wählen Sie Planen.",
-  "explore.onboarding.dismiss": "Verstanden",
+  // First visit
+  "explore.welcome.promise":
+    "Wann lossegeln, und wo entlang: Wind, Seegang und Strömung auf Ihrer Route. Ohne Abo.",
+  "explore.welcome.plan": "Route planen",
+  "explore.welcome.forecast": "Wetter an einem Ort",
+  "explore.welcome.close": "Vorstellung schließen",
 
   // Spot search
   "explore.spotSearch.label": "Ort suchen",

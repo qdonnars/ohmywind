@@ -73,7 +73,8 @@ export const LOCAL_STORAGE_KEYS = {
   /** User-created spots. Pre-rebrand name, kept: renaming costs a migration
       for no gain, and the value is a plain array. */
   customSpots: "ohmywind_custom_spots",
-  /** `"done"` once the planner hint has been shown or dismissed. */
+  /** `"done"` once the welcome of the first visit has been answered, or the
+      former planner hint shown. See `config/firstVisit.ts`. */
   onboarding: "ohmywind:onboarding-v1",
   /** `"done"` once the comparison hint had been dismissed or the comparison
       opened. The hint is gone (its shelf life ended on 2026-10-19), nothing

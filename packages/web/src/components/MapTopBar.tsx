@@ -14,8 +14,6 @@ interface MapTopBarProps {
   current: NavDestination;
   /** Camera hand-over for the menu's map links ("?center=…&zoom=…"). */
   mapQuery: string;
-  /** The menu trigger, for the onboarding card that points at it. */
-  navRef?: RefObject<HTMLButtonElement | null>;
   /** The search field's box, for the map to know how much of its top the
       bar covers when it centres a point (`SpotMap` `topInsetRef`). */
   barRef?: RefObject<HTMLDivElement | null>;
@@ -24,8 +22,9 @@ interface MapTopBarProps {
   nearLat?: number | null;
   nearLon?: number | null;
   savedSpots?: Spot[];
-  /** What the page hangs under the bar, in the middle (on the planner: the
-      way back to a comparison, the undo of a removed waypoint), above the
+  /** What the page hangs under the bar, in the middle (the
+      explorer's welcome; on the planner, the way back to a comparison and
+      the undo of a removed waypoint), above the
       offline toast. It keeps out of the column of controls on the right. */
   under?: ReactNode;
 }
@@ -57,7 +56,6 @@ interface MapTopBarProps {
 export function MapTopBar({
   current,
   mapQuery,
-  navRef,
   barRef,
   onSelectSpot,
   nearLat,
@@ -66,7 +64,7 @@ export function MapTopBar({
   under,
 }: MapTopBarProps) {
   // The menu and the search are mounted once, in one layout or the other:
-  // one control for assistive technology, one ref for the onboarding card.
+  // one control for assistive technology.
   const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
   const search = (
     <SpotSearch
@@ -83,7 +81,7 @@ export function MapTopBar({
       <div aria-hidden="true" className="ow-statusbar-veil absolute inset-x-0 top-0 z-[400] pointer-events-none" />
       {isDesktop ? (
         <>
-          <NavMenu variant="map" current={current} mapQuery={mapQuery} className="ow-chrome-left" triggerRef={navRef} />
+          <NavMenu variant="map" current={current} mapQuery={mapQuery} className="ow-chrome-left" />
           <div ref={barRef} data-ow-chrome="" className="ow-chrome-search absolute z-[400] pointer-events-none">
             {search}
           </div>
@@ -93,7 +91,7 @@ export function MapTopBar({
         </>
       ) : (
         <div ref={barRef} data-ow-chrome="" className="ow-chrome-bar absolute z-[400] flex items-center gap-2 pointer-events-none">
-          <NavMenu variant="floating" current={current} mapQuery={mapQuery} triggerRef={navRef} />
+          <NavMenu variant="floating" current={current} mapQuery={mapQuery} />
           <div className="flex-1 min-w-0">{search}</div>
           <SettingsButton />
         </div>
